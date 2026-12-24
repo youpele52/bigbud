@@ -5,6 +5,11 @@ import type { MetadataTextGenerationAttempt } from "../Services/TextGeneration.t
 import { sanitizeElevatorSummary } from "../Utils.ts";
 import { shouldRetryGeneratedThreadTitle } from "../../orchestration/Layers/ProviderCommandReactorHelpers.ts";
 
+export type BoundMetadataAttempt = MetadataTextGenerationAttempt & {
+  readonly accountIdentity?: string;
+  readonly transport?: string;
+};
+
 type Operation = "generateThreadTitle" | "generateThreadElevatorSummary";
 
 export function validateMetadataOutput<A extends object>(
@@ -44,11 +49,9 @@ export const runMetadataGenerationAttempt = Effect.fn("runMetadataGenerationAtte
   A extends object,
 >(input: {
   readonly operation: Operation;
-  readonly attempt: MetadataTextGenerationAttempt;
+  readonly attempt: BoundMetadataAttempt;
   readonly titleSeed?: string;
-  readonly generate: (
-    attempt: MetadataTextGenerationAttempt,
-  ) => Effect.Effect<A, TextGenerationError>;
+  readonly generate: (attempt: BoundMetadataAttempt) => Effect.Effect<A, TextGenerationError>;
 }) {
   const { operation } = input;
   const unavailable = (detail: string) =>
@@ -70,7 +73,7 @@ export const runMetadataGenerationAttempt = Effect.fn("runMetadataGenerationAtte
       "This auxiliary runner does not support the captured execution target.",
     );
   if (
-    !["codex", "claudeAgent", "cursor", "cliProxy", "opencode", "opencodeV2", "copilot"].includes(
+    !["codex", "claudeAgent", "cursor", "cliProxy", "opencodeV2", "ohMyPi", "copilot"].includes(
       snapshot.selection.provider,
     )
   )

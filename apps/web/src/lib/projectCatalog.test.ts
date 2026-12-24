@@ -16,7 +16,7 @@ import {
   resetProjectGateStore,
 } from "../components/chat/view/ThreadProjectGate.test-helpers";
 
-const projectId = ProjectId.makeUnsafe("arbitrary-existing-project");
+const projectId = ProjectId.make("arbitrary-existing-project");
 function page(scope: "local" | "remote", sequence = 10): GetStartupProjectCatalogResult {
   return {
     ...emptyPage,

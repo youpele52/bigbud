@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { lstat, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
@@ -24,6 +26,17 @@ const record = async (root: string, name: string) => {
   };
 };
 
+/** The owner's watchdog for exactly this master (`owner_death.rs`). */
+const watchdogOf = async (masterPid: number) => {
+  const { stdout } = await promisify(execFile)("/usr/bin/pgrep", [
+    "-f",
+    `bigbud-master-guard ${masterPid}$`,
+  ]);
+  const pids = stdout.trim().split("\n").map(Number);
+  if (pids.length !== 1 || !(pids[0]! > 1)) throw new Error("Expected exactly one master watchdog");
+  return pids[0]!;
+};
+
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -38,6 +51,7 @@ it.skipIf(process.platform !== "darwin" || !sshOwnerClientOptedIn)(
   async () => {
     const fixture = await makeLoopbackPickerFixture();
     let masterPid: number | undefined;
+    let watchdogPid: number | undefined;
     try {
       const options = await proofOptions(fixture, undefined, false, true);
       await writeFile(fixture.knownHosts, `${fixture.host} ${fixture.hostPublicKey}\n`, {
@@ -75,6 +89,11 @@ it.skipIf(process.platform !== "darwin" || !sshOwnerClientOptedIn)(
           masterPid = master.pid;
           const starts = fixture.connectionStarts();
 
+          // The watchdog normally ends the master with its owner. Freeze it, so this proves
+          // the second line of defence: a master that outlived its owner is never adopted.
+          watchdogPid = yield* Effect.promise(() => watchdogOf(master.pid));
+          process.kill(watchdogPid, "SIGSTOP");
+
           yield* Effect.promise(() => original.killForTest());
           yield* Effect.promise(async () => {
             // The lease and the journal both exist; the replacement must not
@@ -105,6 +124,7 @@ it.skipIf(process.platform !== "darwin" || !sshOwnerClientOptedIn)(
         }).pipe(Effect.scoped),
       );
     } finally {
+      if (watchdogPid !== undefined && alive(watchdogPid)) process.kill(watchdogPid, "SIGKILL");
       if (masterPid !== undefined && alive(masterPid)) {
         process.kill(masterPid, "SIGKILL");
         await vi.waitFor(() => expect(alive(masterPid!)).toBe(false));

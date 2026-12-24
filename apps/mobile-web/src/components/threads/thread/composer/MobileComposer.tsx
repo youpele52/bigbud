@@ -1,11 +1,3 @@
-import {
-  type ApprovalRequestId,
-  type ModelSelection,
-  type ProviderApprovalDecision,
-  type ProviderKind,
-  type ServerProvider,
-  type UserInputQuestion,
-} from "@bigbud/contracts";
 import { ChevronLeftIcon } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 
@@ -18,66 +10,23 @@ import {
 import { composerSurfaceStyles } from "@bigbud/ui/composerSurface";
 import { pendingApprovalSurfaceStyles } from "@bigbud/ui/pendingApprovalSurface";
 
-import type { MobilePendingApproval, MobilePendingUserInput } from "../../../../lib/mobileModels";
+import type { MobilePendingUserInput } from "../../../../lib/mobileModels";
 import { cn } from "../../../../lib/cn";
-import type { MobileCommandDeliveryStatus } from "../../../../lib/mobileCommandDelivery.logic";
+import type { MobileComposerProps } from "./MobileComposer.types";
 import { MobileComposerContextBar } from "./MobileComposerContextBar";
 import { MobileComposerApproval } from "./MobileComposer.approval";
-import {
-  MobileComposerDeliveryNotice,
-  type MobileDecisionDeliveryNotice,
-} from "./MobileComposerDeliveryNotice";
+import { MobileComposerDeliveryNotice } from "./MobileComposerDeliveryNotice";
 import { shouldHandleMobileComposerEnter } from "./MobileComposer.logic";
 import { MobileComposerModelPicker } from "./MobileComposerModelPicker";
 import { MobileComposerPendingUserInput } from "./MobileComposerPendingUserInput";
 import { MobileComposerSendIcon } from "./MobileComposerSendIcon";
 import { MobileComposerStopIcon } from "./MobileComposerStopIcon";
 import { MobileComposerApprovalActions } from "./MobileComposerApprovalActions";
-
-interface MobileComposerProps {
-  value: string;
-  onChange: (value: string) => void;
-  onSend: () => void;
-  disabled?: boolean | undefined;
-  stateDependentActionsDisabled?: boolean | undefined;
-  placeholder?: string | undefined;
-  projectTitle?: string | undefined;
-  workspaceExecutionTargetId?: string | null | undefined;
-  isGitRepo?: boolean | undefined;
-  activeThreadBranch?: string | null | undefined;
-  activeWorktreePath?: string | null | undefined;
-  currentGitBranch?: string | null | undefined;
-  isRunning?: boolean | undefined;
-  workingVerb?: string | undefined;
-  onStop?: (() => void) | undefined;
-  pendingApproval?: MobilePendingApproval | null | undefined;
-  onRespondToApproval?: (requestId: ApprovalRequestId, decision: ProviderApprovalDecision) => void;
-  pendingUserInput?: MobilePendingUserInput | null | undefined;
-  userInputAnswers?: Record<string, PendingUserInputDraftAnswer> | undefined;
-  userInputQuestionIndex?: number | undefined;
-  isRespondingToUserInput?: boolean | undefined;
-  onToggleUserInputOption?: (
-    questionId: string,
-    option: UserInputQuestion["options"][number],
-    optionIndex: number,
-  ) => void;
-  onAdvanceUserInput?: () => void;
-  onPreviousUserInputQuestion?: () => void;
-  availableProviders?: ReadonlyArray<ServerProvider>;
-  modelSelection?: ModelSelection | null;
-  onModelSelectionChange?: (next: ModelSelection) => void;
-  lockedProvider?: ProviderKind | null;
-  onProviderUnlock?: () => void;
-  onCheckDelivery?: (() => void) | undefined;
-  deliveryFromPreviousAuthorization?: boolean;
-  onResendDelivery?: (() => void) | undefined;
-  decisionDelivery?: MobileDecisionDeliveryNotice | undefined;
-  deliveryState?: MobileCommandDeliveryStatus;
-  storageWarning?: string | null;
-}
+import { MobileComposerModes, mobileModeBlocksSend } from "./MobileComposerModes";
 
 export function MobileComposer({
   value,
+  modes,
   onChange,
   onSend,
   disabled = false,
@@ -142,6 +91,7 @@ export function MobileComposer({
     !stateDependentActionsDisabled &&
     !isRespondingToUserInput;
   const canSendPrompt =
+    !mobileModeBlocksSend(modes) &&
     !isApprovalMode &&
     !isUserInputMode &&
     value.trim().length > 0 &&
@@ -278,6 +228,12 @@ export function MobileComposer({
               </div>
             ) : null}
 
+            {modes && modelSelection && !isApprovalMode && !isUserInputMode ? (
+              <MobileComposerModes
+                {...modes}
+                disabled={!!(disabled || stateDependentActionsDisabled || isRunning)}
+              />
+            ) : null}
             <div className={cn(composerSurfaceStyles.footer.compact, "shrink-0")}>
               <div className={composerSurfaceStyles.footerLeading}>
                 {modelSelection && onModelSelectionChange ? (

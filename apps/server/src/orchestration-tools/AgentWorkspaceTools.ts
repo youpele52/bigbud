@@ -87,8 +87,13 @@ const cardResult = ({
 export function makeAgentWorkspaceTool(dependencies: Dependencies) {
   return Effect.fn("AgentWorkspaceTools.execute")(function* (input: AgentWorkspaceToolInput) {
     const thread = yield* getOrchestrationThread(dependencies.engine, input.callerThreadId);
-    if (!thread?.projectId) return yield* Effect.fail(new Error("Current project not found."));
-    const projectId = thread.projectId;
+    if (!thread) return yield* Effect.fail(new Error("Current thread not found."));
+    // Global notes and cards work without a project; project scope requires one.
+    const projectId = thread.projectId ?? null;
+    const requireProject = () =>
+      projectId === null
+        ? Effect.fail(new Error("Current project not found."))
+        : Effect.succeed(projectId);
     const args = input.arguments;
     const listNotes = Effect.fn("AgentWorkspaceTools.listNotes")(function* (
       selected: "all" | "global" | "project",
@@ -97,8 +102,9 @@ export function makeAgentWorkspaceTool(dependencies: Dependencies) {
         selected === "project"
           ? []
           : yield* dependencies.notes.list({ projectId: null, scope: "global" });
+      if (selected === "project") yield* requireProject();
       const project =
-        selected === "global"
+        selected === "global" || projectId === null
           ? []
           : yield* dependencies.notes.list({ projectId, scope: "project" });
       return [
@@ -113,8 +119,9 @@ export function makeAgentWorkspaceTool(dependencies: Dependencies) {
         selected === "project"
           ? []
           : yield* dependencies.kanban.list({ projectId: null, scope: "global" });
+      if (selected === "project") yield* requireProject();
       const project =
-        selected === "global"
+        selected === "global" || projectId === null
           ? []
           : yield* dependencies.kanban.list({ projectId, scope: "project" });
       return [
@@ -150,7 +157,7 @@ export function makeAgentWorkspaceTool(dependencies: Dependencies) {
         const selectedScope = scope(args);
         return noteResult(
           yield* dependencies.notes.create({
-            projectId: selectedScope === "global" ? null : projectId,
+            projectId: selectedScope === "global" ? null : yield* requireProject(),
             title: scalar(args, "title"),
             content: content(args),
             createdAt: timestamp,
@@ -186,7 +193,7 @@ export function makeAgentWorkspaceTool(dependencies: Dependencies) {
         const selectedScope = scope(args);
         return cardResult(
           yield* dependencies.kanban.create({
-            projectId: selectedScope === "global" ? null : projectId,
+            projectId: selectedScope === "global" ? null : yield* requireProject(),
             title: scalar(args, "title"),
             content: content(args),
             status: args.status === undefined ? "backlog" : status(args),

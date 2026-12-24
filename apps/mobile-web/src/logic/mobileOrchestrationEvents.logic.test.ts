@@ -15,9 +15,9 @@ import {
   applyOrchestrationEventToThread,
 } from "./mobileOrchestrationEvents.logic";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const turnId = TurnId.makeUnsafe("turn-1");
-const messageId = MessageId.makeUnsafe("message-1");
+const threadId = ThreadId.make("thread-1");
+const turnId = TurnId.make("turn-1");
+const messageId = MessageId.make("message-1");
 
 function makeMessageSentEvent(
   text: string,
@@ -27,8 +27,8 @@ function makeMessageSentEvent(
     type: "thread.message-sent",
     sequence: 1,
     occurredAt: "2026-01-01T00:00:01.000Z",
-    commandId: CommandId.makeUnsafe("command-1"),
-    eventId: EventId.makeUnsafe("event-1"),
+    commandId: CommandId.make("command-1"),
+    eventId: EventId.make("event-1"),
     aggregateKind: "thread",
     aggregateId: threadId,
     causationEventId: null,
@@ -54,8 +54,8 @@ describe("mobileOrchestrationEvents.logic", () => {
       type: "thread.pinned",
       sequence: 1,
       occurredAt: pinnedAt,
-      commandId: CommandId.makeUnsafe("command-pin"),
-      eventId: EventId.makeUnsafe("event-pin"),
+      commandId: CommandId.make("command-pin"),
+      eventId: EventId.make("event-pin"),
       aggregateKind: "thread",
       aggregateId: threadId,
       causationEventId: null,
@@ -68,8 +68,8 @@ describe("mobileOrchestrationEvents.logic", () => {
       type: "thread.unpinned",
       sequence: 2,
       occurredAt: unpinnedAt,
-      commandId: CommandId.makeUnsafe("command-unpin"),
-      eventId: EventId.makeUnsafe("event-unpin"),
+      commandId: CommandId.make("command-unpin"),
+      eventId: EventId.make("event-unpin"),
       aggregateKind: "thread",
       aggregateId: threadId,
       causationEventId: null,
@@ -107,9 +107,9 @@ describe("mobileOrchestrationEvents.logic", () => {
   });
 
   it("removes every deleted thread and detaches surviving children", () => {
-    const deletedParentId = ThreadId.makeUnsafe("deleted-parent");
-    const deletedChildId = ThreadId.makeUnsafe("deleted-child");
-    const survivingChildId = ThreadId.makeUnsafe("surviving-child");
+    const deletedParentId = ThreadId.make("deleted-parent");
+    const deletedChildId = ThreadId.make("deleted-child");
+    const survivingChildId = ThreadId.make("surviving-child");
     const snapshot: OrchestrationReadModel = {
       snapshotSequence: 1,
       updatedAt: "2026-01-01T00:00:00.000Z",
@@ -130,8 +130,8 @@ describe("mobileOrchestrationEvents.logic", () => {
       type: "thread.deleted",
       sequence: 2,
       occurredAt: "2026-01-01T00:00:02.000Z",
-      commandId: CommandId.makeUnsafe("command-delete"),
-      eventId: EventId.makeUnsafe("event-delete"),
+      commandId: CommandId.make("command-delete"),
+      eventId: EventId.make("event-delete"),
       aggregateKind: "thread",
       aggregateId: deletedParentId,
       causationEventId: null,
@@ -150,9 +150,9 @@ describe("mobileOrchestrationEvents.logic", () => {
   });
 
   it("detaches a child when the deleted parent is absent from the snapshot", () => {
-    const deletedParentId = ThreadId.makeUnsafe("absent-parent");
+    const deletedParentId = ThreadId.make("absent-parent");
     const child = makeThread({
-      id: ThreadId.makeUnsafe("partial-snapshot-child"),
+      id: ThreadId.make("partial-snapshot-child"),
       parentThread: { threadId: deletedParentId, title: "Absent parent" },
     });
     const snapshot: OrchestrationReadModel = {
@@ -165,8 +165,8 @@ describe("mobileOrchestrationEvents.logic", () => {
       type: "thread.deleted",
       sequence: 2,
       occurredAt: "2026-01-01T00:00:02.000Z",
-      commandId: CommandId.makeUnsafe("command-delete-absent"),
-      eventId: EventId.makeUnsafe("event-delete-absent"),
+      commandId: CommandId.make("command-delete-absent"),
+      eventId: EventId.make("event-delete-absent"),
       aggregateKind: "thread",
       aggregateId: deletedParentId,
       causationEventId: null,
@@ -204,8 +204,8 @@ describe("mobileOrchestrationEvents.logic", () => {
       type: "thread.session-set",
       sequence: 2,
       occurredAt: "2026-01-01T00:00:02.000Z",
-      commandId: CommandId.makeUnsafe("command-2"),
-      eventId: EventId.makeUnsafe("event-2"),
+      commandId: CommandId.make("command-2"),
+      eventId: EventId.make("event-2"),
       aggregateKind: "thread",
       aggregateId: threadId,
       causationEventId: null,

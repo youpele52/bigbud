@@ -196,6 +196,10 @@ pub(crate) fn parse_color(value: &str) -> Option<[u8; 3]> {
     parts.next().is_none().then_some(out)
 }
 
+#[cfg(unix)]
+#[path = "pty_lifecycle.responder.transfer.rs"]
+mod transfer;
+
 #[cfg(test)]
 #[path = "pty_lifecycle.responder.tests.rs"]
 mod tests;

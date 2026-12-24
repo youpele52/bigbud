@@ -4,7 +4,7 @@ import { rpcClientMock } from "./wsNativeApi.test.helpers";
 
 it("forwards epoch-fenced maintenance once through the existing server RPC client", async () => {
   const input = {
-    threadId: ThreadId.makeUnsafe("chat"),
+    threadId: ThreadId.make("chat"),
     sessionEpoch: 3,
     action: "compact" as const,
   };

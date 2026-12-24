@@ -1,5 +1,5 @@
 import { Effect, Layer, Option, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 
 import {
@@ -102,7 +102,7 @@ export const SshTargetIdSourceLive = Layer.effectDiscard(
   Effect.gen(function* () {
     const repository = yield* ProjectionProjectRepository;
     const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
-    const services = yield* Effect.services<never>();
+    const services = yield* Effect.context<never>();
     const unregister = registerSshTargetIdSource(() =>
       Effect.runPromiseWith(services)(bigbudTargetIds(repository, sql)),
     );
@@ -161,7 +161,7 @@ export const fetchThroughSelectedRoute = Effect.fn("fetchThroughSelectedRoute")(
     operands.remoteName,
   ])).trim();
   const owner = Option.getOrUndefined(yield* Effect.serviceOption(InitiatingFetchOwner));
-  const services = yield* Effect.services<never>();
+  const services = yield* Effect.context<never>();
   const targets = () => Effect.runPromiseWith(services)(readSshTargets());
   // A background region (the upstream refresh) marks the signal the owner binding sees.
   const run = yield* markIfBackground((signal) =>

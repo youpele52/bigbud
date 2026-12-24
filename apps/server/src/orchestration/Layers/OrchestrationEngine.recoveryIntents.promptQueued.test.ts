@@ -9,7 +9,7 @@ import { recordRecoveryIntentForEvent } from "./OrchestrationEngine.recoveryInte
 
 const layer = ThreadRecoveryIntentRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory));
 const at = "2026-10-22T10:00:00.000Z";
-const messageId = MessageId.makeUnsafe("cut-turn");
+const messageId = MessageId.make("cut-turn");
 
 /** A cut turn whose recovery already started, as the coordinator leaves it. */
 const seedRecovering = (threadId: ThreadId) =>
@@ -31,14 +31,14 @@ const promptQueued = (threadId: ThreadId, alreadySent: boolean) =>
     occurredAt: at,
     payload: {
       threadId,
-      prompt: { id: MessageId.makeUnsafe("queued"), text: "next", alreadySent },
+      prompt: { id: MessageId.make("queued"), text: "next", alreadySent },
     },
   }) as unknown as OrchestrationEvent;
 
 it.layer(layer)("a queued prompt and sleep recovery", (it) => {
   it.effect("a prompt the user queued after the cut settles the recovering intent", () =>
     Effect.gen(function* () {
-      const threadId = ThreadId.makeUnsafe("prompt-queued-user");
+      const threadId = ThreadId.make("prompt-queued-user");
       const intents = yield* seedRecovering(threadId);
       yield* recordRecoveryIntentForEvent(intents, promptQueued(threadId, false));
       const intent = Option.getOrThrow(yield* intents.get({ threadId, messageId }));
@@ -48,7 +48,7 @@ it.layer(layer)("a queued prompt and sleep recovery", (it) => {
 
   it.effect("a busy refusal re-queuing an already-sent message is not user activity", () =>
     Effect.gen(function* () {
-      const threadId = ThreadId.makeUnsafe("prompt-queued-already-sent");
+      const threadId = ThreadId.make("prompt-queued-already-sent");
       const intents = yield* seedRecovering(threadId);
       yield* recordRecoveryIntentForEvent(intents, promptQueued(threadId, true));
       const intent = Option.getOrThrow(yield* intents.get({ threadId, messageId }));

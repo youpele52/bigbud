@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts/settings";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import type { ServerSettingsService } from "../../ws/serverSettings.ts";
-import type { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
 import { makeV2AuxiliaryTextGenerator } from "../../provider/Layers/OpencodeV2/TextGeneration.native.ts";
 import {
   makeTextGenerationHttpFixture,
@@ -72,7 +71,6 @@ function fixture() {
         textGenerationModelSelection: textGenerationSelection,
       }),
     } as unknown as typeof ServerSettingsService.Service,
-    opencodeServerManager: {} as typeof OpencodeServerManager.Service,
   });
   return { http, service, router };
 }

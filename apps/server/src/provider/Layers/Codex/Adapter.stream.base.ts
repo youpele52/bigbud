@@ -12,6 +12,7 @@ import {
 } from "@bigbud/contracts";
 
 import { asObject, asString } from "./Adapter.types.ts";
+import { codexTestSummary, type TestSessionLookup } from "./Adapter.stream.testSummary.ts";
 import {
   asRuntimeItemId,
   asRuntimeRequestId,
@@ -104,6 +105,7 @@ export function mapItemLifecycle(
   event: ProviderEvent,
   canonicalThreadId: ThreadId,
   lifecycle: "item.started" | "item.updated" | "item.completed",
+  lookup?: TestSessionLookup,
 ): ProviderRuntimeEvent | undefined {
   const payload = asObject(event.payload);
   const item = asObject(payload?.item);
@@ -123,12 +125,16 @@ export function mapItemLifecycle(
     typeof source.text === "string"
       ? source.text
       : itemDetail(source, payload ?? {});
+  const completedCommand = lifecycle === "item.completed" && source.type === "commandExecution";
+  const testSummary = completedCommand ? codexTestSummary(source, lookup) : undefined;
   const status =
     lifecycle === "item.started"
       ? "inProgress"
-      : lifecycle === "item.completed"
-        ? "completed"
-        : undefined;
+      : completedCommand && source.status === "failed"
+        ? "failed"
+        : lifecycle === "item.completed"
+          ? "completed"
+          : undefined;
 
   return {
     ...runtimeEventBase(event, canonicalThreadId),
@@ -136,6 +142,7 @@ export function mapItemLifecycle(
     payload: {
       itemType,
       ...(status ? { status } : {}),
+      ...(testSummary ? { testSummary } : {}),
       ...(itemTitle(itemType) ? { title: itemTitle(itemType) } : {}),
       ...(detail ? { detail } : {}),
       ...(event.payload !== undefined ? { data: event.payload } : {}),

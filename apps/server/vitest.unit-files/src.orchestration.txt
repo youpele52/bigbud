@@ -39,9 +39,6 @@ src/orchestration/Layers/ProviderCommandReactorSessionOps.opencodePolicy.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.opencodeV2.references.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.recovery.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.send.stamp.test.ts
-src/orchestration/Layers/ProviderCommandReactorSessionOps.settings.registry.test.ts
-src/orchestration/Layers/ProviderCommandReactorSessionOps.settings.test.ts
-src/orchestration/Layers/ProviderCommandReactorSessionOps.settings.unsupportedModel.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.start.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.threadContext.references.test.ts
 src/orchestration/Layers/ProviderCommandReactorSessionOps.threadContext.test.ts

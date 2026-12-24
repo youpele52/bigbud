@@ -12,14 +12,14 @@ import {
 
 describe("pinned Copilot runtime release", () => {
   it.each([
-    ["darwin", "arm64", false, 120320932, 181877378],
-    ["darwin", "x64", false, 126913270, 190324998],
-    ["linux", "arm64", false, 131398559, 194648761],
-    ["linux", "x64", false, 130166621, 198515437],
-    ["linux", "arm64", true, 122004723, 189482156],
-    ["linux", "x64", true, 125523042, 197344976],
-    ["win32", "arm64", false, 113575126, 164790472],
-    ["win32", "x64", false, 113558624, 172641980],
+    ["darwin", "arm64", false, 173759084, 235562152],
+    ["darwin", "x64", false, 182284795, 246083260],
+    ["linux", "arm64", false, 183971318, 247181209],
+    ["linux", "x64", false, 190067851, 258302325],
+    ["linux", "arm64", true, 177914016, 245548108],
+    ["linux", "x64", true, 192930704, 264561264],
+    ["win32", "arm64", false, 164491156, 213843118],
+    ["win32", "x64", false, 161321978, 217453730],
   ] as const)("pins %s/%s musl=%s", (platform, arch, isMusl, archiveBytes, unpackedBytes) => {
     const release = resolveCopilotRuntimeRelease({ platform, arch, isMusl });
     expect(release.version).toBe(COPILOT_RUNTIME_VERSION);
@@ -31,6 +31,13 @@ describe("pinned Copilot runtime release", () => {
       `https://registry.npmjs.org/${release.packageName}/-/copilot-${release.target}-${release.version}.tgz`,
     );
     expect(release.binaryName).toBe(platform === "win32" ? "copilot.exe" : "copilot");
+    expect(release.memberNames).toEqual([
+      `package/${release.binaryName}`,
+      "package/package.json",
+      "package/LICENSE.md",
+      "package/README.md",
+      "package/Unicode.LICENSE.txt",
+    ]);
   });
 
   it.each([
@@ -45,14 +52,14 @@ describe("pinned Copilot runtime release", () => {
 
   it("matches the installed SDK's declared compatible CLI version", () => {
     const require = createRequire(import.meta.url);
-    const sdkRoot = Path.resolve(Path.dirname(require.resolve("@github/copilot-sdk")), "../..");
+    const sdkRoot = Path.resolve(Path.dirname(require.resolve("@microsoft/copilot-sdk")), "../..");
     const sdk = JSON.parse(readFileSync(Path.join(sdkRoot, "package.json"), "utf8"));
     expect(sdk.version).toBe(COPILOT_RUNTIME_SDK_VERSION);
     expect(sdk.copilotCliVersion).toBe(COPILOT_RUNTIME_VERSION);
     const server = JSON.parse(
       readFileSync(new URL("../../../../package.json", import.meta.url), "utf8"),
     );
-    expect(server.dependencies["@github/copilot-sdk"]).toBe(COPILOT_RUNTIME_SDK_VERSION);
+    expect(server.dependencies["@microsoft/copilot-sdk"]).toBe(COPILOT_RUNTIME_SDK_VERSION);
     expect(server.dependencies["@github/copilot"]).toBe(COPILOT_RUNTIME_VERSION);
   });
 });

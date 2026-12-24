@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import type { SqlError } from "effect/unstable/sql/SqlError";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
 
 /**
  * Durable, non-replayable intent journal for guarded (hash-checked) SSH saves.
@@ -113,6 +113,7 @@ const matches = (row: JournalRow, binding: DevSshGuardedWriteBinding) =>
   row.byteSize === binding.byteSize;
 
 const ensureAutocommit = Effect.fn("ensureSshGuardedWriteJournalAutocommit")(function* (
+  sql: SqlClient.SqlClient,
   scope: SshGuardedWriteJournalScope,
 ) {
   if (!scope.admitted()) {
@@ -120,15 +121,19 @@ const ensureAutocommit = Effect.fn("ensureSshGuardedWriteJournalAutocommit")(fun
   }
   // A savepoint inside an ambient transaction cannot authorize an external dispatch: the
   // outer transaction could still roll back after the caller launches the remote write.
-  const transaction = yield* Effect.serviceOption(SqlClient.TransactionConnection);
+  const transaction = yield* Effect.serviceOption(sql.transactionService);
   if (transaction._tag === "Some") {
     return yield* Effect.fail(new DevSshGuardedWriteJournalError("Journal requires autocommit"));
   }
 });
 
-const checkedBinding = (scope: SshGuardedWriteJournalScope, input: DevSshGuardedWriteBinding) =>
+const checkedBinding = (
+  sql: SqlClient.SqlClient,
+  scope: SshGuardedWriteJournalScope,
+  input: DevSshGuardedWriteBinding,
+) =>
   Effect.gen(function* () {
-    yield* ensureAutocommit(scope);
+    yield* ensureAutocommit(sql, scope);
     const binding = { ...input };
     if (!isBinding(binding)) {
       return yield* Effect.fail(new DevSshGuardedWriteJournalError("Invalid write binding"));
@@ -157,7 +162,7 @@ const readReceipt = (row: JournalRow): DevSshGuardedWriteReceipt | null => {
  */
 export const initializeSshGuardedWriteJournal = Effect.fn("initializeSshGuardedWriteJournal")(
   function* (sql: SqlClient.SqlClient, scope: SshGuardedWriteJournalScope, capacity = maxRecords) {
-    yield* ensureAutocommit(scope);
+    yield* ensureAutocommit(sql, scope);
     const table = sql(scope.table);
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > maxRecords) {
       return yield* Effect.fail(new DevSshGuardedWriteJournalError("Invalid journal capacity"));
@@ -187,13 +192,13 @@ export const initializeSshGuardedWriteJournal = Effect.fn("initializeSshGuardedW
     const lookup = Effect.fn("lookupDevSshGuardedWrite")(function* (
       input: DevSshGuardedWriteBinding,
     ) {
-      return yield* lookupBinding(yield* checkedBinding(scope, input));
+      return yield* lookupBinding(yield* checkedBinding(sql, scope, input));
     });
 
     const claim = Effect.fn("claimDevSshGuardedWrite")(function* (
       input: DevSshGuardedWriteBinding,
     ): Effect.fn.Return<Claim, SqlError | DevSshGuardedWriteJournalError> {
-      const binding = yield* checkedBinding(scope, input);
+      const binding = yield* checkedBinding(sql, scope, input);
       // One autocommitted statement serializes capacity and uniqueness across connections.
       // Only a fresh insert authorizes dispatch. No expiry, deletion, or re-arming.
       const [inserted] = yield* sql`INSERT INTO ${table} (
@@ -211,7 +216,7 @@ export const initializeSshGuardedWriteJournal = Effect.fn("initializeSshGuardedW
       input: DevSshGuardedWriteBinding,
       receipt: DevSshGuardedWriteReceipt,
     ): Effect.fn.Return<Settlement, SqlError | DevSshGuardedWriteJournalError> {
-      const binding = yield* checkedBinding(scope, input);
+      const binding = yield* checkedBinding(sql, scope, input);
       const kind = receipt.kind;
       const sha256 = kind === "conflict" ? receipt.currentSha256 : null;
       if (

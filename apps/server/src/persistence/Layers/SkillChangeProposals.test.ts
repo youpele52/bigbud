@@ -1,7 +1,7 @@
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SkillChangeProposalRepository } from "../Services/SkillChangeProposals.ts";
 import { SkillChangeProposalRepositoryLive } from "./SkillChangeProposals.ts";
@@ -17,12 +17,12 @@ it.layer(layer)("SkillChangeProposalRepository", (it) => {
       const sql = yield* SqlClient.SqlClient;
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       });
       yield* repository.create({
         proposalId: "proposal-1",
-        threadId: ThreadId.makeUnsafe("thread-1"),
-        turnId: TurnId.makeUnsafe("turn-1"),
+        threadId: ThreadId.make("thread-1"),
+        turnId: TurnId.make("turn-1"),
         provider: "opencode",
         skillPath: "/skills/example/SKILL.md",
         originalHash: "hash",

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Effect, Layer, ServiceMap, Option } from "effect";
+import { Effect, Layer, Context, Option } from "effect";
 import { RemoteAgentGitActionBinding } from "./remoteAgentGit.action.ts";
 
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
@@ -35,12 +35,12 @@ export type RemoteAgentGitExecutor = (
   input: ExecuteGitInput,
 ) => Effect.Effect<ExecuteGitResult, GitCommandError>;
 
-export class RemoteAgentGitExecutorService extends ServiceMap.Service<
+export class RemoteAgentGitExecutorService extends Context.Service<
   RemoteAgentGitExecutorService,
   RemoteAgentGitExecutor
 >()("bigbud/remote-agent/RemoteAgentGitExecutor") {}
 
-export class RemoteAgentGitOwnership extends ServiceMap.Service<
+export class RemoteAgentGitOwnership extends Context.Service<
   RemoteAgentGitOwnership,
   "managed" | "external"
 >()("bigbud/remote-agent/GitOwnership") {}

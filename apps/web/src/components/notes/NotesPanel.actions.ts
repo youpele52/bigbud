@@ -15,13 +15,14 @@ import { type NotesListItem } from "./NotesPanel.list";
 interface UseNotesPanelActionsInput {
   readonly copyToClipboard: (text: string) => void;
   readonly getNoteContentFromCache: (noteId: NoteId) => string | undefined;
-  readonly loadNotes: (nextSelectedNoteId?: string | null) => Promise<void>;
+  readonly loadNotes: (nextSelectedNoteId?: string | null, openDetail?: boolean) => Promise<void>;
   readonly projectId: ProjectId | null;
   readonly renamingCommittedRef: MutableRefObject<boolean>;
   readonly renamingInputRef: RefObject<HTMLInputElement | null>;
   readonly resolvedScope: "project" | "global";
   readonly selectedNote: NotesListItem | null;
   readonly selectedNoteId: NoteId | null;
+  readonly setCompactDetailOpen: (value: boolean) => void;
   readonly setError: (value: string | null) => void;
   readonly setNoteContentsById: Dispatch<SetStateAction<Record<NoteId, string>>>;
   readonly setNotes: Dispatch<SetStateAction<ReadonlyArray<NotesListItem>>>;
@@ -63,7 +64,7 @@ export function useNotesPanelActions(input: UseNotesPanelActionsInput) {
         ...current,
         [created.noteId]: created.content,
       }));
-      await input.loadNotes(created.noteId);
+      await input.loadNotes(created.noteId, true);
       input.setPreviewMode(false);
     } catch (nextError) {
       input.setError(nextError instanceof Error ? nextError.message : "Failed to create note.");
@@ -155,7 +156,7 @@ export function useNotesPanelActions(input: UseNotesPanelActionsInput) {
           ...current,
           [created.noteId]: created.content,
         }));
-        await input.loadNotes(created.noteId);
+        await input.loadNotes(created.noteId, true);
       } catch (nextError) {
         input.setError(
           nextError instanceof Error ? nextError.message : "Failed to duplicate note.",
@@ -182,6 +183,7 @@ export function useNotesPanelActions(input: UseNotesPanelActionsInput) {
 
       if (clicked === "rename") {
         input.setSelectedNoteId(note.noteId);
+        input.setCompactDetailOpen(false);
         input.setRenamingNoteId(note.noteId);
         input.setRenamingTitle(note.title);
         input.renamingCommittedRef.current = false;

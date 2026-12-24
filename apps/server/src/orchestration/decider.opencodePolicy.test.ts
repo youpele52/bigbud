@@ -11,7 +11,7 @@ import {
 } from "@bigbud/shared/providerLifecycle";
 import { requireActiveOpencodeIntegration } from "./decider.opencodePolicy.ts";
 
-const threadId = ThreadId.makeUnsafe("legacy");
+const threadId = ThreadId.make("legacy");
 const historicalReadModel = {
   threads: [
     {

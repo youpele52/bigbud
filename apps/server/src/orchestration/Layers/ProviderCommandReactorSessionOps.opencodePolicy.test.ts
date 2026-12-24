@@ -14,7 +14,7 @@ it.each([
 ] as const)(
   "replayed %s work fails before session discovery, startup or projection writes",
   async (provider, message) => {
-    const threadId = ThreadId.makeUnsafe("legacy-replay");
+    const threadId = ThreadId.make("legacy-replay");
     const runtime = vi.fn(() => Effect.die("legacy work must not reach runtime"));
     const services = {
       orchestrationEngine: {

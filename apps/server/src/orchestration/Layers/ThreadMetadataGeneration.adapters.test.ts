@@ -14,8 +14,8 @@ import { resetThreadTitleLockForTests } from "../../orchestration-tools/ThreadTi
 const now = "2026-11-09T00:00:00.000Z";
 function thread(count = 5): OrchestrationThread {
   return {
-    id: ThreadId.makeUnsafe("captured-thread"),
-    projectId: ProjectId.makeUnsafe("captured-project"),
+    id: ThreadId.make("captured-thread"),
+    projectId: ProjectId.make("captured-project"),
     title: "New thread",
     elevatorSummary: null,
     elevatorSummaryMessageCount: 0,
@@ -37,7 +37,7 @@ function thread(count = 5): OrchestrationThread {
     watchingThreads: [],
     session: null,
     messages: Array.from({ length: count }, (_, index) => ({
-      id: MessageId.makeUnsafe(`message-${index}`),
+      id: MessageId.make(`message-${index}`),
       role: index % 2 === 0 ? "user" : "assistant",
       text: `Repair metadata recovery ${index}`,
       turnId: null,
@@ -195,7 +195,7 @@ describe("captured metadata operation adapters", () => {
         ...initial,
         activities: [
           {
-            id: EventId.makeUnsafe("owner"),
+            id: EventId.make("owner"),
             kind: "thread.title-ownership",
             turnId: null,
             payload: { source },

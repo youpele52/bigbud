@@ -70,7 +70,7 @@ export function withThreadTitleOwnership(
       payload: {
         threadId: command.threadId,
         activity: {
-          id: EventId.makeUnsafe(`thread-title-owner:${command.threadId}`),
+          id: EventId.make(`thread-title-owner:${command.threadId}`),
           kind: TITLE_OWNERSHIP_ACTIVITY,
           tone: "info",
           summary: `Thread naming source: ${source}`,

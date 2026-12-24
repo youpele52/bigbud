@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { decideOrchestrationCommand } from "../../orchestration/decider.ts";
 import {
@@ -34,7 +34,7 @@ it.layer(testLayer)("EntityPurge with server-side forks", (it) => {
       const config = yield* ServerConfig;
       const attachmentPath = `${config.attachmentsDir}/${ATTACHMENT_ID}.png`;
       yield* fs.writeFileString(attachmentPath, "keep-me");
-      const forkId = ThreadId.makeUnsafe("fork-thread");
+      const forkId = ThreadId.make("fork-thread");
       yield* seedThread({ projectId: PROJECT, threadId: SOURCE });
       yield* seedThread({ projectId: PROJECT, threadId: forkId });
       yield* sql`

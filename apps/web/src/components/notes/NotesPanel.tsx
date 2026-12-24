@@ -1,5 +1,6 @@
 import type { ThreadId } from "@bigbud/contracts";
-import { memo } from "react";
+import { ArrowLeftIcon } from "lucide-react";
+import { memo, useState } from "react";
 
 import { BaseMarkdown } from "~/components/common/BaseMarkdown";
 import { BigbudLoader } from "~/components/layout/BigbudLoader";
@@ -8,6 +9,7 @@ import {
   formatAnnotationTargetLabel,
 } from "~/components/annotations/AnnotationComposerPanel";
 import { Textarea } from "~/components/ui/textarea";
+import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { NotesPanelList } from "./NotesPanel.list";
@@ -21,18 +23,41 @@ export const NotesPanelContent = memo(function NotesPanelContent({
   activeThreadId,
 }: NotesPanelProps) {
   const state = useNotesPanelState({ activeThreadId: activeThreadId ?? null });
+  const [listCollapsed, setListCollapsed] = useState(false);
+  const showCompactDetail = Boolean(
+    state.selectedNoteId && state.compactDetailOpen && !state.renamingNoteId,
+  );
+  const listCollapsedWithNote = listCollapsed && state.selectedNoteId !== null;
+  const showDetailError = Boolean(state.error) && (showCompactDetail || listCollapsedWithNote);
 
   if (state.loading && state.notes.length === 0) {
     return <BigbudLoader label="Loading notes..." />;
   }
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
+    <div className="@container/notes flex min-h-0 flex-1 overflow-hidden">
       {state.selectedNoteId ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          className={`min-h-0 flex-1 flex-col overflow-hidden ${
+            showCompactDetail ? "flex" : "hidden @min-[480px]/notes:flex"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2 border-b border-border p-2">
-            <div className="truncate text-sm font-medium">
-              {state.selectedNote?.title ?? "Notes"}
+            <div className="flex min-w-0 items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Back to notes"
+                title="Back to notes"
+                className="shrink-0 @min-[250px]/notes:hidden"
+                onClick={() => state.setCompactDetailOpen(false)}
+              >
+                <ArrowLeftIcon className="size-3.5" />
+              </Button>
+              <div className="truncate text-sm font-medium">
+                {state.selectedNote?.title ?? "Notes"}
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <ToggleGroup
@@ -59,6 +84,16 @@ export const NotesPanelContent = memo(function NotesPanelContent({
               </ToggleGroup>
             </div>
           </div>
+          {showDetailError ? (
+            <div
+              role="alert"
+              className={`p-2 text-sm text-destructive ${
+                listCollapsedWithNote ? "" : "@min-[480px]/notes:hidden"
+              }`}
+            >
+              {state.error}
+            </div>
+          ) : null}
           <div
             className="min-h-0 flex-1 overflow-auto p-3"
             onContextMenu={(event) => void state.handleAnnotateSelection(event)}
@@ -98,6 +133,9 @@ export const NotesPanelContent = memo(function NotesPanelContent({
         saving={state.saving}
         notes={state.notes}
         selectedNoteId={state.selectedNoteId}
+        compactDetailOpen={showCompactDetail}
+        collapsed={listCollapsed}
+        onCollapsedChange={setListCollapsed}
         projectId={state.projectId}
         resolvedScope={state.resolvedScope}
         renamingNoteId={state.renamingNoteId}
@@ -108,7 +146,11 @@ export const NotesPanelContent = memo(function NotesPanelContent({
         markRenameCommitted={state.markRenameCommitted}
         setScope={state.setScope}
         onCreate={state.handleCreate}
-        onSelectNote={state.setSelectedNoteId}
+        onShowCompactList={() => state.setCompactDetailOpen(false)}
+        onSelectNote={(noteId) => {
+          state.setSelectedNoteId(noteId);
+          state.setCompactDetailOpen(true);
+        }}
         onContextMenu={state.handleNoteContextMenu}
         onCommitRename={state.commitRename}
         onCancelRename={state.cancelRename}

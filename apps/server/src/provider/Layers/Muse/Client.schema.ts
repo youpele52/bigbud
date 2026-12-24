@@ -83,11 +83,14 @@ export type MuseSessionStartResult = typeof MuseSessionStartResult.Type;
 
 const MuseHistory = Schema.Struct({
   mode: Schema.String,
+  /** Served items (`inline` mode); each is decoded by its consumer. */
+  items: Schema.optional(Schema.NullOr(Schema.Array(Schema.Unknown))),
   snapshot: Schema.optional(
     Schema.NullOr(
       Schema.Struct({
         viewCursor: Schema.String,
         state: Schema.Struct({
+          items: Schema.optional(Schema.Array(Schema.Unknown)),
           activeTurn: Schema.NullOr(
             Schema.Struct({ turnId: Schema.NonEmptyString, commandId: Schema.NonEmptyString }),
           ),
@@ -195,6 +198,14 @@ export const MuseApprovalRequestParams = Schema.Struct({
     path: Schema.optional(Schema.String),
     toolName: Schema.optional(Schema.String),
   }),
+  /** SDK 1.4.14 `ApprovalSubagentOrigin`: present only on a child approval shown on the parent. */
+  subagentOrigin: Schema.optional(
+    Schema.Struct({
+      childRunId: Schema.String,
+      childSessionId: Schema.String,
+      subagentId: Schema.NonEmptyString,
+    }),
+  ),
 });
 export type MuseApprovalRequestParams = typeof MuseApprovalRequestParams.Type;
 
@@ -209,6 +220,33 @@ export const MuseItem = Schema.Struct({
   summary: Schema.optional(Schema.Unknown),
 });
 export type MuseItem = typeof MuseItem.Type;
+
+const MuseCount = Schema.Number.check(Schema.isGreaterThanOrEqualTo(0));
+
+/**
+ * SDK 1.4.14 `Item` fields of a `subagent` item (`msp.d.ts` 1087-1261). `status` is an open
+ * enum; `revision` is strictly monotonic per item (replace-iff-higher).
+ */
+export const MuseSubagentItem = Schema.Struct({
+  itemId: Schema.NonEmptyString,
+  kind: Schema.Literal("subagent"),
+  status: Schema.String,
+  revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  turnId: Schema.optional(Schema.NullOr(Schema.String)),
+  subagentId: Schema.optional(Schema.NonEmptyString),
+  childSessionId: Schema.optional(Schema.String),
+  role: Schema.optional(Schema.String),
+  objective: Schema.optional(Schema.String),
+  fallbackText: Schema.optional(Schema.String),
+  depth: Schema.optional(Schema.Number),
+  durationMs: Schema.optional(MuseCount),
+  failureReason: Schema.optional(Schema.String),
+  result: Schema.optional(
+    Schema.Struct({ summary: Schema.String, errorKind: Schema.optional(Schema.String) }),
+  ),
+  usage: Schema.optional(Schema.Struct({ inputTokens: MuseCount, outputTokens: MuseCount })),
+});
+export type MuseSubagentItem = typeof MuseSubagentItem.Type;
 
 export const decodeCatalog = Schema.decodeUnknownOption(MuseModelListResult);
 export const decodeAccount = Schema.decodeUnknownOption(MuseAccountState);
@@ -237,6 +275,7 @@ export const MuseUserInputSettlement = Schema.Struct({
 export const decodeUserInputSettlement = Schema.decodeUnknownOption(MuseUserInputSettlement);
 export const decodeApprovalRequest = Schema.decodeUnknownOption(MuseApprovalRequestParams);
 export const decodeItem = Schema.decodeUnknownOption(MuseItem);
+export const decodeSubagentItem = Schema.decodeUnknownOption(MuseSubagentItem);
 
 /** Contributor (training) catalog rows are identified by model id, never by fabricated metadata. */
 export function isContributorModel(modelId: string): boolean {

@@ -6,6 +6,7 @@ import {
   PersistedModelSelection,
 } from "@bigbud/contracts";
 import { OrchestrationPendingTurnStart } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
@@ -25,6 +26,9 @@ export const ProjectionThreadDbRow = ProjectionThread.mapFields(
       Schema.fromJsonString(OrchestrationTurnControlOperation),
     ),
     queueHold: Schema.Number,
+    providerModeSelection: Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
+    pendingSelection: Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
+    accessFollowsParent: Schema.Number,
     pendingTurnStart: Schema.NullOr(Schema.fromJsonString(OrchestrationPendingTurnStart)),
   }),
 );
@@ -58,6 +62,9 @@ export function normalizeProjectionThreadRow(
     modelSelection: row.modelSelection as ProjectionThread["modelSelection"],
     runtimeMode: row.runtimeMode,
     interactionMode: row.interactionMode,
+    providerModeSelection: row.providerModeSelection ?? null,
+    pendingSelection: row.pendingSelection ?? null,
+    accessFollowsParent: row.accessFollowsParent !== 0,
     branch: row.branch,
     worktreePath: row.worktreePath,
     ...(row.parentThread !== null ? { parentThread: row.parentThread } : {}),

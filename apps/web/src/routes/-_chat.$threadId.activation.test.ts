@@ -12,12 +12,12 @@ import {
   resolveCanonicalThreadRouteActivation,
 } from "./-_chat.$threadId.activation";
 
-const localProjectId = ProjectId.makeUnsafe("local-project");
-const remoteWorkspaceId = ProjectId.makeUnsafe("remote-workspace");
+const localProjectId = ProjectId.make("local-project");
+const remoteWorkspaceId = ProjectId.make("remote-workspace");
 
 function makeThread(projectId: ProjectId, overrides: Partial<Thread> = {}): Thread {
   return {
-    id: ThreadId.makeUnsafe(`thread-${projectId}`),
+    id: ThreadId.make(`thread-${projectId}`),
     projectId,
     purpose: "standard",
     archivedAt: null,

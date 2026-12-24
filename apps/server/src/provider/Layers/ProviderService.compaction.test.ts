@@ -14,8 +14,8 @@ import {
 } from "../../codex/codexAppServerManager.controls.state.ts";
 
 const event: ProviderRuntimeEvent = {
-  eventId: EventId.makeUnsafe("proof"),
-  threadId: ThreadId.makeUnsafe("thread"),
+  eventId: EventId.make("proof"),
+  threadId: ThreadId.make("thread"),
   provider: "codex",
   sessionEpoch: 2,
   type: "thread.state.changed",

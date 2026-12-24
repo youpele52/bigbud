@@ -24,7 +24,7 @@ export type ServerTrustSshHostInput = typeof ServerTrustSshHostInput.Type;
 export const ServerTrustSshHostResult = Schema.Struct({ message: TrimmedNonEmptyString });
 export type ServerTrustSshHostResult = typeof ServerTrustSshHostResult.Type;
 
-export class ServerTrustSshHostError extends Schema.TaggedErrorClass<ServerTrustSshHostError>()(
+export class ServerTrustSshHostError extends Schema.TaggedError<ServerTrustSshHostError>()(
   "ServerTrustSshHostError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}

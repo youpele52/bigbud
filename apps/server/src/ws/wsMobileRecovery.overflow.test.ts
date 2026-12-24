@@ -9,8 +9,8 @@ import type { OrchestrationEngineShape } from "../orchestration/Services/Orchest
 import { makeMobileRecoveryFrameStream } from "./wsMobileRecovery.ts";
 import { MOBILE_RECOVERY_MAX_BATCH_BYTES } from "./wsMobileRecovery.frames.ts";
 
-const threadId = ThreadId.makeUnsafe("mobile-overflow-thread");
-const messageId = MessageId.makeUnsafe("mobile-overflow-message");
+const threadId = ThreadId.make("mobile-overflow-thread");
+const messageId = MessageId.make("mobile-overflow-message");
 const serverEpoch = "mobile-overflow-server";
 const KB = 1024;
 
@@ -22,7 +22,7 @@ function messageEvent(
 ): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`mobile-overflow-event-${sequence}`),
+    eventId: EventId.make(`mobile-overflow-event-${sequence}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: "2026-09-09T00:00:00.000Z",

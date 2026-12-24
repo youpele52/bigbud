@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type {
   ExecutionTargetId,
   ProviderKind,
@@ -5,7 +6,7 @@ import type {
   RuntimeMode,
   ThreadId,
 } from "@bigbud/contracts";
-import { Option, ServiceMap } from "effect";
+import { Option, Context } from "effect";
 import type { Effect } from "effect";
 
 import type {
@@ -30,6 +31,7 @@ export interface ProviderRuntimeBinding {
   readonly resumeCursor?: unknown | null;
   readonly runtimePayload?: unknown | null;
   readonly runtimeMode?: RuntimeMode;
+  readonly providerModeSelection?: ProviderModeSelection | null | undefined;
   readonly lastSeenAt?: string;
 }
 
@@ -110,7 +112,7 @@ export interface ProviderSessionDirectoryShape {
   >;
 }
 
-export class ProviderSessionDirectory extends ServiceMap.Service<
+export class ProviderSessionDirectory extends Context.Service<
   ProviderSessionDirectory,
   ProviderSessionDirectoryShape
 >()("t3/provider/Services/ProviderSessionDirectory") {}

@@ -78,7 +78,7 @@ export const ProjectDeleteEntryResult = Schema.Struct({
 });
 export type ProjectDeleteEntryResult = typeof ProjectDeleteEntryResult.Type;
 
-export class ProjectEntryMutationError extends Schema.TaggedErrorClass<ProjectEntryMutationError>()(
+export class ProjectEntryMutationError extends Schema.TaggedError<ProjectEntryMutationError>()(
   "ProjectEntryMutationError",
   {
     message: TrimmedNonEmptyString,
@@ -89,6 +89,6 @@ export class ProjectEntryMutationError extends Schema.TaggedErrorClass<ProjectEn
     mutationDisposition: Schema.optional(ProjectWriteFileDisposition),
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

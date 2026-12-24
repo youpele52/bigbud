@@ -4,7 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationProjectionPipeline } from "../../orchestration/Services/ProjectionPipeline.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -79,9 +79,9 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("claim-attachment-project");
-      const deletingId = ThreadId.makeUnsafe("claim-attachment-deleting");
-      const retainedId = ThreadId.makeUnsafe("claim-attachment-retained");
+      const projectId = ProjectId.make("claim-attachment-project");
+      const deletingId = ThreadId.make("claim-attachment-deleting");
+      const retainedId = ThreadId.make("claim-attachment-retained");
       const attachmentId = "claim-attachment-00000000-0000-4000-8000-000000000001";
       yield* seedThread({ projectId, threadId: deletingId });
       yield* seedThread({ projectId, threadId: retainedId });
@@ -124,9 +124,9 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("claim-worktree-project");
-      const deletingId = ThreadId.makeUnsafe("claim-worktree-deleting");
-      const retainedId = ThreadId.makeUnsafe("claim-worktree-retained");
+      const projectId = ProjectId.make("claim-worktree-project");
+      const deletingId = ThreadId.make("claim-worktree-deleting");
+      const retainedId = ThreadId.make("claim-worktree-retained");
       const worktreePath = `${config.worktreesDir}/claimed-worktree`;
       yield* fs.makeDirectory(worktreePath);
       yield* seedThread({ projectId, threadId: deletingId, worktreePath });
@@ -181,7 +181,7 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
         `))._tag,
         "Failure",
       );
-      const insertedId = ThreadId.makeUnsafe("claim-worktree-inserted");
+      const insertedId = ThreadId.make("claim-worktree-inserted");
       assert.equal(
         (yield* Effect.exit(
           seedThread({ projectId, threadId: insertedId, worktreePath: unrelatedPath }),
@@ -239,7 +239,7 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
       yield* sql`DELETE FROM purge_resource_claims WHERE entity_id = ${deletingId}`;
       const livePath = `${config.worktreesDir}/live-worktree`;
       yield* fs.makeDirectory(livePath);
-      const liveThread = ThreadId.makeUnsafe("claim-live-thread");
+      const liveThread = ThreadId.make("claim-live-thread");
       yield* seedThread({ projectId, threadId: liveThread, worktreePath: livePath });
       const stats = yield* Effect.promise(() => nodeFs.lstat(livePath));
       yield* sql`
@@ -256,8 +256,8 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("claim-activity-project");
-      const threadId = ThreadId.makeUnsafe("claim-activity-thread");
+      const projectId = ProjectId.make("claim-activity-project");
+      const threadId = ThreadId.make("claim-activity-thread");
       yield* seedThread({ projectId, threadId });
       yield* sql`
         INSERT INTO thread_activity_leases (lease_id, thread_id, activity_kind, acquired_at)
@@ -282,9 +282,9 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
       const purge = yield* EntityPurge;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("claim-malformed-worktree-project");
-      const deletingId = ThreadId.makeUnsafe("claim-malformed-worktree-deleting");
-      const unrelatedId = ThreadId.makeUnsafe("claim-malformed-worktree-unrelated");
+      const projectId = ProjectId.make("claim-malformed-worktree-project");
+      const deletingId = ThreadId.make("claim-malformed-worktree-deleting");
+      const unrelatedId = ThreadId.make("claim-malformed-worktree-unrelated");
       const worktreePath = `${config.worktreesDir}/owned-worktree`;
       yield* fs.makeDirectory(worktreePath);
       yield* seedThread({ projectId, threadId: deletingId, worktreePath });
@@ -304,8 +304,8 @@ it.layer(testLayer)("EntityPurge durable resource claims", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("claim-late-log-project");
-      const threadId = ThreadId.makeUnsafe("claim-late-log-thread");
+      const projectId = ProjectId.make("claim-late-log-project");
+      const threadId = ThreadId.make("claim-late-log-thread");
       yield* seedThread({ projectId, threadId });
       yield* fs.writeFileString(`${config.providerLogsDir}/${threadId}.log`, "captured");
       const job = yield* purge.requestThread(threadId);

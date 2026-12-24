@@ -18,10 +18,10 @@ import {
 } from "./mobileOrchestrationSync.logic";
 
 const sessionId = "session-1";
-const threadId = ThreadId.makeUnsafe("thread-1");
-const projectId = ProjectId.makeUnsafe("project-1");
-const turnId = TurnId.makeUnsafe("turn-1");
-const messageId = MessageId.makeUnsafe("message-1");
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
+const turnId = TurnId.make("turn-1");
+const messageId = MessageId.make("message-1");
 
 function makeThread(): OrchestrationThread {
   return {
@@ -71,8 +71,8 @@ function makeMessageSentEvent(input: {
     type: "thread.message-sent",
     sequence: input.sequence,
     occurredAt: `2026-01-01T00:00:0${input.sequence}.000Z`,
-    commandId: CommandId.makeUnsafe(`command-${input.sequence}`),
-    eventId: EventId.makeUnsafe(`event-${input.sequence}`),
+    commandId: CommandId.make(`command-${input.sequence}`),
+    eventId: EventId.make(`event-${input.sequence}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     causationEventId: null,
@@ -218,8 +218,8 @@ describe("mobileOrchestrationSync.logic", () => {
   });
 
   it("removes every deleted detail cache and invalidates surviving thread details", () => {
-    const childThreadId = ThreadId.makeUnsafe("thread-child");
-    const survivingChildThreadId = ThreadId.makeUnsafe("thread-surviving-child");
+    const childThreadId = ThreadId.make("thread-child");
+    const survivingChildThreadId = ThreadId.make("thread-surviving-child");
     const root = makeThread();
     const child = {
       ...makeThread(),
@@ -250,8 +250,8 @@ describe("mobileOrchestrationSync.logic", () => {
       type: "thread.deleted",
       sequence: 2,
       occurredAt: "2026-01-01T00:00:02.000Z",
-      commandId: CommandId.makeUnsafe("command-delete"),
-      eventId: EventId.makeUnsafe("event-delete"),
+      commandId: CommandId.make("command-delete"),
+      eventId: EventId.make("event-delete"),
       aggregateKind: "thread",
       aggregateId: threadId,
       causationEventId: null,

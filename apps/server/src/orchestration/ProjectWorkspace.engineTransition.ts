@@ -10,7 +10,7 @@ import type { CommandEnvelope } from "./Layers/OrchestrationEngine.commandEnvelo
 import type { makeWorktreeReservations } from "../git/Layers/WorktreeReservations.ts";
 import { Effect } from "effect";
 import { captureWorktreePathIdentity } from "../retention/worktreeRuntimeLease.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { calculateCommandPayloadDigest } from "./commandDigest.ts";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
 import {
@@ -100,7 +100,7 @@ export function nativeWorkspaceCommitEvents(
     if (thread?.session?.providerName !== "muse") continue;
     result.push({
       ...event,
-      eventId: EventId.makeUnsafe(crypto.randomUUID()),
+      eventId: EventId.make(crypto.randomUUID()),
       type: "thread.session-set",
       payload: {
         threadId: thread.id,

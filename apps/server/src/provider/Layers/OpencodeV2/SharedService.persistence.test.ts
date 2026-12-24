@@ -12,7 +12,7 @@ for (const history of ["survives", "missing"] as const) {
     await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
       const filename = path.join(directory, "bigbud.sqlite");
       const input = {
-        threadId: ThreadId.makeUnsafe(`file-intent-${history}`),
+        threadId: ThreadId.make(`file-intent-${history}`),
         cwd: directory,
         runtimeMode: "approval-required" as const,
         modelSelection: {

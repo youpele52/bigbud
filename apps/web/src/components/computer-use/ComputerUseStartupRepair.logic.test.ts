@@ -121,3 +121,41 @@ describe("Computer Use startup repair notices", () => {
     });
   });
 });
+
+const guarded = (overrides: Record<string, unknown>) =>
+  ({ repairRequired: false, message: null, guardedInstall: true, ...overrides }) as never;
+
+describe("reason-coded startup notices", () => {
+  it("never asks for repair for access-only or starting states", () => {
+    for (const reasonCode of ["ready", "starting", "access-needed", "system-runtime"]) {
+      expect(
+        getComputerUseStartupRuntimeNotice(guarded({ reasonCode, repairRequired: true })),
+      ).toBeNull();
+    }
+  });
+
+  it("names a retired or broken driver from allowlisted copy", () => {
+    expect(getComputerUseStartupRuntimeNotice(guarded({ reasonCode: "retired" }))).toMatchObject({
+      type: "error",
+      title: "Computer Use needs attention",
+      description: expect.stringContaining("Repair restarts it"),
+    });
+    expect(getComputerUseStartupRuntimeNotice(guarded({ reasonCode: "outdated" }))?.type).toBe(
+      "warning",
+    );
+  });
+
+  it("treats unknown access as unconfirmed, not denied or broken", () => {
+    const base = { runtimeAvailable: false, granted: false, message: null, permissions: [] };
+    expect(
+      getComputerUseStartupPermissionsNotice({ ...base, accessState: "unknown" }),
+    ).toMatchObject({
+      type: "warning",
+      title: "Desktop access not confirmed",
+    });
+    expect(getComputerUseStartupPermissionsNotice({ ...base, accessState: "granted" })).toBeNull();
+    expect(getComputerUseStartupPermissionsNotice({ ...base, accessState: "pending" })?.title).toBe(
+      "Waiting for approval",
+    );
+  });
+});

@@ -25,6 +25,12 @@ import {
 } from "./remoteAgentProtocol.codec.workspace.decode.write.ts";
 import { decodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
 import { decodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
+import { decodeScopedCreateFrame } from "./remoteAgentProtocol.scopedCreate.ts";
+import { decodeScopedListFrame } from "./remoteAgentProtocol.scopedList.ts";
+import { decodeScopedMetadataFrame } from "./remoteAgentProtocol.scopedMetadata.ts";
+import { decodeScopedCopyFrame } from "./remoteAgentProtocol.scopedCopy.ts";
+import { decodeScopedPublicationFrame } from "./remoteAgentProtocol.scopedPublication.ts";
+import { decodeScopedReadFrame } from "./remoteAgentProtocol.scopedRead.ts";
 import { decodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
 import { decodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
@@ -297,6 +303,12 @@ export function decodeWorkspaceFrame(
     decodeWorkspaceWatchFrame(field, bytes) ??
     decodePasteStagingFrame(field, bytes) ??
     decodeSearchFrame(field, bytes) ??
+    decodeScopedCreateFrame(field, bytes) ??
+    decodeScopedListFrame(field, bytes) ??
+    decodeScopedMetadataFrame(field, bytes) ??
+    decodeScopedCopyFrame(field, bytes) ??
+    decodeScopedPublicationFrame(field, bytes) ??
+    decodeScopedReadFrame(field, bytes) ??
     decodeWriteReceiptFrame(field, bytes) ??
     decodeWritePatchFrame(field, bytes) ??
     decodeEntryMutationFrame(field, bytes);

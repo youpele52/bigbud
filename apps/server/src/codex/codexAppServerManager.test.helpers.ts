@@ -7,7 +7,7 @@ import type {
 } from "./codexAppServerManager.modelSelection";
 import type { CodexWriteOptions } from "./codexAppServerManager.types.ts";
 
-export const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
+export const asThreadId = (value: string): ThreadId => ThreadId.make(value);
 
 export function createSendTurnHarness(options?: {
   readonly activeModelCatalog?: CodexModelCatalog;
@@ -111,9 +111,9 @@ export function createPendingUserInputHarness() {
     },
     pendingUserInputs: new Map([
       [
-        ApprovalRequestId.makeUnsafe("req-user-input-1"),
+        ApprovalRequestId.make("req-user-input-1"),
         {
-          requestId: ApprovalRequestId.makeUnsafe("req-user-input-1"),
+          requestId: ApprovalRequestId.make("req-user-input-1"),
           jsonRpcId: 42,
           threadId: asThreadId("thread_1"),
         },

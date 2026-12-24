@@ -157,7 +157,7 @@ export const PeerPairingErrorCode = Schema.Literals([
 ]);
 export type PeerPairingErrorCode = typeof PeerPairingErrorCode.Type;
 
-export class PeerPairingError extends Schema.TaggedErrorClass<PeerPairingError>()(
-  "PeerPairingError",
-  { code: PeerPairingErrorCode, message: Schema.String },
-) {}
+export class PeerPairingError extends Schema.TaggedError<PeerPairingError>()("PeerPairingError", {
+  code: PeerPairingErrorCode,
+  message: Schema.String,
+}) {}

@@ -64,7 +64,7 @@ it.skipIf(!live).each(["eof", "cancel"] as const)(
       const binary = await fixture.installOwner(
         fileURLToPath(new URL("../../../../target/debug/bigbud-ssh-owner", import.meta.url)),
       );
-      const threadId = ThreadId.makeUnsafe("thread-pi-native");
+      const threadId = ThreadId.make("thread-pi-native");
       const sessionEpoch = 9;
       const targetId = `ssh:${new URLSearchParams({ host: fixture.loopback, user: fixture.user, port: String(fixture.port), transport: "direct-ssh" })}`;
       await storageScope(path.join(fixture.root, "pi-proof.sqlite"), (sql) =>

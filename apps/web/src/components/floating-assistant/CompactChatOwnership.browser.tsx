@@ -28,8 +28,8 @@ import {
   replaceCollidingDraftOwnership,
 } from "~/stores/ownership/ownershipLedger";
 
-const projectId = ProjectId.makeUnsafe(BUILT_IN_CHATS_PROJECT_ID);
-const poisonedThreadId = ThreadId.makeUnsafe("compact-poisoned");
+const projectId = ProjectId.make(BUILT_IN_CHATS_PROJECT_ID);
+const poisonedThreadId = ThreadId.make("compact-poisoned");
 
 function CompactShellHarness() {
   return <CompactChatShell compactChat={useCompactChatThread()} />;
@@ -110,7 +110,7 @@ describe("compact chat canonical ownership", () => {
         await vi.waitFor(() =>
           expect(page.getByTestId("thread-id").element().textContent).not.toBe(poisonedThreadId),
         );
-        const replacementThreadId = ThreadId.makeUnsafe(
+        const replacementThreadId = ThreadId.make(
           page.getByTestId("thread-id").element().textContent!,
         );
         expect(useComposerDraftStore.getState().getDraftThread(poisonedThreadId)).toBeNull();
@@ -133,8 +133,8 @@ describe("compact chat canonical ownership", () => {
   it.each([false, true])(
     "restores durable replacements after missed writes, chained %s",
     async (chained) => {
-      const replacementId = ThreadId.makeUnsafe("already-persisted-replacement");
-      const intermediateId = ThreadId.makeUnsafe("intermediate-replacement");
+      const replacementId = ThreadId.make("already-persisted-replacement");
+      const intermediateId = ThreadId.make("intermediate-replacement");
       await initializeOwnershipLedger({
         scope: "compact",
         draftsByThreadId: useComposerDraftStore.getState().draftThreadsByThreadId,

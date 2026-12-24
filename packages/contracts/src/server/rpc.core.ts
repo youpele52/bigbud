@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 
 import { OpenError, OpenInEditorInput, OpenPathInput } from "../workspace/editor";
 import { OpenInTerminalInput } from "../workspace/terminalApplication";

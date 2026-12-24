@@ -58,6 +58,11 @@ impl LifecycleOptions {
 
 #[path = "pty_lifecycle.spool.rs"]
 mod spool_ops;
+#[cfg(unix)]
+#[path = "pty_lifecycle.transfer.rs"]
+mod transfer;
+#[cfg(unix)]
+pub(crate) use transfer::EXPORT_BUDGET;
 
 pub(crate) struct LifeState {
     pub(crate) activity: ActivityTracker,
@@ -273,6 +278,13 @@ impl PtyLifecycle {
         let mut state = self.lock();
         state.exited = true;
         state.responder.stop();
+        drop(state);
+        // In-flight transfers retain their Arc, but a retired PTY should not pin a cache slot.
+        self.host()
+            .snapshot_cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(self.pty_id());
     }
 
     pub(crate) fn keep_open(&self) {

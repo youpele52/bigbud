@@ -65,10 +65,10 @@ export function makeEnginePeerDeliver(engine: OrchestrationEngineShape): PeerDel
     yield* engine
       .dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe(delivery.commandId),
-        threadId: ThreadId.makeUnsafe(delivery.threadId),
+        commandId: CommandId.make(delivery.commandId),
+        threadId: ThreadId.make(delivery.threadId),
         message: {
-          messageId: MessageId.makeUnsafe(stableThreadToolId("peer-result", delivery.commandId)),
+          messageId: MessageId.make(stableThreadToolId("peer-result", delivery.commandId)),
           role: "user",
           text: delivery.text,
           attachments: [],

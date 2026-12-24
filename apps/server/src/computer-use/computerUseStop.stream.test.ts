@@ -38,7 +38,15 @@ describe("computer-use activity stream", () => {
           yield* stop;
           const stopped = yield* next;
           yield* activity.track(BROWSER, Effect.void);
-          yield* next;
+          // The instant action may surface as separate start and finish snapshots depending on
+          // scheduling; wait until the stream reports it finished.
+          const browserFinished = (snapshot: ComputerUseActivitySnapshot) =>
+            snapshot.turns.some(
+              (turn) => turn.threadId === BROWSER.threadId && !turn.actionInFlight,
+            );
+          while (!browserFinished(yield* next)) {
+            // keep draining intermediate snapshots
+          }
           state.threads = state.threads.map((thread) =>
             thread.id === BROWSER.threadId ? makeThread(BROWSER.threadId, null) : thread,
           );

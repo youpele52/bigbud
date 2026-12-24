@@ -19,6 +19,7 @@ import { ProviderRemoteBinaryPath } from "./ProviderCard.remoteBinaryPath";
 import { ProviderThreadToolsSetup } from "./ProviderThreadToolsSetup";
 import { ProviderNativeStatus } from "./ProviderCard.nativeStatus";
 import { ClaudeSubagentCapsSettings } from "./ProviderCard.claudeSubagentCaps";
+import { ProviderDefaultAccessSettings } from "./ProviderCard.defaultAccess";
 import type { OpenCodeSettingsStatus } from "./ProvidersSettingsSection.opencode";
 import { CopilotRuntimeSettings } from "./CopilotRuntimeSettings";
 import type { CliProxyVersion } from "@bigbud/contracts/server/server.providers.ts";
@@ -287,6 +288,8 @@ export function ProviderCard({
                 </label>
               </div>
             ) : null}
+
+            <ProviderDefaultAccessSettings provider={card.provider} />
 
             {card.provider === "claudeAgent" ? <ClaudeSubagentCapsSettings /> : null}
 

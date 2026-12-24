@@ -6,8 +6,8 @@ import { createMobileCommandDeliveryController } from "./mobileCommandDelivery";
 
 const command = {
   type: "thread.turn.interrupt" as const,
-  commandId: CommandId.makeUnsafe("permission-command"),
-  threadId: ThreadId.makeUnsafe("thread"),
+  commandId: CommandId.make("permission-command"),
+  threadId: ThreadId.make("thread"),
   createdAt: "2026-11-14T00:00:00Z",
 };
 const denied = new OrchestrationDispatchCommandError({

@@ -1,3 +1,4 @@
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import type { ServerStalledPayload } from "@bigbud/contracts/server/connectionDiagnostics.ts";
 import { describe, expect, it } from "vitest";
 
@@ -65,10 +66,13 @@ describe("stall explanation after the fact", () => {
     expect(describeServerStall(stall(2_000, { inFlightRpcMethods: ["server.ping"] }))).toContain(
       "while running server.ping",
     );
-    const recovered = buildRecoveredToast(at(20_000), at(76_000), payload);
+    const recovered = buildRecoveredToast(at(20_000), at(76_000), "24-hour", payload);
+    expect(recovered.description).toContain(
+      `Disconnected at ${formatClock(at(20_000), "24-hour", "date-time")} and reconnected at ${formatClock(at(76_000), "24-hour", "date-time")}.`,
+    );
     expect(recovered.type).toBe("success");
     expect(recovered.description).toMatch(/^bigbud server was busy for 75s/);
-    expect(buildRecoveredToast(at(20_000), at(76_000)).description).not.toMatch(/busy/);
+    expect(buildRecoveredToast(at(20_000), at(76_000), "12-hour").description).not.toMatch(/busy/);
     expect(buildServerStallExplanationToast(payload).type).toBe("info");
   });
 });

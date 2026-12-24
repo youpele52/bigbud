@@ -181,6 +181,7 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
         tuiWheelMultiplier: view.addons.tuiWheelMultiplier,
         onFind: () => openFind(),
         dropPathModeRef: input.dropPathModeRef,
+        observers: view.inputObservers,
       });
       partialCleanups.add(() => viewInput.dispose());
       const disposeSelection = attachTerminalSelection({
@@ -318,7 +319,6 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
           setDeliveryError(terminalDeliveryFailure(error));
         },
       });
-
       restartDeliveryRef.current = restart;
       const unregisterRestart = registerTerminalProfileRestart(
         input.threadId,

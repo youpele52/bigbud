@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildThreadReconciliationCommand } from "./ProviderRuntimeIngestion.reconcile.ts";
 
 const occurredAt = "2026-10-22T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("gated-thread");
+const threadId = ThreadId.make("gated-thread");
 
 const thread = (pendingTurnStart: OrchestrationThread["pendingTurnStart"]) =>
   ({
@@ -28,7 +28,7 @@ const thread = (pendingTurnStart: OrchestrationThread["pendingTurnStart"]) =>
     },
   }) as unknown as OrchestrationThread;
 
-const gate = { messageId: MessageId.makeUnsafe("continued"), requestedAt: occurredAt };
+const gate = { messageId: MessageId.make("continued"), requestedAt: occurredAt };
 
 describe("reconciliation while a turn start is pending", () => {
   it("does not write stopped over a session the reactor is still starting", () => {
@@ -57,7 +57,7 @@ describe("reconciliation while a turn start is pending", () => {
       status: "running",
       runtimeMode: "full-access",
       threadId,
-      activeTurnId: TurnId.makeUnsafe("turn-ab"),
+      activeTurnId: TurnId.make("turn-ab"),
       sessionEpoch: 2,
       createdAt: occurredAt,
       updatedAt: occurredAt,

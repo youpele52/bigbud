@@ -37,12 +37,12 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     // bigbud bundle regions named by the M1 plan.
     loader(
       "src/provider/Layers/Copilot/Runtime.executable.ts",
-      "bbc9189662576361b9d893ba703622cc59b2fd572b65ab6a621216d744536e3c",
-      "Locates the Copilot SDK platform runtime package beside the graph's @github/copilot-sdk; npm-shim fallback is Windows-only.",
+      "b35e5d9cd85e736a276f13728aeb3ce439965119671b56e964bcf91cc533a2db",
+      "Locates the Copilot SDK platform runtime package beside the graph's @microsoft/copilot-sdk; npm-shim fallback is Windows-only.",
     ),
     loader(
       "src/provider/Layers/Copilot/Adapter.types.cli.ts",
-      "14857f59fda9f1423588f9001e3609cb1d21cd5cb47aca0ce591004dc3d031d9",
+      "62eac376922599fb7352822a3dc7ba90697e1c87de474842c10221ae38b6e1c0",
       "Resolves the optional standalone @github/copilot CLI; absent from the graph, so the caught failure falls back to the SDK runtime.",
     ),
     loader(
@@ -69,29 +69,34 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     ),
     loader(
       "@anthropic-ai/claude-agent-sdk/sdk.mjs",
-      "8cb5013c0823caafa5d5682462f03a6e0f84c8ceed8afd9f9fc36d470a60e618",
-      "Claude agent SDK: ajv schema-validator codegen, a globalThis probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
+      "7f71cd41058c3eed37538ba4edba03bad6b8bb3d1ad0ece7af4d288ba032a9ad",
+      "Claude Agent SDK 0.3.352: AJV validator codegen, an empty JIT probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
     ),
     // Pi closure, reached through the reviewed Pi CLI root and its rpc-entry export.
     loader(
-      `${pi}/chunks/chunk-4GGCU36O.js`,
-      "375a2f235e159c680f0b44eb4135ed1dc79cf3f51bff3fe0b2cba29ed1be5029",
-      "Pi lazy node-only module import helper (TypeScript extension rewrite); used for user extensions and built-ins.",
+      `${pi}/chunks/chunk-GY4LWJZJ.js`,
+      "b3e7b4571c2654e0a464f1375658443fc4c9a8836664e2640d8b2b69ff335b10",
+      "Pi provider authentication reads node:fs/promises and node:os through its lazy Node import.",
     ),
     loader(
-      `${pi}/chunks/chunk-UKVNB6C4.js`,
-      "2c7346b9cc489160ffc9bf59e36b4016ff28ca1005eb818f2bad5370f1a08941",
-      "Pi lazy dynamic import helper for node:fs/os/path in its browser-safe AI layer.",
+      `${pi}/chunks/chunk-INODY4DR.js`,
+      "43ad5faac32a69008fb0dce842f6fce14e2cca7f80328e5bcdc317e1130cb73c",
+      "Pi browser-safe AI layer imports node:fs, node:os and node:path by constant specifier.",
     ),
     loader(
-      `${pi}/chunks/chunk-T726RZZU.js`,
-      "b09f9387bb838ee733d15a63d1af07876e0932381c2a9b7d42f74f22cd4d2947",
-      "pi-tui native platform helper lookup (clipboard/X11); target addon listed below, failures are caught.",
+      `${pi}/chunks/chunk-WBFRACXY.js`,
+      "81a5e6342cff34822101d6457a5e0cead792d636b2f29c68da3723cb47a82c52",
+      "Pi TUI clipboard/X11 platform helper selection; target addon listed below, failures caught.",
     ),
     loader(
-      `${pi}/chunks/chunk-MM3LKT73.js`,
-      "aa4c8b091657bda611f6fd58343561fa44cda1070ae4cd5dbd09ffe1d9a34aab",
-      "Pi provider SDK lazy imports and workspace-or-package entry resolution for its code-mode runtime.",
+      `${pi}/chunks/chunk-NNJPE6BD.js`,
+      "6e954cae913fb5ef90ad978795aefb2e77bb974fe21d16ebad6441c01bf9e3c4",
+      "Pi Bedrock and OAuth loaders use module-relative URLs for fixed provider modules.",
+    ),
+    loader(
+      `${pi}/chunks/chunk-A6IMDCBN.js`,
+      "2175d4ef778df5a818e2a7a6a167f53d594c4d704a1b38a0589bee58a5f5abe6",
+      "Pi extension resolver chooses fixed workspace entries or Pi agent, TUI and AI package exports.",
     ),
     loader(
       `${pi}/chunks/jiti-loader-GL4HJFAD.js`,
@@ -116,17 +121,17 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     // Copilot SDK dependency koffi selects its platform package and addon at runtime.
     loader(
       "node_modules/koffi/src/koffi/index.cjs",
-      "3135201866d6611f4e47c7976140409c3d6a69a4c77f201f18543518764407f3",
+      "61ff60d87b59b45dffb20c4969f838f6d1452c828ddb37a6ca84a7f9920495ae",
       "koffi loads @koromix/koffi-<platform> by computed name; only the target package is installed.",
     ),
     loader(
       "node_modules/@koromix/koffi-linux-arm64/index.js",
-      "69a7171167cc81c4430c2e9fbe4a8639301db0c8491636b0899bc3222671a0a4",
+      "868dd922bcd130f676694a6d8aadd5abc8023df3f3fb1d1cc3693db085d4d5ae",
       "koffi platform package picks its glibc or musl koffi.node; the glibc addon is listed, musl is pruned.",
     ),
     loader(
       "node_modules/@koromix/koffi-linux-x64/index.js",
-      "bc2f07482a5f5e84623d1601836102fddcf51e48a62657c48409fee57daf8097",
+      "fbe4d645feb0d4232176a3352a2ac6bd145fc496af7ebc2b86cae793cb778b11",
       "koffi platform package picks its glibc or musl koffi.node; the glibc addon is listed, musl is pruned.",
     ),
   ],
@@ -155,9 +160,9 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     const npm = cpu === "aarch64" ? "arm64" : "x64";
     return [
       {
-        pkg: `@github/copilot-sdk-linux-${npm}`,
+        pkg: `@microsoft/copilot-sdk-linux-${npm}`,
         target,
-        path: `node_modules/@github/copilot-sdk-linux-${npm}/prebuilds/linux-${npm}/runtime.node`,
+        path: `node_modules/@microsoft/copilot-sdk-linux-${npm}/prebuilds/linux-${npm}/runtime.node`,
       },
       {
         pkg: `@koromix/koffi-linux-${npm}`,

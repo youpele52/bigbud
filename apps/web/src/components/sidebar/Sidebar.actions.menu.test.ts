@@ -20,10 +20,10 @@ describe("sidebar item context menu", () => {
       visible: ["scheduled", "pinned", "projects", "remote-workspaces"],
       hidden: ["chats"],
     });
-    expect(items).toContainEqual({ id: "hide", label: "Hide Projects" });
+    expect(items).toContainEqual({ id: "hide", label: "Hide projects" });
     expect(items).toContainEqual({ id: "move-top", label: "Move to top", disabled: false });
     expect(items).toContainEqual({ id: "move-bottom", label: "Move to bottom", disabled: false });
-    expect(items).toContainEqual({ id: "show:chats", label: "Show Chats" });
+    expect(items).toContainEqual({ id: "show:chats", label: "Show chats" });
     expect(items).toContainEqual({ id: "reset-order", label: "Reset order", disabled: false });
     expect(items.map((item) => item.id)).toEqual([
       "hide",

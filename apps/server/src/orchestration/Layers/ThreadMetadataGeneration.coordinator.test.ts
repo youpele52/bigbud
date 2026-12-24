@@ -173,6 +173,10 @@ it.layer(coordinatorTestLayer)("durable metadata coordinator", (it) => {
         yield* f.coordinator.step(job.jobId);
         f.control.settingsAvailable = true;
         yield* f.coordinator.step(job.jobId);
+        assert.isFalse(
+          (yield* r.listPendingWarnings(100)).some((w) => w.threadId === job.threadId),
+        );
+        yield* f.coordinator.step(job.jobId);
         assert.strictEqual(f.control.calls.length, 1);
         assert.deepStrictEqual(
           (yield* r.listAttempts(job.jobId)).map((a) => [a.stage, a.state]),

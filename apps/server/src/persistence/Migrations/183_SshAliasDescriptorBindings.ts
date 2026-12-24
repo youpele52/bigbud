@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Preparatory, additive schema for the Rust SSH owner's saved-alias rule. One row records the
 // owner-resolved alias descriptor a profile approved for a target. A missing row means no saved

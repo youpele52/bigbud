@@ -1,5 +1,5 @@
 import type { ThreadId } from "@bigbud/contracts";
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 import type { Effect } from "effect";
 
 export interface BrowserContextInfo {
@@ -118,6 +118,6 @@ export interface BrowserManagerShape {
   readonly closeAll: () => Effect.Effect<void, BrowserManagerError>;
 }
 
-export class BrowserManager extends ServiceMap.Service<BrowserManager, BrowserManagerShape>()(
+export class BrowserManager extends Context.Service<BrowserManager, BrowserManagerShape>()(
   "t3/browser/Services/BrowserManager",
 ) {}

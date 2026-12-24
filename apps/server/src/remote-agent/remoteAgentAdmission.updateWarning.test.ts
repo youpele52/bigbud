@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fixture } from "./remoteAgentAdmission.fixtures.ts";
 import { remoteAgentRuntimeSummary } from "./remoteAgentStatus.ts";
 import { statusFromState } from "./remoteAgentUpdate.status.ts";
+import { firstRemoteAgentSelection } from "./remoteAgentAdmission.selection.ts";
 
 describe("connection update warnings", () => {
   it("selects only the healthy stable runtime after failed update preparation and preserves warning on replay", async () => {
@@ -18,8 +19,12 @@ describe("connection update warnings", () => {
     expect(remoteAgentRuntimeSummary(connected.state)).toMatchObject({
       outcome: "fallback",
       currentVersion: "0.2.207",
-      ...preparation,
+      requestedVersion: preparation.requestedVersion,
+      warning: preparation.warning,
     });
+    expect(
+      connected.state.admissions.find((entry) => entry.id === "warning")?.requestedBuildId,
+    ).toBeUndefined();
     expect(
       statusFromState("update-failure", "/tmp/agent", connected.state, false, "warning").reason,
     ).toBe(preparation.warning);
@@ -31,6 +36,82 @@ describe("connection update warnings", () => {
       remoteAgentRuntimeSummary(connected.state),
     );
     expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
+  });
+
+  it("never selects a prepared pending candidate from absent or empty preparation", async () => {
+    for (const preparation of [undefined, {}] as const) {
+      const f = fixture();
+      const before = await f.control.registry.read();
+      const connected = await f.admission.fresh("stable-only", "stable-only", preparation);
+      expect(connected.state.admissions.find((entry) => entry.id === "stable-only")?.buildId).toBe(
+        before.current,
+      );
+      expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
+    }
+  });
+
+  it("does not treat a pending ID as stable when referenced as current", async () => {
+    const f = fixture();
+    const state = await f.control.registry.read();
+    const pending = state.pending!;
+
+    expect(
+      firstRemoteAgentSelection({ ...state, current: pending, predecessor: null }, {}),
+    ).toEqual({
+      primary: null,
+    });
+  });
+
+  it("requires exact current authorization before selecting a pending candidate", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    const authorize = vi.fn(async () => true);
+    const connected = await f.admission.fresh("authorized", "authorized", {
+      requestedBuildId: before.pending!,
+      candidateAuthorization: {
+        buildId: before.pending!,
+        registryRevision: before.revision,
+        policyRevision: "policy-7",
+        authorize,
+      },
+    });
+    expect(connected.state.current).toBe(before.pending);
+    expect(authorize).toHaveBeenCalled();
+    expect(f.connect.mock.calls.some(([, runtime]) => runtime.generation === "g3")).toBe(true);
+  });
+
+  it("retires a prepared candidate when authorization is revoked and requires a fresh stable request", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    let calls = 0;
+    await expect(
+      f.admission.fresh("revoked", "revoked", {
+        requestedBuildId: before.pending!,
+        candidateAuthorization: {
+          buildId: before.pending!,
+          registryRevision: before.revision,
+          policyRevision: "policy-7",
+          authorize: async () => ++calls === 1,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "ADMISSION_RETIRED" });
+    const revoked = await f.control.registry.read();
+    expect(revoked.current).toBe(before.current);
+    expect(revoked.pending).toBe(before.pending);
+    expect(revoked.admissions).not.toContainEqual(expect.objectContaining({ id: "revoked" }));
+    expect(revoked.admissionRetirements).toContainEqual(
+      expect.objectContaining({
+        id: "revoked",
+        buildId: before.pending,
+        outcome: "rejected",
+        failureCode: "UPDATE_AUTHORIZATION_REVOKED",
+      }),
+    );
+    expect(f.connect).not.toHaveBeenCalled();
+
+    const stable = await f.admission.fresh("revoked", "stable-retry");
+    expect(stable.state.current).toBe(before.current);
+    expect(f.connect.mock.calls.at(-1)?.[1].generation).toBe("g2");
   });
 
   it("records unavailable update discovery without inventing a requested version or build", async () => {
@@ -45,6 +126,44 @@ describe("connection update warnings", () => {
     });
     expect(summary.requestedVersion).toBeUndefined();
     expect(summary.requestedBuildId).toBeUndefined();
+  });
+
+  it("retires an uncommitted pending replay when reconnect has no current authorization", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    const requestId = "revoked-replay";
+    await f.control.registry.update((state) => ({
+      ...state,
+      revision: state.revision + 1,
+      admissions: [
+        ...state.admissions,
+        {
+          id: requestId,
+          buildId: state.pending!,
+          requestedBuildId: state.pending!,
+          phase: "prepared" as const,
+          epoch: "",
+        },
+      ],
+      pins: [...state.pins, { owner: `activation:${requestId}:g3`, buildId: state.pending! }],
+    }));
+
+    await expect(f.admission.fresh("replay-target", requestId, {})).rejects.toMatchObject({
+      code: "ADMISSION_RETIRED",
+    });
+    const replay = await f.control.registry.read();
+    expect(replay.current).toBe(before.current);
+    expect(replay.pending).toBe(before.pending);
+    expect(replay.admissions).not.toContainEqual(expect.objectContaining({ id: requestId }));
+    expect(replay.admissionRetirements).toContainEqual(
+      expect.objectContaining({
+        id: requestId,
+        buildId: before.pending,
+        outcome: "rejected",
+        failureCode: "UPDATE_AUTHORIZATION_REVOKED",
+      }),
+    );
+    expect(f.connect).not.toHaveBeenCalled();
   });
 
   it("does not bless an unauthenticated legacy runtime or select pending when fallback is required", async () => {

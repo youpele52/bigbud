@@ -2,7 +2,10 @@ import { SearchIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
+import { canOpenVoiceSettings } from "../voice/voiceAvailability";
+import { readMaintenanceBridge } from "../maintenance/maintenance.client";
 import { cn } from "~/lib/utils";
+import { compactDropdownClassName } from "../ui/compactDropdown";
 import { Input } from "../ui/input";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "../ui/solidSurface";
 import { getSettingsSearchResults, normalizeSettingsSearchQuery } from "./SettingsSearch.logic";
@@ -22,7 +25,16 @@ export function SettingsSearch({
   const [isOpen, setIsOpen] = useState(false);
   const normalizedQuery = normalizeSettingsSearchQuery(query);
   const showResults = isOpen && Boolean(normalizedQuery);
-  const results = getSettingsSearchResults(query).slice(0, MAX_RESULTS);
+  const results = getSettingsSearchResults(
+    query,
+    canOpenVoiceSettings(),
+    Boolean(readMaintenanceBridge()),
+    Boolean(globalThis.window?.desktopBridge?.setFloatingAssistantEnabled),
+    Boolean(
+      globalThis.window?.desktopBridge?.getFloatingAssistantCaller &&
+      globalThis.window?.desktopBridge?.setFloatingAssistantCaller,
+    ),
+  ).slice(0, MAX_RESULTS);
 
   const selectResult = (result: (typeof SETTINGS_SEARCH_ITEMS)[number]) => {
     setIsOpen(false);
@@ -68,7 +80,8 @@ export function SettingsSearch({
         <div
           id="settings-search-results"
           className={cn(
-            "absolute top-[calc(100%+0.25rem)] left-0 z-50 w-full overflow-hidden rounded-lg border py-1 shadow-lg/5",
+            "absolute top-[calc(100%+0.25rem)] left-0 z-50 w-full overflow-y-auto rounded-lg border py-1 shadow-lg/5",
+            compactDropdownClassName,
             SOLID_FLOATING_SURFACE_CLASS_NAME,
           )}
         >

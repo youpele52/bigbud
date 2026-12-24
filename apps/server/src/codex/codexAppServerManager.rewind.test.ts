@@ -56,7 +56,7 @@ describe("Codex exact rewind", () => {
       context.session = {
         ...context.session,
         status: "running",
-        activeTurnId: TurnId.makeUnsafe("t2"),
+        activeTurnId: TurnId.make("t2"),
       };
     await expect(revertCodexThread(context, exactRewindInput, ops)).rejects.toThrow();
     expect(sendRequest.mock.calls.some((call) => call[1] === "thread/revert")).toBe(false);

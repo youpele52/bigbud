@@ -9,6 +9,7 @@ import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import { PermissionRequestToastSettings } from "./PermissionRequestToastSettings";
 import { ResourceAwarenessSettings } from "../resource-monitor/ResourceAwarenessSettings";
 
 export function NotificationsSettingsSection() {
@@ -101,6 +102,8 @@ export function NotificationsSettingsSection() {
             />
           }
         />
+
+        <PermissionRequestToastSettings />
       </SettingsSection>
 
       <SettingsSection title="Context Window Warnings">

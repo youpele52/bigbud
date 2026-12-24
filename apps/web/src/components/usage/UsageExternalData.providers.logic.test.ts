@@ -54,6 +54,16 @@ describe("mergeInstalledExternalProviders", () => {
     expect(hasIncompleteExternalCoverage([], [provider("devin", true, false)])).toBe(true);
   });
 
+  it("lists installed Antigravity as unsupported without reading usage", () => {
+    const [summary] = mergeInstalledExternalProviders([], [provider("antigravity", true, true)]);
+    expect(summary).toEqual({
+      provider: "antigravity",
+      status: "unsupported",
+      responseCount: null,
+      detail: "Antigravity usage is not read by bigbud.",
+    });
+  });
+
   it("keeps supported source coverage and marks undetected local logs as empty", () => {
     const result = mergeInstalledExternalProviders(
       [

@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 /** Optional owner for direct SSH directory listing. Failures must not trigger a legacy read. */
 export interface WorkspaceDirectoryReadOwnerShape {
@@ -17,7 +17,7 @@ export interface WorkspaceDirectoryReadOwnerShape {
   }>;
 }
 
-export class WorkspaceDirectoryReadOwner extends ServiceMap.Service<
+export class WorkspaceDirectoryReadOwner extends Context.Service<
   WorkspaceDirectoryReadOwner,
   WorkspaceDirectoryReadOwnerShape
 >()("t3/workspace/Services/WorkspaceDirectoryReadOwner") {}

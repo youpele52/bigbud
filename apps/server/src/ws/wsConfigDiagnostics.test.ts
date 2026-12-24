@@ -77,7 +77,7 @@ it.effect("projects only allowlisted structural areas and issue categories", () 
     });
     assert.isTrue(Result.isFailure(result));
     if (Result.isFailure(result)) {
-      const diagnostic = configSchemaDiagnostic(result.failure);
+      const diagnostic = configSchemaDiagnostic(result.failure.issue);
       assert.equal(diagnostic.area, "providers");
       assert.notInclude(JSON.stringify(diagnostic), "secret-provider-value");
       assert.notInclude(JSON.stringify(diagnostic), "private-credential");

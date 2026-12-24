@@ -7,7 +7,7 @@ import { deferred } from "./Test.fixtures.ts";
 for (const settlement of ["success", "rejection"] as const) {
   it(`100 post-deadline polls add no raw subscriptions/timers; late ${settlement} repairs the exact owner`, async () => {
     await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-      const threadId = ThreadId.makeUnsafe(`constant-observation-${settlement}`);
+      const threadId = ThreadId.make(`constant-observation-${settlement}`);
       await runtime.start({
         threadId,
         cwd: directory,

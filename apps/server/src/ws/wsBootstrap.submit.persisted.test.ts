@@ -2,7 +2,7 @@ import { CommandId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts/cor
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, ManagedRuntime, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -23,11 +23,11 @@ import { makeBootstrapCommandLock } from "./wsBootstrap.lock.ts";
 import type { BootstrapGit } from "./wsBootstrap.worktree.ts";
 
 const now = "2026-09-11T00:00:00.000Z";
-const projectId = ProjectId.makeUnsafe("persisted-bootstrap-project");
-const threadId = ThreadId.makeUnsafe("persisted-bootstrap-thread");
-const parentId = CommandId.makeUnsafe("persisted-bootstrap-submit");
+const projectId = ProjectId.make("persisted-bootstrap-project");
+const threadId = ThreadId.make("persisted-bootstrap-thread");
+const parentId = CommandId.make("persisted-bootstrap-submit");
 const branch = "feature/persisted-submit";
-const childId = (tag: string) => CommandId.makeUnsafe(`server:${parentId}:${tag}`);
+const childId = (tag: string) => CommandId.make(`server:${parentId}:${tag}`);
 const createId = childId("bootstrap-thread-create");
 const metaId = childId("bootstrap-thread-meta-update");
 const prepareWorktree = { projectCwd: "/repo", baseBranch: "main", branch };
@@ -37,7 +37,7 @@ function submission(worktree: boolean) {
     type: "thread.message.submit",
     commandId: parentId,
     threadId,
-    message: { messageId: MessageId.makeUnsafe("persisted-submit-message"), text: "hello" },
+    message: { messageId: MessageId.make("persisted-submit-message"), text: "hello" },
     delivery: "auto",
     createdAt: now,
     bootstrap: {
@@ -123,7 +123,7 @@ async function open(dbPath: string, git: BootstrapGit, stop?: Stop) {
       { runForThread: setup },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (id, tag) => CommandId.makeUnsafe(`server:${id}:${tag}`),
+      (id, tag) => CommandId.make(`server:${id}:${tag}`),
       lock,
       undefined,
       recipes,
@@ -138,7 +138,7 @@ async function open(dbPath: string, git: BootstrapGit, stop?: Stop) {
         runtime.runPromise(
           engine.dispatch({
             type: "project.create",
-            commandId: CommandId.makeUnsafe("persisted-bootstrap-project-create"),
+            commandId: CommandId.make("persisted-bootstrap-project-create"),
             projectId,
             title: "Bootstrap project",
             workspaceRoot: "/repo",

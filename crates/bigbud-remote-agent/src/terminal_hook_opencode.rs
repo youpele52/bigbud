@@ -20,6 +20,8 @@ pub(crate) fn normalize(input: &[u8]) -> Option<Event> {
         ("session.error", _, _) => Kind::TurnFailed,
         ("permission.asked", _, _) => Kind::ApprovalShown,
         ("permission.replied", _, _) => Kind::ToolDone,
+        ("question.asked", _, _) => Kind::QuestionShown,
+        ("question.replied" | "question.rejected", _, _) => Kind::QuestionDone,
         _ => return None,
     };
     Some(Event {
@@ -64,6 +66,16 @@ mod tests {
             kind(r#"{"type":"permission.asked","sessionID":"s"}"#),
             Some(Kind::ApprovalShown)
         );
+        for (name, expected) in [
+            ("question.asked", Kind::QuestionShown),
+            ("question.replied", Kind::QuestionDone),
+            ("question.rejected", Kind::QuestionDone),
+        ] {
+            assert_eq!(
+                kind(&format!(r#"{{"type":"{name}","sessionID":"s"}}"#)),
+                Some(expected)
+            );
+        }
         assert_eq!(kind(r#"{"type":"message.updated","sessionID":"s"}"#), None);
         assert_eq!(kind(r#"{"type":"bind","sessionID":"bad id"}"#), None);
     }

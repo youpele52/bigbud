@@ -9,7 +9,6 @@ import {
   makeProviderRegistryLive,
   selectManualRefreshTargets,
 } from "./ProviderRegistry";
-import { OpencodeServerManager } from "../Services/Opencode/ServerManager";
 import { ProviderRegistry } from "../Services/ProviderRegistry";
 import type { ProviderRegistration } from "../ProviderRegistration";
 import { ServerConfig } from "../../startup/config.ts";
@@ -20,7 +19,6 @@ import {
   fakePiProviderLayer,
   makeMutableServerSettingsService,
   mockCommandSpawnerLayer,
-  mockOpencodeServerManagerLayer,
 } from "./ProviderRegistry.test.helpers";
 
 it.layer(
@@ -146,7 +144,6 @@ it.layer(
         }).pipe(
           Layer.provideMerge(Layer.succeed(ServerSettingsService, serverSettings)),
           Layer.provideMerge(Layer.succeed(ServerConfig, serverConfig)),
-          Layer.provideMerge(mockOpencodeServerManagerLayer),
           Layer.provideMerge(
             mockCommandSpawnerLayer((command, args) => {
               const joined = args.join(" ");
@@ -224,11 +221,6 @@ it.layer(
         }).pipe(
           Layer.provideMerge(Layer.succeed(ServerSettingsService, serverSettings)),
           Layer.provideMerge(Layer.succeed(ServerConfig, serverConfig)),
-          Layer.provideMerge(
-            Layer.succeed(OpencodeServerManager, {
-              acquire: () => Promise.reject(new Error("spawn opencode ENOENT")),
-            }),
-          ),
           Layer.provideMerge(
             mockCommandSpawnerLayer((command, args) => {
               if (command === "opencode") legacyProbes += 1;

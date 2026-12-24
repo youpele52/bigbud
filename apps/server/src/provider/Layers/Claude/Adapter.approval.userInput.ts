@@ -49,7 +49,7 @@ export function makeUserInputHandlers(deps: ApprovalHandlerDeps) {
     toolInput: Record<string, unknown>,
     callbackOptions: Parameters<CanUseTool>[2],
   ) {
-    const requestId = ApprovalRequestId.makeUnsafe(callbackOptions.requestId);
+    const requestId = ApprovalRequestId.make(callbackOptions.requestId);
     const callback = decodeClaudePermissionCallback(callbackOptions);
     if (!callback) {
       return {
@@ -223,7 +223,7 @@ export function makeUserInputHandlers(deps: ApprovalHandlerDeps) {
           options.signal.aborted
         )
           return { action: "cancel" } satisfies ElicitationResult;
-        const requestId = ApprovalRequestId.makeUnsafe(options.requestId);
+        const requestId = ApprovalRequestId.make(options.requestId);
         const existing = requestLedger.get(requestId);
         if (existing?.kind === "user-input" && existing.state === "resolved") {
           return existing.elicitationResult ?? ({ action: "cancel" } satisfies ElicitationResult);

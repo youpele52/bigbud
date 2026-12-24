@@ -6,7 +6,7 @@ import { CodexModelSelectionError } from "../../../codex/codexAppServerManager.m
 import { toRequestError, toStartSessionError } from "./Adapter.session.shared.ts";
 import { CodexRpcError } from "../../../codex/codexAppServerManager.errors.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 describe("Codex adapter model selection error mapping", () => {
   it("never authorizes session-dead replay from an upstream error string", () => {

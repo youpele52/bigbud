@@ -5,7 +5,7 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { MaintenanceBatchKind } from "./EventLogMaintenance.batches.ts";
 import { makeEventLogMaintenance } from "./EventLogMaintenance.ts";

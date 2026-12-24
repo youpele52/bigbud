@@ -200,3 +200,103 @@ it.each(["session.execution.failed", "session.execution.interrupted"])(
     dispose?.();
   },
 );
+
+it.each([
+  ["question.asked", "question.replied", "question.replied"],
+  ["question.asked", "question.rejected", "question.rejected"],
+  ["form.created", "form.replied", "question.replied"],
+  ["form.created", "form.cancelled", "question.rejected"],
+])("pairs root %s with %s and never forwards content", async (open, close, expected) => {
+  vi.stubGlobal("__BIGBUD_HELPER__", "/fixture/helper");
+  for (const key of ["TOKEN", "PANE", "LAUNCH", "CALLBACK_SOCKET"])
+    vi.stubEnv(`BIGBUD_TERMINAL_HOOK_${key}`, "fixture");
+  const sessionID = "ses_root";
+  vi.stubEnv("BIGBUD_TERMINAL_HOOK_OPENCODE_SESSION", sessionID);
+  const { default: plugin } =
+    await import("../../../../../crates/bigbud-remote-agent/src/terminal_hook_opencode_plugin.js");
+  const ask = (id, sessionID) => {
+    const request = { id, sessionID, title: "private" };
+    return open === "form.created"
+      ? { type: open, data: { form: request } }
+      : { type: open, properties: request };
+  };
+  const end = (id) =>
+    open === "form.created"
+      ? { type: close, data: { sessionID, id, answer: "private" } }
+      : { type: close, properties: { sessionID, requestID: id, answers: ["private"] } };
+  const dispose = await plugin.setup({
+    session: { get: async () => ({ id: sessionID }) },
+    event: {
+      async *subscribe() {
+        yield ask("inactive", sessionID);
+        yield { type: "session.execution.started", data: { sessionID } };
+        yield ask("child", "ses_child");
+        yield ask(undefined, sessionID);
+        yield ask("one", sessionID);
+        yield ask("one", sessionID);
+        yield end("stale");
+        yield { type: "permission.asked", data: { sessionID, id: "approval" } };
+        yield end("one");
+        yield end("one");
+        yield { type: "permission.replied", data: { sessionID, requestID: "approval" } };
+        yield { type: "session.execution.succeeded", data: { sessionID } };
+      },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await dispose();
+  expect(facts).toEqual([
+    { type: "bind", sessionID },
+    { type: "session.status", sessionID, statusType: "busy" },
+    { type: "question.asked", sessionID },
+    { type: expected, sessionID },
+    { type: "permission.asked", sessionID },
+    { type: "permission.replied", sessionID },
+    { type: "session.status", sessionID, statusType: "idle" },
+  ]);
+});
+
+it.each([
+  ["open", ["permission.asked"]],
+  ["reply", ["question.replied", "permission.asked"]],
+  ["idle", ["idle"]],
+  ["failed", ["session.error"]],
+  ["interrupted", ["MessageAbortedError"]],
+  ["restart", ["idle", "busy", "permission.asked"]],
+])("reconciles %s after the helper FIFO fills", async (scenario, expected) => {
+  vi.stubGlobal("__BIGBUD_HELPER__", "/fixture/helper");
+  for (const key of ["TOKEN", "PANE", "LAUNCH", "CALLBACK_SOCKET"])
+    vi.stubEnv(`BIGBUD_TERMINAL_HOOK_${key}`, "fixture");
+  const sessionID = "ses_root";
+  vi.stubEnv("BIGBUD_TERMINAL_HOOK_OPENCODE_SESSION", sessionID);
+  let first;
+  callbacks.exit = (child) => {
+    if (!first) first = child;
+    else queueMicrotask(() => child.emit("exit", 0));
+  };
+  const { default: plugin } =
+    await import("../../../../../crates/bigbud-remote-agent/src/terminal_hook_opencode_plugin.js");
+  const event = (type, props) => ({ type, data: { sessionID, ...props } });
+  const dispose = await plugin.setup({
+    session: { get: async () => ({ id: sessionID }) },
+    event: {
+      async *subscribe() {
+        yield event("session.execution.started");
+        if (scenario !== "open") yield event("question.asked", { id: "q" });
+        for (let i = 0; i < 100; i++) yield event("session.status", { status: { type: "retry" } });
+        if (scenario === "reply") yield event("question.replied", { requestID: "q" });
+        if (scenario === "idle" || scenario === "restart")
+          yield event("session.execution.succeeded");
+        if (scenario === "restart") yield event("session.execution.started");
+        if (scenario === "failed" || scenario === "interrupted")
+          yield event(`session.execution.${scenario}`);
+        yield event("permission.asked", { id: "p" });
+      },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  const drained = dispose();
+  first.emit("exit", 0);
+  await drained;
+  expect(facts.slice(32).map((f) => f.errorName ?? f.statusType ?? f.type)).toEqual(expected);
+});

@@ -195,7 +195,7 @@ export function buildGeneratedWorktreeBranchName(raw: string): string {
 }
 
 export const serverCommandId = (tag: string): CommandId =>
-  CommandId.makeUnsafe(`server:${tag}:${crypto.randomUUID()}`);
+  CommandId.make(`server:${tag}:${crypto.randomUUID()}`);
 
 export function buildResumedTurnInput(input: {
   readonly transcriptThread: OrchestrationThread;

@@ -143,7 +143,7 @@ export function providerIconClassName(
   return fallbackClassName;
 }
 
-export function modelOptionValue(option: ModelOption): string {
+export function modelOptionValue(option: Pick<ModelOption, "slug" | "subProviderID">): string {
   return option.subProviderID ? `${option.slug}::${option.subProviderID}` : option.slug;
 }
 

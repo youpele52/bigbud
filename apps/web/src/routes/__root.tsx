@@ -21,16 +21,19 @@ import { WebSocketConnectionCoordinator } from "../components/WebSocketConnectio
 import { SlowRpcAckToastCoordinator } from "../components/SlowRpcAckToastCoordinator";
 import { DesktopBackendStartupCoordinator } from "../components/DesktopBackendStartupCoordinator";
 import { readNativeApi } from "../rpc/nativeApi";
-import { PendingApprovalCoordinator } from "../notifications/pendingApprovalCoordinator";
 import { TaskCompletionNotifications } from "../notifications/taskCompletion";
+import { PendingRequestNotifications } from "../notifications/pendingRequestNotifications";
 import { TerminalFinishedNotifications } from "../notifications/terminalFinished";
 import { TerminalAgentStatusNotifications } from "../notifications/terminalAgentStatus";
 import { useStore } from "../stores/main";
 import { ServerStateBootstrap } from "./-__root.bootstrap";
 import { EventRouter } from "./-__root.logic";
 import { WelcomeTourDialog } from "../components/welcome-tour/WelcomeTourDialog";
+import { WhatsNewCoordinator } from "../components/whats-new/WhatsNewCoordinator";
+import { WhatsNewDialog } from "../components/whats-new/WhatsNewDialog";
 import { ComputerUseStartupRepairCoordinator } from "../components/computer-use/ComputerUseStartupRepairCoordinator";
 import { DatabaseCompactionCoordinator } from "../components/settings/DatabaseCompactionCoordinator";
+import { MaintenanceCoordinator } from "../components/maintenance/MaintenanceCoordinator";
 import { GamesWorkToastCoordinator } from "../components/games/GamesWorkToastCoordinator";
 import { ProviderRecoveryToastCoordinator } from "../components/ProviderRecoveryToastCoordinator";
 import { MetadataWarningToastCoordinator } from "../components/MetadataWarningToastCoordinator";
@@ -48,6 +51,7 @@ import { useCompactChatThread } from "../hooks/useCompactChatThread";
 import { CompactLinkHandoffCoordinator } from "../components/CompactLinkHandoffCoordinator";
 import { DesktopRendererReadyCoordinator } from "../components/DesktopRendererReadyCoordinator";
 import { DraftOwnershipCoordinator } from "../components/DraftOwnershipCoordinator";
+import { VoiceBridgeCoordinator } from "../components/VoiceBridgeCoordinator";
 import { DRAFT_OWNERSHIP_REPAIR_BY_RENDERER } from "../components/DraftOwnershipCoordinator.logic";
 import { ChatFocusShortcutCoordinator } from "../components/chat/ChatFocusShortcutCoordinator";
 import { TerminalViewParkingHost } from "../components/terminal/view-registry/TerminalViewParkingHost";
@@ -116,6 +120,7 @@ export function RootRouteView() {
   return (
     <ToastProvider>
       <AnchoredToastProvider>
+        <VoiceBridgeCoordinator />
         <CompactLinkHandoffCoordinator />
         <DesktopRendererReadyCoordinator />
         <DraftOwnershipCoordinator
@@ -131,8 +136,8 @@ export function RootRouteView() {
         <GamesWorkToastCoordinator />
         <ProviderRecoveryToastCoordinator />
         <MetadataWarningToastCoordinator />
-        <PendingApprovalCoordinator />
         <TaskCompletionNotifications />
+        <PendingRequestNotifications />
         <TerminalFinishedNotifications />
         <TerminalAgentStatusNotifications />
         <TerminalCloseConfirmation />
@@ -143,6 +148,7 @@ export function RootRouteView() {
             <div className="relative h-screen overflow-hidden">
               {/* Before the layout: terminal views live here, above every route and gate. */}
               <TerminalViewParkingHost />
+              <MaintenanceCoordinator />
               <CommandPalette>
                 <AppSidebarLayout>
                   <Outlet />
@@ -159,6 +165,8 @@ export function RootRouteView() {
             </div>
 
             <WelcomeTourDialog />
+            <WhatsNewDialog />
+            {hasLoadedServerConfig ? <WhatsNewCoordinator /> : null}
             {hasLoadedServerConfig ? <ComputerUseStartupRepairCoordinator /> : null}
             {hasLoadedServerConfig ? <DatabaseCompactionCoordinator /> : null}
           </>
@@ -174,6 +182,7 @@ function CompactChatRoot() {
   return (
     <ToastProvider>
       <AnchoredToastProvider>
+        <VoiceBridgeCoordinator />
         <ServerStateBootstrap />
         <ChatFocusShortcutCoordinator />
         <MetadataWarningToastCoordinator />

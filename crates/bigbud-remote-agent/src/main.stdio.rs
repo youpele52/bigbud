@@ -12,6 +12,7 @@ use bigbud_workspace_watch::WorkspaceWatchRegistry;
 use bigbud_remote_agent::pty::CleanupOwner;
 
 pub(super) fn run_stdio(mut session: AgentSession) -> io::Result<()> {
+    session.enable_dedicated_scoped_files();
     #[cfg(unix)]
     let _cleanup = CleanupOwner::start()?;
     let stdin = io::stdin();

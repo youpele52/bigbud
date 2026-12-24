@@ -42,7 +42,8 @@ describe("local terminal host launch spec", () => {
   it("uses the real platform and refuses platforms the host does not run on", () => {
     expect(localTerminalHostPlatform("darwin")).toBe("darwin");
     expect(localTerminalHostPlatform("linux")).toBe("linux");
-    expect(() => localTerminalHostPlatform("win32")).toThrow(LocalTerminalHostLaunchSpecError);
+    expect(localTerminalHostPlatform("win32")).toBe("win32");
+    expect(() => localTerminalHostPlatform("freebsd")).toThrow(LocalTerminalHostLaunchSpecError);
     const launch = localTerminalHostShellLaunch(input(), "darwin");
     expect(launch).toMatchObject({
       platform: "darwin",

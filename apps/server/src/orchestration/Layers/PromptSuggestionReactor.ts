@@ -149,13 +149,13 @@ export const startPromptSuggestionReactor = Effect.fn("startPromptSuggestionReac
         raw: generated.suggestion,
         source: "generated",
         provider: generated.actualModelSelection?.provider ?? modelSelection.provider,
-        eventId: EventId.makeUnsafe(`prompt-suggestion:${threadId}:${turnId}`),
+        eventId: EventId.make(`prompt-suggestion:${threadId}:${turnId}`),
         createdAt,
       });
       if (activity === null) return;
       yield* deps.orchestrationEngine.dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(`server:prompt-suggestion:${crypto.randomUUID()}`),
+        commandId: CommandId.make(`server:prompt-suggestion:${crypto.randomUUID()}`),
         threadId,
         activity,
         createdAt,

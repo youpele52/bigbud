@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 import {
   ThreadShellRunnerError,
@@ -15,7 +15,7 @@ export interface RemoteAgentShellRunnerResolver {
   readonly resolve: (executionTargetId: string) => ThreadShellRunnerShape;
 }
 
-export class RemoteAgentShellRunner extends ServiceMap.Service<
+export class RemoteAgentShellRunner extends Context.Service<
   RemoteAgentShellRunner,
   RemoteAgentShellRunnerResolver
 >()("bigbud/remote-agent/RemoteAgentShellRunner") {}

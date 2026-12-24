@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
 import {
@@ -130,12 +130,12 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       `;
 
       const context = yield* snapshotQuery.getThreadCheckpointContext(
-        ThreadId.makeUnsafe("thread-context"),
+        ThreadId.make("thread-context"),
       );
       assert.equal(context._tag, "Some");
       if (context._tag === "Some") {
         assert.deepEqual(context.value, {
-          threadId: ThreadId.makeUnsafe("thread-context"),
+          threadId: ThreadId.make("thread-context"),
           projectId: asProjectId("project-context"),
           executionTargetId: "local",
           workspaceRoot: "/tmp/context-workspace",

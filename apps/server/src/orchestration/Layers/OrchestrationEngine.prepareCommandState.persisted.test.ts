@@ -1,7 +1,7 @@
 import { CommandId, MessageId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 
 import { OrchestrationEventStoreLive } from "../../persistence/Layers/OrchestrationEventStore.ts";
@@ -15,14 +15,14 @@ import { makePrepareCommandState } from "./OrchestrationEngine.prepareCommandSta
 import { ProjectionOperationalStateQueryLive } from "./ProjectionOperationalStateQuery.ts";
 
 const now = "2026-09-11T00:00:00.000Z";
-const targetId = ThreadId.makeUnsafe("target");
-const sourceId = ThreadId.makeUnsafe("source");
+const targetId = ThreadId.make("target");
+const sourceId = ThreadId.make("source");
 type Submit = Extract<OrchestrationCommand, { type: "thread.message.submit" }>;
 const submit = (overrides: Partial<Submit> = {}): Submit => ({
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("submit"),
+  commandId: CommandId.make("submit"),
   threadId: targetId,
-  message: { messageId: MessageId.makeUnsafe("new-message"), text: "continue" },
+  message: { messageId: MessageId.make("new-message"), text: "continue" },
   delivery: "auto",
   createdAt: now,
   ...overrides,
@@ -179,7 +179,7 @@ describe("prepareCommandState with cold SQL projection history", () => {
     (suffix, role, value) =>
       withFixture((fixture) =>
         Effect.gen(function* () {
-          const replyToMessageId = MessageId.makeUnsafe(`target-message-${suffix}`);
+          const replyToMessageId = MessageId.make(`target-message-${suffix}`);
           const command = submit({ message: { ...submit().message, replyToMessageId } });
           yield* fixture.prepare(command);
           const replyTo = {
@@ -228,7 +228,7 @@ describe("prepareCommandState with cold SQL projection history", () => {
           sourceProposedPlan,
           message: {
             ...submit().message,
-            ...(withReply ? { replyToMessageId: MessageId.makeUnsafe("target-message-001") } : {}),
+            ...(withReply ? { replyToMessageId: MessageId.make("target-message-001") } : {}),
           },
         });
         yield* fixture.prepare(command);
@@ -253,7 +253,7 @@ describe("prepareCommandState with cold SQL projection history", () => {
   ])("rejects persisted plan reference %s/%s through the decider", (thread, planId, detail) =>
     withFixture((fixture) =>
       Effect.gen(function* () {
-        const threadId = ThreadId.makeUnsafe(thread);
+        const threadId = ThreadId.make(thread);
         const command = submit({ sourceProposedPlan: { threadId, planId } });
         yield* fixture.prepare(command);
         const error = yield* Effect.flip(fixture.decide(command));
@@ -280,7 +280,7 @@ describe("prepareCommandState with cold SQL projection history", () => {
         const command = submit({
           message: {
             ...submit().message,
-            replyToMessageId: MessageId.makeUnsafe(`target-message-${suffix}`),
+            replyToMessageId: MessageId.make(`target-message-${suffix}`),
           },
         });
         yield* fixture.prepare(command);

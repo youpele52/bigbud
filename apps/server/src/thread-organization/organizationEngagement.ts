@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 type Lease = { until: number; refreshedAt: number };
 const registries = new WeakMap<SqlClient.SqlClient, Map<string, Map<string, Lease>>>();

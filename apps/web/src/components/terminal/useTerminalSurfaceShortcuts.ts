@@ -1,7 +1,10 @@
 import { useEffect, type RefObject } from "react";
 import type { ResolvedKeybindingsConfig } from "@bigbud/contracts/server/keybindings.ts";
 import { isTerminalFocused } from "../../lib/terminalFocus";
-import { resolveShortcutCommand } from "../../models/keybindings/keybindings.models";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "../keybindings/shortcutDispatchCoordinator";
 import type { TerminalSplitDirection } from "../../lib/terminalSplitLayout";
 
 /** Editing shortcuts belong to the terminal surface containing the focused xterm. */
@@ -33,7 +36,7 @@ export function useTerminalSurfaceShortcuts(input: {
         !surface.current?.contains(document.activeElement)
       )
         return;
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: { terminalFocus: true, terminalOpen: true },
       });
       if (
@@ -57,7 +60,6 @@ export function useTerminalSurfaceShortcuts(input: {
         else openCloseMenu();
       }
     };
-    window.addEventListener("keydown", handle, { capture: true });
-    return () => window.removeEventListener("keydown", handle, { capture: true });
+    return registerWindowShortcutHandler(handle);
   }, [surface, keybindings, activeTerminalId, terminalIds, openCloseMenu, split, create, close]);
 }

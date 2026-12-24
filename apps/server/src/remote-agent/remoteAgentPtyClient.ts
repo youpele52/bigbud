@@ -39,7 +39,7 @@ export {
 /** Test seam for reconnect delays; production uses the contract's real timers. */
 export const remoteAgentPtyReconnectTiming: { delay?: (ms: number) => Promise<void> } = {};
 
-type Reconnect = (() => Promise<RemoteAgentConnection>) | undefined;
+type Reconnect = ((signal: AbortSignal) => Promise<RemoteAgentConnection>) | undefined;
 
 export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
   private currentConnection: RemoteAgentConnection;
@@ -56,6 +56,7 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
   /** Protocol 1.9 view state, keep-open, activity and notices; refuses on older hosts. */
   readonly lifecycle: RemoteAgentPtyLifecycle;
 
+  private strictIdentity = false;
   private didExit = false;
   private _launchStatus: "unconfirmed" | undefined;
   private reconnecting: Promise<RemoteAgentReconnectEpisodeResult<void>> | undefined;
@@ -228,22 +229,15 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
   async attach(
     afterSequence = this.output.sequence,
     signal = this.controlRequests.signal,
-    expectedPid?: number,
+    expectedPid?: number | { strictPid: number },
     reconciliationSignal = signal,
   ): Promise<void> {
+    if (typeof expectedPid === "object") this.strictIdentity = true;
     await attachRemotePty(
       this.currentConnection,
       this.ptyId,
       afterSequence,
       (response) => {
-        if (
-          expectedPid !== undefined &&
-          (response.state !== "running" || response.pid !== expectedPid)
-        )
-          throw new RemoteAgentPtyError(
-            "PTY_ATTACH_UNCONFIRMED",
-            "Remote terminal is not confirmed running with its original process identity.",
-          );
         this._pid = response.pid;
         this.setLaunchStatus(response.launchStatus);
       },
@@ -252,6 +246,9 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
       },
       (error) => this.report(error),
       signal,
+      this.strictIdentity && typeof expectedPid === "number"
+        ? { strictPid: expectedPid }
+        : expectedPid,
     );
     await this.input.reconcile(reconciliationSignal);
   }

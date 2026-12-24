@@ -47,8 +47,8 @@ describe("BrowserAgentControlBridge", () => {
       commandId: "command:limit",
       leaseId: "lease:limit",
       rendererId: "renderer:1",
-      threadId: ThreadId.makeUnsafe("thread:1"),
-      turnId: TurnId.makeUnsafe("turn:1"),
+      threadId: ThreadId.make("thread:1"),
+      turnId: TurnId.make("turn:1"),
       action: { action: "capture", target: "visible" },
     });
 
@@ -79,14 +79,14 @@ describe("BrowserAgentControlBridge", () => {
       {
         leaseId: "lease:existing",
         tabId: existingTabId,
-        threadId: ThreadId.makeUnsafe("thread:existing"),
-        turnId: TurnId.makeUnsafe("turn:existing"),
+        threadId: ThreadId.make("thread:existing"),
+        turnId: TurnId.make("turn:existing"),
       },
       {
         leaseId: "lease:orphaned",
         tabId: "browser:destroyed-by-reload",
-        threadId: ThreadId.makeUnsafe("thread:orphaned"),
-        turnId: TurnId.makeUnsafe("turn:orphaned"),
+        threadId: ThreadId.make("thread:orphaned"),
+        turnId: TurnId.make("turn:orphaned"),
       },
     ];
     const browser = {
@@ -133,8 +133,8 @@ describe("BrowserAgentControlBridge", () => {
       commandId: "command:1",
       leaseId: "lease:1",
       rendererId: "renderer:1",
-      threadId: ThreadId.makeUnsafe("thread:1"),
-      turnId: TurnId.makeUnsafe("turn:1"),
+      threadId: ThreadId.make("thread:1"),
+      turnId: TurnId.make("turn:1"),
       action: { action: "capture", target: "visible" },
     };
     const result = {

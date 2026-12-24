@@ -7,7 +7,7 @@ import {
   BrowserUploadPeerAuthority,
 } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 import { Effect, Layer, Option } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 import { isIP } from "node:net";
 
 const HEADER = "x-bigbud-transfer-peer-authority";

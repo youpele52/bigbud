@@ -13,6 +13,18 @@ The file is a JSON array of rules, for example:
 
 These are example overrides, not the defaults. The server merges custom rules with defaults, backfills missing default commands on startup, and reports configuration issues. Exact unchanged stock defaults are migrated when their default changes; custom rules and explicit `when` guards are preserved. See the [schema](../packages/contracts/src/server/keybindings.ts) and [configuration service](../apps/server/src/keybindings/keybindings.ts).
 
+## Editing shortcuts
+
+Open **Settings → Keybindings** to search actions, record a replacement, inspect conditions and conflicts or reset bindings. The advanced file remains available. A custom command can have several conditional rules. Editing one rule should not erase the others; resetting a command restores the whole default group. If another editor changes the file, reload before saving again. Older servers without editing support require the advanced file workflow.
+
+## Voice shortcuts
+
+Voice is opt-in. The desktop shortcut defaults to **Option+V** on macOS and **Alt+V** elsewhere. **Hold to talk** starts on press and finishes on release of the main key. **Tap to toggle** uses two distinct presses. Clicking the microphone or tray control still starts or stops recording. A previously enabled profile without a mode must confirm the new behavior before keyboard activation resumes. Pause and custom keys are preserved.
+
+The voice control in Keybindings and Voice edits one **local device** preference, never a remote `keybindings.json` rule. Use **Practice shortcut** to test key delivery without starting the microphone. If registration fails, check again, try an alternative or choose in-app scope. A suggestion is not a reservation. OS registration cannot detect every app-specific shortcut or identify every owner. Option+V can replace `√`; Alt+V can intercept menu shortcuts.
+
+Global Hold requires reliable release evidence. macOS and Windows use native registration and active-key checks. Linux Hold is unavailable because the helper cannot verify the selected key alone. On X11, global Toggle requires a successful shortcut practice. Native Wayland global registration is unavailable. An unverified binding is not ready for dictation. If a mode is unavailable, choose a supported alternative explicitly or use the mic. No mode change occurs automatically.
+
 ## Defaults
 
 `mod` is `Cmd` on macOS and `Ctrl` on Windows/Linux. The defaults leave ordinary Windows/Linux Ctrl-letter input available to a focused shell (notably Ctrl+B, Ctrl+P, and Ctrl+L); macOS Cmd bindings remain available there. Safe Shift-modified workspace shortcuts work while a terminal is focused. IME composition and AltGr input are not treated as shortcuts.
@@ -49,7 +61,30 @@ These are example overrides, not the defaults. The server merges custom rules wi
 | `mod+shift+]`     | `thread.next`                     | Any                           |
 | `mod+1` … `mod+9` | `thread.jump.1` … `thread.jump.9` | Any                           |
 
-The authoritative defaults are [`DEFAULT_KEYBINDINGS`](../apps/server/src/keybindings/keybindings.ts). Existing user overrides can differ from these defaults.
+The authoritative defaults are [`DEFAULT_KEYBINDINGS`](../packages/shared/src/keybindings.defaults.ts). Existing user overrides can differ from these defaults.
+
+## Built-in keys
+
+These keys are fixed and cannot be changed through `keybindings.json`.
+
+| Where                 | Keys                                                                       | Action                                                                       |
+| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Terminal              | `→` or `Tab`                                                               | Accept the shown command suggestion. Without one, the key goes to the shell. |
+| Terminal              | `Ctrl+L`; also `Cmd+K` on macOS                                            | Clear the terminal                                                           |
+| Terminal              | `Shift+Enter`                                                              | Insert a new line                                                            |
+| Terminal              | `Option+←` / `Option+→` on macOS; `Ctrl` or `Alt` with `←` / `→` elsewhere | Move by word                                                                 |
+| Terminal              | `Cmd+←` / `Cmd+→` (macOS only)                                             | Move to the start or end of the line                                         |
+| Terminal              | `Cmd+Backspace` (macOS only)                                               | Delete to the start of the line                                              |
+| Chat composer         | `Enter`                                                                    | Send, or choose the highlighted menu item                                    |
+| Chat composer         | `Shift+Enter`                                                              | Insert a new line                                                            |
+| Chat composer         | `Shift+Tab`                                                                | Toggle plan mode                                                             |
+| Desktop browser panel | `mod+r`                                                                    | Reload the page                                                              |
+| Desktop browser panel | `mod+shift+r`                                                              | Reload and ignore the cache                                                  |
+| Desktop browser panel | `mod+shift+c`                                                              | Toggle the browser menu                                                      |
+| Browser annotation    | `mod+enter`                                                                | Send the annotation                                                          |
+| Browser annotation    | `Esc`                                                                      | Cancel the annotation                                                        |
+| Desktop window        | `mod+=` / `mod+-` / `mod+0`                                                | Zoom in, zoom out, or return to actual size                                  |
+| Sidebar threads       | `mod`-click / `Shift`-click                                                | Select several threads, or a range                                           |
 
 ## Double Escape to stop
 
@@ -61,7 +96,7 @@ It acts on the chat area that has focus, otherwise the main chat composer. A sin
 
 - `terminal.toggle`, `terminalPanel.toggle`: toggle the terminal drawer or terminal panel.
 - `terminal.split`, `terminal.splitDown`: split the focused terminal to the right or below, respectively.
-  Both terminal placements offer **Split Right** and **Split Bottom** in the toolbar split menu and show their configured shortcuts when bound.
+  Both terminal placements offer **Split right** and **Split bottom** in the toolbar split menu and show their configured shortcuts when bound.
 - `terminal.new`, `terminal.close`, `terminal.find`: create, close, or search a terminal.
 - `git.toggle`, `diff.toggle`, `browser.toggle`, `files.toggle`, `notes.toggle`: toggle the corresponding workspace panel.
 - `rightPanel.toggle`, `rightPanel.newTab`, `rightPanel.closeTab`: toggle the right panel, open its panel switcher, or close its active tab.

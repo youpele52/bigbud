@@ -80,10 +80,10 @@ export function recordTextGenerationRequestStage(
     .dispatch({
       type: "thread.activity.append",
       threadId,
-      commandId: CommandId.makeUnsafe(`server:${id}`),
+      commandId: CommandId.make(`server:${id}`),
       createdAt: activity.createdAt,
       activity: {
-        id: EventId.makeUnsafe(id),
+        id: EventId.make(id),
         kind:
           stage === "settled" ? TEXT_GENERATION_REQUEST_SETTLED : TEXT_GENERATION_REQUEST_STARTED,
         tone: "info",

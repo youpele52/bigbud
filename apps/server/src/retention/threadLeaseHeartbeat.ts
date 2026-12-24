@@ -14,7 +14,7 @@
  * @module threadLeaseHeartbeat
  */
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** A held lease is renewed every minute, so it expires only after five missed heartbeats. */
 export const THREAD_LEASE_TTL_MS = 5 * 60_000;

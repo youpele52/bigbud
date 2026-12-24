@@ -4,10 +4,6 @@ import { confirmationRequiredResult } from "./ThreadCoordinationConfirmation.res
 import { renderOrchestrationMcpServerSource } from "./orchestrationMcpBridge.template.ts";
 import { renderPiOrchestrationBridgeSource } from "./PiOrchestrationBridge.template.ts";
 import {
-  renderOpencodeOrchestrationRuntimeSource,
-  renderOpencodeRenameThreadToolSource,
-} from "./opencodeThreadOrchestrationTools.ts";
-import {
   resolvePiExtensionSource,
   runSource,
   withFixture,
@@ -97,30 +93,9 @@ await rename.execute('owned-next-call', { title: 'own' });
   });
 });
 
-it("legacy OpenCode generated runtime preserves own rename and forwards canonical targets", async () => {
-  await withFixture(async (config, requests) => {
-    expect(renderOpencodeRenameThreadToolSource()).toContain(
-      "targetThreadId: tool.schema.string().optional()",
-    );
-    await runSource(
-      renderOpencodeOrchestrationRuntimeSource(config) +
-        `
-await renameThread({ title: 'ohno', targetThreadId: 'canonical-target' });
-await renameThread({ title: 'own' });
-`,
-    );
-    expect(requests[0]).toMatchObject({
-      action: "rename",
-      threadId: "canonical-caller",
-      targetThreadId: "canonical-target",
-    });
-    expect(requests[1]).not.toHaveProperty("targetThreadId");
-  });
-});
-
 const refusal = confirmationRequiredResult({
   code: "BB-BRIDGE00",
-  projectId: ProjectId.makeUnsafe("project-b"),
+  projectId: ProjectId.make("project-b"),
   projectTitle: "B",
   targetIsRemote: false,
 });
@@ -133,7 +108,7 @@ const expectRefusalText = (text: string) => {
   expect(JSON.parse(text)).toEqual(refusal);
 };
 
-it("generated MCP, Pi and legacy OpenCode renames print a confirmation_required payload", async () => {
+it("generated MCP and Pi renames print a confirmation_required payload", async () => {
   await withFixture(async (config) => {
     const mcp = (
       await runSource(
@@ -163,14 +138,5 @@ process.stdout.write(result.content[0].text);
 `,
     );
     expectRefusalText(pi);
-
-    const legacy = await runSource(
-      renderOpencodeOrchestrationRuntimeSource(config) +
-        `
-const result = await renameThread({ title: 'x', targetThreadId: 'foreign' });
-process.stdout.write(result.message);
-`,
-    );
-    expectRefusalText(legacy);
   }, refusingRoute);
 });

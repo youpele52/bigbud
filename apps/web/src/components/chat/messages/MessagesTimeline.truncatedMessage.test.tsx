@@ -19,8 +19,8 @@ import {
 } from "./MessagesTimeline.truncatedMessage";
 import { TruncatedMessageNotice } from "./MessagesTimeline.truncatedMessageNotice";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const messageId = MessageId.makeUnsafe("message-long");
+const threadId = ThreadId.make("thread-1");
+const messageId = MessageId.make("message-long");
 const fullText = "x".repeat(MESSAGE_TEXT_CHUNK_MAX_LENGTH * 2 + 10);
 
 function chunkApi() {
@@ -87,7 +87,7 @@ describe("truncated messages", () => {
   });
 
   it("truncates a streaming message in the store once it passes 256 KB", () => {
-    const turnId = TurnId.makeUnsafe("turn-1");
+    const turnId = TurnId.make("turn-1");
     const delta = (text: string, streaming = true) =>
       makeEvent("thread.message-sent", {
         threadId,

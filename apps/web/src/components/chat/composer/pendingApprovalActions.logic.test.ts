@@ -5,9 +5,7 @@ import { getPendingApprovalActions } from "./pendingApprovalActions.logic";
 
 describe("getPendingApprovalActions", () => {
   it("matches the normal approval actions", () => {
-    expect(
-      getPendingApprovalActions({ requestId: ApprovalRequestId.makeUnsafe("request-1") }),
-    ).toEqual([
+    expect(getPendingApprovalActions({ requestId: ApprovalRequestId.make("request-1") })).toEqual([
       { decision: "decline", label: "Decline", variant: "ghost" },
       { decision: "cancel", label: "Cancel turn", variant: "ghost" },
       {
@@ -22,7 +20,7 @@ describe("getPendingApprovalActions", () => {
   it("uses the provider session label when session approval is available", () => {
     expect(
       getPendingApprovalActions({
-        requestId: ApprovalRequestId.makeUnsafe("request-1"),
+        requestId: ApprovalRequestId.make("request-1"),
         sessionApprovalLabel: "Allow all commands",
       }),
     ).toContainEqual({
@@ -35,7 +33,7 @@ describe("getPendingApprovalActions", () => {
   it("hides unavailable session approval", () => {
     expect(
       getPendingApprovalActions({
-        requestId: ApprovalRequestId.makeUnsafe("request-1"),
+        requestId: ApprovalRequestId.make("request-1"),
         sessionApprovalAvailable: false,
       }),
     ).toEqual([
@@ -48,7 +46,7 @@ describe("getPendingApprovalActions", () => {
   it("matches the skill-patch approval actions", () => {
     expect(
       getPendingApprovalActions({
-        requestId: ApprovalRequestId.makeUnsafe("learning-skill:proposal-1"),
+        requestId: ApprovalRequestId.make("learning-skill:proposal-1"),
       }),
     ).toEqual([
       { decision: "decline", label: "Reject patch", variant: "ghost" },

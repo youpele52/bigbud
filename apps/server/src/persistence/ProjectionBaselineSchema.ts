@@ -39,6 +39,21 @@ export const PROJECTION_BASELINE_REQUIRED_TABLES = [
 ] as const;
 
 /**
+ * `projection_threads` columns written outside events. Baselines store them, because a baseline is the only
+ * recovery copy, but a replay cannot produce them: verification takes the candidate's values, and
+ * restore never overwrites them on a live row that still exists.
+ *
+ * `latest_terminal_activity_at` is written by terminal activity. The worktree identity is read
+ * from disk while projecting, so its value depends on when the event is applied.
+ */
+export const PROJECTION_THREADS_LIVE_ONLY_COLUMNS: ReadonlyArray<string> = [
+  "latest_terminal_activity_at",
+  "worktree_canonical_path",
+  "worktree_device",
+  "worktree_inode",
+];
+
+/**
  * Tables whose primary key is an AUTOINCREMENT surrogate that baselines leave out, by column.
  *
  * `projection_turns.row_id` identifies nothing outside its own database: nothing references it

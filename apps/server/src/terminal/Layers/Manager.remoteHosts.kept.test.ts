@@ -18,7 +18,7 @@ function keptHost(key: string) {
   const host = {
     live: true,
     policies: [] as RemoteAgentHostPolicy[],
-    closeAllCalls: [] as Array<{ reason: string; managedOnly: boolean }>,
+    closeAllCalls: [] as string[][],
     control: undefined as unknown as PtyHostWideControl,
   };
   host.control = {
@@ -30,9 +30,10 @@ function keptHost(key: string) {
       host.policies.push(policy);
       return policy;
     },
-    closeAll: async (input) => {
-      host.closeAllCalls.push(input);
-      return 2;
+    quitTargets: [{ resourceId: "kept", epoch: "e", digest: "d" }],
+    closeOwned: async (targets) => {
+      host.closeAllCalls.push(targets.map((target) => target.resourceId));
+      return { closed: 1, incomplete: false };
     },
     subscribe: async () => () => undefined,
   };
@@ -74,9 +75,7 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("kept remote termina
         );
         // The quit used the last read: no storage read inside the close budget.
         expect(reads).toBe(1);
-        expect(kept.closeAllCalls).toEqual(
-          expected ? [{ reason: expected, managedOnly: true }] : [],
-        );
+        expect(kept.closeAllCalls).toEqual(expected ? [["kept"]] : []);
         expect(offline.closeAllCalls).toEqual([]);
       }),
     );

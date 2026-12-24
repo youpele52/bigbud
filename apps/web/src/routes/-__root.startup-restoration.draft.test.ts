@@ -17,7 +17,7 @@ import {
   validateStartupRestorationCandidate,
 } from "./-__root.startup-restoration";
 
-const threadId = ThreadId.makeUnsafe("draft-1");
+const threadId = ThreadId.make("draft-1");
 const candidate = resolveRootRestorationCandidates({
   bootstrapProjectId: null,
   bootstrapThreadId: null,

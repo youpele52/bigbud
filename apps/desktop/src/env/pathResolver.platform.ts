@@ -69,14 +69,6 @@ export interface BackendModulesLinkPlan {
   readonly linkType: ModuleLinkType;
 }
 
-export interface PackagedOpencodeBinaryPlan {
-  readonly serverDir: string;
-  readonly opencodeDir: string;
-  readonly binDir: string;
-  readonly binaryName: string;
-  readonly binaryPath: string;
-}
-
 export interface PackagedBackendLauncherPlan {
   readonly launcherPath: string;
   readonly source: "processExecPath" | "appDirExecutable";
@@ -91,6 +83,12 @@ export interface PackagedWorkspaceAgentPlan {
 
 export interface PackagedDesktopSupervisorPlan {
   readonly serverDir: string;
+  readonly binDir: string;
+  readonly binaryName: string;
+  readonly binaryPath: string;
+}
+
+export interface PackagedProviderSandboxPlan {
   readonly binDir: string;
   readonly binaryName: string;
   readonly binaryPath: string;
@@ -143,24 +141,6 @@ export function resolveBackendModulesLinkPlan(
   };
 }
 
-export function resolvePackagedOpencodeBinaryPlan(
-  platform: string,
-  resourcesPath: string,
-): PackagedOpencodeBinaryPlan {
-  const serverDir = Path.join(resourcesPath, "server");
-  const opencodeDir = Path.join(serverDir, "opencode");
-  const binDir = Path.join(opencodeDir, "bin");
-  const binaryName = platform === "win32" ? "opencode.exe" : "opencode";
-
-  return {
-    serverDir,
-    opencodeDir,
-    binDir,
-    binaryName,
-    binaryPath: Path.join(binDir, binaryName),
-  };
-}
-
 export function resolvePackagedWorkspaceAgentPlan(
   platform: string,
   resourcesPath: string,
@@ -191,6 +171,25 @@ export function resolvePackagedSshOwnerPlan(
   const binDir = Path.join(serverDir, "ssh-owner", "bin");
   const binaryName = platform === "win32" ? "bigbud-ssh-owner.exe" : "bigbud-ssh-owner";
   return { serverDir, binDir, binaryName, binaryPath: Path.join(binDir, binaryName) };
+}
+
+/**
+ * The provider sandbox launcher staged under `<resources>/server/provider-sandbox/bin`. Only
+ * Linux and Windows ship one; macOS uses Seatbelt, so there is no plan there.
+ */
+export function resolvePackagedProviderSandboxPlan(
+  platform: string,
+  resourcesPath: string,
+): PackagedProviderSandboxPlan | null {
+  const binaryName =
+    platform === "linux"
+      ? "bigbud-linux-sandbox"
+      : platform === "win32"
+        ? "bigbud-windows-sandbox.exe"
+        : null;
+  if (!binaryName) return null;
+  const binDir = Path.join(resourcesPath, "server", "provider-sandbox", "bin");
+  return { binDir, binaryName, binaryPath: Path.join(binDir, binaryName) };
 }
 
 export function resolvePackagedBackendLauncherPlan(

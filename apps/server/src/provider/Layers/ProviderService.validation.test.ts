@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import type { ProviderSession } from "@bigbud/contracts";
 import { ProviderSessionStartInput } from "@bigbud/contracts";
 import { ProviderService } from "../Services/ProviderService.ts";

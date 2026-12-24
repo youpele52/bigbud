@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { hierarchicalSubagents } from "./SubagentsCard.hierarchy";
 
 const agent = (id: string, activityFresh = true): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe(id),
+  id: RuntimeTaskId.make(id),
   kind: "providerSubagent",
   nativeId: id,
   activityFresh,
@@ -36,7 +36,7 @@ describe("SubagentsCard hierarchy", () => {
     const root = { ...agent("root"), subject: "Root" };
     const child = {
       ...agent("child"),
-      parentTaskId: RuntimeTaskId.makeUnsafe("root"),
+      parentTaskId: RuntimeTaskId.make("root"),
       subject: "Child",
     };
     const grandchild = { ...agent("grandchild"), parentAgentId: "child", subject: "Grandchild" };

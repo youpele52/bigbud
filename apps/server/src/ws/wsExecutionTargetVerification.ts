@@ -121,6 +121,7 @@ type SharedInstallResult = Omit<RemoteAgentStagedBuild, "version"> & {
     | null;
   readonly cleanupDeferred?: boolean;
   readonly operationMessage?: string;
+  readonly stagedOperationId?: string;
 };
 
 async function stageThroughSharedOperation(
@@ -144,6 +145,7 @@ async function stageThroughSharedOperation(
   if (snapshot.version || replace) {
     return {
       ...operations.stagedBuild(started.operationId),
+      ...(snapshot.outcome === "staged" ? { stagedOperationId: started.operationId } : {}),
       ...(snapshot.version ? { version: snapshot.version } : {}),
       active: snapshot.outcome === "active",
       outcome: snapshot.outcome,
@@ -201,6 +203,7 @@ export const installRemoteAgentEffect = Effect.fn("installRemoteAgentEffect")(fu
   return {
     executionTargetId: input.executionTargetId,
     version: result.version,
+    ...(result.stagedOperationId ? { stagedOperationId: result.stagedOperationId } : {}),
     ...(input.replace && result.outcome
       ? { outcome: result.outcome, cleanupDeferred: result.cleanupDeferred }
       : {}),

@@ -28,8 +28,8 @@ it.each(["setup", "queue", "explicit-start"] as const)(
           >,
       );
       let waiting = false;
-      const id = ThreadId.makeUnsafe("cancelled-adapter-send"),
-        request = MessageId.makeUnsafe("cancelled-input");
+      const id = ThreadId.make("cancelled-adapter-send"),
+        request = MessageId.make("cancelled-input");
       try {
         await Effect.runPromise(
           Effect.scoped(

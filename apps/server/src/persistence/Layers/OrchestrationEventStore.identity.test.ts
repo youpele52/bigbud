@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
 import { OrchestrationEventStoreLive } from "./OrchestrationEventStore.ts";
@@ -17,16 +17,16 @@ layer("OrchestrationEventStore identity", (it) => {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
       const now = new Date().toISOString();
-      const threadId = ThreadId.makeUnsafe("thread-created-before-projection");
-      const projectId = ProjectId.makeUnsafe("project-created-before-projection");
+      const threadId = ThreadId.make("thread-created-before-projection");
+      const projectId = ProjectId.make("project-created-before-projection");
 
       const appended = yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-created-before-projection"),
+        eventId: EventId.make("evt-created-before-projection"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-created-before-projection"),
+        commandId: CommandId.make("cmd-created-before-projection"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -64,8 +64,8 @@ layer("OrchestrationEventStore identity", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-identity-marker");
-      const projectId = ProjectId.makeUnsafe("project-identity-marker");
+      const threadId = ThreadId.make("thread-identity-marker");
+      const projectId = ProjectId.make("project-identity-marker");
       yield* sql`
         INSERT INTO orchestration_thread_identity (thread_id, project_id, created_sequence)
         VALUES (${threadId}, ${projectId}, 1)
@@ -87,8 +87,8 @@ layer("OrchestrationEventStore identity", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-deletion-marker");
-      const projectId = ProjectId.makeUnsafe("project-deletion-marker");
+      const threadId = ThreadId.make("thread-deletion-marker");
+      const projectId = ProjectId.make("project-deletion-marker");
       yield* sql`
         INSERT INTO orchestration_thread_identity (thread_id, project_id, created_sequence)
         VALUES (${threadId}, ${projectId}, 10)
@@ -115,8 +115,8 @@ layer("OrchestrationEventStore identity", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-recreated-after-deletion");
-      const projectId = ProjectId.makeUnsafe("project-recreated-after-deletion");
+      const threadId = ThreadId.make("thread-recreated-after-deletion");
+      const projectId = ProjectId.make("project-recreated-after-deletion");
       yield* sql`
         INSERT INTO orchestration_thread_identity (thread_id, project_id, created_sequence)
         VALUES (${threadId}, ${projectId}, 13)
@@ -143,7 +143,7 @@ layer("OrchestrationEventStore identity", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("legacy-marker-without-identity");
+      const threadId = ThreadId.make("legacy-marker-without-identity");
       yield* sql`
         INSERT INTO orchestration_deletion_markers (
           entity_kind, entity_id, deletion_sequence, deleted_at, covered_by_baseline_sequence

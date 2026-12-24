@@ -72,7 +72,7 @@ it.skipIf(!binary || process.platform !== "darwin")(
               emit: async () => {},
             });
             try {
-              const threadId = ThreadId.makeUnsafe("native-attachments");
+              const threadId = ThreadId.make("native-attachments");
               const modelSelection = {
                 provider: "opencodeV2",
                 subProviderID: "bigbud-v2-fixture",
@@ -89,7 +89,7 @@ it.skipIf(!binary || process.platform !== "darwin")(
               const input = {
                 threadId,
                 modelSelection,
-                requestMessageId: MessageId.makeUnsafe("native-media"),
+                requestMessageId: MessageId.make("native-media"),
                 input: "Use attached context and original image",
                 attachments: [document, image],
               };

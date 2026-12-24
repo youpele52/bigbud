@@ -28,6 +28,30 @@ describe("dev process tree", () => {
     expect(children.get(10)).toEqual([11, 12]);
   });
 
+  it("leaves the detached terminal host and its shells to the quit policy, not the dev reaper", () => {
+    const host = "/Users/test user/dev/terminal-host/runtimes/build-1/bigbud-remote-agent";
+    const rows = [
+      [10, 1, 10, "/bin/node"],
+      [11, 10, 11, host],
+      [12, 11, 12, "/bin/zsh"],
+      [13, 10, 10, host],
+      [14, 10, 14, "/other/bigbud-remote-agent"],
+      [15, 10, 15, "/bin/provider"],
+    ] as const;
+    const listing = rows
+      .map(
+        ([pid, parent, group, image]) =>
+          `${pid} ${parent} Ss Wed Oct 21 22:47:01 2026 ${group} ${image}`,
+      )
+      .join("\n");
+    const table = parseProcessListing(listing);
+    expect(table.get(11)?.started).toBe("Wed Oct 21 22:47:01 2026");
+    expect(collectDescendants(childrenByParent(table), [10]).toSorted((a, b) => a - b)).toEqual([
+      10, 13, 14, 15,
+    ]);
+    expect(collectDescendants(childrenByParent(table), [11])).toEqual([11, 12]);
+  });
+
   it("collects every descendant once, roots first, across several roots", () => {
     const children = new Map([
       [10, [11, 12]],

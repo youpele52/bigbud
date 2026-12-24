@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Schema } from "effect";
 import { BrowserAction, ThreadId } from "@bigbud/contracts";
 
@@ -39,9 +39,10 @@ import {
   decodeComputerUseToolRequest,
   dispatchComputerUseToolRequest,
 } from "../orchestration-tools/computerUseToolRequest.ts";
+import { CALLER_INPUT_PARSE_OPTIONS } from "@bigbud/shared/callerInputParseOptions";
 
 const THREAD_TOOLS_PATH = "/api/internal/thread-tools";
-const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction);
+const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction, CALLER_INPUT_PARSE_OPTIONS);
 
 export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
   "POST",
@@ -107,7 +108,24 @@ export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
           message: "Unauthorized thread tool request.",
         });
       }
-      const threadId = ThreadId.makeUnsafe(authRecord.threadId);
+      const threadId = ThreadId.make(authRecord.threadId);
+      // A token proves only the caller. Never treat a claimed report, attachment, or
+      // invocation ID as permission to start work on the legacy routes.
+      if (
+        dispatcher.assignmentPolicy &&
+        (body.action === "create_thread" ||
+          body.action === "send_thread_message" ||
+          (body.action === "peer" && body.peerTool === "delegate_to_host")) &&
+        (yield* dispatcher.assignmentPolicy.restricted(
+          threadId,
+          body.action === "send_thread_message" ? body.threadId?.trim() : undefined,
+          body.action === "create_thread" ? body.projectId?.trim() || undefined : undefined,
+        ))
+      )
+        return yield* new ThreadToolRequestError({
+          status: 403,
+          message: "Scoped worker isolation is unavailable.",
+        });
       const capabilityCatalog = getEffectiveCapabilityCatalog(threadId);
       if (body.action === "render_html")
         return yield* handleHtmlRenderAction({ dispatcher, threadId, body });
@@ -216,7 +234,7 @@ export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
         const result = yield* dispatcher
           .sendMessage({
             callerThreadId: threadId,
-            threadId: ThreadId.makeUnsafe(targetThreadId),
+            threadId: ThreadId.make(targetThreadId),
             message: body.message ?? "",
             delivery: body.delivery ?? "auto",
             invocationId,
@@ -263,7 +281,7 @@ export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
         const result = yield* dispatcher
           .setPinned({
             callerThreadId: threadId,
-            threadId: ThreadId.makeUnsafe(targetThreadId),
+            threadId: ThreadId.make(targetThreadId),
             pinned: body.action === "pin",
           })
           .pipe(

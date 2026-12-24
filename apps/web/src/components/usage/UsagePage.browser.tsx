@@ -37,6 +37,7 @@ vi.mock("../standalone/StandaloneChatPageHeader", () => ({
   ),
 }));
 
+import { clearUsageClock, setUsageClock } from "./UsagePage.timestamp.fixture";
 import { UsagePage } from "./UsagePage";
 
 const totals = {
@@ -68,6 +69,11 @@ const summary: ServerUsageSummaryResult = {
   favoriteMode: null,
   streakDays: 1,
 };
+
+const axesWithDayPeriod = () =>
+  Array.from(document.querySelectorAll(".recharts-xAxis-tick-labels"), (axis) =>
+    /[AP]M/i.test(axis.textContent ?? ""),
+  );
 
 let mounted: Awaited<ReturnType<typeof render>> | undefined;
 
@@ -103,6 +109,7 @@ describe("Usage page heading hierarchy", () => {
 
   afterEach(async () => {
     await mounted?.unmount();
+    clearUsageClock();
     mounted = undefined;
     document.body.innerHTML = "";
   });
@@ -186,7 +193,7 @@ describe("Usage page heading hierarchy", () => {
     fail(new Error("usage offline"));
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Showing last successful data.");
+      .toMatchTextContent("Showing last successful data.");
     await expect.element(page.getByText("100", { exact: true }).first()).toBeVisible();
   });
 
@@ -194,7 +201,7 @@ describe("Usage page heading hierarchy", () => {
     state.providers = [];
     getUsageSummary.mockRejectedValueOnce(new Error("usage offline"));
     mounted = await render(<UsagePage />);
-    await expect.element(page.getByRole("alert")).toHaveTextContent("usage offline");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("usage offline");
     expect(document.querySelector(".animate-pulse-slow")).toBeNull();
     getUsageSummary.mockResolvedValueOnce(summary);
     await page.getByRole("button", { name: "30d", exact: true }).click();
@@ -249,7 +256,7 @@ describe("Usage page heading hierarchy", () => {
       "Models",
       "Claude",
       "Codex",
-      "Cursor",
+      "Grok Build",
     ]);
     for (const heading of document.querySelectorAll("h3")) {
       expect(heading.closest('[data-slot="card"]')).not.toBeNull();
@@ -284,7 +291,7 @@ describe("Usage page heading hierarchy", () => {
     await expect.poll(() => document.querySelectorAll(".recharts-area").length).toBe(2);
     await expect
       .element(page.getByRole("list", { name: "Providers legend", exact: true }))
-      .toHaveTextContent("Codex");
+      .toMatchTextContent("Codex");
     // Only the token-types donut is drawn while providers and models show the trend.
     expect(document.querySelectorAll(".recharts-pie")).toHaveLength(1);
 
@@ -304,6 +311,28 @@ describe("Usage page heading hierarchy", () => {
     expect(document.querySelectorAll(".recharts-area")).toHaveLength(0);
   });
 
+  it("updates hourly axes and the selected period without refetching", async () => {
+    setUsageClock("12-hour");
+    mounted = await render(<UsagePage />);
+    getUsageSummary.mockResolvedValue({ ...summary, range: "24h" });
+    await page.getByRole("button", { name: "24h", exact: true }).click();
+    const chart = page.getByRole("group", { name: /Tokens per hour/ });
+    await expect.element(chart).toBeVisible();
+    chart.element().focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    const heading = page.getByRole("region", { name: "Selected period" }).getByRole("heading");
+    await expect.element(heading).toMatchTextContent(/[AP]M/i);
+    await expect.poll(axesWithDayPeriod).toEqual([true, true, true]);
+    await chart.hover();
+    const tooltip = chart.element().querySelector(".recharts-tooltip-wrapper");
+    await expect.poll(() => tooltip?.textContent).toMatch(/\d+:\d+\s*[AP]M/i);
+    setUsageClock("24-hour");
+    await expect.element(heading).not.toMatchTextContent(/[AP]M/i);
+    await expect.poll(axesWithDayPeriod).toEqual([false, false, false]);
+    await expect.poll(() => tooltip?.textContent).toMatch(/\d+:\d+(?!\d|\s*[AP]M)/i);
+    expect(getUsageSummary).toHaveBeenCalledTimes(2);
+  });
+
   it("swaps token types for the selected period and back with the keyboard", async () => {
     mounted = await render(<UsagePage />);
     const chart = page.getByRole("group", { name: /Tokens per day/ });
@@ -312,8 +341,8 @@ describe("Usage page heading hierarchy", () => {
     await userEvent.keyboard("{ArrowLeft}");
     const selected = page.getByRole("region", { name: "Selected period", exact: true });
     await expect.element(selected).toBeVisible();
-    await expect.element(selected).toHaveTextContent("Share of range100.0%");
-    await expect.element(selected).toHaveTextContent("Top providerCodex");
+    await expect.element(selected).toMatchTextContent("Share of range100.0%");
+    await expect.element(selected).toMatchTextContent("Top providerCodex");
     await userEvent.keyboard("{Escape}");
     await expect
       .element(page.getByRole("region", { name: "Token types", exact: true }))

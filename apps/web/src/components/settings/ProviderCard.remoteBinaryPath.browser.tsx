@@ -25,7 +25,7 @@ it("saves blank as unset, saves a valid path, and keeps an invalid path local wi
     save.mockClear();
     for (const invalid of ["opencode", "/usr/../bin/opencode", " /usr/bin/opencode"]) {
       await field().fill(invalid);
-      await expect.element(page.getByRole("alert")).toHaveTextContent(/absolute, normalized path/);
+      await expect.element(page.getByRole("alert")).toMatchTextContent(/absolute, normalized path/);
       await expect.element(field()).toHaveAttribute("aria-invalid", "true");
     }
     expect(save).not.toHaveBeenCalled();

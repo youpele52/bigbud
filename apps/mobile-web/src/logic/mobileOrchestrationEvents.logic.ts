@@ -3,6 +3,7 @@ import {
   type OrchestrationReadModel,
   type OrchestrationThread,
 } from "@bigbud/contracts";
+import { legacyModeSelectionResetFor } from "@bigbud/shared/providerModes";
 
 import { applyMobileSession, applyMobileSettlement } from "./mobileOrchestrationEvents.runtime";
 import {
@@ -11,7 +12,7 @@ import {
   mapMessageFromEvent,
   mapProjectFromCreatedEvent,
   mapThreadFromCreatedEvent,
-  MAX_THREAD_ACTIVITIES,
+  retainMobileActivities,
   updateThreadInSnapshot,
   upsertThreadMessage,
 } from "./mobileOrchestrationEvents.helpers";
@@ -59,12 +60,12 @@ export function applyOrchestrationEventToThread(
       if (event.payload.threadId !== thread.id) {
         return null;
       }
-      const activities = [
-        ...thread.activities.filter((activity) => activity.id !== event.payload.activity.id),
-        { ...event.payload.activity },
-      ]
-        .toSorted(compareActivities)
-        .slice(-MAX_THREAD_ACTIVITIES);
+      const activities = retainMobileActivities(
+        [
+          ...thread.activities.filter((activity) => activity.id !== event.payload.activity.id),
+          { ...event.payload.activity },
+        ].toSorted(compareActivities),
+      );
       return {
         ...thread,
         activities,
@@ -105,6 +106,7 @@ export function applyOrchestrationEventToThread(
       }
       return {
         ...thread,
+        ...legacyModeSelectionResetFor(thread, { runtimeMode: event.payload.runtimeMode }),
         runtimeMode: event.payload.runtimeMode,
         updatedAt: event.payload.updatedAt,
       };
@@ -116,6 +118,21 @@ export function applyOrchestrationEventToThread(
       }
       return {
         ...thread,
+        ...legacyModeSelectionResetFor(thread, { interactionMode: event.payload.interactionMode }),
+        interactionMode: event.payload.interactionMode,
+        updatedAt: event.payload.updatedAt,
+      };
+    }
+
+    case "thread.provider-modes-set": {
+      if (event.payload.threadId !== thread.id) {
+        return null;
+      }
+      return {
+        ...thread,
+        providerModeSelection: event.payload.selection,
+        pendingSelection: event.payload.pendingSelection ?? null,
+        runtimeMode: event.payload.runtimeMode,
         interactionMode: event.payload.interactionMode,
         updatedAt: event.payload.updatedAt,
       };
@@ -196,6 +213,7 @@ export function applyOrchestrationEventToThread(
         ...(event.payload.modelSelection !== undefined
           ? { modelSelection: event.payload.modelSelection }
           : {}),
+        ...legacyModeSelectionResetFor(thread, event.payload),
         runtimeMode: event.payload.runtimeMode,
         interactionMode: event.payload.interactionMode,
         updatedAt: event.occurredAt,

@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import { computerUseViaOrchestration } from "./ThreadComputerUseTools.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 function makeReadModel(input?: {
   readonly latestUserMessageAt: string;
@@ -26,7 +26,7 @@ function makeReadModel(input?: {
     threads: [
       {
         id: THREAD_ID,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Computer use thread",
         elevatorSummary: "Computer use thread",
         elevatorSummaryMessageCount: 0,
@@ -43,7 +43,7 @@ function makeReadModel(input?: {
         messages: input
           ? [
               {
-                id: MessageId.makeUnsafe("message-user-1"),
+                id: MessageId.make("message-user-1"),
                 role: "user",
                 text: "Use the computer.",
                 turnId: null,
@@ -57,7 +57,7 @@ function makeReadModel(input?: {
         activities: input
           ? [
               {
-                id: EventId.makeUnsafe("event-computer-use-started-1"),
+                id: EventId.make("event-computer-use-started-1"),
                 tone: "tool",
                 kind: "tool.started",
                 summary: "Computer use started",

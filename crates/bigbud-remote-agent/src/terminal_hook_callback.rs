@@ -1,7 +1,7 @@
 //! Private callback transport for an explicitly instrumented Claude launch.
 use super::terminal_hook_correlation::Correlation;
-use bigbud_terminal_hooks::local_socket::{self, LocalListener, LocalStream, SocketIdentity};
-use bigbud_terminal_hooks::{Fact, frame::Frame, ingress};
+use bigbud_terminal::hooks::local_socket::{self, LocalListener, LocalStream, SocketIdentity};
+use bigbud_terminal::hooks::{Fact, frame::Frame, ingress};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};

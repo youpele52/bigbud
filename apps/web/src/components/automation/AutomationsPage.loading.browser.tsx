@@ -124,7 +124,7 @@ it("retains existing rows during reload, reconnect, and reload failure", async (
   await expect.element(screen.getByRole("button", { name: "Daily task" })).toBeVisible();
   expect(document.querySelector(".animate-pulse-slow")).toBeNull();
   refresh.reject(new Error("offline"));
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("offline");
+  await expect.element(screen.getByRole("alert")).toMatchTextContent("offline");
   state.connected = false;
   await screen.rerender(<AutomationsPage />);
   await expect.element(screen.getByRole("button", { name: "Daily task" })).toBeVisible();
@@ -133,7 +133,7 @@ it("retains existing rows during reload, reconnect, and reload failure", async (
 it("ends loading on initial failure and retries", async () => {
   listAllAutomations.mockRejectedValueOnce(new Error("offline"));
   screen = await render(<AutomationsPage />);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("offline");
+  await expect.element(screen.getByRole("alert")).toMatchTextContent("offline");
   expect(document.querySelector(".animate-pulse-slow")).toBeNull();
   listAllAutomations.mockResolvedValueOnce({ automations: [] });
   await screen.getByRole("button", { name: "Retry" }).click();

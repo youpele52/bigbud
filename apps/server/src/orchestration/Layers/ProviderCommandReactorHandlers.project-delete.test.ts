@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { evaluateProjectThreadSettle } from "./ProviderCommandReactorHandlers.project-delete.settle.ts";
 
-const projectId = ProjectId.makeUnsafe("project-settle");
-const rootId = ThreadId.makeUnsafe("root");
-const childId = ThreadId.makeUnsafe("child");
+const projectId = ProjectId.make("project-settle");
+const rootId = ThreadId.make("root");
+const childId = ThreadId.make("child");
 
 describe("evaluateProjectThreadSettle", () => {
   it("waits while a child without deletingAt still belongs to a deleting root", () => {

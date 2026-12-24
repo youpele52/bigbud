@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as Effect from "effect/Effect";
 
 /** Orca-derived defaults: slightly taller default cells need a little more travel per wheel row. */
 export const TERMINAL_SCROLL_SENSITIVITY = { default: 1.15, min: 0.1, max: 10 } as const;
@@ -18,17 +19,23 @@ const boundedNumber = (bounds: { readonly min: number; readonly max: number }) =
 /** Terminal scrolling and xterm addon preferences, spread into the client settings schema. */
 export const TerminalInteractionSettingsFields = {
   terminalScrollSensitivity: boundedNumber(TERMINAL_SCROLL_SENSITIVITY).pipe(
-    Schema.withDecodingDefault(() => TERMINAL_SCROLL_SENSITIVITY.default),
+    Schema.withDecodingDefault(Effect.sync(() => TERMINAL_SCROLL_SENSITIVITY.default)),
   ),
   terminalFastScrollSensitivity: boundedNumber(TERMINAL_FAST_SCROLL_SENSITIVITY).pipe(
-    Schema.withDecodingDefault(() => TERMINAL_FAST_SCROLL_SENSITIVITY.default),
+    Schema.withDecodingDefault(Effect.sync(() => TERMINAL_FAST_SCROLL_SENSITIVITY.default)),
   ),
   terminalTuiScrollSensitivity: Schema.Int.check(
     Schema.isGreaterThanOrEqualTo(TERMINAL_TUI_SCROLL_SENSITIVITY.min),
   )
     .check(Schema.isLessThanOrEqualTo(TERMINAL_TUI_SCROLL_SENSITIVITY.max))
-    .pipe(Schema.withDecodingDefault(() => TERMINAL_TUI_SCROLL_SENSITIVITY.default)),
+    .pipe(Schema.withDecodingDefault(Effect.sync(() => TERMINAL_TUI_SCROLL_SENSITIVITY.default))),
   // "auto" enables ligatures for known ligature fonts only.
-  terminalLigatures: TerminalLigatures.pipe(Schema.withDecodingDefault(() => "auto" as const)),
-  terminalInlineImages: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  terminalLigatures: TerminalLigatures.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
+  ),
+  terminalInlineImages: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  // Local echo of typed characters on slow connections.
+  terminalPredictiveTyping: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
 };

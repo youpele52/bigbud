@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSideChatStore } from "./sideChat.store";
 
-const sideChatThreadId = ThreadId.makeUnsafe("side-chat-thread");
+const sideChatThreadId = ThreadId.make("side-chat-thread");
 
 describe("useSideChatStore", () => {
   beforeEach(() => {
@@ -81,7 +81,7 @@ describe("useSideChatStore", () => {
   });
 
   it("keeps a newer Sidecar visible when an older Close fails", () => {
-    const newerThreadId = ThreadId.makeUnsafe("newer-side-chat-thread");
+    const newerThreadId = ThreadId.make("newer-side-chat-thread");
     useSideChatStore.getState().show(sideChatThreadId);
     useSideChatStore.getState().beginClose(sideChatThreadId, "2026-07-12T20:00:00.000Z");
     useSideChatStore.getState().beginCreate(newerThreadId);

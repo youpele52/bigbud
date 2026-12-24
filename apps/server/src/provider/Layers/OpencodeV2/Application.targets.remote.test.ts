@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const input = {
-  threadId: ThreadId.makeUnsafe("remote-local-opencode"),
+  threadId: ThreadId.make("remote-local-opencode"),
   cwd: "/srv/project",
   providerRuntimeExecutionTargetId: "local",
   workspaceExecutionTargetId: "ssh:vps",
@@ -119,7 +119,7 @@ it("starts a local shared session against remote tools, revokes credentials on s
         await runtime.send({
           threadId: input.threadId,
           modelSelection: input.modelSelection,
-          requestMessageId: MessageId.makeUnsafe(`remote-${attempt}`),
+          requestMessageId: MessageId.make(`remote-${attempt}`),
           input: "Inspect the VPS project.",
         });
         await expect.poll(() => owner.terminalDelivered).toBe(true);
@@ -230,7 +230,7 @@ it("cancelled bridge installation revokes its script and releases quarantine aft
       await expect.poll(() => runtime.mutations.busyCount()).toBe(0);
       await runtime.start({
         ...input,
-        threadId: ThreadId.makeUnsafe("unrelated-local"),
+        threadId: ThreadId.make("unrelated-local"),
         cwd: directory,
         workspaceExecutionTargetId: "local",
       });

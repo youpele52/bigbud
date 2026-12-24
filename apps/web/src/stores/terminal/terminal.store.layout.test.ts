@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useTerminalStateStore } from "./terminal.store";
 import { resetTerminalStore, THREAD_ID } from "./terminal.store.test.helpers";
 
-const OTHER_THREAD = ThreadId.makeUnsafe("other-thread");
+const OTHER_THREAD = ThreadId.make("other-thread");
 
 describe("saved terminal presentation", () => {
   beforeEach(resetTerminalStore);

@@ -16,7 +16,7 @@ import {
 } from "./mobileModelSelection.logic";
 
 const PROJECT_ID = BUILT_IN_CHATS_PROJECT_ID;
-const THREAD_ID = ThreadId.makeUnsafe("thread-1");
+const THREAD_ID = ThreadId.make("thread-1");
 
 function provider(overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
@@ -84,7 +84,7 @@ describe("isMobileComposerModelLocked", () => {
     const started = {
       ...baseThread,
       latestTurn: {
-        turnId: ThreadId.makeUnsafe("turn-1") as never,
+        turnId: ThreadId.make("turn-1") as never,
         state: "completed" as const,
         requestedAt: "2026-01-01T00:00:00.000Z",
         startedAt: null,
@@ -126,7 +126,7 @@ describe("resolveMobileLockedProvider", () => {
     const started = {
       ...baseThread,
       latestTurn: {
-        turnId: ThreadId.makeUnsafe("turn-1") as never,
+        turnId: ThreadId.make("turn-1") as never,
         state: "completed" as const,
         requestedAt: "2026-01-01T00:00:00.000Z",
         startedAt: null,

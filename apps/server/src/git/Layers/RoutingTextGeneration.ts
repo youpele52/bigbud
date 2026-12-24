@@ -1,5 +1,5 @@
 /** Exact-model dispatch for every internal text-generation operation. */
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context, Option } from "effect";
 import { TextGenerationError, type ModelSelection } from "@bigbud/contracts";
 
 import {
@@ -9,6 +9,7 @@ import {
   type MetadataTextGenerationAttempt,
   type MetadataTextGenerationContext,
 } from "../Services/TextGeneration.ts";
+import { makeOhMyPiTextGeneration } from "./OhMyPiTextGeneration.ts";
 import { CodexTextGenerationLive } from "./CodexTextGeneration.ts";
 import { ClaudeTextGenerationLive } from "./ClaudeTextGeneration.ts";
 import { CursorTextGenerationLive } from "./CursorTextGeneration.ts";
@@ -16,12 +17,10 @@ import { OpencodeV2TextGenerationLive } from "./OpencodeV2TextGeneration.ts";
 import {
   generateCopilotThreadElevatorSummaryNative,
   generateCopilotThreadTitleNative,
-  generateOpencodeThreadElevatorSummaryNative,
-  generateOpencodeThreadTitleNative,
   generatePiThreadTitleNative,
 } from "./ProviderNativeThreadTitleGeneration.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
-import { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
+import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
 import { runInternalTextGeneration } from "./InternalTextGenerationPolicy.ts";
 import { runMetadataGenerationAttempt } from "./MetadataTextGeneration.ts";
 import { sanitizeElevatorSummary } from "../Utils.ts";
@@ -35,16 +34,16 @@ function capture(selection: ModelSelection | null | undefined): ModelSelection |
   return Object.freeze(snapshot);
 }
 
-class CodexTextGen extends ServiceMap.Service<CodexTextGen, TextGenerationShape>()(
+class CodexTextGen extends Context.Service<CodexTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/CodexTextGen",
 ) {}
-class ClaudeTextGen extends ServiceMap.Service<ClaudeTextGen, TextGenerationShape>()(
+class ClaudeTextGen extends Context.Service<ClaudeTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/ClaudeTextGen",
 ) {}
-class CursorTextGen extends ServiceMap.Service<CursorTextGen, TextGenerationShape>()(
+class CursorTextGen extends Context.Service<CursorTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/CursorTextGen",
 ) {}
-class OpencodeV2TextGen extends ServiceMap.Service<OpencodeV2TextGen, TextGenerationShape>()(
+class OpencodeV2TextGen extends Context.Service<OpencodeV2TextGen, TextGenerationShape>()(
   "bigbud/git/Layers/RoutingTextGeneration/OpencodeV2TextGen",
 ) {}
 
@@ -55,13 +54,16 @@ export function makeInternalTextGenerationRouter(deps: {
   readonly cursor: TextGenerationShape;
   readonly opencodeV2?: TextGenerationShape;
   readonly serverSettingsService: typeof ServerSettingsService.Service;
-  readonly opencodeServerManager: typeof OpencodeServerManager.Service;
+  readonly isToolUpdating?: ((provider: ModelSelection["provider"]) => boolean) | undefined;
 }): TextGenerationShape {
-  const { codex, claude, cursor, serverSettingsService, opencodeServerManager } = deps;
-  const nativeDeps = { serverSettingsService, opencodeServerManager };
+  const { codex, claude, cursor, serverSettingsService } = deps;
+  const nativeDeps = { serverSettingsService };
 
+  const omp = makeOhMyPiTextGeneration(serverSettingsService);
   const route = (selection: ModelSelection) => {
     switch (selection.provider) {
+      case "ohMyPi":
+        return omp;
       case "codex":
         return codex;
       case "claudeAgent":
@@ -93,12 +95,23 @@ export function makeInternalTextGenerationRouter(deps: {
         readonly titleSeed?: string | undefined;
         readonly verifiedThreadModelOnly?: boolean;
       },
-    generate: (
+    dispatch: (
       selection: ModelSelection,
       metadataAttempt?: MetadataTextGenerationAttempt,
     ) => Effect.Effect<A, TextGenerationError>,
   ) =>
     Effect.gen(function* () {
+      // Not dispatched and not counted as a failure: it may run again after the tool update.
+      const generate: typeof dispatch = (selection, attempt) =>
+        deps.isToolUpdating?.(selection.provider)
+          ? Effect.fail(
+              new TextGenerationError({
+                operation,
+                detail: `Provider '${selection.provider}' is unavailable while its tool is being updated.`,
+                metadataOutcome: "unavailable",
+              }),
+            )
+          : dispatch(selection, attempt);
       for (const field of ["message", "transcript"] as const) {
         if (
           field in input &&
@@ -242,11 +255,6 @@ export function makeInternalTextGenerationRouter(deps: {
               ...resolved,
               modelSelection: selection,
             });
-          case "opencode":
-            return generateOpencodeThreadTitleNative(nativeDeps, {
-              ...resolved,
-              modelSelection: selection,
-            });
           default:
             return unsupported("generateThreadTitle", selection);
         }
@@ -265,11 +273,6 @@ export function makeInternalTextGenerationRouter(deps: {
             ...resolved,
             modelSelection: selection,
           });
-        if (selection.provider === "opencode")
-          return generateOpencodeThreadElevatorSummaryNative(nativeDeps, {
-            ...resolved,
-            modelSelection: selection,
-          });
         const service = route(selection);
         return service
           ? service.generateThreadElevatorSummary(resolved)
@@ -282,6 +285,19 @@ export function makeInternalTextGenerationRouter(deps: {
           ? service.generatePromptSuggestion({ ...input, modelSelection: selection })
           : unsupported("generatePromptSuggestion", selection);
       }),
+    // Exact model, never a fallback; providers without the operation are unsupported.
+    generateTerminalCommandSuggestion: (input) =>
+      // A suggestion never falls back to a thread's last successful model.
+      run(
+        "generateTerminalCommandSuggestion",
+        { ...input, successfulModelSelection: null },
+        (selection) => {
+          const generate = route(selection)?.generateTerminalCommandSuggestion;
+          return generate
+            ? generate({ ...input, modelSelection: selection })
+            : unsupported("generateTerminalCommandSuggestion", selection);
+        },
+      ),
   } satisfies TextGenerationShape;
 }
 
@@ -292,20 +308,20 @@ const makeRoutingTextGeneration = Effect.gen(function* () {
     cursor: yield* CursorTextGen,
     opencodeV2: yield* OpencodeV2TextGen,
     serverSettingsService: yield* ServerSettingsService,
-    opencodeServerManager: yield* OpencodeServerManager,
+    isToolUpdating: Option.getOrUndefined(yield* Effect.serviceOption(ToolUpdateGate))?.isHeld,
   });
 });
 
-const InternalCodexLayer = Layer.effect(CodexTextGen, TextGeneration.asEffect()).pipe(
+const InternalCodexLayer = Layer.effect(CodexTextGen, TextGeneration).pipe(
   Layer.provide(CodexTextGenerationLive),
 );
-const InternalClaudeLayer = Layer.effect(ClaudeTextGen, TextGeneration.asEffect()).pipe(
+const InternalClaudeLayer = Layer.effect(ClaudeTextGen, TextGeneration).pipe(
   Layer.provide(ClaudeTextGenerationLive),
 );
-const InternalCursorLayer = Layer.effect(CursorTextGen, TextGeneration.asEffect()).pipe(
+const InternalCursorLayer = Layer.effect(CursorTextGen, TextGeneration).pipe(
   Layer.provide(CursorTextGenerationLive),
 );
-const InternalOpencodeV2Layer = Layer.effect(OpencodeV2TextGen, TextGeneration.asEffect()).pipe(
+const InternalOpencodeV2Layer = Layer.effect(OpencodeV2TextGen, TextGeneration).pipe(
   Layer.provide(OpencodeV2TextGenerationLive),
 );
 

@@ -89,7 +89,7 @@ it("restores a reserved admission after backend loss without marking it native-r
       await expect(
         restored.send({
           threadId: owner.threadId,
-          requestMessageId: MessageId.makeUnsafe("reserved-restart"),
+          requestMessageId: MessageId.make("reserved-restart"),
           input: "Synthetic fixture only",
         }),
       ).rejects.toMatchObject({ _tag: "V2PreparationFailed" });

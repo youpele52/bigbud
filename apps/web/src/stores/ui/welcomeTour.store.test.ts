@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { selectShowsWelcomeGreeting, useWelcomeTourStore } from "./welcomeTour.store";
 
-const first = ThreadId.makeUnsafe("thread-first");
-const second = ThreadId.makeUnsafe("thread-second");
+const first = ThreadId.make("thread-first");
+const second = ThreadId.make("thread-second");
 
 describe("welcomeTour.store", () => {
   beforeEach(() => {

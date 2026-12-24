@@ -51,7 +51,6 @@ export function MobileParityQuestion({ client }: { client: "desktop" | "mobile" 
     <div data-choice-updates={state.updates} data-choice-variant={variant ?? "single"}>
       {client === "desktop" ? (
         <PendingUserInputPanel
-          compact
           pendingUserInput={request}
           progress={progress}
           disabled={disabled}

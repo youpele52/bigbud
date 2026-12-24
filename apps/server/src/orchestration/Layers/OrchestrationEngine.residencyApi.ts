@@ -1,7 +1,7 @@
 import type { OrchestrationReadModel, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
 import type { Semaphore } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ThreadDeletionShape } from "../../deletion/Services/ThreadDeletion.ts";
 import { withMetadataTransaction } from "../../persistence/Layers/ThreadMetadataGeneration.transaction.ts";

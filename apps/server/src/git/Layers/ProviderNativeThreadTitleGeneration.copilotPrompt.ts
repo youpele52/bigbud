@@ -6,7 +6,7 @@ export function buildCopilotThreadTitlePrompt(input: {
   readonly attachments?: ThreadTitleGenerationInput["attachments"];
 }): string {
   const attachmentLines = (input.attachments ?? [])
-    .filter((attachment) => attachment.type !== "thread")
+    .filter((attachment) => attachment.type !== "thread" && attachment.type !== "project")
     .map(
       (attachment) =>
         `- ${attachment.name} (${attachment.mimeType}, ${attachment.sizeBytes} bytes)`,

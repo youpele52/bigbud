@@ -14,7 +14,7 @@ const modelSelection = {
 
 it("failed stop publication cannot skip native interrupt/release, retains exact bounded owner, and closes UI on recovery", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("stop-publication");
+    const threadId = ThreadId.make("stop-publication");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -22,7 +22,7 @@ it("failed stop publication cannot skip native interrupt/release, retains exact 
       runtimeMode: "approval-required",
     });
     const owner = runtime.get(threadId);
-    const siblingId = ThreadId.makeUnsafe("stop-publication-sibling");
+    const siblingId = ThreadId.make("stop-publication-sibling");
     await runtime.start({
       threadId: siblingId,
       cwd: directory,
@@ -92,7 +92,7 @@ it("failed stop publication cannot skip native interrupt/release, retains exact 
 
 it("confirmed loss commits interrupted once even when multiple request closures fail; stopped owner retries in order without resend", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("lost-publication");
+    const threadId = ThreadId.make("lost-publication");
     http.autoComplete = false;
     await runtime.start({
       threadId,
@@ -103,7 +103,7 @@ it("confirmed loss commits interrupted once even when multiple request closures 
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("lost-publication-input"),
+      requestMessageId: MessageId.make("lost-publication-input"),
       input: "synthetic",
     });
     const owner = runtime.get(threadId);
@@ -171,7 +171,7 @@ it("confirmed loss commits interrupted once even when multiple request closures 
 
 it("custom multiselect native reply preserves two custom entries and selected exact IDs", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("custom-multiple");
+    const threadId = ThreadId.make("custom-multiple");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -206,7 +206,7 @@ it("custom multiselect native reply preserves two custom entries and selected ex
 
 it("a hung canonical sink has a bounded wait and late settlement is joined, not dispatched twice", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("hung-publication");
+    const threadId = ThreadId.make("hung-publication");
     await runtime.start({
       threadId,
       cwd: directory,

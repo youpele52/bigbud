@@ -21,6 +21,7 @@ it("loads Unicode 11, search, ligatures and inline images into a real emulator",
         terminalTuiScrollSensitivity: 1,
         terminalLigatures: "on",
         terminalInlineImages: true,
+        terminalPredictiveTyping: true,
       },
       "monospace",
     );

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 
 import { makeGetUsageEntries } from "../../orchestration/Layers/ProjectionSnapshotQuery.usage.ts";
@@ -11,7 +11,7 @@ import migration from "./157_ProjectionTurnUsageAttribution.ts";
 import { THREAD_REQUESTS_SQL } from "./157_ProjectionTurnUsageAttribution.requests.ts";
 
 const DATE = "2026-09-01T12:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("legacy-usage-thread");
+const threadId = ThreadId.make("legacy-usage-thread");
 
 interface TurnFixture {
   readonly turnId: string;

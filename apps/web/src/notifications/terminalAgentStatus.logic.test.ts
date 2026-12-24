@@ -5,7 +5,15 @@ import { TerminalAgentStatusNotifier } from "./terminalAgentStatus.logic.ts";
 const statusItem = (
   terminalId: string,
   revision: string,
-  state: "idle" | "working" | "needs-approval" | "finished" | "error" | "unknown" | null,
+  state:
+    | "idle"
+    | "working"
+    | "needs-approval"
+    | "needs-input"
+    | "finished"
+    | "error"
+    | "unknown"
+    | null,
   runtimeGeneration = "g1",
 ): TerminalWorkActivity => ({
   type: "workActivity",
@@ -57,6 +65,25 @@ describe("terminal agent status notifications", () => {
     expect(close).toHaveBeenCalledWith("toast-1");
   });
 
+  it("keeps questions separate from approvals and closes them on resolution or cancellation", () => {
+    notifier.apply(statusItem("one", "1", "needs-input"));
+    notifier.apply(statusItem("one", "2", "needs-input"));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Terminal agent has a question",
+        description: "A terminal agent is waiting for your answer.",
+      }),
+    );
+    notifier.apply(statusItem("two", "1", "needs-approval"));
+    notifier.apply(statusItem("one", "3", "working"));
+    expect(close).toHaveBeenCalledWith("toast-1");
+    expect(close).not.toHaveBeenCalledWith("toast-2");
+    notifier.apply(statusItem("one", "4", "needs-input"));
+    notifier.apply(statusItem("one", "5", null));
+    expect(close).toHaveBeenCalledWith("toast-3");
+  });
+
   it("rebases known panes on reconnect without toasting replayed approval or error snapshots", () => {
     notifier.apply(statusItem("pane", "1", "working"));
     notifier.apply(statusItem("pane", "2", "needs-approval"));
@@ -77,7 +104,7 @@ describe("terminal agent status notifications", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["needs-approval", "error"] as const)(
+  it.each(["needs-approval", "needs-input", "error"] as const)(
     "notifies on the first live %s but not an initial snapshot",
     (state) => {
       notifier.apply({ ...statusItem("old", "1", state), agentStatusSnapshot: true });

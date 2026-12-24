@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { retainThreadActivitiesAfterRevert } from "./helpers.store";
 
-const TURN = TurnId.makeUnsafe("turn-1");
+const TURN = TurnId.make("turn-1");
 const activity = (id: string, kind: string) => ({
-  id: EventId.makeUnsafe(id),
+  id: EventId.make(id),
   tone: "info" as const,
   kind,
   summary: kind,

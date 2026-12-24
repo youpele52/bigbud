@@ -14,8 +14,8 @@ layer("OrchestrationCommandReceiptRepository", (it) => {
   it.effect("never overwrites an accepted receipt with a later rejection", () =>
     Effect.gen(function* () {
       const repository = yield* OrchestrationCommandReceiptRepository;
-      const commandId = CommandId.makeUnsafe("command-accepted-receipt-protected");
-      const aggregateId = ProjectId.makeUnsafe("project-accepted-receipt-protected");
+      const commandId = CommandId.make("command-accepted-receipt-protected");
+      const aggregateId = ProjectId.make("project-accepted-receipt-protected");
       const payloadDigestVersion = "orchestration-command-payload/v1";
       const payloadDigest = "digest-accepted-receipt-protected";
       const accepted = {
@@ -52,7 +52,7 @@ layer("OrchestrationCommandReceiptRepository", (it) => {
   it.effect("atomically detects command id reuse with a different payload digest", () =>
     Effect.gen(function* () {
       const repository = yield* OrchestrationCommandReceiptRepository;
-      const commandId = CommandId.makeUnsafe("command-digest-conflict");
+      const commandId = CommandId.make("command-digest-conflict");
       const claimedAt = "2026-08-27T00:00:00.000Z";
       const first = yield* repository.claimOrInspect({
         commandId,
@@ -79,11 +79,11 @@ layer("OrchestrationCommandReceiptRepository", (it) => {
   it.effect("does not bind a legacy receipt to an unverifiable retry payload", () =>
     Effect.gen(function* () {
       const repository = yield* OrchestrationCommandReceiptRepository;
-      const commandId = CommandId.makeUnsafe("command-legacy-unbound");
+      const commandId = CommandId.make("command-legacy-unbound");
       yield* repository.upsert({
         commandId,
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-legacy-unbound"),
+        aggregateId: ProjectId.make("project-legacy-unbound"),
         acceptedAt: "2026-08-27T00:00:00.000Z",
         resultSequence: 3,
         status: "accepted",

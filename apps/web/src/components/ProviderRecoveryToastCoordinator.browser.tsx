@@ -21,6 +21,7 @@ vi.mock("../rpc/serverState", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
+  useRouter: () => undefined,
 }));
 vi.mock("./ui/toast", () => ({
   toastManager: { add: mocks.add, update: mocks.update },

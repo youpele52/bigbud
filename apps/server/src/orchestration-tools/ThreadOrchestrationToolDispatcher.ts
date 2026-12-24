@@ -35,6 +35,7 @@ import type { ThreadOrganizationToolOutcome } from "./ThreadOrchestrationTools.o
 import type { ThreadCoordinationRefusal } from "./ThreadCoordinationConfirmation.result.ts";
 
 export interface ThreadOrchestrationToolDispatcherShape {
+  readonly assignmentPolicy?: import("./ThreadAssignmentGate.policy.ts").ServerAssignmentPolicy;
   readonly renderHtml?: (input: {
     readonly threadId: ThreadId;
     readonly invocationId: string;

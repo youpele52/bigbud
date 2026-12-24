@@ -31,7 +31,7 @@ vi.mock("../../../rpc/serverState", async (importOriginal) => ({
 }));
 
 const input: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("older-question-request"),
+  requestId: ApprovalRequestId.make("older-question-request"),
   createdAt: "2026-03-17T19:12:28.000Z",
   questions: [
     {
@@ -52,11 +52,11 @@ const newest = createMessage({
 const firstCursor = { createdAt: newest.createdAt, messageId: newest.id };
 const secondCursor = {
   createdAt: "2026-03-17T19:13:00.000Z",
-  messageId: MessageId.makeUnsafe("middle"),
+  messageId: MessageId.make("middle"),
 };
 const history = [
   {
-    id: EventId.makeUnsafe("old-request"),
+    id: EventId.make("old-request"),
     kind: "user-input.requested",
     tone: "info" as const,
     summary: "Question",
@@ -65,7 +65,7 @@ const history = [
     turnId: null,
   },
   {
-    id: EventId.makeUnsafe("old-answer"),
+    id: EventId.make("old-answer"),
     kind: "user-input.resolved",
     tone: "info" as const,
     summary: "Answered",

@@ -1,5 +1,5 @@
 import { Data, Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   DirectResourceCleanupRepository,
   type DirectResourceCleanupRepositoryShape,
@@ -8,6 +8,7 @@ import { makeDirectResourceCleanupReconciliation } from "./DirectResourceCleanup
 import { makeDirectResourceCleanupPreparation } from "./DirectResourceCleanupRepository.prepare.ts";
 import { makeDirectResourceCleanupProof } from "./DirectResourceCleanupRepository.proof.ts";
 import { makeDirectResourceCleanupWorktrees } from "./DirectResourceCleanupRepository.worktrees.ts";
+import { toErrorWithSqlCause } from "../Errors.ts";
 
 /** Keeps corrupt persisted attempt data in the typed failure channel. */
 class CleanupAttemptReadError extends Data.TaggedError("CleanupAttemptReadError")<{
@@ -45,7 +46,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
             }
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
     cancelIntentIfUnplanned: (intentId, at) =>
       sql`
         UPDATE direct_resource_cleanup_intents SET state = 'cancelled', closed_at = ${at}
@@ -53,10 +54,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
           SELECT 1 FROM direct_resource_cleanup_plans
           WHERE intent_id = direct_resource_cleanup_intents.intent_id
         )
-      `.pipe(
-        Effect.asVoid,
-        Effect.mapError((error) => new Error(String(error))),
-      ),
+      `.pipe(Effect.asVoid, Effect.mapError(toErrorWithSqlCause)),
     recordResults: (operationId, leaseId, attemptId, results, at, retry) =>
       sql
         .withTransaction(
@@ -105,10 +103,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
             }
           }),
         )
-        .pipe(
-          Effect.asVoid,
-          Effect.mapError((error) => new Error(String(error))),
-        ),
+        .pipe(Effect.asVoid, Effect.mapError(toErrorWithSqlCause)),
     scheduleRetry: (operationId, leaseId, errorCode, nextAttemptAt, incrementAttempt) =>
       sql<{ readonly operationId: string }>`
         UPDATE direct_resource_cleanup_plans SET state = 'retry',
@@ -121,16 +116,13 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
         Effect.flatMap((rows) =>
           rows.length === 1 ? Effect.void : Effect.fail(new Error("cleanup lease is stale")),
         ),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     block: (operationId, errorCode, at) =>
       sql`
         UPDATE direct_resource_cleanup_plans SET state = 'blocked', last_error_code = ${errorCode},
           updated_at = ${at} WHERE operation_id = ${operationId} AND state NOT IN ('completed', 'cancelled')
-      `.pipe(
-        Effect.asVoid,
-        Effect.mapError((error) => new Error(String(error))),
-      ),
+      `.pipe(Effect.asVoid, Effect.mapError(toErrorWithSqlCause)),
     complete: (operationId, at, leaseId) =>
       sql
         .withTransaction(
@@ -155,7 +147,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
           `;
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
     claimOperation: (input) =>
       sql`
         UPDATE direct_resource_cleanup_plans SET state = 'running', lease_id = ${input.leaseId},
@@ -172,7 +164,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
         RETURNING operation_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     claimReady: (input) =>
       sql
@@ -238,16 +230,13 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
             };
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
     releaseLease: (operationId, leaseId) =>
       sql`
         UPDATE direct_resource_cleanup_plans SET lease_id = NULL, lease_expires_at = NULL,
           state = CASE WHEN state = 'running' THEN 'retry' ELSE state END
         WHERE operation_id = ${operationId} AND lease_id = ${leaseId}
-      `.pipe(
-        Effect.asVoid,
-        Effect.mapError((error) => new Error(String(error))),
-      ),
+      `.pipe(Effect.asVoid, Effect.mapError(toErrorWithSqlCause)),
     renewLease: (input) =>
       sql`
         UPDATE direct_resource_cleanup_plans SET lease_expires_at = ${input.expiresAt},
@@ -257,7 +246,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
         RETURNING operation_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     prepareAttempt: (input) =>
       sql
@@ -316,7 +305,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
             }
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
     loadAmbiguousAttempt: (operationId, pageOrdinal) =>
       sql<{
         readonly attemptId: string;
@@ -361,7 +350,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
               }),
           });
         }),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     markAttempt: (attemptId, state, at, leaseId) =>
       sql<{ readonly attemptId: string }>`
@@ -376,7 +365,7 @@ export const makeDirectResourceCleanupRepository = Effect.gen(function* () {
         Effect.flatMap((rows) =>
           rows.length === 1 ? Effect.void : Effect.fail(new Error("cleanup lease is stale")),
         ),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     ...makeDirectResourceCleanupReconciliation(sql),
   } satisfies DirectResourceCleanupRepositoryShape;

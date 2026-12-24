@@ -1,4 +1,4 @@
-import type { SessionConfig, SessionFsConfig, Tool, ToolResultObject } from "@github/copilot-sdk";
+import type { SessionFsConfig, Tool, ToolResultObject } from "@microsoft/copilot-sdk";
 
 import { createRemoteWorkspaceSessionFsBridge } from "../../../remote-workspace-bridge/remoteWorkspaceSessionFsBridge.ts";
 import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-bridge/remoteWorkspaceReadiness.ts";
@@ -8,6 +8,7 @@ import {
   resolveToolTransportTarget,
 } from "../../../tool-transport/toolTransport.ts";
 import type { WorkspaceTarget } from "../../../workspace-target/workspaceTarget.ts";
+import type { CopilotSessionOverrides } from "./Adapter.session.config.ts";
 
 const COPILOT_REMOTE_WORKSPACE_EXCLUDED_TOOLS = [
   "powershell",
@@ -84,10 +85,7 @@ export interface CopilotRemoteWorkspaceBridge {
   readonly runtimeCwd: string;
   readonly cleanup: () => Promise<void>;
   readonly clientSessionFsConfig: SessionFsConfig;
-  readonly sessionConfig: Pick<
-    SessionConfig,
-    "createSessionFsProvider" | "excludedTools" | "systemMessage" | "tools"
-  >;
+  readonly sessionConfig: Pick<CopilotSessionOverrides, "state" | "systemMessage" | "tools">;
 }
 
 export async function createCopilotRemoteWorkspaceBridge(
@@ -112,9 +110,13 @@ export async function createCopilotRemoteWorkspaceBridge(
     cleanup: bridge.cleanup,
     clientSessionFsConfig: bridge.sessionFsConfig,
     sessionConfig: {
-      createSessionFsProvider: (session) => bridge.createSessionFsHandler(session.sessionId),
-      excludedTools: [...COPILOT_REMOTE_WORKSPACE_EXCLUDED_TOOLS],
-      tools: [createRemoteBashTool(workspaceTarget)],
+      state: {
+        createSessionFsProvider: (session) => bridge.createSessionFsHandler(session.sessionId),
+      },
+      tools: {
+        definitions: [createRemoteBashTool(workspaceTarget)],
+        excludedTools: [...COPILOT_REMOTE_WORKSPACE_EXCLUDED_TOOLS],
+      },
       systemMessage: {
         mode: "append",
         content: [

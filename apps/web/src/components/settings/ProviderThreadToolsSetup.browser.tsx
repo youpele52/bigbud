@@ -93,7 +93,7 @@ it("times out a stalled status request, retains the last result, and fences late
     await vi.advanceTimersByTimeAsync(2000);
     expect(mocks.get).toHaveBeenLastCalledWith({ operation: "status", jobId: queued.jobId });
     await vi.advanceTimersByTimeAsync(298000);
-    await expect.element(screen.getByRole("alert")).toHaveTextContent("stopped or timed out");
+    await expect.element(screen.getByRole("alert")).toMatchTextContent("stopped or timed out");
     await expect.element(screen.getByText(queued.message)).toBeVisible();
     stalled.resolve({
       ...result,
@@ -122,7 +122,7 @@ it("times out a stalled status request, retains the last result, and fences late
 it("infers Location without a chat-directory input, exposes config placement only, and opening settings writes nothing", async () => {
   mocks.get.mockResolvedValue(result);
   const change = vi.fn(async () => {});
-  const threadId = ThreadId.makeUnsafe("context-thread");
+  const threadId = ThreadId.make("context-thread");
   const screen = await render(
     <ProviderThreadToolsSetup consented enabled threadId={threadId} onConfigRootChange={change} />,
   );
@@ -239,7 +239,7 @@ it("keeps automatic setup progress and errors visible without expanding advanced
       .toBeVisible();
     reject!(new Error("Connection unavailable"));
     await expect.element(screen.getByRole("alert")).toBeVisible();
-    await expect.element(screen.getByRole("alert")).toHaveTextContent(/history is preserved/);
+    await expect.element(screen.getByRole("alert")).toMatchTextContent(/history is preserved/);
   } finally {
     await screen.unmount();
   }

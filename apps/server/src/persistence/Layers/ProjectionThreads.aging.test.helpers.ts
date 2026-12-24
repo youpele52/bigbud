@@ -1,6 +1,6 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
 
 export const OLD = "2026-10-01T00:00:00.000Z";
@@ -8,7 +8,7 @@ export const RECENT = "2026-11-05T00:00:00.000Z";
 export const ageThread = (id: string, revision = 1) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe(id), createdAt: OLD });
+    yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make(id), createdAt: OLD });
     yield* sql`UPDATE projection_threads SET last_activity_at = ${OLD},
     organization_revision = ${revision}, organization_changed_at = ${RECENT}
     WHERE thread_id = ${id}`;

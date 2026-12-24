@@ -1,7 +1,7 @@
 import { EventId, ThreadId, type OrchestrationThreadActivity } from "@bigbud/contracts";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 /** Resume bounded metadata state only; claimed stages are consumed rather than externally replayed. */
 export const makeTitleStageRecovery = Effect.gen(function* () {
@@ -39,7 +39,7 @@ export const makeTitleStageRecovery = Effect.gen(function* () {
             payload: {
               threadId: row.threadId,
               activity: {
-                id: EventId.makeUnsafe(`title-recovery:${row.threadId}`),
+                id: EventId.make(`title-recovery:${row.threadId}`),
                 kind: "text-generation.title-recovery",
                 tone: "info",
                 summary: "Resume pending title stages",

@@ -2,7 +2,7 @@ import type { CopilotSettings, ModelCapabilities, ServerProviderModel } from "@b
 import { CODEX_REASONING_EFFORT_OPTIONS } from "@bigbud/contracts";
 import { withEffortProvenance } from "@bigbud/shared/model";
 import { Effect, Equal, FileSystem, Layer, Path, Result, Stream } from "effect";
-import type { CopilotClient, ModelInfo } from "@github/copilot-sdk";
+import type { CopilotClient, Model } from "@microsoft/copilot-sdk";
 
 import {
   buildServerProvider,
@@ -16,6 +16,7 @@ import { ServerSettingsService } from "../../../ws/serverSettings";
 import { ServerConfig } from "../../../startup/config.ts";
 import { ProviderAdapterProcessError } from "../../Errors";
 import { createLeasedCopilotClient } from "./Runtime.client.ts";
+import { copilotFailureProbe } from "./Provider.failure.ts";
 
 const PROVIDER = "copilot" as const;
 const EMPTY_MODEL_CAPABILITIES: ModelCapabilities = withEffortProvenance(
@@ -89,16 +90,16 @@ const BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
   },
 ];
 
-export function mapCopilotModelCapabilities(model: ModelInfo): ModelCapabilities {
+export function mapCopilotModelCapabilities(model: Model): ModelCapabilities {
   const rawSupportsReasoningEffort = (
-    model as ModelInfo & {
+    model as Model & {
       readonly capabilities?: { readonly supports?: { readonly reasoningEffort?: unknown } };
     }
   ).capabilities?.supports?.reasoningEffort;
   const supportsReasoningEffort = rawSupportsReasoningEffort === true;
   const supportsReasoningKnown = typeof rawSupportsReasoningEffort === "boolean";
   const defaultReasoningEffort = model.defaultReasoningEffort;
-  const rawAdvertised = (model as ModelInfo & { readonly supportedReasoningEfforts?: unknown })
+  const rawAdvertised = (model as Model & { readonly supportedReasoningEfforts?: unknown })
     .supportedReasoningEfforts;
   const advertisedPresent = Array.isArray(rawAdvertised);
   const advertised = advertisedPresent
@@ -138,7 +139,7 @@ export function mapCopilotModelCapabilities(model: ModelInfo): ModelCapabilities
   );
 }
 
-function mapCopilotModel(model: ModelInfo): ServerProviderModel {
+function mapCopilotModel(model: Model): ServerProviderModel {
   return {
     slug: model.id,
     name: model.name,
@@ -149,7 +150,7 @@ function mapCopilotModel(model: ModelInfo): ServerProviderModel {
 
 /** Copilot Free can use Auto even when no explicit models are selectable. */
 export function resolveCopilotModels(
-  models: ReadonlyArray<ModelInfo>,
+  models: ReadonlyArray<Model>,
   isAuthenticated: boolean,
   customModels: ReadonlyArray<string>,
 ): ReadonlyArray<ServerProviderModel> {
@@ -289,25 +290,12 @@ export const checkCopilotProviderStatus = Effect.fn("checkCopilotProviderStatus"
   }).pipe(Effect.result);
 
   if (Result.isFailure(statusResult)) {
-    const message = statusResult.failure.message;
-    const missing =
-      message.toLowerCase().includes("enoent") ||
-      message.toLowerCase().includes("not found") ||
-      message.toLowerCase().includes("cannot find module");
     return buildServerProvider({
       provider: PROVIDER,
       enabled: copilotSettings.enabled,
       checkedAt,
       models: builtInModels,
-      probe: {
-        installed: !missing,
-        version: null,
-        status: "error",
-        auth: { status: "unknown" },
-        message: missing
-          ? "GitHub Copilot CLI (`copilot`) is not installed or not on PATH."
-          : `Failed to execute GitHub Copilot health check: ${message}`,
-      },
+      probe: copilotFailureProbe(statusResult.failure),
     });
   }
 

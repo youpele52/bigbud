@@ -1,6 +1,7 @@
 /**
- * Shared toast lifetime policy. Every toast is closable and closes on its own;
- * call sites only describe content and severity.
+ * Shared toast lifetime policy. Every toast is closable and, unless it sets
+ * `data.persistUntilClosed`, closes on its own; call sites otherwise only
+ * describe content and severity.
  *
  * Durations are keyed by severity (`TOAST_DURATION_MS`). An explicit duration
  * (`timeout` or `data.dismissAfterVisibleMs`) is kept only when it is at least
@@ -18,6 +19,13 @@
  *   it is dismissed (close button, swipe, dismiss-all, or auto-dismiss), the same
  *   condition stays quiet for `TOAST_CONDITION_COOLDOWN_MS` unless its severity
  *   escalates (for example warning -> error).
+ * - Opt-out: `data.persistUntilClosed` is for a request that stays open until it
+ *   is answered. It gets no store timer and no visible-time countdown; only the
+ *   user or the owner closes it.
+ * - `data.onAutoDismiss` runs when the toast times out, never for a user or owner
+ *   close. Such a toast always counts visible time (set its duration with
+ *   `data.dismissAfterVisibleMs`), so it cannot expire while the window is
+ *   unfocused, even if it arrived that way, or while it is queued off screen.
  */
 export const TOAST_DURATION_MS = {
   error: 15_000,
@@ -41,11 +49,19 @@ export function isPersistentToastTimeout(timeout: number | undefined): boolean {
   return timeout !== undefined && !(Number.isFinite(timeout) && timeout > 0);
 }
 
-/** Base UI store timeout; `0` hands the toast to the visible-time countdown. */
+export interface ToastLifetimeData {
+  dismissAfterVisibleMs?: number | undefined;
+  persistUntilClosed?: boolean | undefined;
+  onAutoDismiss?: (() => void) | undefined;
+}
+
+/** Base UI store timeout; `0` means Base UI never times the toast out. */
 export function resolveToastStoreTimeout(
   type: string | undefined,
   timeout: number | undefined,
+  data?: ToastLifetimeData,
 ): number {
+  if (data?.persistUntilClosed || data?.onAutoDismiss) return 0;
   if (isPersistentToastTimeout(timeout)) return 0;
   return Math.max(timeout ?? 0, toastSeverityDurationMs(type));
 }
@@ -53,12 +69,15 @@ export function resolveToastStoreTimeout(
 export function resolveVisibleAutoDismissMs(toast: {
   type?: string | undefined;
   timeout?: number | undefined;
-  data?: { dismissAfterVisibleMs?: number | undefined } | undefined;
+  data?: ToastLifetimeData | undefined;
 }): number | undefined {
+  if (toast.data?.persistUntilClosed) return undefined;
   const severityMs = toastSeverityDurationMs(toast.type);
   const explicit = toast.data?.dismissAfterVisibleMs;
   if (explicit !== undefined && explicit > 0) return Math.max(explicit, severityMs);
-  return toast.type === "loading" || isPersistentToastTimeout(toast.timeout)
+  return toast.data?.onAutoDismiss ||
+    toast.type === "loading" ||
+    isPersistentToastTimeout(toast.timeout)
     ? severityMs
     : undefined;
 }

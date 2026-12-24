@@ -2,7 +2,7 @@ import type {
   ServerRestartRemoteAgentInput,
   ServerRestartRemoteAgentResult,
 } from "@bigbud/contracts/server/server.remoteRestart.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { RemoteAgentRuntime } from "./remoteAgentRuntime.ts";
 
 export interface RemoteAgentRestartServiceShape {
@@ -14,7 +14,7 @@ export interface RemoteAgentRestartServiceShape {
   ) => Promise<ServerRestartRemoteAgentResult>;
 }
 
-export class RemoteAgentRestartService extends ServiceMap.Service<
+export class RemoteAgentRestartService extends Context.Service<
   RemoteAgentRestartService,
   RemoteAgentRestartServiceShape
 >()("bigbud/remote-agent/RemoteAgentRestart") {}

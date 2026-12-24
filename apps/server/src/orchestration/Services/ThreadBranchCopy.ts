@@ -11,7 +11,7 @@ import type {
   ThreadBranchCopyStatus,
 } from "@bigbud/contracts/orchestration/orchestration.branchCopy.ts";
 import type { ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type { ProjectionRepositoryError } from "../../persistence/Errors.ts";
@@ -31,6 +31,6 @@ export interface ThreadBranchCopyShape {
   readonly runJob: (branchThreadId: ThreadId) => Effect.Effect<void>;
 }
 
-export class ThreadBranchCopy extends ServiceMap.Service<ThreadBranchCopy, ThreadBranchCopyShape>()(
+export class ThreadBranchCopy extends Context.Service<ThreadBranchCopy, ThreadBranchCopyShape>()(
   "bigbud/orchestration/Services/ThreadBranchCopy",
 ) {}

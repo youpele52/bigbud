@@ -39,7 +39,7 @@ Server span timestamps are the server's start time plus `process.hrtime`. On Lin
 ## Prerequisites
 
 - **Provider login.** Sign in to every provider before you start, and send one ordinary message per provider so the session is warm. A login prompt during a run invalidates it.
-- **Cost.** A full matrix is 9 registered providers × 3 durations × 2 scenarios = 54 runs, plus the remote run. Each streaming run asks for about 1 500 words. Each tool run is short, but it keeps a turn open for 2 minutes or more. Copilot, Cursor and Devin count against plan quotas. Claude, Codex and the OpenCode family bill per token on API keys. Use the cheapest model that streams for at least 30 seconds, and keep the same model for all six runs of one provider. The row records the model.
+- **Cost.** The full matrix targets 9 selectable provider kinds × 3 durations × 2 scenarios = 54 runs, plus the remote run. Availability depends on configuration, platform and credentials. Each streaming run asks for about 1 500 words. Each tool run is short, but it keeps a turn open for 2 minutes or more. Copilot, Cursor and Devin count against plan quotas. Claude, Codex and the OpenCode family bill per token on API keys. Use the cheapest model that streams for at least 30 seconds, and keep the same model for all six runs of one provider. The row records the model.
 - **Avoiding side effects.** Run every test in a scratch project, never in a real repository:
 
   ```sh
@@ -121,11 +121,11 @@ On a build that includes the [sleep and wake turn continuation plan](../../plans
 
 On any run, an amber "No activity since wake." (Keep waiting, Stop and continue) means the turn still showed as running but nothing arrived for 120 s after wake. A red "Couldn't resume after 3 tries." means three automatic continuations failed. Note either one with the run.
 
-If the probe followed the wrong thread, right-click the right thread in the sidebar and choose **Copy Thread ID**. Paste it as `"threadId"` in the run's `meta.json`, then run `node scripts/sleep-wake-probe.ts analyze <run dir>`.
+If the probe followed the wrong thread, right-click the right thread in the sidebar and choose **Copy thread ID**. Paste it as `"threadId"` in the run's `meta.json`, then run `node scripts/sleep-wake-probe.ts analyze <run dir>`.
 
 ## Provider procedures
 
-Registered providers come from `apps/server/src/provider/Layers/ProviderAdapterRegistry.ts` and `OptionalProviderComposition.ts`, revalidated on 22 October 2026. Each provider gets six runs: streaming and tool, at 1, 10 and 30 minutes. Pass the kind shown below to `--provider`.
+The 14 December 2026 checklist follows [selectable provider kinds](../../../packages/contracts/src/constants/provider.constant.ts), the [adapter registry](../../../apps/server/src/provider/Layers/ProviderAdapterRegistry.ts) and [optional composition](../../../apps/server/src/provider/Layers/OptionalProviderComposition.ts). KiloCode was removed; Muse Code is selectable. These are checklist updates, not new sleep results. Each provider gets six runs: streaming and tool, at 1, 10 and 30 minutes. Pass the kind shown below to `--provider`.
 
 | Provider          | `--provider` kind | Launch / version source                                                                       | Provider-specific notes                                                                                                                                         |
 | ----------------- | ----------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,11 +134,13 @@ Registered providers come from `apps/server/src/provider/Layers/ProviderAdapterR
 | Copilot           | `copilot`         | `@github/copilot-sdk` with the bundled `@github/copilot` CLI; `copilot --version`             | A failed resume is an error, with no fresh fallback. Expect `errored` rather than a silent restart.                                                             |
 | OpenCode V2       | `opencodeV2`      | Borrows your shared OpenCode service through its registration file; `opencode --version`      | Keep the shared OpenCode service running before the run. bigbud never starts a competing daemon. Note in the row whether the service itself survived the sleep. |
 | OpenCode (legacy) | `opencode`        | Not registered                                                                                | The legacy adapter is retired and kept only as read-only history. Skip it, and mark its row `n/a`.                                                              |
-| Kilo              | `kilocode`        | Shared OpenCode-family server manager; `kilo --version`                                       | Validate separately from OpenCode V2. Do not infer parity.                                                                                                      |
+| Muse Code         | `muse`            | User-installed `muse` and `@muse-code/sdk`                                                    | Record the actual runtime and SDK versions manually. The probe has no default Muse binary or SDK mapping.                                                       |
 | Cursor            | `cursor`          | ACP over `agent`; `agent --version`                                                           | A failed `session/load` falls back to `session/new` silently. Check for a new native session after wake.                                                        |
 | Devin             | `devin`           | ACP over `devin`; `devin --version`                                                           | Same ACP load fallback as Cursor.                                                                                                                               |
 | Pi                | `pi`              | `pi --mode rpc` child with piped stdin; `pi --version` plus `@earendil-works/pi-coding-agent` | Pi exits when its stdin closes. A sleep alone keeps stdin open; a backend restart after wake does not.                                                          |
 | CLIProxy          | `cliProxy`        | Enabled unless `BIGBUD_DISABLE_CLIPROXY=1`; no local CLI version                              | Declares `fresh-restart` recovery. Record the routed upstream model in the label. Read the version from Settings.                                               |
+
+For OpenCode V2, record the shared service version separately. The [probe’s SDK lookup](../../../scripts/lib/sleep-wake-probe.sources.ts) reads `@opencode-ai/sdk`, not the `@opencode/client` version used by V2. Neither package version identifies the running service.
 
 If a provider is missing from the app, check that it is enabled in Settings and logged in. Then record `n/a` with the reason.
 
@@ -199,7 +201,7 @@ Tick each cell when its row is in the table.
 | Copilot           | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
 | OpenCode V2       | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
 | OpenCode (legacy) | n/a         | n/a          | n/a          | n/a    | n/a     | n/a     |
-| Kilo              | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
+| Muse Code         | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
 | Cursor            | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
 | Devin             | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |
 | Pi                | ☐           | ☐            | ☐            | ☐      | ☐       | ☐       |

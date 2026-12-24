@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   peerDispatchFixture,
@@ -10,6 +10,7 @@ import {
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import { PeerDispatchRepository } from "../Services/PeerDispatches.ts";
+import { assertCheckConstraintViolation } from "../SqlConstraint.test.helpers.ts";
 import { PeerDispatchRepositoryLive } from "./PeerDispatches.ts";
 
 const layer = PeerDispatchRepositoryLive.pipe(Layer.provideMerge(NodeSqliteClient.layerMemory()));
@@ -137,7 +138,7 @@ it.effect("unsettled dispatches are listed for restart resume and the table refu
       sql`UPDATE peer_dispatches SET state = 'pending' WHERE dispatch_id = ${peerUuid(2, 2)}`,
     ]) {
       const refused = yield* Effect.flip(statement);
-      assert.match(String(refused), /CHECK|constraint/i);
+      assertCheckConstraintViolation(refused);
     }
   }).pipe(Effect.provide(layer)),
 );

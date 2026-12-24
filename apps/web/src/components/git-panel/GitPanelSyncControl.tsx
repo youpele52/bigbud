@@ -17,7 +17,6 @@ import { resolveDefaultBranchActionDialogCopy } from "~/components/git/GitAction
 import { useGitActionRunner } from "~/components/git/GitActionsControl.runner";
 import { actionsForStatus, GitPanelSyncActionButtons } from "./GitPanelSyncControl.actions";
 import { GitPanelSyncIssueDialog } from "./GitPanelSyncIssueDialog";
-import { GitPanelLastFetch } from "./GitPanelLastFetch";
 import {
   buildGitSyncPrompt,
   gitSyncActionLabel,
@@ -342,8 +341,10 @@ export function GitPanelSyncControl({
 
   return (
     <>
-      <GitPanelLastFetch lastFetchAt={gitStatusError ? null : gitStatus?.lastFetchAt} />
       <GitPanelSyncActionButtons
+        status={gitStatusError ? null : gitStatus}
+        fetching={isFetchRunning || fetchMutation.isPending}
+        failedAt={fetchMutation.isError ? fetchMutation.submittedAt : null}
         actions={actions.map((action) => ({
           action,
           issue: issueForAction(action, gitStatus, gitStatusError),

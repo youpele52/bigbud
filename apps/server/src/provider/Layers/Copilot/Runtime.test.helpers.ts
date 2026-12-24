@@ -37,6 +37,7 @@ export function runtimeFixture(input: { version?: string; members?: readonly Tar
     { name: "package/package.json", bytes: Buffer.from('{"name":"fixture"}') },
     { name: "package/LICENSE.md", bytes: Buffer.from("License retained") },
     { name: "package/README.md", bytes: Buffer.from("Readme retained") },
+    { name: "package/Unicode.LICENSE.txt", bytes: Buffer.from("Unicode license retained") },
   ];
   const tar = runtimeTar(members);
   const bytes = gzipSync(tar);

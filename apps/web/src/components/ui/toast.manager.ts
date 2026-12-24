@@ -7,6 +7,10 @@ export type ThreadToastData = {
   threadId?: ThreadId | null;
   tooltipStyle?: boolean;
   dismissAfterVisibleMs?: number;
+  /** Never closes on its own; see the policy in `toast.policy.ts`. */
+  persistUntilClosed?: boolean;
+  /** Runs only when the visible-time countdown dismisses the toast. */
+  onAutoDismiss?: () => void;
   hideOnActiveThread?: boolean;
   hideCopyButton?: boolean;
   /** Grow to fit a long actionable message (viewport-capped) instead of scrolling inside the card. */

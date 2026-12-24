@@ -6,7 +6,7 @@
  *
  * @module ServerConfig
  */
-import { Effect, FileSystem, Layer, LogLevel, Path, Schema, ServiceMap } from "effect";
+import { Effect, FileSystem, Layer, LogLevel, Path, Schema, Context } from "effect";
 import { ownershipStateDir } from "@bigbud/shared/backendOwnership.paths";
 
 import type { DesktopBackendStartReason } from "@bigbud/contracts/server/desktopLifecycleHint.ts";
@@ -84,6 +84,10 @@ export interface ServerConfigShape extends ServerDerivedPaths {
   /** Child fd of Electron main's lifecycle hint pipe, when a desktop bootstrap envelope came. */
   readonly desktopLifecycleHintFd?: number;
   readonly desktopOwnershipHandoff?: boolean;
+  /** Private inherited stdio channel to the locally owned Electron main process. */
+  readonly desktopCleanupFd?: number;
+  /** Private inherited Cua recovery pipe to Electron main; desktop-only, never passed on. */
+  readonly desktopCuaRecoveryFd?: number;
   /** Fresh desktop-main HMAC key delivered only through the fd-3 bootstrap envelope. */
   readonly transferGrantKey?: string;
   /** Evidence captured before startup creates any directories; absence is uncertainty. */
@@ -145,7 +149,7 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
 /**
  * ServerConfig - Service tag for server runtime configuration.
  */
-export class ServerConfig extends ServiceMap.Service<ServerConfig, ServerConfigShape>()(
+export class ServerConfig extends Context.Service<ServerConfig, ServerConfigShape>()(
   "t3/config/ServerConfig",
 ) {
   static readonly layerTest = (cwd: string, baseDirOrPrefix: string | { prefix: string }) =>

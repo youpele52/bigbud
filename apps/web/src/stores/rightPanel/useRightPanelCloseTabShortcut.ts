@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 
 import { isTerminalFocused } from "~/lib/terminalFocus";
-import { resolveShortcutCommand } from "~/models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "~/components/keybindings/shortcutDispatchCoordinator";
 import { useServerKeybindings } from "~/rpc/serverState";
 
 import { closeActiveRightPanelTab } from "./rightPanel.closeActiveTab";
@@ -13,7 +16,7 @@ export function useRightPanelCloseTabShortcut(): void {
     const onWindowKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: {
           terminalFocus: isTerminalFocused(),
         },
@@ -26,9 +29,6 @@ export function useRightPanelCloseTabShortcut(): void {
       closeActiveRightPanelTab();
     };
 
-    window.addEventListener("keydown", onWindowKeyDown, { capture: true });
-    return () => {
-      window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
-    };
+    return registerWindowShortcutHandler(onWindowKeyDown);
   }, [keybindings]);
 }

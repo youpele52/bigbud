@@ -44,7 +44,9 @@ pub async fn handle_websocket(
     let target = request
         .uri()
         .path_and_query()
-        .map_or("/mobile-ws", |value| value.as_str())
+        .map_or(bigbud_mobile_protocol::MOBILE_WS_PATH, |value| {
+            value.as_str()
+        })
         .to_owned();
     let upstream = match handshake::connect_backend(&target, &request, &client, &shared).await {
         Ok(upstream) => upstream,

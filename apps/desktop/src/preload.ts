@@ -92,7 +92,28 @@ const transferBridge = {
     ipcRenderer.invoke(transferIpcChannels.grantRemoveHostFiles, targetId),
 };
 
+let voiceToken: Promise<string> | undefined;
+function readVoiceState() {
+  const response = ipcRenderer.invoke("voice:state");
+  voiceToken ??= response.then((value) => value?.token).catch(() => undefined);
+  return response.then((value) => value?.state ?? null);
+}
 contextBridge.exposeInMainWorld("desktopBridge", {
+  voice: {
+    getState: readVoiceState,
+    command: async (command) => {
+      if (!voiceToken) await readVoiceState();
+      return ipcRenderer.invoke("voice:command", command, await voiceToken);
+    },
+    subscribe: (listener) => {
+      const handle = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@bigbud/contracts/voice").VoiceEvent,
+      ) => listener(value);
+      ipcRenderer.on("voice:event", handle);
+      return () => ipcRenderer.removeListener("voice:event", handle);
+    },
+  },
   externalUsage: {
     getEnabled: () => ipcRenderer.invoke(desktopIpcChannels.externalUsageGetEnabled),
     getSummary: (range, refresh) =>
@@ -269,7 +290,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getComputerUsePermissionsStatus: () =>
     ipcRenderer.invoke(GET_COMPUTER_USE_PERMISSIONS_STATUS_CHANNEL),
   requestComputerUsePermissions: () => ipcRenderer.invoke(REQUEST_COMPUTER_USE_PERMISSIONS_CHANNEL),
-  installComputerUseRuntime: () => ipcRenderer.invoke(INSTALL_COMPUTER_USE_RUNTIME_CHANNEL),
+  // Forwards only the optional guarded request; the desktop parses and rechecks it.
+  installComputerUseRuntime: (request?: unknown) =>
+    ipcRenderer.invoke(INSTALL_COMPUTER_USE_RUNTIME_CHANNEL, request),
   ...(isCommandLineToolOffered(process.platform)
     ? {
         installCommandLineTool: () => ipcRenderer.invoke(desktopIpcChannels.installCommandLineTool),
@@ -295,6 +318,15 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   resolveCertificateChallenge: (resolution) =>
     ipcRenderer.invoke(RESOLVE_CERTIFICATE_CHALLENGE_CHANNEL, resolution),
+  getAppIcon: () => ipcRenderer.sendSync("desktop:get-app-icon"),
+  setAppIcon: (preference) => ipcRenderer.invoke("desktop:set-app-icon", preference),
+  onAppIcon: (listener) => {
+    const receive = (_event: Electron.IpcRendererEvent, value: unknown) => listener(value);
+    ipcRenderer.on("desktop:app-icon", receive);
+    return () => {
+      ipcRenderer.off("desktop:app-icon", receive);
+    };
+  },
   setTheme: (theme) => ipcRenderer.invoke(SET_THEME_CHANNEL, theme),
   setWindowMaterial: (windowMaterial, requestId) =>
     ipcRenderer.invoke(SET_WINDOW_MATERIAL_CHANNEL, windowMaterial, requestId),
@@ -316,6 +348,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   sendMenuAction: (action) => {
     ipcRenderer.send(MENU_ACTION_CHANNEL, action);
   },
+  maintenance: (input) => ipcRenderer.invoke("desktop:maintenance", input),
   getUpdateState: () => ipcRenderer.invoke(UPDATE_GET_STATE_CHANNEL),
   checkForUpdate: () => ipcRenderer.invoke(UPDATE_CHECK_CHANNEL),
   downloadUpdate: () => ipcRenderer.invoke(UPDATE_DOWNLOAD_CHANNEL),

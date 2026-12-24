@@ -4,6 +4,7 @@ import type {
   ProviderSessionStartInput,
   ProviderRuntimeEvent,
   ThreadId,
+  TurnId,
 } from "@bigbud/contracts";
 import type { ProviderTurnAdmission } from "@bigbud/contracts/orchestration/providerTurnAdmission.ts";
 import type { ProviderTurnAdmissionsShape } from "../../../persistence/Services/ProviderTurnAdmissions.ts";
@@ -81,6 +82,8 @@ export interface V2RuntimeSession {
   cancelUnsupportedForm?: (form: import("@opencode/client").FormInfo) => Promise<void>;
   dirtyGeneration: number;
   repairQueued: boolean;
+  /** A hint arrived that the queued repair may not see; it queues one more. */
+  repairRequested?: boolean;
   /** Polls wait for admission's owner queue; actual stream gaps still invalidate it immediately. */
   admissionInFlight?: boolean;
   /** A downstream fence rejected queued output; native terminal evidence is not delivery proof. */
@@ -192,6 +195,8 @@ export interface V2IsolatedRuntimeOptions<C extends V2ProcessConfig = V2ProcessC
   readonly sharedBindings?: import("../../../persistence/Services/OpencodeV2SharedBindings.ts").OpencodeV2SharedBindingsShape;
   readonly consent?: import("./Application.consent.ts").V2ConsentAuthority;
   readonly emit: (event: ProviderRuntimeEvent, validate?: () => void) => Promise<void>;
+  /** Whether this turn is already persisted as finished; unset in isolated harnesses. */
+  readonly providerTurnCompleted?: (threadId: ThreadId, turnId: TurnId) => Promise<boolean>;
   readonly maxSessions?: number;
   readonly pollIntervalMs?: number;
   readonly attachmentsDir?: string;

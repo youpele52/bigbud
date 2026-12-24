@@ -281,6 +281,14 @@ export const decideThreadSessionCommand = Effect.fn("decideThreadSessionCommand"
         };
       case "thread.session.set":
         if (
+          command.expectedUnboundSession &&
+          (thread.session?.status !== command.expectedUnboundSession.status ||
+            thread.session.updatedAt !== command.expectedUnboundSession.updatedAt ||
+            thread.session.activeTurnId != null ||
+            thread.pendingTurnStart != null)
+        )
+          return [];
+        if (
           command.expectedActiveTurnId !== undefined &&
           thread.session?.activeTurnId !== command.expectedActiveTurnId
         ) {
@@ -342,6 +350,17 @@ export const decideThreadSessionCommand = Effect.fn("decideThreadSessionCommand"
           payload: { threadId: command.threadId, operation: command.operation },
         };
       case "thread.turn.start.failed":
+        if (
+          command.expectedStartSequence !== undefined &&
+          thread.pendingTurnStart?.requestedSequence !== command.expectedStartSequence
+        )
+          return [];
+        if (
+          command.messageId &&
+          thread.pendingTurnStart &&
+          thread.pendingTurnStart.messageId !== command.messageId
+        )
+          return [];
         yield* requireThreadReadyForMutation({ thread, command });
         return {
           ...withEventBase({
@@ -355,6 +374,9 @@ export const decideThreadSessionCommand = Effect.fn("decideThreadSessionCommand"
             threadId: command.threadId,
             context: command.context,
             detail: command.detail,
+            ...(thread.pendingTurnStart && command.messageId === thread.pendingTurnStart.messageId
+              ? { unboundRequestAt: thread.pendingTurnStart.requestedAt }
+              : {}),
             ...(command.failureClass !== undefined ? { failureClass: command.failureClass } : {}),
             ...(command.messageId !== undefined ? { messageId: command.messageId } : {}),
             createdAt: command.createdAt,

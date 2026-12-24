@@ -22,6 +22,13 @@ function childProcess() {
     child.stdout.write(`${JSON.stringify({ id, result, error })}\n`);
   return { child, send };
 }
+/** Drains every buffered request; newer Node returns one chunk per `read()` call. */
+function writtenRequests(child: { stdin: PassThrough }) {
+  let requests = "";
+  for (let chunk = child.stdin.read(); chunk !== null; chunk = child.stdin.read())
+    requests += String(chunk);
+  return requests;
+}
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
@@ -35,7 +42,7 @@ describe("Codex optional discovery enrichment", () => {
     send(3, { data: [] });
     send(2, { data: [{ id: "one" }], nextCursor: "next" });
     expect(child.kill).not.toHaveBeenCalled();
-    expect(child.stdin.read()?.toString()).toContain('"cursor":"next"');
+    expect(writtenRequests(child)).toContain('"cursor":"next"');
     send(2, { data: [{ id: "two" }], nextCursor: null });
     expect((await result).models.map((model) => model.slug)).toEqual(["one", "two"]);
   });
@@ -61,7 +68,7 @@ describe("Codex optional discovery enrichment", () => {
       availableCount: 2,
       detailsComplete: false,
     });
-    const requests = child.stdin.read()?.toString();
+    const requests = writtenRequests(child);
     expect(requests).toContain("account/rateLimits/read");
     expect(requests).not.toMatch(/model\/list|skills\/list|turn\/start|reset.*redeem/);
     expect(processMock.spawn).toHaveBeenCalledWith(
@@ -88,7 +95,7 @@ describe("Codex optional discovery enrichment", () => {
       label: "5-hour limit",
       utilization: 30,
     });
-    const requests = child.stdin.read()?.toString();
+    const requests = writtenRequests(child);
     expect(requests).toContain('"method":"account/rateLimits/read"');
     expect(requests).not.toContain("turn/start");
     expect(child.kill).toHaveBeenCalledOnce();
@@ -106,7 +113,7 @@ describe("Codex optional discovery enrichment", () => {
     send(3, { data: [] });
     send(2, { data: [] });
     expect((await result).usageLimits?.status).toBe("unavailable");
-    expect(child.stdin.read()?.toString()).not.toContain("account/rateLimits/read");
+    expect(writtenRequests(child)).not.toContain("account/rateLimits/read");
   });
 
   it("a hanging quota read does not discard discovered models", async () => {

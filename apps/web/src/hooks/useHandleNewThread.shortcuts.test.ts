@@ -2,8 +2,8 @@ import { BUILT_IN_CHATS_PROJECT_ID, ProjectId } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 import { resolveNewThreadShortcutTarget } from "./useHandleNewThread.shortcuts";
 
-const projectId = ProjectId.makeUnsafe("project");
-const otherProjectId = ProjectId.makeUnsafe("other-project");
+const projectId = ProjectId.make("project");
+const otherProjectId = ProjectId.make("other-project");
 const empty = { activeThread: null, activeDraftThread: null, selectedProjectId: null };
 const local = { branch: null, worktreePath: null, envMode: "local" };
 

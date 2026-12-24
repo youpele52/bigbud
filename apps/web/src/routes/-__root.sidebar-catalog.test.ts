@@ -6,7 +6,7 @@ import { shouldRefreshSidebarCatalog } from "./-__root.sidebar-catalog";
 function makeEvent(
   type: "thread.deletion-requested" | "thread.deletion-failed" | "thread.deleted",
 ) {
-  const threadId = ThreadId.makeUnsafe("thread-1");
+  const threadId = ThreadId.make("thread-1");
   const occurredAt = "2026-02-27T00:00:00.000Z";
   return {
     sequence: 1,

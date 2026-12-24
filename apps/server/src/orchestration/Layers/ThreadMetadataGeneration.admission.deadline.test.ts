@@ -2,7 +2,7 @@ import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { makeMetadataDispatchAdmission } from "./ThreadMetadataGeneration.admission.ts";
@@ -50,6 +50,8 @@ describe("metadata preparation deadlines", () => {
                 _tag: "Failure",
                 failure: { metadataOutcome: "unavailable" },
               });
+              // A missed deadline must stay retryable.
+              expect(result).not.toMatchObject({ failure: { kind: "invalid-input" } });
               expect(claims).toBe(0);
               yield* Deferred.succeed(release, undefined);
               yield* Fiber.join(holder);
@@ -155,7 +157,7 @@ describe("metadata preparation deadlines", () => {
             yield* f.settings.updateSettings({ textGenerationModelSelection: null });
             yield* f.engine.dispatch({
               type: "thread.meta.update",
-              commandId: CommandId.makeUnsafe("after-cancellation"),
+              commandId: CommandId.make("after-cancellation"),
               threadId: f.threadId,
               title: "Owned by user",
             });

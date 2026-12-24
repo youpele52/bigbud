@@ -53,7 +53,12 @@ vi.mock("electron", () => ({
 
 import { COMPUTER_USE_SAFETY_ROLE } from "./DesktopWindowRegistry";
 import { configureApplicationMenu, getSafeExternalUrl, makeResolveIconPath } from "./menuManager";
+import { buildEditMenu } from "./menuManager.template";
 import { configureRendererWindows } from "./rendererWindows";
+
+function findTopLevelMenu(label: string): MenuTemplateEntry | undefined {
+  return menuHarness.buildTemplate?.find((entry) => entry.label === label);
+}
 
 function getViewMenuEntries(): readonly MenuTemplateEntry[] {
   const viewMenu = menuHarness.buildTemplate?.find((entry) => entry.label === "View");
@@ -138,15 +143,15 @@ describe("configureApplicationMenu", () => {
       expect.arrayContaining([
         expect.objectContaining({
           accelerator: "Shift+CmdOrCtrl+C",
-          label: "Browser Context Menu",
+          label: "Browser context menu",
         }),
         expect.objectContaining({
           accelerator: "CmdOrCtrl+R",
-          label: "Reload Browser",
+          label: "Reload browser",
         }),
         expect.objectContaining({
           accelerator: "Shift+CmdOrCtrl+R",
-          label: "Reload Browser and Ignore Cache",
+          label: "Reload browser and ignore cache",
         }),
       ]),
     );
@@ -156,6 +161,51 @@ describe("configureApplicationMenu", () => {
         expect.objectContaining({ role: "forceReload" }),
       ]),
     );
+  });
+
+  it("labels Electron role items in sentence case", () => {
+    menuHarness.buildTemplate = null;
+
+    configureApplicationMenu({
+      menuActionChannel: "desktop:menu-action",
+      getMainWindow: () => focusedWindow as never,
+      setMainWindow: vi.fn(),
+      makeWindow: () => focusedWindow as never,
+      checkForUpdates: async () => false,
+      getUpdateState: () => ({ status: "idle" }) as never,
+      isDevelopment: false,
+    });
+
+    expect(getViewMenuEntries()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: "toggleDevTools", label: "Toggle developer tools" }),
+        expect.objectContaining({ role: "resetZoom", label: "Actual size" }),
+        expect.objectContaining({ role: "zoomIn", label: "Zoom in", accelerator: "CmdOrCtrl+=" }),
+        expect.objectContaining({ role: "zoomOut", label: "Zoom out" }),
+        expect.objectContaining({ role: "togglefullscreen", label: "Toggle full screen" }),
+      ]),
+    );
+    expect(menuHarness.buildTemplate).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ role: "editMenu" })]),
+    );
+    expect(findTopLevelMenu("Edit")).toEqual(buildEditMenu(process.platform === "darwin"));
+
+    if (process.platform === "darwin") {
+      expect(findTopLevelMenu("bigbud")?.submenu).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ role: "about", label: "About bigbud" }),
+          expect.objectContaining({ role: "hide", label: "Hide bigbud" }),
+          expect.objectContaining({ role: "hideOthers", label: "Hide others" }),
+          expect.objectContaining({ role: "unhide", label: "Show all" }),
+          expect.objectContaining({ role: "quit", label: "Quit bigbud" }),
+        ]),
+      );
+      expect(getWindowMenuEntries()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ role: "front", label: "Bring all to front" }),
+        ]),
+      );
+    }
   });
 
   it("dispatches browser actions through the menu action bridge", () => {
@@ -174,11 +224,11 @@ describe("configureApplicationMenu", () => {
 
     const viewMenuEntries = getViewMenuEntries();
     const browserContextMenu = viewMenuEntries.find(
-      (entry) => entry.label === "Browser Context Menu",
+      (entry) => entry.label === "Browser context menu",
     );
-    const reloadBrowser = viewMenuEntries.find((entry) => entry.label === "Reload Browser");
+    const reloadBrowser = viewMenuEntries.find((entry) => entry.label === "Reload browser");
     const reloadIgnoringCache = viewMenuEntries.find(
-      (entry) => entry.label === "Reload Browser and Ignore Cache",
+      (entry) => entry.label === "Reload browser and ignore cache",
     );
 
     browserContextMenu?.click?.();
@@ -224,7 +274,7 @@ describe("configureApplicationMenu", () => {
         getUpdateState: () => ({ status: "idle" }) as never,
         isDevelopment: false,
       });
-      const reload = getViewMenuEntries().find((entry) => entry.label === "Reload Browser");
+      const reload = getViewMenuEntries().find((entry) => entry.label === "Reload browser");
       reload?.click?.();
       expect(focusedWindow.webContents.send).not.toHaveBeenCalled();
       expect(mainWindow.webContents.send).toHaveBeenCalledWith(

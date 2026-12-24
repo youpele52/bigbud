@@ -1,5 +1,5 @@
 import { OrchestrationTask, RuntimeTaskId, ThreadId } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect } from "effect";
 import type { Option } from "effect";
 
@@ -34,7 +34,7 @@ export interface ProjectionThreadTaskRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionThreadTaskRepository extends ServiceMap.Service<
+export class ProjectionThreadTaskRepository extends Context.Service<
   ProjectionThreadTaskRepository,
   ProjectionThreadTaskRepositoryShape
 >()("bigbud/persistence/Services/ProjectionThreadTasks/ProjectionThreadTaskRepository") {}

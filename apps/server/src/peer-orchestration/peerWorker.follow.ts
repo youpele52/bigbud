@@ -100,8 +100,8 @@ export const peerWorkerCancel = Effect.fn("peerWorkerCancel")(function* (
   yield* deps.engine
     .dispatch({
       type: "thread.turn.interrupt",
-      commandId: CommandId.makeUnsafe(`${commandId}:cancel`),
-      threadId: ThreadId.makeUnsafe(child.childThreadId),
+      commandId: CommandId.make(`${commandId}:cancel`),
+      threadId: ThreadId.make(child.childThreadId),
       createdAt: child.cancelRequestedAt,
     })
     // An idle child has no turn to interrupt; the durable intent and the status reply remain.

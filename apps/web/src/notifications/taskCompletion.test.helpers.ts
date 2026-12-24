@@ -50,7 +50,7 @@ type Agent = NonNullable<Thread["providerAgents"]>[number];
 
 export function makeAgent(overrides: Partial<Agent> = {}): Agent {
   return {
-    id: RuntimeTaskId.makeUnsafe("agent-1"),
+    id: RuntimeTaskId.make("agent-1"),
     kind: "providerSubagent" as const,
     turnId: "turn-1" as never,
     status: "inProgress" as const,

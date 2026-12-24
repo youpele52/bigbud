@@ -1,3 +1,5 @@
+import { deviceTimeZone, formatClock, resolveHour12 } from "@bigbud/shared/clock";
+export { formatClock, resolveHour12 };
 import { type TimestampFormat } from "@bigbud/contracts/settings";
 
 export type HumanReadableDateFormat = "date" | "date-time" | "month-year";
@@ -6,19 +8,11 @@ export function getTimestampFormatOptions(
   timestampFormat: TimestampFormat,
   includeSeconds: boolean,
 ): Intl.DateTimeFormatOptions {
-  const baseOptions: Intl.DateTimeFormatOptions = {
+  return {
+    hour12: resolveHour12(timestampFormat),
     hour: "numeric",
     minute: "2-digit",
     ...(includeSeconds ? { second: "2-digit" } : {}),
-  };
-
-  if (timestampFormat === "locale") {
-    return baseOptions;
-  }
-
-  return {
-    ...baseOptions,
-    hour12: timestampFormat === "12-hour",
   };
 }
 
@@ -44,38 +38,17 @@ export function getHumanReadableDateFormatOptions(
   };
 }
 
-const timestampFormatterCache = new Map<string, Intl.DateTimeFormat>();
 const humanReadableDateFormatterCache = new Map<HumanReadableDateFormat, Intl.DateTimeFormat>();
 const messageDateFormatterCache = new Map<boolean, Intl.DateTimeFormat>();
 let formatterTimeZone: string | undefined;
 
 /** Default-zone Intl formatters do not follow system timezone changes. */
 function refreshTimestampFormatters(): void {
-  const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = deviceTimeZone();
   if (timeZone === formatterTimeZone) return;
   formatterTimeZone = timeZone;
-  timestampFormatterCache.clear();
   humanReadableDateFormatterCache.clear();
   messageDateFormatterCache.clear();
-}
-
-function getTimestampFormatter(
-  timestampFormat: TimestampFormat,
-  includeSeconds: boolean,
-): Intl.DateTimeFormat {
-  refreshTimestampFormatters();
-  const cacheKey = `${timestampFormat}:${includeSeconds ? "seconds" : "minutes"}`;
-  const cachedFormatter = timestampFormatterCache.get(cacheKey);
-  if (cachedFormatter) {
-    return cachedFormatter;
-  }
-
-  const formatter = new Intl.DateTimeFormat(
-    undefined,
-    getTimestampFormatOptions(timestampFormat, includeSeconds),
-  );
-  timestampFormatterCache.set(cacheKey, formatter);
-  return formatter;
 }
 
 function getHumanReadableDateFormatter(format: HumanReadableDateFormat): Intl.DateTimeFormat {
@@ -93,7 +66,9 @@ function getHumanReadableDateFormatter(format: HumanReadableDateFormat): Intl.Da
 export function formatHumanReadableDate(
   value: string | Date,
   format: HumanReadableDateFormat = "date",
+  timestampFormat: TimestampFormat = "locale",
 ): string {
+  if (format === "date-time") return formatClock(value, timestampFormat, "long-date-time");
   const date = value instanceof Date ? value : new Date(value);
   return getHumanReadableDateFormatter(format).format(date);
 }
@@ -105,13 +80,14 @@ export function formatTimestamp(
   now: Date = new Date(),
 ): string {
   const date = new Date(isoDate);
-  const time = getTimestampFormatter(timestampFormat, true).format(date);
+  const time = formatClock(date, timestampFormat, "time");
   if (date.toDateString() === now.toDateString()) return time;
 
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return `Yesterday ${time}`;
 
+  refreshTimestampFormatters();
   const includeYear = date.getFullYear() !== now.getFullYear();
   let dateFormatter = messageDateFormatterCache.get(includeYear);
   if (!dateFormatter) {
@@ -126,7 +102,7 @@ export function formatTimestamp(
 }
 
 export function formatShortTimestamp(isoDate: string, timestampFormat: TimestampFormat): string {
-  return getTimestampFormatter(timestampFormat, false).format(new Date(isoDate));
+  return formatClock(isoDate, timestampFormat, "minutes");
 }
 
 /**

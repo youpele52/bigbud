@@ -1,6 +1,6 @@
 import { AutomationRun } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Effect, Option } from "effect";
 
 import { toPersistenceSqlError } from "../Errors.ts";

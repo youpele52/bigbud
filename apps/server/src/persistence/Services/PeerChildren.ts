@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -38,7 +38,7 @@ export interface PeerChild {
 }
 
 /** The dispatch identity already belongs to a different request or grant. */
-export class PeerChildConflict extends Schema.TaggedErrorClass<PeerChildConflict>()(
+export class PeerChildConflict extends Schema.TaggedError<PeerChildConflict>()(
   "PeerChildConflict",
   { commandId: Schema.String, detail: Schema.String },
 ) {}
@@ -82,7 +82,7 @@ export interface PeerChildRepositoryShape {
   ) => Effect.Effect<void, PeerChildRepositoryError>;
 }
 
-export class PeerChildRepository extends ServiceMap.Service<
+export class PeerChildRepository extends Context.Service<
   PeerChildRepository,
   PeerChildRepositoryShape
 >()("bigbud/persistence/PeerChildRepository") {}

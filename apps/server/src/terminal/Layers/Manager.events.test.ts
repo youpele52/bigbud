@@ -193,9 +193,10 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("TerminalManager", (
           ).pipe(Effect.orDie);
         }),
       );
+      // Only identity events: the first foreground check also reports `activity` (now known).
       expect(
-        (yield* Ref.get(subscriberEvents)).map(
-          (event) => event.type === "agentIdentity" && event.provider,
+        (yield* Ref.get(subscriberEvents)).flatMap((event) =>
+          event.type === "agentIdentity" ? [event.provider] : [],
         ),
       ).toEqual(["pi", "opencode"]);
       unsubscribe();

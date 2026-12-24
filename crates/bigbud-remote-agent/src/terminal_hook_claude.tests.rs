@@ -52,3 +52,52 @@ fn only_a_displayed_permission_prompt_and_tool_end_are_approval_evidence() {
         assert_eq!(kind(&payload), Some(Kind::ToolDone));
     }
 }
+
+#[test]
+fn question_requires_display_and_is_cleared_only_by_its_own_result_or_interrupt() {
+    use super::super::terminal_hook_correlation::{Correlated, Correlation};
+    let mut state = Correlation::default();
+    let mut apply = |name: &str, tool: &str, prompt: &str| {
+        let payload = serde_json::json!({"hook_event_name":name, "session_id":"s", "prompt_id":prompt,
+            "tool_name":tool, "notification_type":"permission_prompt", "reason":"permission_denied"});
+        state.accept(normalize(payload.to_string().as_bytes())?)
+    };
+    apply("SessionStart", "", "");
+    apply("UserPromptSubmit", "", "p");
+    assert_eq!(apply("PermissionRequest", "AskUserQuestion", "p"), None);
+    assert_eq!(apply("Notification", "", "other"), None);
+    assert_eq!(
+        apply("Notification", "", "p"),
+        Some(Correlated::QuestionRequested(1, 1))
+    );
+    assert_eq!(apply("PostToolUse", "Bash", "p"), None);
+    assert_eq!(
+        apply("PostToolUse", "AskUserQuestion", "p"),
+        Some(Correlated::QuestionResolved(1, 1))
+    );
+    assert_eq!(apply("PermissionRequest", "Bash", "p"), None);
+    assert_eq!(
+        apply("Notification", "", "p"),
+        Some(Correlated::ApprovalRequested(1, 2))
+    );
+    assert_eq!(apply("Interrupt", "", "other"), None);
+    assert_eq!(
+        apply("Interrupt", "", "p"),
+        Some(Correlated::Interrupted(1))
+    );
+    assert_eq!(apply("Stop", "", "p"), None);
+    apply("UserPromptSubmit", "", "next");
+    apply("PermissionRequest", "AskUserQuestion", "next");
+    apply("PermissionRequest", "Bash", "next");
+    assert_eq!(apply("Notification", "", "next"), None);
+    apply("UserPromptSubmit", "", "fresh");
+    apply("PermissionRequest", "AskUserQuestion", "fresh");
+    assert_eq!(
+        apply("Notification", "", "fresh"),
+        Some(Correlated::QuestionRequested(3, 3))
+    );
+    assert_eq!(
+        apply("Interrupt", "", "fresh"),
+        Some(Correlated::Interrupted(3))
+    );
+}

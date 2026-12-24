@@ -13,9 +13,9 @@ import {
   replaceCollidingDraftOwnership,
 } from "./ownershipLedger";
 
-const projectId = ProjectId.makeUnsafe("scope-project");
-const mainThreadId = ThreadId.makeUnsafe("scope-main-thread");
-const compactThreadId = ThreadId.makeUnsafe("scope-compact-thread");
+const projectId = ProjectId.make("scope-project");
+const mainThreadId = ThreadId.make("scope-main-thread");
+const compactThreadId = ThreadId.make("scope-compact-thread");
 
 const mainDraft = {
   projectId,
@@ -148,7 +148,7 @@ describe("ownership ledger scopes", () => {
     async (scope) => {
       const storage = createStorage();
       const options = { storage, lockManager: null };
-      const finalId = ThreadId.makeUnsafe("scope-final-thread");
+      const finalId = ThreadId.make("scope-final-thread");
       const before = await initializeOwnershipLedger({
         scope,
         draftsByThreadId: { [mainThreadId]: mainDraft },
@@ -186,9 +186,9 @@ describe("ownership ledger scopes", () => {
         prompt: "delayed draft",
         images: [{ id: "delayed-screenshot" }],
       });
-      expect(
-        (await replace(mainThreadId, ThreadId.makeUnsafe("unused"))).replacement.threadId,
-      ).toBe(finalId);
+      expect((await replace(mainThreadId, ThreadId.make("unused"))).replacement.threadId).toBe(
+        finalId,
+      );
       expect(
         findOwnershipReplacement(
           persisted.value,

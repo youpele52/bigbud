@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /** A paid native request may still exist. This must never become ordinary retryable failure. */
-export class V2TextGenerationUncertain extends Schema.TaggedErrorClass<V2TextGenerationUncertain>()(
+export class V2TextGenerationUncertain extends Schema.TaggedError<V2TextGenerationUncertain>()(
   "V2TextGenerationUncertain",
   { operation: Schema.String, nativeSessionId: Schema.String },
 ) {

@@ -73,8 +73,8 @@ describe("SidebarRemoteWorkspaceDialog", () => {
     await page.getByRole("button", { name: "Open project menu" }).click();
 
     const connection = page.getByRole("region", { name: "Remote connection" });
-    await expect.element(connection).toHaveTextContent("Current connection");
-    await expect.element(connection).toHaveTextContent("Direct SSH");
+    await expect.element(connection).toMatchTextContent("Current connection");
+    await expect.element(connection).toMatchTextContent("Direct SSH");
   });
 
   it("verifies a Direct SSH switch before saving the project", async () => {

@@ -126,6 +126,10 @@ export const WS_METHODS = {
   terminalKeepOpen: "terminal.keepOpen",
   terminalRetrySetup: "terminal.retrySetup",
   terminalCloseDrainingHosts: "terminal.closeDrainingHosts",
+  terminalCommandHistoryList: "terminal.commandHistoryList",
+  terminalCommandHistoryRecord: "terminal.commandHistoryRecord",
+  terminalCommandHistoryClear: "terminal.commandHistoryClear",
+  terminalCommandSuggestionAi: "terminal.commandSuggestionAi",
 
   // Server meta
   serverPing: "server.ping",
@@ -141,6 +145,7 @@ export const WS_METHODS = {
   serverListConnectedSshMonitors: "server.listConnectedSshMonitors",
   serverListRemoteFolders: "server.listRemoteFolders",
   serverProbeRemoteHostProviders: "server.probeRemoteHostProviders",
+  serverSetupTerminalHelper: "server.setupTerminalHelper",
   serverInstallRemoteAgent: "server.installRemoteAgent",
   serverGetRemoteAgentManualInstall: "server.getRemoteAgentManualInstall",
   serverRemoveRemoteAgent: "server.removeRemoteAgent",
@@ -157,6 +162,8 @@ export const WS_METHODS = {
   serverSshKeyboardInteractive: "server.sshKeyboardInteractive",
   serverApproveSshProxyCommand: "server.approveSshProxyCommand",
   serverUpsertKeybinding: "server.upsertKeybinding",
+  serverGetEditableKeybindings: "server.getEditableKeybindings",
+  serverEditKeybindings: "server.editKeybindings",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverPreviewThreadRetention: "server.previewThreadRetention",

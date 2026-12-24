@@ -10,6 +10,11 @@ import { museTerminalFromParams } from "./Adapter.stream.turns.ts";
 import { setMuseActiveTurn } from "./Adapter.sessionView.ts";
 import { trackMuseItem } from "./Adapter.stream.items.ts";
 import {
+  isMuseSubagentItemNotification,
+  mapMuseSubagentItem,
+  museApprovalSubagentOrigin,
+} from "./Adapter.stream.subagents.ts";
+import {
   museDiagnostic,
   resolveMuseInteractionNotification,
   validateMuseAck,
@@ -140,7 +145,9 @@ export function makeMuseHostCallbacks(input: {
         }
       }
       for (const event of resolveMuseInteractionNotification(state, n.method, params)) emit(event);
-      const events = mapMuseNotification(input.threadId, n, state.items);
+      const events = isMuseSubagentItemNotification(n)
+        ? mapMuseSubagentItem(state, n)
+        : mapMuseNotification(input.threadId, n, state.items);
       trackMuseItem(state.items, n);
       for (const event of events) emit(event);
     } catch (cause) {
@@ -172,9 +179,10 @@ export function makeMuseHostCallbacks(input: {
           "Malformed Muse approval request.",
           "invalid-request",
         );
-      const pending = toPendingApproval(decoded.value);
+      const origin = museApprovalSubagentOrigin(state, decoded.value);
+      const pending = toPendingApproval(decoded.value, origin);
       state.pendingApprovals.set(pending.requestId, pending);
-      emit(mapApprovalOpened(input.threadId, decoded.value));
+      emit(mapApprovalOpened(input.threadId, decoded.value, origin));
       return {};
     }
     if (r.method === "userInput/request") {

@@ -7,6 +7,8 @@ import {
   type AcpToolCallState,
 } from "./AcpRuntimeModel.toolCalls.ts";
 
+import type { AcpSubagentSnapshot } from "./AcpSubagents.ts";
+
 export type { AcpToolCallState } from "./AcpRuntimeModel.toolCalls.ts";
 
 export interface AcpSessionMode {
@@ -62,6 +64,23 @@ export type AcpParsedSessionEvent =
       readonly itemId?: string;
       readonly text: string;
       readonly rawPayload: unknown;
+    }
+  | {
+      /** A child session changed (ACP subagents, only when the client opted in). */
+      readonly _tag: "SubagentUpdated";
+      readonly subagent: AcpSubagentSnapshot;
+      readonly rawPayload: unknown;
+    }
+  | {
+      /**
+       * Root output arrived after the last prompt returned (opted-in runtimes only), so the
+       * agent is working on its own; queued just before that output's events.
+       */
+      readonly _tag: "OutOfTurnActivity";
+    }
+  | {
+      /** The agent reported the end of a turn no `session/prompt` is waiting on (vendor). */
+      readonly _tag: "AgentTurnCompleted";
     };
 
 type AcpSessionSetupResponse =
@@ -198,6 +217,16 @@ export function parseSessionUpdateEvent(params: EffectAcpSchema.SessionNotificat
   let modeId: string | undefined;
 
   switch (upd.sessionUpdate) {
+    case "config_option_update": {
+      const mode = upd.configOptions.find(
+        (option) => option.category === "mode" || option.id === "mode",
+      );
+      if (mode?.type === "select" && mode.currentValue?.trim()) {
+        modeId = mode.currentValue.trim();
+        events.push({ _tag: "ModeChanged", modeId });
+      }
+      break;
+    }
     case "current_mode_update": {
       modeId = upd.currentModeId.trim();
       if (modeId) {

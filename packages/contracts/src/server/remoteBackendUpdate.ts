@@ -127,7 +127,7 @@ export const RemoteRuntimeUpdateErrorCode = Schema.Literals([
 ]);
 export type RemoteRuntimeUpdateErrorCode = typeof RemoteRuntimeUpdateErrorCode.Type;
 
-export class RemoteRuntimeUpdateError extends Schema.TaggedErrorClass<RemoteRuntimeUpdateError>()(
+export class RemoteRuntimeUpdateError extends Schema.TaggedError<RemoteRuntimeUpdateError>()(
   "RemoteRuntimeUpdateError",
   { code: RemoteRuntimeUpdateErrorCode, message: Schema.String },
 ) {}

@@ -1,5 +1,7 @@
 //! In-process terminal host tests (plan §15 R5 exit criteria) on a fake clock.
 
+#[path = "pty_lifecycle.tests.attach.rs"]
+mod attach;
 #[path = "pty_lifecycle.tests.fixture.rs"]
 mod fixture;
 #[path = "pty_lifecycle.tests.launch.rs"]

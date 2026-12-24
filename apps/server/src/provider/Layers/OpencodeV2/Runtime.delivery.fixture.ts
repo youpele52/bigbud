@@ -54,7 +54,7 @@ export async function withV2DeliveryFixture(
     });
     try {
       http.autoComplete = false;
-      const threadId = ThreadId.makeUnsafe("canonical-owned");
+      const threadId = ThreadId.make("canonical-owned");
       await runtime.start({
         threadId,
         cwd: directory,
@@ -67,7 +67,7 @@ export async function withV2DeliveryFixture(
       });
       await runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("healthy-sse-completion"),
+        requestMessageId: MessageId.make("healthy-sse-completion"),
         input: "fixture only",
       });
       const owner = runtime.get(threadId);

@@ -1,5 +1,5 @@
 //! Explicit launcher. The shell's registration token never reaches the provider.
-use bigbud_terminal_hooks::local_socket::LocalStream;
+use bigbud_terminal::hooks::local_socket::LocalStream;
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::io;
@@ -17,6 +17,7 @@ const HOOK_KEYS: [&str; 4] = [
     "BIGBUD_TERMINAL_HOOK_PANE",
     "BIGBUD_TERMINAL_HOOK_LAUNCH",
 ];
+const OMP_HELPER: &str = "BIGBUD_TERMINAL_HOOK_OMP_HELPER";
 const OPENCODE_ROOT: &str = "BIGBUD_TERMINAL_HOOK_OPENCODE_SESSION";
 const MAX_LINE: u64 = 4096;
 
@@ -50,7 +51,10 @@ pub(crate) fn run(provider: &'static str) -> io::Result<()> {
         .ok_or(io::ErrorKind::InvalidInput)?;
     let args: Vec<OsString> = argv.collect();
     let mut child = Command::new(&executable);
-    for key in HOOK_KEYS.into_iter().chain([SOCKET, TOKEN, OPENCODE_ROOT]) {
+    for key in HOOK_KEYS
+        .into_iter()
+        .chain([SOCKET, TOKEN, OPENCODE_ROOT, OMP_HELPER])
+    {
         child.env_remove(key);
     }
     if let Some((launch_args, env)) = prepare(provider, &executable, &args) {
@@ -79,6 +83,12 @@ fn launch(mut child: Command) -> io::Result<()> {
 
 type LaunchReply = (Vec<String>, Vec<(&'static str, String)>);
 fn prepare(provider: &str, executable: &OsString, args: &[OsString]) -> Option<LaunchReply> {
+    // Never send non-interactive OMP commands or their arguments to a launch broker.
+    if matches!(provider, "ohMyPi" | "pi")
+        && !bigbud_remote_agent::terminal_hook_owner::interactive_omp(args)
+    {
+        return None;
+    }
     let path = std::env::var_os(SOCKET)?;
     let token = std::env::var(TOKEN).ok()?;
     let argv = args
@@ -119,6 +129,21 @@ fn prepare(provider: &str, executable: &OsString, args: &[OsString]) -> Option<L
     request.push(b'\n');
     let reply = exchange(Path::new(&path), &request).ok()?;
     let (args, mut env) = parse_reply(provider, &reply, &argv)?;
+    if matches!(provider, "ohMyPi" | "pi") {
+        if Path::new(args.get(1)?)
+            != Path::new(&path).with_file_name(if provider == "pi" {
+                "pi.mjs"
+            } else {
+                "omp.mjs"
+            })
+        {
+            return None;
+        }
+        env.push((
+            OMP_HELPER,
+            std::env::current_exe().ok()?.to_str()?.to_owned(),
+        ));
+    }
     if let Some(root) = root {
         env.push((OPENCODE_ROOT, root.to_owned()));
     }
@@ -132,6 +157,7 @@ fn valid_prefix(provider: &str, prefix: &[String]) -> bool {
             flag == "--settings"
                 && serde_json::from_str::<Value>(settings).is_ok_and(|value| value.is_object())
         }
+        ("ohMyPi" | "pi", [flag, file]) => flag == "--extension" && Path::new(file).is_absolute(),
         ("copilot" | "opencode", []) => true,
         ("codex", pairs) if !pairs.is_empty() && pairs.len() % 2 == 0 => {
             pairs.chunks_exact(2).all(|pair| {

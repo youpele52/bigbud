@@ -83,7 +83,7 @@ export function buildPiRpcInvocation(
   };
 }
 
-function stripWindowsShellQuotes(command: string): string {
+export function stripWindowsShellQuotes(command: string): string {
   return command.startsWith('"') && command.endsWith('"') ? command.slice(1, -1) : command;
 }
 

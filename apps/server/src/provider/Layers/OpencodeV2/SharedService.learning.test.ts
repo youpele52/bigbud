@@ -12,7 +12,7 @@ vi.mock("./SharedService.connection.ts", () => ({ borrowV2SharedService: vi.fn()
 it("retains unproved isolated hidden learning locally without adopting or replaying its terminal journal", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     const request = {
-      ownerThreadId: ThreadId.makeUnsafe("learning-legacy-owner"),
+      ownerThreadId: ThreadId.make("learning-legacy-owner"),
       jobId: "legacy-terminal-job",
       cwd: directory,
       modelSelection: {

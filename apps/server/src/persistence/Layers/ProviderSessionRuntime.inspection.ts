@@ -1,6 +1,6 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import type { Fragment } from "effect/unstable/sql/Statement";
+import type * as SqlClient from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 import { toPersistenceSqlError } from "../Errors.ts";
 import type { ProviderSessionRuntimeRepositoryShape } from "../Services/ProviderSessionRuntime.ts";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";

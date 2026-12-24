@@ -8,9 +8,9 @@ describe("listAllAutomations", () => {
     const listAllAutomationsRpc = vi.fn().mockResolvedValue({
       automations: [
         {
-          automationId: AutomationId.makeUnsafe("auto-1"),
-          projectId: ProjectId.makeUnsafe("project-1"),
-          targetThreadId: ThreadId.makeUnsafe("thread-1"),
+          automationId: AutomationId.make("auto-1"),
+          projectId: ProjectId.make("project-1"),
+          targetThreadId: ThreadId.make("thread-1"),
           title: "Daily summary",
           prompt: "Summarize work",
           scheduleKind: "custom" as const,
@@ -38,9 +38,9 @@ describe("listAllAutomations", () => {
     const listAllAutomationsRpc = vi.fn().mockResolvedValue({
       automations: [
         {
-          automationId: AutomationId.makeUnsafe("auto-1"),
-          projectId: ProjectId.makeUnsafe("project-1"),
-          targetThreadId: ThreadId.makeUnsafe("thread-1"),
+          automationId: AutomationId.make("auto-1"),
+          projectId: ProjectId.make("project-1"),
+          targetThreadId: ThreadId.make("thread-1"),
           title: "Daily summary",
           prompt: "Summarize work",
           scheduleKind: "custom" as const,
@@ -56,9 +56,9 @@ describe("listAllAutomations", () => {
           updatedAt: "2026-06-16T09:00:00.000Z",
         },
         {
-          automationId: AutomationId.makeUnsafe("auto-2"),
-          projectId: ProjectId.makeUnsafe("project-2"),
-          targetThreadId: ThreadId.makeUnsafe("thread-2"),
+          automationId: AutomationId.make("auto-2"),
+          projectId: ProjectId.make("project-2"),
+          targetThreadId: ThreadId.make("thread-2"),
           title: "Weekly summary",
           prompt: "Summarize week",
           scheduleKind: "custom" as const,
@@ -78,8 +78,8 @@ describe("listAllAutomations", () => {
 
     const threadIds = await listAutomationThreadIds({ listAllAutomations: listAllAutomationsRpc });
 
-    expect(threadIds.has(ThreadId.makeUnsafe("thread-1"))).toBe(true);
-    expect(threadIds.has(ThreadId.makeUnsafe("thread-2"))).toBe(true);
+    expect(threadIds.has(ThreadId.make("thread-1"))).toBe(true);
+    expect(threadIds.has(ThreadId.make("thread-2"))).toBe(true);
     expect(threadIds.size).toBe(2);
   });
 });

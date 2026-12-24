@@ -35,7 +35,7 @@ import {
 } from "../../rpc/wsConnectionState";
 
 const activeProject = {
-  id: ProjectId.makeUnsafe("project-side-chat-selector"),
+  id: ProjectId.make("project-side-chat-selector"),
   name: "Selector project",
 } as Project;
 
@@ -78,7 +78,7 @@ describe("BranchToolbarProjectMenu", () => {
 
   it("shows Reconnect and Disconnect after an SSH workspace's threads and confirms from the global host", async () => {
     const remote = {
-      id: ProjectId.makeUnsafe("project-remote-picker"),
+      id: ProjectId.make("project-remote-picker"),
       name: "Remote box",
       cwd: "/srv/app",
       workspaceExecutionTargetId: "ssh:host=ice-2-kg&user=root&auth=password",
@@ -113,7 +113,7 @@ describe("BranchToolbarProjectMenu", () => {
 
   it("adds no connection controls to a local project's submenu", async () => {
     const local = {
-      id: ProjectId.makeUnsafe("project-local-picker"),
+      id: ProjectId.make("project-local-picker"),
       name: "Local repo",
       cwd: "/repo",
     } as Project;
@@ -129,13 +129,13 @@ describe("BranchToolbarProjectMenu", () => {
 
   it("shows each project's workspace kind icon in the picker and its trigger", async () => {
     const reachable = {
-      id: ProjectId.makeUnsafe("p-up"),
+      id: ProjectId.make("p-up"),
       name: "Up box",
       cwd: "/a",
       workspaceExecutionTargetId: "ssh:up",
     } as Project;
     const unreachable = {
-      id: ProjectId.makeUnsafe("p-down"),
+      id: ProjectId.make("p-down"),
       name: "Down box",
       cwd: "/b",
       workspaceExecutionTargetId: "ssh:down",

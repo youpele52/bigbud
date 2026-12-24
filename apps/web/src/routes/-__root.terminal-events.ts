@@ -10,6 +10,7 @@ import {
   applyTerminalLivenessNotice,
   reconcileTerminalLivenessInventory,
 } from "../stores/terminal/terminalLiveness.store";
+import { applyTerminalForegroundEvents } from "../stores/terminal/terminalForeground.store";
 import { terminalNoticeEndsPane } from "../stores/terminal/terminal.store.ended";
 import {
   markAllTerminalPanesRestoredInState,
@@ -118,6 +119,7 @@ export function subscribeAppTerminalState(input: {
     applyEvents: (events) => {
       input.applyEvents(events);
       applyTerminalLivenessEvents(events);
+      applyTerminalForegroundEvents(events);
     },
     reconcileInventory: (inventory) => {
       input.reconcileInventory(inventory);

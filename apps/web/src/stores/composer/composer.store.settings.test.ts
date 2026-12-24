@@ -7,7 +7,7 @@ import { partializeComposerDraftStoreState, toHydratedThreadDraft } from "./pers
 import { normalizePersistedDraftsByThreadId } from "./normalizers.store";
 
 describe("composerDraftStore runtime and interaction settings", () => {
-  const threadId = ThreadId.makeUnsafe("thread-settings");
+  const threadId = ThreadId.make("thread-settings");
 
   beforeEach(() => {
     resetComposerDraftStore();

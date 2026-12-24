@@ -1,0 +1,45 @@
+{
+  "startSession": {
+    "content": [
+      {
+        "text": "✅ Session 'bigbud-contract-session' is active with deprecated capture_scope compatibility.",
+        "type": "text"
+      }
+    ],
+    "structuredContent": {
+      "active": true,
+      "capture_scope": "auto",
+      "desktop_capture_authorized": false,
+      "desktop_unlocked": false,
+      "effective_scope": "window",
+      "revived": false,
+      "session": "bigbud-contract-session"
+    }
+  },
+  "endSession": {
+    "content": [
+      {
+        "text": "✅ Session 'bigbud-contract-session' ended.",
+        "type": "text"
+      }
+    ],
+    "structuredContent": {
+      "active": false,
+      "session": "bigbud-contract-session"
+    }
+  },
+  "denied": {
+    "result": {
+      "content": [
+        {
+          "text": "Permission denied: user policy: tool 'kill_app' is explicitly denied",
+          "type": "text"
+        }
+      ],
+      "isError": true,
+      "structuredContent": {
+        "code": "permission_denied"
+      }
+    }
+  }
+}

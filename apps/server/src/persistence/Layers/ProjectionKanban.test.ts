@@ -181,7 +181,7 @@ projectionKanbanLayer("ProjectionKanban repository", (it) => {
   it.effect("preserves project card content and rejects stale concurrent mutations", () =>
     Effect.gen(function* () {
       const kanban = yield* ProjectionKanbanRepository;
-      const projectId = ProjectId.makeUnsafe("project-agent-kanban");
+      const projectId = ProjectId.make("project-agent-kanban");
       const content = "  indented  \n```ts\n  code();\n```\n";
       const created = yield* kanban.create({
         projectId,
@@ -238,7 +238,7 @@ projectionKanbanLayer("ProjectionKanban repository", (it) => {
   it.effect("round-trips project notes exactly and rejects a stale update", () =>
     Effect.gen(function* () {
       const notes = yield* ProjectionNoteRepository;
-      const projectId = ProjectId.makeUnsafe("project-agent-notes");
+      const projectId = ProjectId.make("project-agent-notes");
       const content = "  # Exact note  \n\n```ts\n  code();\n```\n";
       const created = yield* notes.create({
         projectId,

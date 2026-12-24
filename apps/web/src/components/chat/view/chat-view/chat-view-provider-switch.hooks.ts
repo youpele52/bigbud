@@ -1,3 +1,6 @@
+import { resolveNewThreadModes } from "~/models/provider/providerModeDefaults.models";
+import { useProviderModeDraftStore } from "~/stores/composer/providerModeDraft.store";
+import { validateProviderModeSelection } from "@bigbud/shared/providerModes";
 import { PROVIDER_DISPLAY_NAMES, type ModelSelection, type ProviderKind } from "@bigbud/contracts";
 import { useCallback, useRef, useState } from "react";
 
@@ -194,11 +197,34 @@ export function useChatViewProviderSwitch({
       setPendingProviderSwitchConfirmation(null);
       base.setComposerDraftModelSelection(base.activeThread.id, nextModelSelection);
       base.setStickyComposerModelSelection(nextModelSelection);
+      const targetStatus = composer.providerStatuses.find(
+        (status) => status.provider === resolvedProvider,
+      );
+      if (
+        base.isLocalDraftThread &&
+        composer.selectedProvider !== resolvedProvider &&
+        targetStatus?.modeGroups?.length
+      ) {
+        const id = base.activeThread.id;
+        const remembered = useProviderModeDraftStore.getState().byThreadId[id]?.[resolvedProvider];
+        const next =
+          remembered &&
+          !validateProviderModeSelection(targetStatus.modeGroups, remembered.selection).length
+            ? remembered
+            : resolveNewThreadModes(resolvedProvider, id);
+        if (next) {
+          const { runtimeMode, interactionMode } = next;
+          base.setComposerDraftRuntimeMode(id, runtimeMode);
+          base.setComposerDraftInteractionMode(id, interactionMode);
+          base.setDraftThreadContext(id, { runtimeMode, interactionMode });
+          runtime.scheduleComposerFocus();
+          return;
+        }
+      }
       const nextRuntimeMode = resolveProviderSwitchRuntimeMode({
-        supportedRuntimeModes: composer.providerStatuses.find(
-          (status) => status.provider === resolvedProvider,
-        )?.supportedRuntimeModes,
+        supportedRuntimeModes: targetStatus?.supportedRuntimeModes,
         currentRuntimeMode: base.runtimeMode,
+        modeGroups: targetStatus?.modeGroups,
       });
       if (nextRuntimeMode) {
         base.setComposerDraftRuntimeMode(base.activeThread.id, nextRuntimeMode);

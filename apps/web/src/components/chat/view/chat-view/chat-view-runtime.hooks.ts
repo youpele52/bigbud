@@ -43,6 +43,7 @@ import { type ChatViewComposerDerivedState } from "./chat-view-composer-derived.
 import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hooks";
 import { type ChatViewTimelineState } from "./chat-view-timeline.hooks";
 import { persistThreadSettingsForNextTurn } from "./chat-view-runtime.persist";
+import { pendingRequestScrollKey } from "./ChatViewPendingRequestCards.logic";
 import { useChatViewRuntimeComposerModes } from "./chat-view-runtime.composerModes";
 
 interface ChatViewRuntimeInput {
@@ -311,7 +312,12 @@ export function useChatViewRuntime({ base, thread, composer, timeline }: ChatVie
   });
 
   const projectScripts = useProjectScripts({ activeProject: base.activeProject });
-  const composerModes = useChatViewRuntimeComposerModes({ base, thread, scheduleComposerFocus });
+  const composerModes = useChatViewRuntimeComposerModes({
+    base,
+    composer,
+    thread,
+    scheduleComposerFocus,
+  });
 
   const persistThreadSettingsForNextTurnCallback = useCallback(
     (input: {
@@ -348,6 +354,7 @@ export function useChatViewRuntime({ base, thread, composer, timeline }: ChatVie
     composerFooterHasWideActions: thread.composerFooterHasWideActions,
     latestUserMessageId,
     messageCount: timeline.timelineEntries.length,
+    pendingRequestKey: pendingRequestScrollKey(thread),
     phase: thread.phase,
     composerFormRef: base.composerFormRef,
     shouldUseCompactComposerFooter,

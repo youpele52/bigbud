@@ -42,7 +42,7 @@ it.skipIf(!binary).each(["approval-required", "auto-accept-edits"] as const)(
       await app.close();
       throw error;
     });
-    const parent = ThreadId.makeUnsafe(`native-approved-${mode}`);
+    const parent = ThreadId.make(`native-approved-${mode}`);
     try {
       const endpoint = (await readV2SharedRegistration(native.file)).endpoint;
       const client = makeOwnedClient({ endpoint: endpoint.url, password: endpoint.auth!.password });
@@ -119,7 +119,7 @@ it.skipIf(!binary).each(["approval-required", "auto-accept-edits"] as const)(
             yield* adapter.sendTurn({
               threadId: parent,
               input: "Create the synthetic canonical child",
-              requestMessageId: MessageId.makeUnsafe("native-canonical-approval"),
+              requestMessageId: MessageId.make("native-canonical-approval"),
             });
             yield* Effect.promise(() =>
               expect
@@ -157,14 +157,14 @@ it.skipIf(!binary).each(["approval-required", "auto-accept-edits"] as const)(
               yield* adapter
                 .respondToRequest(
                   parent,
-                  ApprovalRequestId.makeUnsafe(canonicalAsk.requestId!),
+                  ApprovalRequestId.make(canonicalAsk.requestId!),
                   "acceptForSession",
                 )
                 .pipe(Effect.result),
             ).toMatchObject({ _tag: "Failure" });
             yield* adapter.respondToRequest(
               parent,
-              ApprovalRequestId.makeUnsafe(canonicalAsk.requestId!),
+              ApprovalRequestId.make(canonicalAsk.requestId!),
               "accept",
             );
             yield* Effect.promise(() =>

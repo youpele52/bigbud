@@ -6,7 +6,6 @@ import { BIGBUD_LINUX_EXECUTABLE_NAME } from "@bigbud/shared/platform";
 import {
   resolveBackendModulesLinkPlan,
   resolvePackagedBackendLauncherPlan,
-  resolvePackagedOpencodeBinaryPlan,
   resolvePackagedWorkspaceAgentPlan,
   resolvePackagedDesktopSupervisorPlan,
 } from "./pathResolver.platform";
@@ -83,27 +82,6 @@ describe("resolveBackendModulesLinkPlan", () => {
       expect(plan.linkTarget).toBe(plan.modulesDir);
       expect(plan.modulesDir).toBe(Path.join(winResourcesPath, "server", "_modules"));
     });
-  });
-});
-
-describe("resolvePackagedOpencodeBinaryPlan", () => {
-  const resourcesPath = "/Applications/bigbud.app/Contents/Resources";
-
-  it("uses opencode.exe on Windows", () => {
-    const plan = resolvePackagedOpencodeBinaryPlan("win32", resourcesPath);
-    expect(plan.serverDir).toBe(Path.join(resourcesPath, "server"));
-    expect(plan.opencodeDir).toBe(Path.join(resourcesPath, "server", "opencode"));
-    expect(plan.binDir).toBe(Path.join(resourcesPath, "server", "opencode", "bin"));
-    expect(plan.binaryName).toBe("opencode.exe");
-    expect(plan.binaryPath).toBe(
-      Path.join(resourcesPath, "server", "opencode", "bin", "opencode.exe"),
-    );
-  });
-
-  it("uses opencode on POSIX", () => {
-    const plan = resolvePackagedOpencodeBinaryPlan("darwin", resourcesPath);
-    expect(plan.binaryName).toBe("opencode");
-    expect(plan.binaryPath).toBe(Path.join(resourcesPath, "server", "opencode", "bin", "opencode"));
   });
 });
 

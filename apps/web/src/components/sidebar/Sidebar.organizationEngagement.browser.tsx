@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 it("renews only actual interaction at the bounded rate and releases on blur/unmount", async () => {
-  const view = await render(<View id={Id.makeUnsafe("reading")} />);
+  const view = await render(<View id={Id.make("reading")} />);
   expect(engagement).toHaveBeenLastCalledWith({ threadId: "reading", engaged: true });
   document.dispatchEvent(new Event("scroll"));
   expect(engagement).toHaveBeenCalledTimes(1);
@@ -44,7 +44,7 @@ it("renews only actual interaction at the bounded rate and releases on blur/unmo
 });
 it("does not protect a hidden view or let visibility changes alone renew a lease", async () => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-  const view = await render(<View id={Id.makeUnsafe("hidden")} />);
+  const view = await render(<View id={Id.make("hidden")} />);
   document.dispatchEvent(new Event("pointerdown"));
   expect(engagement).not.toHaveBeenCalled();
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");

@@ -24,7 +24,7 @@ import type { CodexAppServerStartSessionInput } from "./codexAppServerManager.ty
 
 const target = "ssh:host=codex.invalid&user=dev&transport=direct-ssh";
 const input = {
-  threadId: ThreadId.makeUnsafe("thread-codex-probe"),
+  threadId: ThreadId.make("thread-codex-probe"),
   sessionEpoch: 3,
   provider: "codex",
   providerRuntimeExecutionTargetId: target,

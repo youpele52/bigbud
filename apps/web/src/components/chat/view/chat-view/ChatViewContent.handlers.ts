@@ -6,6 +6,7 @@ import { useSearchStore } from "~/stores/ui";
 import { readNativeApi } from "~/rpc/nativeApi";
 import { useStore } from "~/stores/main";
 import { toastManager } from "~/components/ui/toast";
+import { markSearchDetailQuestionsAlreadyPending } from "~/notifications/pendingRequest.logic";
 
 import { deriveUserTurnAnchorsFromThreadMessages } from "../../scroller/chatScroll.timelineRows";
 import { type ChatViewBaseState } from "./chat-view-base-state.hooks";
@@ -125,7 +126,9 @@ export function useChatViewContentHandlers({
         if (!detail.messages.some((message) => message.id === searchFocusRequest.messageId)) {
           throw new Error("The saved message is no longer available.");
         }
-        useStore.getState().mergeSearchMessageDetail(detail);
+        const { threadHydrationById, mergeSearchMessageDetail } = useStore.getState();
+        markSearchDetailQuestionsAlreadyPending(detail, threadHydrationById[detail.threadId]);
+        mergeSearchMessageDetail(detail);
       })
       .catch((error) => {
         if (disposed) return;

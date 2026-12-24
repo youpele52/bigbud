@@ -43,6 +43,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ask_user_invocation_is_not_a_display_signal() {
+        // Copilot 1.0.129 emits only pre/post tool events for an interactive ask_user.
+        let payload =
+            br#"{"sessionId":"s","toolName":"ask_user","toolArgs":{"question":"private"}}"#;
+        assert_eq!(normalize("preToolUse", payload), None);
+        assert_eq!(normalize("permissionRequest", payload), None);
+        assert_eq!(normalize("notification", payload), None);
+        assert_eq!(
+            normalize("postToolUse", payload).map(|event| event.kind),
+            Some(Kind::ToolDone)
+        );
+    }
+
+    #[test]
     fn keeps_only_allowlisted_lifecycle_without_text() {
         let kind = |event, payload: &str| normalize(event, payload.as_bytes()).map(|e| e.kind);
         assert_eq!(

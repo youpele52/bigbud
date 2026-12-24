@@ -227,7 +227,7 @@ export const terminalPersistenceOptions = {
       panelTerminalStateByThreadId: { ...merged.panelTerminalStateByThreadId },
     };
     for (const entry of Object.values(dismissedTerminalPanes)) {
-      const id = ThreadId.makeUnsafe(entry.threadId);
+      const id = ThreadId.make(entry.threadId);
       for (const field of ["terminalStateByThreadId", "panelTerminalStateByThreadId"] as const) {
         next[field][id] = excludeDismissedPanes(
           next,

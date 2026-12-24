@@ -1,6 +1,6 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type EventId, TurnId } from "@bigbud/contracts";
-import { Effect, Random } from "effect";
+import { Effect } from "effect";
 
 import {
   asCanonicalTurnId,
@@ -28,6 +28,8 @@ import { taskCreateResultId } from "./Adapter.tasks.reducer.parse.ts";
 import type { TurnHandlers } from "./Adapter.stream.turn.ts";
 import { normalizeClaudeTokenUsage, claudeCanonicalUsage } from "./Adapter.usage.ts";
 import { makeTokenUsageAccounting } from "../ProviderUsageAccounting.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
+import { makeProviderInitiatedTurnStart } from "../../providerInitiatedTurns.ts";
 
 interface MessageSpecificHandlerDeps {
   readonly makeEventStamp: () => Effect.Effect<{
@@ -213,7 +215,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
           provider: PROVIDER,
           createdAt: stamp.createdAt,
           threadId: context.session.threadId,
-          ...(task?.turnId ? { turnId: TurnId.makeUnsafe(task.turnId) } : {}),
+          ...(task?.turnId ? { turnId: TurnId.make(task.turnId) } : {}),
           payload: {
             toolUseId,
             ...(message.subagent_type ? { toolName: message.subagent_type } : {}),
@@ -229,7 +231,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
     }
 
     if (!context.turnState) {
-      const turnId = TurnId.makeUnsafe(yield* Random.nextUUIDv4);
+      const turnId = TurnId.make(yield* nextUUIDv4);
       const startedAt = yield* nowIso;
       context.turnState = {
         turnId,
@@ -248,24 +250,22 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
         updatedAt: startedAt,
       };
       const turnStartedStamp = yield* makeEventStamp();
-      yield* offerRuntimeEvent(context, {
-        type: "turn.started",
-        eventId: turnStartedStamp.eventId,
-        provider: PROVIDER,
-        createdAt: turnStartedStamp.createdAt,
-        threadId: context.session.threadId,
-        turnId,
-        payload: {},
-        providerRefs: {
-          ...nativeProviderRefs(context),
-          providerTurnId: turnId,
-        },
-        raw: {
-          source: "claude.sdk.message",
-          method: "claude/synthetic-turn-start",
-          payload: {},
-        },
-      });
+      yield* offerRuntimeEvent(
+        context,
+        makeProviderInitiatedTurnStart({
+          provider: PROVIDER,
+          eventId: turnStartedStamp.eventId,
+          createdAt: turnStartedStamp.createdAt,
+          threadId: context.session.threadId,
+          turnId,
+          rawSource: "claude.sdk.message",
+          rawMethodNamespace: "claude",
+          providerRefs: {
+            ...nativeProviderRefs(context),
+            providerTurnId: turnId,
+          },
+        }),
+      );
     }
 
     const usage = normalizeClaudeTokenUsage(message.message?.usage, context.lastKnownContextWindow);
@@ -320,6 +320,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
     }
 
     if (context.turnState) {
+      context.turnState.lastAssistantAborted = message.aborted === true;
       context.turnState.items.push(message.message);
       yield* blocks.backfillAssistantTextBlocksFromSnapshot(context, message);
     }

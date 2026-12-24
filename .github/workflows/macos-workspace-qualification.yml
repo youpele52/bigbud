@@ -1,0 +1,131 @@
+name: macOS workspace qualification
+
+# Phase M of docs/plans/2026-12-20-cross-workspace-all-platforms-addendum.md.
+# Runs the Seatbelt private-runtime suites against real Codex, Claude and Copilot binaries on
+# hosted Apple silicon (macos-15) and Intel (macos-15-intel) runners. Both architectures are
+# in `qualifiedDarwinArches`; a red job here means the product's macOS isolation regressed.
+# No provider credentials: every model call goes to the tests' own synthetic loopback fixture.
+# Provider jobs run only by explicit dispatch or on the trusted main and dev branches, never on
+# pull requests from forks.
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.darwin*
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.launch*
+      - apps/server/src/codex/codexAppServerManager.isolation*
+      - apps/server/src/provider/Layers/Claude/Adapter.destination*
+      - apps/server/src/provider/Layers/Copilot/Adapter.destination*
+      - apps/server/src/provider/Layers/Codex/Adapter.destination*
+      # Dependency changes reach the private runtimes too (a missing zod failed every Claude turn).
+      - apps/server/package.json
+      - bun.lock
+      - .github/workflows/macos-workspace-qualification.yml
+  workflow_dispatch:
+
+concurrency:
+  group: macos-workspace-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CODEX_VERSION: 0.177.4
+  CLAUDE_VERSION: 2.1.353
+  COPILOT_VERSION: 1.0.129
+
+jobs:
+  qualify:
+    name: Qualify ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS arm64
+            runner: macos-15
+            arch: arm64
+          - label: macOS x64
+            runner: macos-15-intel
+            arch: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          # rust-toolchain.toml pins this; installing it here avoids a second download at build time.
+          toolchain: 1.95.0
+
+      - name: Setup Bun, Node and dependencies
+        uses: ./.github/actions/setup-bigbud
+
+      - name: Build the workspace agent
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          cargo build --locked -p bigbud-remote-agent
+          echo "AGENT=$PWD/target/debug/bigbud-remote-agent" >> "$GITHUB_ENV"
+
+      - name: Install pinned provider binaries into a disposable folder
+        run: |
+          set -euo pipefail
+          providers="$RUNNER_TEMP/providers"
+          mkdir -p "$providers"
+          npm install --prefix "$providers" --no-save \
+            "@openai/codex@$CODEX_VERSION" "@github/copilot@$COPILOT_VERSION"
+          # Each npm package ships a native executable per platform. Take the Mach-O one and copy
+          # it into its own folder: the product refuses a bundled Copilot under node_modules, and
+          # the Codex recovery test needs the native binary (its fixture covers the JS wrapper).
+          native() {
+            local found=""
+            while IFS= read -r candidate; do
+              if file "$candidate" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"; then
+                found="$candidate"
+                break
+              fi
+            done < <(find "$providers/node_modules/$1" -type f -name "$2")
+            if [ -z "$found" ]; then
+              echo "::error::no native ${{ matrix.arch }} $2 executable in $1" >&2
+              exit 1
+            fi
+            mkdir -p "$providers/bin/$2"
+            install -m 0755 "$found" "$providers/bin/$2/$2"
+            echo "$providers/bin/$2/$2"
+          }
+          codex="$(native @openai codex)"
+          copilot="$(native @github copilot)"
+          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_VERSION"
+          claude="$HOME/.local/share/claude/versions/$CLAUDE_VERSION"
+          file "$claude" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"
+          {
+            echo "BIGBUD_CODEX_SANDBOX_BINARY=$codex"
+            echo "BIGBUD_TEST_ISOLATED_COPILOT_BINARY=$copilot"
+            echo "BIGBUD_TEST_ISOLATED_CLAUDE_BINARY=$claude"
+          } >> "$GITHUB_ENV"
+
+      - name: Seatbelt private runtimes against the real binaries
+        env:
+          BIGBUD_TEST_AGENT_BINARY: ${{ env.AGENT }}
+        run: |
+          set -euo pipefail
+          bun run --cwd apps/server vitest run \
+            src/workspace-access/WorkspaceNativeSandbox.darwin.test.ts \
+            src/workspace-access/WorkspaceRouteSupport.test.ts \
+            src/provider/Layers/Claude/Adapter.destination.test.ts \
+            src/provider/Layers/Copilot/Adapter.destination.test.ts \
+            src/provider/Layers/Codex/Adapter.destination.recovery.test.ts \
+            src/provider/Layers/Codex/Adapter.destination.test.ts \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+          # Skipped required cases fail the job, as on Linux and Windows.
+          jq -e '.numPendingTests == 0 and .numTodoTests == 0 and .numFailedTests == 0 and .numPassedTests == 20' "$RUNNER_TEMP/vitest.json"
+
+      - name: Remove disposable provider state
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/providers" "$HOME/.local/share/claude" "$HOME/.local/bin/claude"

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Late readiness may fill a missing thread path once, without rewriting captured job inputs. */
 export default Effect.gen(function* () {

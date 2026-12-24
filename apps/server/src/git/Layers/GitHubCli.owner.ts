@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import { GitHubCliError } from "@bigbud/contracts";
 
 import {
@@ -24,7 +24,7 @@ export interface GitHubCliOwnerTransportShape {
 }
 
 /** The owner decides the executable and environment; TypeScript passes only validated argv. */
-export class GitHubCliOwnerTransport extends ServiceMap.Service<
+export class GitHubCliOwnerTransport extends Context.Service<
   GitHubCliOwnerTransport,
   GitHubCliOwnerTransportShape
 >()("bigbud/git/GitHubCliOwnerTransport") {}

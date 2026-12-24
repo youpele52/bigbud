@@ -25,6 +25,11 @@ import type { ThreadDelegationRepositoryShape } from "../persistence/Services/Th
 import type { ProjectionThreadWatchRepositoryShape } from "../persistence/Services/ProjectionThreadWatches.ts";
 import type { ThreadToolModelSources } from "./ThreadOrchestrationToolDispatcher.ts";
 import type { ThreadCoordinationDeps } from "./ThreadCoordinationConfirmation.ts";
+import { admitThreadAssignment } from "./ThreadAssignmentGate.ts";
+import {
+  isWorkspaceFallbackAuthority,
+  type WorkspaceFallbackAuthority,
+} from "../workspace-access/WorkspaceFallback.authority.ts";
 import { requireThreadCoordinationAccess } from "./ThreadOrchestrationTools.access.ts";
 import {
   decisionRecord,
@@ -35,6 +40,7 @@ import {
   startDelegatedFirstTurn,
 } from "./ThreadOrchestrationTools.createThread.modelChoice.ts";
 import { resolveDelegatedChildTarget } from "./ThreadOrchestrationTools.modelChoice.context.ts";
+import { delegatedChildModes } from "./ThreadOrchestrationTools.createThread.modes.ts";
 import {
   buildInitialDelegationPrompt,
   delegationError,
@@ -60,6 +66,8 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
     /** Raw agent request (Goal 11); absent means today's behavior exactly. */
     readonly modelSelection?: unknown;
     readonly modelSources?: ThreadToolModelSources | null;
+    /** Server-minted capability fallback; never derived from tool arguments. */
+    readonly serverAuthority?: WorkspaceFallbackAuthority;
   }) {
     const title = input.title.trim();
     const task = input.task.trim();
@@ -103,17 +111,35 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
       return yield* Effect.fail(new Error(`Project '${targetProjectId}' is being deleted.`));
     }
 
-    const identity = `${input.callerThreadId}\n${input.sourceMessageId}\n${invocationId}`;
+    const assignment = yield* admitThreadAssignment({
+      kind: "create",
+      callerThreadId: callerThread.id,
+      callerProjectId: callerThread.projectId,
+      projectId: targetProjectId,
+      sourceMessageId: input.sourceMessageId,
+      invocationId,
+      task,
+      title,
+      watchForCompletion: input.watchForCompletion,
+      modelSelection: input.modelSelection,
+    });
+    const sourceMessageId = assignment
+      ? MessageId.make(assignment.slot.sourceId)
+      : input.sourceMessageId;
+    const invocation = {
+      callerThreadId: input.callerThreadId,
+      sourceMessageId,
+      invocationId: assignment?.slot.invocationId ?? invocationId,
+    };
+    const identity =
+      assignment?.slot.assignmentId ??
+      `${input.callerThreadId}\n${input.sourceMessageId}\n${invocationId}`;
     const delegationId = stableThreadToolId("delegation", identity);
-    const childThreadId = ThreadId.makeUnsafe(stableThreadToolId("thread", identity));
-    const childTurnId = TurnId.makeUnsafe(stableThreadToolId("turn", identity));
+    const childThreadId = ThreadId.make(stableThreadToolId("thread", identity));
+    const childTurnId = TurnId.make(stableThreadToolId("turn", identity));
     const now = new Date().toISOString();
     const existing = yield* input.threadDelegationRepository
-      .getByInvocation({
-        callerThreadId: input.callerThreadId,
-        sourceMessageId: input.sourceMessageId,
-        invocationId,
-      })
+      .getByInvocation(invocation)
       .pipe(Effect.mapError(delegationError));
     // An existing delegation replays with no confirmation, but only for its own project: a
     // retry naming another project would otherwise create there without the gate.
@@ -122,13 +148,21 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         new Error("This create_thread invocation already targets a different project."),
       );
     }
+    if (Option.isNone(existing) && assignment?.slot.deliveredAt) {
+      return yield* Effect.fail(new Error("The assigned worker is no longer available."));
+    }
     // A refused create reserves nothing.
-    if (Option.isNone(existing)) {
+    if (
+      Option.isNone(existing) &&
+      !assignment &&
+      !isWorkspaceFallbackAuthority(input.serverAuthority, input.callerThreadId, targetProjectId)
+    ) {
       const access = yield* requireThreadCoordinationAccess({
         ...input,
         mode: "write",
         callerThread,
         targetProjectId,
+        acceptProjectReference: true,
       });
       if (access.kind !== "allowed") return access.result;
     }
@@ -137,9 +171,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
       : yield* input.threadDelegationRepository
           .reserve({
             delegationId,
-            callerThreadId: input.callerThreadId,
-            sourceMessageId: input.sourceMessageId,
-            invocationId,
+            ...invocation,
             parentDelegationId: null,
             rootDelegationId: delegationId,
             depth: 0,
@@ -153,6 +185,9 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
             updatedAt: now,
           })
           .pipe(Effect.mapError(delegationError));
+    if (assignment && delegation.childThreadId !== assignment.slot.workerId) {
+      return yield* Effect.fail(new Error("Invocation already belongs to a different worker."));
+    }
     // Retries must dispatch byte-identical commands; a fresh clock would conflict on replay.
     const createdAt = delegation.createdAt;
 
@@ -161,6 +196,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
       delegation.childThreadId,
     );
     if (delegation.state === "completed" || delegation.state === "watch_armed") {
+      if (assignment) yield* assignment.delivered;
       const stored = readStoredModelDecision(delegation.resultJson);
       return {
         accepted: true,
@@ -224,19 +260,21 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         ? decisionThreadModel(storedDecision.modelDecision)
         : storedDecision.inheritedModelSelection;
 
+    // The parent's access with the provider's default Chat/Plan mode, also for the first turn.
+    const childModes = yield* delegatedChildModes(callerThread, selectedModel.provider);
     yield* updateState("project_resolved");
+    if (assignment) yield* assignment.pickup;
     const createResult = yield* input.orchestrationEngine
       .dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${identity}:create`)),
+        commandId: CommandId.make(stableThreadToolId("command", `${identity}:create`)),
         threadId: delegation.childThreadId,
         projectId: targetProjectId,
         title,
         purpose: "standard",
         ...callerExecutionTargets,
         modelSelection: selectedModel,
-        runtimeMode: callerThread.runtimeMode,
-        interactionMode: callerThread.interactionMode,
+        ...childModes,
         branch: null,
         worktreePath: null,
         parentThread,
@@ -258,21 +296,21 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
           },
     );
     const prompt = {
-      messageId: input.sourceMessageId,
+      messageId: sourceMessageId,
       text: provenance,
       originSegments: [initialDelegationOrigin({ parent: callerThread, task })],
     };
+    if (assignment) yield* assignment.pickup;
     const turnResult =
       decision === undefined
         ? yield* input.orchestrationEngine
             .dispatch({
               type: "thread.turn.start",
-              commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${identity}:turn`)),
+              commandId: CommandId.make(stableThreadToolId("command", `${identity}:turn`)),
               threadId: delegation.childThreadId,
               message: { ...prompt, role: "user", attachments: [] },
               modelSelection: selectedModel,
-              runtimeMode: callerThread.runtimeMode,
-              interactionMode: callerThread.interactionMode,
+              ...childModes,
               createdAt,
             })
             .pipe(Effect.mapError(delegationError))
@@ -282,7 +320,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
             identity,
             childThreadId: delegation.childThreadId,
             createdAt,
-            callerThread,
+            childModes,
             prompt,
           });
     if (input.watchForCompletion) {
@@ -291,7 +329,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
           watcherThreadId: input.callerThreadId,
           watchedThreadId: delegation.childThreadId,
           watchedThreadTitle: title,
-          sourceMessageId: input.sourceMessageId,
+          sourceMessageId,
           createdAt,
         })
         .pipe(
@@ -334,6 +372,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
       })
       .pipe(Effect.mapError(delegationError));
     yield* updateState("completed");
+    if (assignment) yield* assignment.delivered;
     const updatedChild = yield* getOrchestrationThread(
       input.orchestrationEngine,
       delegation.childThreadId,
@@ -344,4 +383,5 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
       ...(decision !== undefined ? modelChoiceResultFields(decision) : {}),
     } as const;
   },
+  Effect.scoped,
 );

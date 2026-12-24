@@ -39,8 +39,8 @@ vi.mock("../../../../rpc/nativeApi", async (importOriginal) => ({
 }));
 vi.mock("../../../ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 
-const a = ThreadId.makeUnsafe("read-dialog-a");
-const b = ThreadId.makeUnsafe("read-dialog-b");
+const a = ThreadId.make("read-dialog-a");
+const b = ThreadId.make("read-dialog-b");
 const send = vi.fn();
 const store = useComposerDraftStore.getState;
 const result: ServerReadDocumentUrlResult = {
@@ -206,7 +206,7 @@ it("keeps rejected local selections open and stages accepted files without sendi
   Object.defineProperty(drop, "dataTransfer", { value: { files: [file, tooLarge] } });
   picker.dispatchEvent(drop);
   await add().click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent(/Could not attach these files/);
+  await expect.element(page.getByRole("alert")).toMatchTextContent(/Could not attach these files/);
   await expect.element(dialog()).toBeVisible();
   expect(store().draftsByThreadId[a]?.files).toEqual([]);
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -278,7 +278,7 @@ it("keeps the URL editable after a safe reader error", async () => {
   await add().click();
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("Only public document URLs are allowed.");
+    .toMatchTextContent("Only public document URLs are allowed.");
   await expect.element(urlInput()).toHaveValue(result.sourceUrl);
   await expect.element(add()).toBeEnabled();
   expect(send).not.toHaveBeenCalled();

@@ -4,7 +4,7 @@ import { useTerminalStateStore } from "./terminal.store";
 import { forgetTerminalLaunch } from "../../lib/terminalLaunchBinding";
 import { rememberTerminalInventory } from "./terminal.store.inventory";
 
-export const THREAD_ID = ThreadId.makeUnsafe("thread-1");
+export const THREAD_ID = ThreadId.make("thread-1");
 
 export function makeTerminalEvent(
   type: TerminalEvent["type"],

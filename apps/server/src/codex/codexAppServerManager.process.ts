@@ -1,8 +1,12 @@
+import { spawnIsolatedCodex, startIsolatedCodex } from "./codexAppServerManager.isolation.spawn.ts";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
 import { isLocalExecutionTarget } from "../executionTargets.ts";
 import type { CodexAppServerProcess } from "./codexAppServerManager.processHandle.ts";
-import { assertSupportedCodexCliVersion } from "./codexVersionCheck.ts";
+import {
+  assertSupportedCodexCliVersion,
+  assertSupportedCodexCliVersionAsync,
+} from "./codexVersionCheck.ts";
 import {
   startRemoteCodexAppServerProcess,
   startRemoteCodexAppServerProcessAsync,
@@ -20,6 +24,7 @@ export function startCodexAppServerProcess(
   input: CodexAppServerStartSessionInput,
   cwd: string,
 ): ChildProcessWithoutNullStreams {
+  if (input.isolatedEndpoint !== undefined) return spawnIsolatedCodex(input, cwd);
   if (!isLocalExecutionTarget(resolveProviderRuntimeExecutionTargetId(input))) {
     return startRemoteCodexAppServerProcess({
       ...input,
@@ -27,12 +32,24 @@ export function startCodexAppServerProcess(
     });
   }
 
-  const version = assertSupportedCodexCliVersion({
-    binaryPath: input.binaryPath,
+  return spawnLocalCodexAppServer(
+    input,
     cwd,
-    ...(input.homePath ? { homePath: input.homePath } : {}),
-  });
+    assertSupportedCodexCliVersion(localVersionCheckInput(input, cwd)),
+  );
+}
 
+const localVersionCheckInput = (input: CodexAppServerStartSessionInput, cwd: string) => ({
+  binaryPath: input.binaryPath,
+  cwd,
+  ...(input.homePath ? { homePath: input.homePath } : {}),
+});
+
+function spawnLocalCodexAppServer(
+  input: CodexAppServerStartSessionInput,
+  cwd: string,
+  version: string | undefined,
+): ChildProcessWithoutNullStreams {
   return bindCodexProcessVersion(
     recordEarlySpawnError(
       spawn(
@@ -54,17 +71,23 @@ export function startCodexAppServerProcess(
 }
 
 /**
- * Session start entry point: the remote SSH readiness and version checks never
- * block the event loop, and an aborted `signal` stops the remote app-server
- * from being spawned after the check. Local starts are unchanged.
+ * Session start entry point: the remote SSH readiness and the version checks never
+ * block the event loop, and an aborted `signal` stops the app-server from being
+ * spawned after the check.
  */
 export async function startCodexAppServerProcessAsync(
   input: CodexAppServerStartSessionInput,
   cwd: string,
   signal?: AbortSignal,
 ): Promise<CodexAppServerProcess> {
+  // Isolated Codex may need its sandbox payload staged before it can spawn.
+  if (input.isolatedEndpoint !== undefined) return startIsolatedCodex(input, cwd);
   if (!isLocalExecutionTarget(resolveProviderRuntimeExecutionTargetId(input))) {
     return startRemoteCodexAppServerProcessAsync({ ...input, cwd }, signal);
   }
-  return startCodexAppServerProcess(input, cwd);
+  const version = await assertSupportedCodexCliVersionAsync(
+    localVersionCheckInput(input, cwd),
+    signal,
+  );
+  return spawnLocalCodexAppServer(input, cwd, version);
 }

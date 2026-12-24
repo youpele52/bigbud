@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // A snooze reminder is actionable even when an unrelated job keeps running. Explicit manual
 // organisation or a human response dismisses this reminder, never a real pending request.

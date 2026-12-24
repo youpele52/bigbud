@@ -26,6 +26,7 @@ const QUESTION_TOOLS: Partial<Record<ProviderKind, ThreadCoordinationQuestionToo
   opencode: { name: "question", mayBeMissing: false },
   opencodeV2: { name: "question", mayBeMissing: false },
   pi: { name: "ask_user", mayBeMissing: false },
+  ohMyPi: { name: "ask", mayBeMissing: true },
 };
 
 /** The calling thread's question tool, or undefined when its provider is unknown or unlisted. */

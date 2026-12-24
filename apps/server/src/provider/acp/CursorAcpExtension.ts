@@ -1,5 +1,8 @@
 /**
- * Public Docs: https://cursor.com/docs/cli/acp#cursor-extension-methods
+ * Public Docs: https://docs.grok.com/build/cli/headless-scripting#acp (the old
+ * https://cursor.com/docs/cli/acp page now redirects there). Grok Build 2.x still sends
+ * `cursor/create_plan`, but asks questions through `_x.ai/ask_user_question`
+ * (see GrokBuildAcpExtension.ts).
  * Additional reference provided by the Cursor team: https://anysphere.enterprise.slack.com/files/U068SSJE141/F0APT1HSZRP/cursor-acp-extension-method-schemas.md
  */
 import type { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";

@@ -11,9 +11,9 @@ import {
 
 const original = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("bootstrap-identity"),
-  threadId: ThreadId.makeUnsafe("thread"),
-  message: { messageId: MessageId.makeUnsafe("message"), text: "hello" },
+  commandId: CommandId.make("bootstrap-identity"),
+  threadId: ThreadId.make("thread"),
+  message: { messageId: MessageId.make("message"), text: "hello" },
   delivery: "auto",
   createdAt: "2026-09-11T00:00:00.000Z",
   bootstrap: { createThread: { projectId: "project", title: "Thread" } },

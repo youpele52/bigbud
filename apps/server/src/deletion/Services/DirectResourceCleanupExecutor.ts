@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 
 import type {
   RemoteAgentResourceCleanupIdentity,
@@ -67,7 +67,7 @@ export class DirectResourceCleanupExecutorError extends Data.TaggedError(
   }
 }
 
-export class DirectResourceCleanupExecutor extends ServiceMap.Service<
+export class DirectResourceCleanupExecutor extends Context.Service<
   DirectResourceCleanupExecutor,
   DirectResourceCleanupExecutorShape
 >()("bigbud/deletion/Services/DirectResourceCleanupExecutor") {}

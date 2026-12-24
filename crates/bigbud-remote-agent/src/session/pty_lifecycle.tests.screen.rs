@@ -269,6 +269,51 @@ fn an_unchanged_screen_reuses_its_snapshot_and_new_output_or_a_resize_does_not()
 }
 
 #[test]
+fn hot_screen_survives_rotation_and_exit_releases_the_cached_bytes() {
+    let mut host = Host::new(false);
+    for id in ["hot", "warm", "cold"] {
+        host.create(host.request(id, true, "/bin/sleep", &["60"]));
+    }
+    let hot = host.lifecycle("hot");
+    let read = |id| {
+        let owner = host.lifecycle(id);
+        let transfer = produce(SnapshotSource::Live(owner), &snapshot_request(&host.id(id)));
+        assert!(transfer.header.accepted);
+    };
+    let cached = |id| {
+        let owner = host.lifecycle(id);
+        hot.host()
+            .snapshot_cache
+            .lock()
+            .unwrap()
+            .get(
+                &host.id(id),
+                owner.screen_epoch(),
+                &SnapshotLimits::default(),
+            )
+            .map(|(_, bytes)| bytes)
+    };
+    read("hot");
+    let original = cached("hot").expect("first snapshot");
+    read("warm");
+    read("hot");
+    read("cold");
+    let reused = cached("hot").expect("last hit should win over an older insertion");
+    assert!(Arc::ptr_eq(&original, &reused));
+    assert!(cached("warm").is_none());
+    drop(reused);
+    hot.on_exit();
+    assert_eq!(Arc::strong_count(&original), 1, "no cached copy after exit");
+    assert!(cached("cold").is_some());
+    // A worker holding a live source obtained before retirement may still finish a transfer.
+    let _late = produce(
+        SnapshotSource::Live(Arc::clone(&hot)),
+        &snapshot_request(&host.id("hot")),
+    );
+    assert!(cached("hot").is_none());
+}
+
+#[test]
 fn a_wanted_checkpoint_waits_for_output_to_pause() {
     let mut host = Host::new(false);
     let mut request = host.request("ckpt", true, "/bin/sleep", &["60"]);

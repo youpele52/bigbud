@@ -17,7 +17,7 @@ import { ChatViewComposerHeader } from "./ChatViewComposerHeader";
 import { PendingAnswerFlowHarness } from "./PendingUserInputPanel.browser-helpers";
 
 const request: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("panel-request"),
+  requestId: ApprovalRequestId.make("panel-request"),
   createdAt: "2026-11-13T00:00:00.000Z",
   questions: [
     {
@@ -107,40 +107,38 @@ it("queues chat and its attachments without answering, then submits the two inde
   expect(draft()?.prompt).toBe("A newer chat draft");
 });
 
-it("renders the question panel in the compact composer, wrapping chips at narrow widths", async () => {
+it("keeps pending questions out of the composer header, compact or not", async () => {
   const progress = {
     questionIndex: 0,
     activeQuestion: request.questions[1]!,
     activeDraft: undefined,
   };
+  const thread = {
+    activePendingUserInput: request,
+    activePendingProgress: progress,
+    activePendingApproval: null,
+    showPlanFollowUpPrompt: false,
+    pendingApprovals: [],
+  } as never;
+  const interactions = {
+    pendingAction: null,
+    promptQueue: { queuedPrompts: [], queueHold: null, canSteer: false, controlOperation: null },
+    pendingUserInputHandlers: {
+      onToggleActivePendingUserInputOption: vi.fn(),
+      setActivePendingUserInputQuestionIndex: vi.fn(),
+    },
+  } as never;
   mounted = await render(
-    <div style={{ width: 240 }}>
+    <>
       <ChatViewComposerHeader
         threadId="compact-thread"
         compact
-        thread={
-          {
-            activePendingUserInput: request,
-            activePendingProgress: progress,
-            activePendingApproval: { requestId: "approval" },
-          } as never
-        }
-        interactions={
-          {
-            pendingAction: null,
-            pendingUserInputHandlers: {
-              onToggleActivePendingUserInputOption: vi.fn(),
-              setActivePendingUserInputQuestionIndex: vi.fn(),
-            },
-          } as never
-        }
+        thread={thread}
+        interactions={interactions}
       />
-    </div>,
+      <ChatViewComposerHeader threadId="main-thread" thread={thread} interactions={interactions} />
+    </>,
   );
-  const panel = document.querySelector<HTMLElement>("[data-pending-user-input-panel]")!;
-  await expect.element(page.getByText("Needs you")).toBeVisible();
-  await expect.element(page.getByRole("checkbox", { name: /Server/ })).toBeInTheDocument();
-  // Compact keeps its old contract: no approval panel or prompt queue, only the question.
-  expect(document.body.textContent).not.toContain("approval");
-  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  expect(document.querySelector("[data-pending-user-input-panel]")).toBeNull();
+  expect(document.body.textContent).not.toContain("Needs you");
 });

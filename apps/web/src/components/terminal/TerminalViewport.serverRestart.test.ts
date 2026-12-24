@@ -30,7 +30,7 @@ vi.mock("../../stores/remoteAccess/remoteAccess.store", () => ({
   REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE: "disconnected",
 }));
 
-const threadId = ThreadId.makeUnsafe("restart-thread");
+const threadId = ThreadId.make("restart-thread");
 const store = () => useTerminalStateStore.getState();
 const panes = () => store().terminalStateByThreadId[threadId]?.terminalIds;
 const markRestored = (inventoryFromNewRun: boolean) =>

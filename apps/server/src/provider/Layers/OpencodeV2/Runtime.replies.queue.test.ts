@@ -8,7 +8,7 @@ for (const type of ["permission", "denial", "form"] as const)
     it(`queued ${type} rechecks ${change} after another startup releases namespace`, async () => {
       await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
         Object.assign(runtime.options, { enableLocalTools: true });
-        const threadId = ThreadId.makeUnsafe("reply-owner");
+        const threadId = ThreadId.make("reply-owner");
         const modelSelection = {
           provider: "opencodeV2",
           subProviderID: "synthetic-provider",
@@ -50,7 +50,7 @@ for (const type of ["permission", "denial", "form"] as const)
           return original(...args);
         });
         const starting = runtime.start({
-          threadId: ThreadId.makeUnsafe("queue-holder"),
+          threadId: ThreadId.make("queue-holder"),
           cwd: directory,
           runtimeMode: "approval-required",
           modelSelection,

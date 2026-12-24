@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type {
   OrchestrationApplicationAckInput,
   OrchestrationApplicationAckResult,
@@ -391,7 +391,7 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
   }
 }
 
-export class DesktopSupervisorDelivery extends ServiceMap.Service<
+export class DesktopSupervisorDelivery extends Context.Service<
   DesktopSupervisorDelivery,
   DesktopSupervisorDeliveryShape
 >()("bigbud/DesktopSupervisorDelivery") {}

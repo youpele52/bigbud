@@ -15,7 +15,7 @@ const KB = 1024;
 
 function detailMessage(overrides: Partial<ThreadDetailMessage>): ThreadDetailMessage {
   return {
-    id: MessageId.makeUnsafe("detail-message"),
+    id: MessageId.make("detail-message"),
     role: "assistant",
     text: "preview",
     attachments: [],

@@ -73,7 +73,7 @@ export function bindBrowserPopups(owner: BrowserWindow, root: WebContents): void
           { type: "separator" },
           { role: "copy" },
           { role: "paste" },
-          { role: "selectAll" },
+          { role: "selectAll", label: "Select all" },
           { type: "separator" },
           { label: "Close popup", click: () => popup.close() },
         ]).popup({ window: popup });

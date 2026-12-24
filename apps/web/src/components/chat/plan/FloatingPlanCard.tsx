@@ -1,4 +1,5 @@
-import { memo, type ReactNode, useCallback, useState } from "react";
+import { memo, type ReactNode, useId, useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ExecutionTargetId } from "@bigbud/contracts";
 import { type TimestampFormat } from "@bigbud/contracts/settings";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, EllipsisIcon, XIcon } from "lucide-react";
@@ -14,6 +15,7 @@ import {
   stripDisplayedPlanMarkdown,
 } from "../../../logic/proposed-plan";
 import { readNativeApi } from "../../../rpc/nativeApi";
+import { useExpandableText } from "../common/useExpandableText";
 import { ChatTimestamp } from "../common/ChatTimestamp";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { Button } from "../../ui/button";
@@ -45,6 +47,87 @@ function stepStatusIcon(status: string): ReactNode {
     <span className="inline-flex size-5 shrink-0 items-center justify-center">
       <span className="h-1.5 w-1.5 rounded-full border border-border/60 bg-transparent" />
     </span>
+  );
+}
+
+function PlanStepText({ step }: { step: ActivePlanState["steps"][number] }) {
+  const id = useId();
+  const { textRef, expanded, canExpand, toggle } = useExpandableText(step.step, step.status, 3);
+  const animation = useRef<Animation | null>(null);
+  const [collapsing, setCollapsing] = useState(false);
+
+  function togglePreview() {
+    const text = textRef.current;
+    const container = text?.parentElement;
+    if (!text || !container) return;
+    const from = container.getBoundingClientRect().height;
+    animation.current?.cancel();
+    toggle();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCollapsing(false);
+      return;
+    }
+    // Keep all lines laid out until the closing animation reaches the two-line clamp.
+    setCollapsing(expanded);
+    const targetHeight = () => {
+      const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+      const fullHeight = text.scrollHeight;
+      return expanded && fullHeight > 3 * lineHeight + 1 ? 2 * lineHeight : fullHeight;
+    };
+    const to = targetHeight();
+    const transition = container.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 260,
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    animation.current = transition;
+    // A reflow can invalidate the pixel destination while the wrapper is animating.
+    const observer = new ResizeObserver(() => {
+      if (animation.current === transition && targetHeight() !== to) settle();
+    });
+    observer.observe(text);
+    transition.addEventListener("cancel", () => observer.disconnect(), { once: true });
+    transition.addEventListener("finish", settle, { once: true });
+    function settle() {
+      observer.disconnect();
+      if (animation.current !== transition) return;
+      if (expanded) flushSync(() => setCollapsing(false));
+      transition.cancel();
+      animation.current = null;
+    }
+  }
+
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="overflow-hidden">
+        <p
+          ref={textRef}
+          id={id}
+          className={cn(
+            "text-[13px] leading-5 [overflow-wrap:anywhere]",
+            canExpand && !expanded && !collapsing && "line-clamp-2",
+            step.status === "completed"
+              ? "text-muted-foreground/52 line-through decoration-muted-foreground/20"
+              : step.status === "inProgress"
+                ? "font-medium text-foreground/92"
+                : "text-muted-foreground/68",
+          )}
+        >
+          {step.step}
+        </p>
+      </div>
+      {canExpand ? (
+        <button
+          type="button"
+          className="block text-left text-xs leading-5 text-muted-foreground/60 transition-colors hover:text-muted-foreground/80 motion-reduce:transition-none"
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={togglePreview}
+        >
+          {expanded ? "See less" : "See more"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -177,22 +260,24 @@ export const FloatingPlanCard = memo(function FloatingPlanCard({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable]">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable]">
         <div className="space-y-4">
           {activePlan?.explanation ? (
-            <p className="text-[13px] leading-5 text-foreground/80">{activePlan.explanation}</p>
+            <p className="text-[13px] leading-5 [overflow-wrap:anywhere] text-foreground/80">
+              {activePlan.explanation}
+            </p>
           ) : null}
 
           {activePlan && activePlan.steps.length > 0 ? (
             <div className="space-y-1.5">
               <p className="mb-2 text-sm font-medium text-foreground/90">Steps</p>
               {activePlan.steps.map((step) => {
-                const stepKey = `${step.status}:${step.step}`;
+                const stepKey = step.step;
                 const occurrence = stepKeyCounts.get(stepKey) ?? 0;
                 stepKeyCounts.set(stepKey, occurrence + 1);
                 return (
                   <div
-                    key={`${stepKey}:${occurrence}`}
+                    key={`${activePlan.turnId}:${stepKey}:${occurrence}`}
                     className={cn(
                       "flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors duration-200",
                       step.status === "inProgress" &&
@@ -205,18 +290,7 @@ export const FloatingPlanCard = memo(function FloatingPlanCard({
                     )}
                   >
                     {stepStatusIcon(step.status)}
-                    <p
-                      className={cn(
-                        "text-[13px] leading-5",
-                        step.status === "completed"
-                          ? "text-muted-foreground/52 line-through decoration-muted-foreground/20"
-                          : step.status === "inProgress"
-                            ? "font-medium text-foreground/92"
-                            : "text-muted-foreground/68",
-                      )}
-                    >
-                      {step.step}
-                    </p>
+                    <PlanStepText step={step} />
                   </div>
                 );
               })}

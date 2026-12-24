@@ -194,7 +194,7 @@ describe("palettes, dialogs, menus, popovers and tooltips stay opaque in every w
         setMaterial();
         useSearchStore.setState({ searchOpen: true, focusRequest: null });
         const mounted = await renderInRouter(
-          <SearchPaletteDialogContent activeThreadId={ThreadId.makeUnsafe("material-thread")} />,
+          <SearchPaletteDialogContent activeThreadId={ThreadId.make("material-thread")} />,
         );
         try {
           const panel = `[data-testid="search-palette"] ${PALETTE_PANEL}`;
@@ -263,10 +263,10 @@ describe("floating panels stay opaque in the translucent window material", () =>
       setMaterial();
       const mounted = await render(
         <FloatingSideChat
-          mainThreadId={ThreadId.makeUnsafe("material-main")}
+          mainThreadId={ThreadId.make("material-main")}
           messageCount={0}
           onFocusMainComposer={() => undefined}
-          threadId={ThreadId.makeUnsafe("material-sidecar")}
+          threadId={ThreadId.make("material-sidecar")}
           workspaceRoot={undefined}
         />,
       );

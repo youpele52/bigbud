@@ -40,6 +40,7 @@ async function writeDurable(path: string, value: string): Promise<void> {
  */
 export async function installCopilotRuntime(input: {
   readonly release: CopilotRuntimeRelease;
+  readonly jobId?: string;
   readonly root?: string;
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: CopilotRuntimeProgress) => void;
@@ -62,6 +63,20 @@ export async function installCopilotRuntime(input: {
       const temporary = Path.join(staging, `${process.pid}-${randomUUID()}`);
       await runtimeDirectory(temporary, true);
       try {
+        if (input.jobId) {
+          await writeDurable(
+            Path.join(temporary, ".bigbud-partial.json"),
+            JSON.stringify({
+              kind: "bigbud.copilot.partial.v1",
+              jobId: input.jobId,
+              pid: process.pid,
+              version: input.release.version,
+              target: input.release.target,
+              integrity: input.release.integrity,
+              archiveBytes: input.release.archiveBytes,
+            }),
+          );
+        }
         let installed = readManagedCopilotVersion(root, relative);
         let staged: string | undefined;
         let downloadedBytes = 0;

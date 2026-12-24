@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { TERMINAL_HOST_UPGRADE_CAPABILITY } from "../remote-agent/remoteAgentProtocol.terminalHost.ts";
 import type { StagedLocalTerminalHostBinary } from "./localTerminalHost.binary.ts";
 import {
   makeLocalTerminalHostController,
@@ -61,6 +62,7 @@ function controllerFor(
     readonly owners?: Record<string, boolean | undefined>;
     readonly launchFails?: boolean;
     readonly requiredCapabilities?: ReadonlyArray<string>;
+    readonly upgrade?: LocalTerminalHostControllerDeps["upgrade"];
   },
 ) {
   const base = adoptionDeps(paths, {
@@ -77,6 +79,7 @@ function controllerFor(
   const deps: LocalTerminalHostControllerDeps = {
     ...base,
     mode: input.mode ?? "enabled",
+    ...(input.upgrade ? { upgrade: input.upgrade } : {}),
     stage: async () => staged,
     verifyStaged: async () => {},
     collectRuntimes: async () => [],
@@ -115,6 +118,51 @@ async function root() {
 }
 
 describe("local terminal host controller", () => {
+  it("opens no connection until a running upgrade ended, except the gate's own", async () => {
+    const { paths } = await root();
+    await mkdir(localTerminalHostGenerationPaths(paths.root, 1).statePath, { mode: 0o700 });
+    const steps: string[] = [];
+    let finishUpgrade = () => {};
+    let upgradeStarted = () => {};
+    const started = new Promise<void>((resolve) => (upgradeStarted = resolve));
+    const { controller } = controllerFor(paths, {
+      probes: {
+        1: {
+          kind: "hello",
+          hello: fakeHostHello({
+            buildDigest: "digest-a",
+            capabilityNames: [
+              ...LOCAL_TERMINAL_HOST_REQUIRED_CAPABILITIES,
+              TERMINAL_HOST_UPGRADE_CAPABILITY,
+            ],
+          }),
+        },
+      },
+      upgrade: async () => {
+        upgradeStarted();
+        await new Promise<void>((resolve) => (finishUpgrade = resolve));
+        steps.push("upgraded");
+        return "complete";
+      },
+    });
+    controller.gateAdoption?.(async () => {
+      // The gate connects while adoption is still running; it must not wait for itself.
+      await controller.proxyBinary();
+      steps.push("gate connected");
+      return new Set([1]);
+    });
+    // A reopening pane may dial first, before anything else asked for adoption.
+    const pane = controller.proxyBinary().then(() => steps.push("pane connected"));
+    await started;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(steps).toEqual([]);
+    finishUpgrade();
+    await pane;
+    await controller.ready();
+    expect(steps[0]).toBe("upgraded");
+    expect(steps.toSorted()).toEqual(["gate connected", "pane connected", "upgraded"]);
+  });
+
   it("launches state-1 lazily with a provisional record written before launch", async () => {
     const { paths } = await root();
     const processes = fakeProcesses({ 9001: { status: "verified" } });

@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import type {
   TransferPublished,
   TransferSnapshot,
@@ -60,6 +61,7 @@ function PublishedFileDragHandle({
 }
 
 function CompletionTime({ value }: { value: string | undefined }) {
+  const timestampFormat = useTimestampFormat();
   if (!value || !Number.isFinite(Date.parse(value))) {
     return <span className="text-xs text-muted-foreground">Completion time unavailable</span>;
   }
@@ -67,7 +69,7 @@ function CompletionTime({ value }: { value: string | undefined }) {
     <time
       className="text-xs text-muted-foreground"
       dateTime={value}
-      title={formatHumanReadableDate(value, "date-time")}
+      title={formatHumanReadableDate(value, "date-time", timestampFormat)}
     >
       {formatRelativeTimeLabel(value)}
     </time>

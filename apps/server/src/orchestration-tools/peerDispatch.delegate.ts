@@ -14,6 +14,7 @@ import type { PeerPairing } from "@bigbud/contracts/server/remotePeer.pairing.ts
 import { Effect, Schema } from "effect";
 
 import { intersectPeerPermissions } from "../peer-orchestration/peerPermission.narrowing.ts";
+import { threadAssignmentGateFor } from "./ThreadAssignmentGate.ts";
 import type { PeerCoordinatorDeps } from "./peerDispatch.deps.ts";
 
 export interface PeerDelegateInput {
@@ -90,6 +91,10 @@ export const preparePeerDelegate = Effect.fn("peerDispatch.prepareDelegate")(fun
   deps: PeerCoordinatorDeps,
   input: PeerDelegateInput,
 ) {
+  // The current peer protocol cannot bind a narrowed grant at remote pickup.
+  if (yield* threadAssignmentGateFor(input.callerThreadId)) {
+    return refused("action-not-allowed", "Scoped peer assignment is unavailable.", true);
+  }
   if (deps.coordinatorAuthorityId === null)
     return refused(
       "grant-missing",

@@ -33,6 +33,7 @@ import type { McpServerStatusEntry } from "@bigbud/contracts";
 import type { ClaudeInterruptReceipt, ClaudeQueryRuntime } from "./Adapter.sdk.ts";
 import type { ClaudeTaskState } from "./Adapter.tasks.ts";
 import type { ClaudeRequestLedger } from "./Adapter.requestLedger.ts";
+import type { ClaudeMcpDeliveryProbe } from "./Adapter.mcpDelivery.ts";
 
 export type { ClaudeQueryRuntime } from "./Adapter.sdk.ts";
 
@@ -78,6 +79,7 @@ export interface ClaudeTurnState {
   readonly assistantTextBlocks: Map<number, AssistantTextBlockState>;
   readonly assistantTextBlockOrder: Array<AssistantTextBlockState>;
   readonly capturedProposedPlanKeys: Set<string>;
+  lastAssistantAborted?: boolean;
   nextSyntheticAssistantBlockIndex: number;
 }
 
@@ -131,7 +133,8 @@ export interface ClaudeSessionContext {
   readonly cleanupRemoteWorkspaceBridge?: () => Promise<void>;
   streamFiber: Fiber.Fiber<void, unknown> | undefined;
   readonly startedAt: string;
-  readonly basePermissionMode: PermissionMode | undefined;
+  basePermissionMode: PermissionMode | undefined;
+  allowPermissionBypass?: boolean;
   effectivePermissionMode: PermissionMode | undefined;
   currentApiModelId: string | undefined;
   currentEffort: ClaudeQueryOptions["effort"] | undefined;
@@ -154,6 +157,8 @@ export interface ClaudeSessionContext {
   readonly inFlightTools: Map<number, ToolInFlight>;
   readonly taskState: ClaudeTaskState;
   lastPlanFingerprint: string | undefined;
+  /** Exclusive preparation, not a running turn and never visible to the SDK. */
+  preparingTurn?: { cancelled: boolean } | undefined;
   turnState: ClaudeTurnState | undefined;
   /** The turn that ended last; a native prompt suggestion binds to it (Phase 7). */
   lastSettledTurn?: { readonly turnId: TurnId; readonly completed: boolean } | undefined;
@@ -192,6 +197,8 @@ export interface ClaudeAdapterLiveOptions {
     readonly prompt: AsyncIterable<SDKUserMessage>;
     readonly options: ClaudeQueryOptions;
   }) => ClaudeQueryRuntime;
+  /** Defaults to the real `claude --version` probe only when `createQuery` is not injected. */
+  readonly probeMcpDelivery?: ClaudeMcpDeliveryProbe;
   readonly nativeEventLogPath?: string;
   readonly nativeEventLogger?: EventNdjsonLogger;
 }

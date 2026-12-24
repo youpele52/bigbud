@@ -27,7 +27,7 @@ export async function selectV2SetupArtifact(
   const rawCursor = input.cursor == null ? undefined : decodeV2Cursor(input.cursor);
   const cursor = input.journal
     ? await effectiveV2WorkspaceCursor(input.journal, rawCursor, {
-        threadId: ThreadId.makeUnsafe(input.threadId),
+        threadId: ThreadId.make(input.threadId),
         runtimeTarget:
           input.binding?.runtimeTargetId ?? input.admission?.binding.runtimeTargetId ?? "local",
         workspaceTarget:

@@ -1,7 +1,8 @@
 import { Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { EyeIcon, EyeOffIcon, XIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, FolderIcon, XIcon } from "lucide-react";
 import { Button } from "../../ui/button";
+import { ProjectReferenceLocationBadge } from "../common/ProjectReferenceLocationBadge";
 import { VscodeEntryIcon } from "../common/VscodeEntryIcon";
 import type { ComposerFileAttachment } from "../../../stores/composer";
 
@@ -13,7 +14,7 @@ interface ComposerFilePreviewsProps {
 }
 
 function entryDisplayName(file: ComposerFileAttachment): string {
-  return file.name;
+  return file.workspace ? `${file.workspace.hostLabel} · ${file.name}` : file.name;
 }
 
 export function ComposerFilePreviews({
@@ -39,6 +40,8 @@ export function ComposerFilePreviews({
               size={14}
               strokeWidth={1.5}
             />
+          ) : file.attachmentMode === "project-reference" ? (
+            <FolderIcon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />
           ) : (
             <VscodeEntryIcon
               pathValue={file.filePath || file.name}
@@ -52,11 +55,18 @@ export function ComposerFilePreviews({
             title={
               file.attachmentMode === "thread-reference"
                 ? (file.threadTitle ?? file.name)
-                : file.filePath || file.name
+                : file.attachmentMode === "project-reference"
+                  ? `Project: ${file.name}`
+                  : file.workspace
+                    ? `${file.workspace.hostLabel} · ${file.filePath}`
+                    : file.filePath || file.name
             }
           >
             {entryDisplayName(file)}
           </span>
+          {file.attachmentMode === "project-reference" ? (
+            <ProjectReferenceLocationBadge projectId={file.projectId} />
+          ) : null}
           {file.attachmentMode === "thread-reference" && onToggleWatchForCompletion ? (
             <Button
               variant="ghost"

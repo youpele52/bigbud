@@ -2,12 +2,12 @@ import { Schema } from "effect";
 import {
   ClientOrchestrationCommand as ClientOrchestrationCommandSchema,
   DispatchableClientOrchestrationCommand as DispatchableClientOrchestrationCommandSchema,
-  ProjectCreateCommand,
   ThreadPinCommand,
   ThreadShellRunCommand,
   ThreadTurnStartCommand,
   ThreadUnpinCommand,
 } from "./orchestration.commands.client";
+import { ProjectCreateCommand } from "./orchestration.commands.client.project";
 import { ThreadTurnStartBootstrap as ThreadTurnStartBootstrapSchema } from "./orchestration.commands.client.bootstrap";
 import {
   ClientThreadMessageSubmitCommand,

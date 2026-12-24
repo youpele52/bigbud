@@ -11,7 +11,7 @@ import { appendFileSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { MaintenanceBatchKind } from "./EventLogMaintenance.batches.ts";
 import { refuseLiveDatabase } from "./EventLogMaintenance.copyHarness.guard.ts";

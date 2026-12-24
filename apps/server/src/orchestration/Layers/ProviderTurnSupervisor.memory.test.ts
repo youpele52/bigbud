@@ -96,7 +96,7 @@ describe("per-thread recovery memory is pruned, not only bounded", () => {
         yield* observeRuntimeEvent(h.ctx, toolItem("item.completed", threadId, turnId, "t1", "T"));
         yield* h.intents.recordAccepted({
           threadId,
-          messageId: MessageId.makeUnsafe("next-prompt"),
+          messageId: MessageId.make("next-prompt"),
           provider: "claudeAgent",
           createdAt: iso(h.nowMs()),
         });

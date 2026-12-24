@@ -11,8 +11,8 @@ import {
 } from "./ProviderTurnSupervisor.health.ts";
 
 const now = new Date("2026-08-13T12:00:00.000Z");
-const threadId = ThreadId.makeUnsafe("supervised-thread");
-const turnId = TurnId.makeUnsafe("supervised-turn");
+const threadId = ThreadId.make("supervised-thread");
+const turnId = TurnId.make("supervised-turn");
 
 function liveness(overrides: Partial<ProviderTurnLiveness> = {}): ProviderTurnLiveness {
   return {

@@ -6,7 +6,7 @@ import { deferred } from "./Test.fixtures.ts";
 
 it("blocks a fresh admission behind a locally known interaction with an explicitly non-replayable hold", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("pending-interaction");
+    const threadId = ThreadId.make("pending-interaction");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -24,8 +24,8 @@ it("blocks a fresh admission behind a locally known interaction with an explicit
         {
           type: "request.opened",
           provider: "opencodeV2",
-          eventId: EventId.makeUnsafe("open"),
-          requestId: RuntimeRequestId.makeUnsafe("permission"),
+          eventId: EventId.make("open"),
+          requestId: RuntimeRequestId.make("permission"),
           threadId,
           createdAt: new Date().toISOString(),
           payload: { requestType: "command_execution_approval" },
@@ -35,7 +35,7 @@ it("blocks a fresh admission behind a locally known interaction with an explicit
     await expect(
       runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("would-send"),
+        requestMessageId: MessageId.make("would-send"),
         input: "chat",
       }),
     ).rejects.toMatchObject({
@@ -49,7 +49,7 @@ it("blocks a fresh admission behind a locally known interaction with an explicit
 
 it("reopens a locally refused exact intent and sends once after native form closure", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("late-form");
+    const threadId = ThreadId.make("late-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -61,7 +61,7 @@ it("reopens a locally refused exact intent and sends once after native form clos
       },
     });
     const session = runtime.get(threadId);
-    const requestId = RuntimeRequestId.makeUnsafe("frm_late");
+    const requestId = RuntimeRequestId.make("frm_late");
     const journal = runtime.options.journal;
     const transition = journal.transition;
     let inject = true;
@@ -77,7 +77,7 @@ it("reopens a locally refused exact intent and sends once after native form clos
                 {
                   type: "user-input.requested",
                   provider: "opencodeV2",
-                  eventId: EventId.makeUnsafe("late-form-event"),
+                  eventId: EventId.make("late-form-event"),
                   requestId,
                   requestGeneration: "exact-generation",
                   threadId,
@@ -103,7 +103,7 @@ it("reopens a locally refused exact intent and sends once after native form clos
     try {
       const input = {
         threadId,
-        requestMessageId: MessageId.makeUnsafe("same-message"),
+        requestMessageId: MessageId.make("same-message"),
         input: "work",
       };
       await expect(runtime.send(input)).rejects.toMatchObject({
@@ -130,10 +130,10 @@ for (const path of ["replay", "ack"] as const) {
       await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
         const repair = vi.spyOn(runtime, "scheduleRepair").mockImplementation(() => {});
         http.autoComplete = false;
-        const threadId = ThreadId.makeUnsafe(`${path}-${race}`);
+        const threadId = ThreadId.make(`${path}-${race}`);
         const input = {
           threadId,
-          requestMessageId: MessageId.makeUnsafe("admission-fence"),
+          requestMessageId: MessageId.make("admission-fence"),
           input: "unchanged fixture bytes",
         };
         await runtime.start({

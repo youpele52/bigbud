@@ -3,7 +3,7 @@ import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Cause, Effect, Exit, Layer, Scope } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { remoteUnixHttpServerLive } from "./server.platform.ts";
@@ -17,7 +17,10 @@ const HeldWebSocketRoute = HttpRouter.add(
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const socket = yield* request.upgrade;
-    yield* socket.runRaw(() => {});
+    // Drain until the peer goes away.
+    yield* Effect.scoped(
+      Effect.flatMap(socket.reader, (reader) => Effect.forever(reader.pull)),
+    ).pipe(Effect.ignore);
     return HttpServerResponse.empty();
   }).pipe(Effect.orDie),
 );

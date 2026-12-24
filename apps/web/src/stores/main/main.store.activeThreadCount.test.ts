@@ -6,8 +6,8 @@ import { syncSidebarCatalog } from "./helpers.lazy.store";
 import type { AppState } from "./main.store";
 import { makeEvent, makeState, makeThread } from "./main.store.test.helpers";
 
-const projectId = ProjectId.makeUnsafe("project-1");
-const threadId = ThreadId.makeUnsafe("thread-1");
+const projectId = ProjectId.make("project-1");
+const threadId = ThreadId.make("thread-1");
 
 function stateWithActiveCount(activeThreadCount: number): AppState {
   const state = makeState(makeThread({ id: threadId, projectId }));
@@ -73,7 +73,7 @@ describe("active project thread count events", () => {
     state = applyOrchestrationEvent(
       state,
       makeEvent("thread.created", {
-        threadId: ThreadId.makeUnsafe("created-standard"),
+        threadId: ThreadId.make("created-standard"),
         projectId,
         title: "Created standard",
         purpose: "standard",
@@ -91,7 +91,7 @@ describe("active project thread count events", () => {
     state = applyOrchestrationEvent(
       state,
       makeEvent("thread.created", {
-        threadId: ThreadId.makeUnsafe("created-side-chat"),
+        threadId: ThreadId.make("created-side-chat"),
         projectId,
         title: "Created side chat",
         purpose: "side-chat",

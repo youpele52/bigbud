@@ -4,7 +4,7 @@ import {
   type ServerProvider,
   type ServerProviderModel,
 } from "@bigbud/contracts";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { normalizeModelSlug } from "@bigbud/shared/model";
 import { isReadOnlyProviderThread, isActiveModelSelection } from "@bigbud/shared/providerLifecycle";
@@ -15,11 +15,17 @@ import {
   resolveStartupSelectableProvider,
 } from "../../../../models/provider";
 import { useEffectiveComposerModelState } from "../../../../stores/composer";
+import { useRecentlyUsedModels } from "../../../../hooks/useRecentlyUsedModels";
 import { AVAILABLE_PROVIDER_OPTIONS } from "../../provider/ProviderModelPicker";
 import {
   getComposerProviderFallback,
   isComposerProviderVisible,
 } from "../../../../models/provider/composerVisibility.models";
+import {
+  nextPinnedComposerProvider,
+  type PinnedComposerProvider,
+  resolveAutomaticComposerProvider,
+} from "../../../../models/provider/composerAutomaticProvider.models";
 import { isSessionModelSelectionLocked } from "../../../../models/provider/sessionModelLock.models";
 import { getComposerProviderState } from "../../provider/composerProviderRegistry";
 import { getProviderDescriptor, PROVIDER_DESCRIPTORS } from "../../provider/providerDescriptors";
@@ -33,6 +39,9 @@ export function useComposerProviderState(
   base: ChatViewBaseState,
   providerStatuses: ReadonlyArray<ServerProvider>,
 ) {
+  const recentUsages = useRecentlyUsedModels();
+  const [pinnedAutomaticProvider, setPinnedAutomaticProvider] =
+    useState<PinnedComposerProvider | null>(null);
   const sessionProvider = base.activeThread?.session?.provider ?? null;
   const selectedProviderByThreadId = base.composerDraft.activeProvider ?? null;
   const threadSelection = isActiveModelSelection(base.activeThread?.modelSelection)
@@ -55,14 +64,47 @@ export function useComposerProviderState(
     providers: providerStatuses,
   });
 
-  const requestedProvider = selectedProviderByThreadId ?? threadProvider ?? "codex";
+  const explicitProvider = selectedProviderByThreadId ?? threadProvider;
+  // A new chat with no explicit choice (new drafts normally inherit the sticky provider) follows
+  // the loaded, recently used or signed-in provider, pinned once the draft has content.
+  const liveAutomaticProvider =
+    explicitProvider === null && !hasThreadStarted
+      ? getComposerProviderFallback(
+          providerStatuses,
+          base.settings.hiddenComposerProviders,
+          recentUsages,
+        )
+      : null;
+  const automaticProvider = resolveAutomaticComposerProvider(
+    liveAutomaticProvider,
+    pinnedAutomaticProvider,
+    base.threadId,
+  );
+  const hasDraftContent =
+    base.composerDraft.prompt.trim().length > 0 ||
+    base.composerDraft.images.length > 0 ||
+    base.composerDraft.files.length > 0;
+  useEffect(() => {
+    const next = nextPinnedComposerProvider({
+      pinned: pinnedAutomaticProvider,
+      live: liveAutomaticProvider,
+      threadId: base.threadId,
+      hasDraftContent,
+    });
+    if (next !== pinnedAutomaticProvider) setPinnedAutomaticProvider(next);
+  }, [base.threadId, hasDraftContent, liveAutomaticProvider, pinnedAutomaticProvider]);
+  const requestedProvider = explicitProvider ?? automaticProvider ?? "codex";
   const hiddenRequestedProvider = !isComposerProviderVisible(
     requestedProvider,
     base.settings.hiddenComposerProviders,
   );
   const composerProviderFallback =
     lockedProvider === null && hiddenRequestedProvider
-      ? getComposerProviderFallback(providerStatuses, base.settings.hiddenComposerProviders)
+      ? getComposerProviderFallback(
+          providerStatuses,
+          base.settings.hiddenComposerProviders,
+          recentUsages,
+        )
       : null;
   const unlockedSelectedProvider = hasThreadStarted
     ? resolveSelectableProvider(providerStatuses, requestedProvider)

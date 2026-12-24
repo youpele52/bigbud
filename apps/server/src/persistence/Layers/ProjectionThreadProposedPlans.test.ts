@@ -1,7 +1,7 @@
 import { OrchestrationProposedPlanId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadProposedPlanRepository } from "../Services/ProjectionThreadProposedPlans.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
@@ -13,8 +13,8 @@ const layer = it.layer(
 );
 
 const plan = {
-  planId: OrchestrationProposedPlanId.makeUnsafe("plan-1"),
-  threadId: ThreadId.makeUnsafe("thread-1"),
+  planId: OrchestrationProposedPlanId.make("plan-1"),
+  threadId: ThreadId.make("thread-1"),
   turnId: null,
   planMarkdown: "# Plan",
   implementedAt: null,

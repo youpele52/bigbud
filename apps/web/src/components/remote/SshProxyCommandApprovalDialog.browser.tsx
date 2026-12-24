@@ -53,7 +53,7 @@ describe("SshProxyCommandApprovalDialog", () => {
     await expect.element(page.getByText("Allow this ProxyCommand?")).toBeVisible();
     await expect
       .element(page.getByTestId("ssh-target-line"))
-      .toHaveTextContent("ops@devbox.example.test:2222");
+      .toMatchTextContent("ops@devbox.example.test:2222");
     await expect.element(page.getByText("/opt/tools/connect devbox.example.test 22")).toBeVisible();
     await expect.element(page.getByText("/opt/tools/connect", { exact: true })).toBeVisible();
     await expect.element(page.getByText(DIGEST)).toBeVisible();

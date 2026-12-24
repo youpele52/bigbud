@@ -17,81 +17,13 @@ import {
   normalizeProviderModelOptions,
   shouldRemoveDraft,
 } from "./normalization.store";
+import { upsertModelSelectionWithOptions } from "./actions.model.store.options";
 import { type ComposerDraftStoreState, type ComposerThreadDraftState } from "./types.store";
 
 type SetFn = StoreApi<ComposerDraftStoreState>["setState"];
 type GetFn = StoreApi<ComposerDraftStoreState>["getState"];
 function isRuntimeMode(value: unknown): value is RuntimeMode {
   return value === "approval-required" || value === "auto-accept-edits" || value === "full-access";
-}
-
-function upsertModelSelectionWithOptions(
-  provider: ProviderKind,
-  current: ModelSelection | undefined,
-  options: ProviderModelOptions[ProviderKind],
-): ModelSelection {
-  switch (provider) {
-    case "opencodeV2": {
-      const v2Options = options as NonNullable<ProviderModelOptions["opencodeV2"]>;
-      return current?.provider === "opencodeV2"
-        ? cloneModelSelection(current, { options: v2Options })
-        : createModelSelection("opencodeV2", DEFAULT_MODEL_BY_PROVIDER.opencodeV2, v2Options);
-    }
-    case "codex": {
-      const codexOptions = options as NonNullable<ProviderModelOptions["codex"]>;
-      return current?.provider === "codex"
-        ? cloneModelSelection(current, { options: codexOptions })
-        : createModelSelection("codex", DEFAULT_MODEL_BY_PROVIDER.codex, codexOptions);
-    }
-    case "claudeAgent": {
-      const claudeOptions = options as NonNullable<ProviderModelOptions["claudeAgent"]>;
-      return current?.provider === "claudeAgent"
-        ? cloneModelSelection(current, { options: claudeOptions })
-        : createModelSelection("claudeAgent", DEFAULT_MODEL_BY_PROVIDER.claudeAgent, claudeOptions);
-    }
-    case "cliProxy": {
-      const cliProxyOptions = options as NonNullable<ProviderModelOptions["cliProxy"]>;
-      return current?.provider === "cliProxy"
-        ? cloneModelSelection(current, { options: cliProxyOptions })
-        : createModelSelection("cliProxy", DEFAULT_MODEL_BY_PROVIDER.cliProxy, cliProxyOptions);
-    }
-    case "copilot": {
-      const copilotOptions = options as NonNullable<ProviderModelOptions["copilot"]>;
-      return current?.provider === "copilot"
-        ? cloneModelSelection(current, { options: copilotOptions })
-        : createModelSelection("copilot", DEFAULT_MODEL_BY_PROVIDER.copilot, copilotOptions);
-    }
-    case "opencode": {
-      const opencodeOptions = options as NonNullable<ProviderModelOptions["opencode"]>;
-      return current?.provider === "opencode"
-        ? cloneModelSelection(current, { options: opencodeOptions })
-        : createModelSelection("opencode", DEFAULT_MODEL_BY_PROVIDER.opencode, opencodeOptions);
-    }
-    case "pi": {
-      const piOptions = options as NonNullable<ProviderModelOptions["pi"]>;
-      return current?.provider === "pi"
-        ? cloneModelSelection(current, { options: piOptions })
-        : createModelSelection("pi", DEFAULT_MODEL_BY_PROVIDER.pi, piOptions);
-    }
-    case "cursor": {
-      const cursorOptions = options as NonNullable<ProviderModelOptions["cursor"]>;
-      return current?.provider === "cursor"
-        ? cloneModelSelection(current, { options: cursorOptions })
-        : createModelSelection("cursor", DEFAULT_MODEL_BY_PROVIDER.cursor, cursorOptions);
-    }
-    case "devin": {
-      const devinOptions = options as NonNullable<ProviderModelOptions["devin"]>;
-      return current?.provider === "devin"
-        ? cloneModelSelection(current, { options: devinOptions })
-        : createModelSelection("devin", DEFAULT_MODEL_BY_PROVIDER.devin, devinOptions);
-    }
-    case "muse": {
-      const museOptions = options as NonNullable<ProviderModelOptions["muse"]>;
-      return current?.provider === "muse"
-        ? cloneModelSelection(current, { options: museOptions })
-        : createModelSelection("muse", DEFAULT_MODEL_BY_PROVIDER.muse, museOptions);
-    }
-  }
 }
 
 /** Model selection and sticky-state actions for the composer draft store. */

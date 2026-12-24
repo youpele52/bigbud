@@ -9,8 +9,8 @@ import {
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Data, Effect, FileSystem, Logger, Option, Path } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { Command, Flag } from "effect/cli";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import {
   DEVELOPMENT_ICON_OVERRIDES,
@@ -29,6 +29,8 @@ import {
   stageHostServerWorkspaceAgent,
   stageReleasedServerWorkspaceAgents,
 } from "./workspaceAgent.ts";
+import { stageHostServerMaintenanceWorkers } from "./maintenanceWorkers.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 // Keep the Node-run build CLI independent from the contracts source barrel.
 const APP_SERVER_NAME = "bigbud server";
@@ -139,7 +141,7 @@ const applyDevelopmentIconOverrides = Effect.fn("applyDevelopmentIconOverrides")
 const buildCmd = Command.make(
   "build",
   {
-    verbose: Flag.boolean("verbose").pipe(Flag.withDefault(false)),
+    verbose: Flag.Boolean("verbose").pipe(Flag.withDefault(false)),
   },
   (config) =>
     Effect.gen(function* () {
@@ -154,7 +156,8 @@ const buildCmd = Command.make(
           cwd: serverDir,
           stdout: config.verbose ? "inherit" : "ignore",
           stderr: "inherit",
-          // Windows needs shell mode to resolve .cmd shims (e.g. bun.cmd).
+          // Windows needs shell mode to resolve .cmd shims (e.g. bun.cmd). A shell template
+          // without interpolation is passed to the shell as written.
           shell: process.platform === "win32",
         })`bun tsdown`,
       );
@@ -202,8 +205,13 @@ const buildCmd = Command.make(
         try: () => stageHostServerSshOwner(repoRoot, serverDir),
         catch: (cause) => new CliError({ message: "Failed to stage the native SSH owner.", cause }),
       });
+      yield* Effect.try({
+        try: () => stageHostServerMaintenanceWorkers(repoRoot, serverDir),
+        catch: (cause) =>
+          new CliError({ message: "Failed to stage native maintenance workers.", cause }),
+      });
       yield* Effect.log(
-        "[cli] Bundled the native workspace watcher, organisation supervisor and SSH owner",
+        "[cli] Bundled native workspace, organisation, SSH and maintenance helpers",
       );
     }),
 ).pipe(Command.withDescription("Build the server package (tsdown + bundle web client)."));
@@ -215,12 +223,12 @@ const buildCmd = Command.make(
 const publishCmd = Command.make(
   "publish",
   {
-    tag: Flag.string("tag").pipe(Flag.withDefault("latest")),
-    access: Flag.string("access").pipe(Flag.withDefault("public")),
-    appVersion: Flag.string("app-version").pipe(Flag.optional),
-    provenance: Flag.boolean("provenance").pipe(Flag.withDefault(false)),
-    dryRun: Flag.boolean("dry-run").pipe(Flag.withDefault(false)),
-    verbose: Flag.boolean("verbose").pipe(Flag.withDefault(false)),
+    tag: Flag.String("tag").pipe(Flag.withDefault("latest")),
+    access: Flag.String("access").pipe(Flag.withDefault("public")),
+    appVersion: Flag.String("app-version").pipe(Flag.optional),
+    provenance: Flag.Boolean("provenance").pipe(Flag.withDefault(false)),
+    dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)),
+    verbose: Flag.Boolean("verbose").pipe(Flag.withDefault(false)),
   },
   (config) =>
     Effect.gen(function* () {
@@ -301,12 +309,10 @@ const publishCmd = Command.make(
 
             yield* Effect.log(`[cli] Running: npm ${args.join(" ")}`);
             yield* runCommand(
-              ChildProcess.make("npm", [...args], {
+              makeShellSafeCommand("npm", [...args], {
                 cwd: serverDir,
                 stdout: config.verbose ? "inherit" : "ignore",
                 stderr: "inherit",
-                // Windows needs shell mode to resolve .cmd shims.
-                shell: process.platform === "win32",
               }),
             );
           }),

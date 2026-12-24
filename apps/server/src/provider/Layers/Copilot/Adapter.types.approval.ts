@@ -1,7 +1,25 @@
-import { type PermissionRequest, type PermissionRequestResult } from "@github/copilot-sdk";
+import type {
+  PermissionHandlerInvocation,
+  PermissionRequest,
+  PermissionRequestResult,
+} from "@microsoft/copilot-sdk";
 
 function normalizeString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/**
+ * Whether bigbud's full-access mode may settle a request without the user. Managed approvals still
+ * always need a person. SDK v2 always fills `invocation.hostAutoApprovalAllowed`: from the
+ * runtime's `approvalPolicy` when sent, otherwise as `!managedApprovalRequired &&
+ * !requestSandboxBypass` (malformed input gives `false`). So, unlike v1, full access now prompts
+ * for sandbox-bypass and enterprise-managed requests. A missing invocation counts as not allowed.
+ */
+export function copilotHostMayAutoApprove(
+  request: PermissionRequest,
+  invocation: Pick<PermissionHandlerInvocation, "hostAutoApprovalAllowed"> | undefined,
+): boolean {
+  return !request.managedApprovalRequired && invocation?.hostAutoApprovalAllowed === true;
 }
 
 export interface CopilotSessionApprovalMetadata {

@@ -57,12 +57,10 @@ function threadHasState(
   );
 }
 
-/** Whether any pane of the thread has a displayed, unresolved agent approval. */
-export function threadNeedsAgentApproval(
-  statuses: Record<string, TerminalAgentStatus>,
-  threadId: string,
-): boolean {
-  return threadHasState(statuses, threadId, "needs-approval");
+/** Prioritize permission decisions over questions in other panes. */
+export function threadAgentPrompt(statuses: Record<string, TerminalAgentStatus>, threadId: string) {
+  if (threadHasState(statuses, threadId, "needs-approval")) return "needs-approval" as const;
+  return threadHasState(statuses, threadId, "needs-input") ? ("needs-input" as const) : null;
 }
 
 /** Whether any pane has verified active agent work, regardless of other pane states. */
@@ -73,8 +71,8 @@ export function threadHasAgentWorking(
   return threadHasState(statuses, threadId, "working");
 }
 
-export function useThreadNeedsAgentApproval(threadId: string): boolean {
-  return useTerminalAgentStatusStore((state) => threadNeedsAgentApproval(state.statuses, threadId));
+export function useThreadAgentPrompt(threadId: string) {
+  return useTerminalAgentStatusStore((state) => threadAgentPrompt(state.statuses, threadId));
 }
 
 export function useThreadHasAgentWorking(threadId: string): boolean {

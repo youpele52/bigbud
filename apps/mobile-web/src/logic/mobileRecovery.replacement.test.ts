@@ -23,7 +23,7 @@ afterEach(() => vi.useRealTimers());
 it("retains a permanent rejection through exhaustion and automatic same-session replacement", async () => {
   vi.useFakeTimers();
   const rejection = createMobileRecoveryRejection();
-  const threadId = ThreadId.makeUnsafe("too-large-thread");
+  const threadId = ThreadId.make("too-large-thread");
   rejection.select(threadId);
   const readBaseline = vi.fn(async () => {
     throw new MobileRecoveryRejectedBaselineError("Too large");
@@ -85,7 +85,7 @@ it("retains a permanent rejection through exhaustion and automatic same-session 
   newSession.dispose();
   const changedScope = makeController();
   changedScope.start();
-  await expect(changedScope.selectThread(ThreadId.makeUnsafe("other-thread"))).rejects.toThrow(
+  await expect(changedScope.selectThread(ThreadId.make("other-thread"))).rejects.toThrow(
     "Too large",
   );
   expect(readBaseline).toHaveBeenCalledTimes(5);

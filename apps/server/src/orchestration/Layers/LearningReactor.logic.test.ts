@@ -12,7 +12,7 @@ function message(input: {
   readonly streaming?: boolean;
 }) {
   return {
-    id: MessageId.makeUnsafe(crypto.randomUUID()),
+    id: MessageId.make(crypto.randomUUID()),
     role: input.role,
     text: input.role,
     turnId: null,

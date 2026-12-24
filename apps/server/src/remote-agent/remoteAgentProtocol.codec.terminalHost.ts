@@ -16,7 +16,7 @@ const PANE = [
   [7, "canRetireSshSpawn", "bool"],
 ] as const;
 
-/** Frames 128-131, additive in protocol 1.10; older decoders skip them. */
+/** Frames 128-131 (protocol 1.10) and 132-133 (in-place upgrade); older decoders skip them. */
 const FRAMES: TableFrames<RemoteAgentTerminalHostFrame["type"]> = [
   [
     128,
@@ -64,6 +64,24 @@ const FRAMES: TableFrames<RemoteAgentTerminalHostFrame["type"]> = [
       [5, "sshSpawnRetired", "bool"],
       [6, "errorCode", "string"],
       [7, "errorMessage", "string"],
+    ],
+  ],
+  [
+    132,
+    "supervisorUpgradeRequest",
+    [
+      [1, "requestId", "string"],
+      [2, "expectedEpoch", "string"],
+      [3, "binaryPath", "string"],
+      [4, "expectedBuildDigest", "string"],
+    ],
+  ],
+  [
+    133,
+    "supervisorUpgradeRefusal",
+    [
+      [1, "requestId", "string"],
+      [2, "reason", "string"],
     ],
   ],
 ];

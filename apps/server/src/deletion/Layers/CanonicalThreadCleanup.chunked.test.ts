@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { CANONICAL_TRIM_CHUNK, trimProvenThreadHistory } from "./CanonicalThreadCleanup.chunked.ts";
@@ -14,7 +14,7 @@ import {
 
 const layer = it.layer(SqlitePersistenceMemory);
 const deletedAt = "2026-01-01T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("large-history");
+const threadId = ThreadId.make("large-history");
 
 const gapCount = Effect.fn("gapCount")(function* () {
   const sql = yield* SqlClient.SqlClient;

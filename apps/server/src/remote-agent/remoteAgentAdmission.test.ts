@@ -3,6 +3,20 @@ import { makeRemoteAgentAdmission } from "./remoteAgentAdmission.ts";
 import { configureRemoteAgentOwners } from "./remoteAgentOwners.ts";
 import { build, fixture } from "./remoteAgentAdmission.fixtures.ts";
 
+async function authorizedPending(f: ReturnType<typeof fixture>) {
+  const state = await f.control.registry.read();
+  const buildId = state.pending!;
+  return {
+    requestedBuildId: buildId,
+    candidateAuthorization: {
+      buildId,
+      registryRevision: state.revision,
+      policyRevision: "test-policy",
+      authorize: async () => true,
+    },
+  };
+}
+
 describe("explicit production remote admission", () => {
   it("reconciles a lost coherent admission CAS reply using the same connection without repromotion", async () => {
     const f = fixture();
@@ -16,7 +30,9 @@ describe("explicit production remote admission", () => {
       }
       return state;
     });
-    await expect(f.admission.fresh("cas-target", "lost-commit")).rejects.toThrow();
+    await expect(
+      f.admission.fresh("cas-target", "lost-commit", await authorizedPending(f)),
+    ).rejects.toThrow();
     const committed = await f.control.registry.read();
     expect(committed.currentConnectionId).toBe("lost-commit");
     const recovered = await f.admission.fresh("cas-target", "lost-commit");
@@ -26,7 +42,7 @@ describe("explicit production remote admission", () => {
   });
   it("atomically publishes successive builds and a previously healthy fallback", async () => {
     const f = fixture();
-    await f.admission.fresh("successive", "first");
+    await f.admission.fresh("successive", "first", await authorizedPending(f));
     const fourth = build(4, false);
     await f.control.registry.update((state) => ({
       ...state,
@@ -53,14 +69,14 @@ describe("explicit production remote admission", () => {
         },
       ],
     }));
-    await f.admission.fresh("successive", "second");
+    await f.admission.fresh("successive", "second", await authorizedPending(f));
     expect((await f.control.registry.read()).current).toBe(fourth.id);
     await f.control.registry.update((state) => ({
       ...state,
       revision: state.revision + 1,
       pending: state.builds[2]!.id,
     }));
-    const fallback = await f.admission.fresh("successive", "third");
+    const fallback = await f.admission.fresh("successive", "third", await authorizedPending(f));
     expect(fallback.state.current).toBe(fallback.state.builds[2]!.id);
     expect(fallback.state.currentConnectionId).toBe("third");
   });
@@ -68,7 +84,7 @@ describe("explicit production remote admission", () => {
     const f = fixture();
     expect((await f.admission.resolveBinding("target"))?.runtime.generation).toBe("g2");
     expect(f.connect).not.toHaveBeenCalled();
-    const result = await f.admission.fresh("target", "fresh-request");
+    const result = await f.admission.fresh("target", "fresh-request", await authorizedPending(f));
     expect(result.state.builds[2]?.health).toBe("healthy");
     expect(result.state.promotionSequence).toBe(3);
     expect(result.state.pending).toBeNull();
@@ -96,7 +112,11 @@ describe("explicit production remote admission", () => {
     "uses verified fallback without user dispatch after %s failure",
     async (failure) => {
       const f = fixture(failure);
-      const result = await f.admission.fresh("target", "fallback-request");
+      const result = await f.admission.fresh(
+        "target",
+        "fallback-request",
+        await authorizedPending(f),
+      );
       expect(result.state.current).toBe(result.state.builds[1]?.id);
       expect(result.state.builds[2]?.health).toBe(
         failure === "identity" ? "quarantined" : "staged",
@@ -111,9 +131,10 @@ describe("explicit production remote admission", () => {
 
   it("concurrent admission retries cannot occupy duplicate healthy slots", async () => {
     const f = fixture();
+    const preparation = await authorizedPending(f);
     await Promise.all([
-      f.admission.fresh("target", "same-request"),
-      f.admission.fresh("target", "same-request"),
+      f.admission.fresh("target", "same-request", preparation),
+      f.admission.fresh("target", "same-request", preparation),
     ]);
     const state = await f.control.registry.read();
     expect(state.promotionSequence).toBe(3);
@@ -191,9 +212,9 @@ describe("explicit production remote admission", () => {
 
   it("retains the activation pin when local connection publication fails after promotion", async () => {
     const f = fixture("binding");
-    await expect(f.admission.fresh("publication-failure", "failed-publication")).rejects.toThrow(
-      "local connection publication failed",
-    );
+    await expect(
+      f.admission.fresh("publication-failure", "failed-publication", await authorizedPending(f)),
+    ).rejects.toThrow("local connection publication failed");
     const state = await f.control.registry.read();
     expect(state.pins).toEqual([
       expect.objectContaining({ owner: "activation:failed-publication:g3" }),

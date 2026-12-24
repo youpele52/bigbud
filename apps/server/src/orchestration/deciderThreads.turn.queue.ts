@@ -1,6 +1,7 @@
 import { queueDecisionError } from "./QueuedPromptDecision.logic.ts";
 import {
   decideQueuedReleaseInterrupt,
+  releaseProvider,
   queuedReleaseSettingsEvents,
 } from "./deciderThreads.turn.queue.release.ts";
 import type {
@@ -36,6 +37,7 @@ import {
   queuedPromptMatchesCommand,
   queuedPromptToTurnStartCommand,
 } from "./ThreadPromptAdmission.logic.ts";
+import { noProviderHeld, ProviderHold, turnProvider } from "./ProviderHold.ts";
 
 type QueueCommand = Extract<
   OrchestrationCommand,
@@ -75,6 +77,9 @@ function makeTurnStartCommand(
     ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
     ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
     ...(command.nextTurnWorkspace ? { nextTurnWorkspace: command.nextTurnWorkspace } : {}),
+    ...(command.providerModeSelection
+      ? { providerModeSelection: command.providerModeSelection }
+      : {}),
     runtimeMode: command.runtimeMode ?? thread.runtimeMode,
     interactionMode: command.interactionMode ?? thread.interactionMode,
     ...(command.bootstrap !== undefined ? { bootstrap: command.bootstrap } : {}),
@@ -195,10 +200,20 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
       detail: `Thread '${thread.id}' is archived.`,
     });
   }
-  const canAutoDispatch = canAutoDispatchQueuedPrompts(thread);
+  const isProviderHeld = yield* ProviderHold;
 
   if (command.type === "thread.message.submit") {
+    if (
+      command.expectedStartSequence !== undefined &&
+      (thread.pendingTurnStart?.requestedSequence !== command.expectedStartSequence ||
+        thread.pendingTurnStart.messageId !== command.message.messageId)
+    )
+      return [];
     const queuedPrompts = thread.queuedPrompts ?? [];
+    // The head of the queue starts the turn, so its provider decides whether the turn may start.
+    const canAutoDispatch =
+      canAutoDispatchQueuedPrompts(thread) &&
+      !isProviderHeld(turnProvider(thread, queuedPrompts[0] ?? command));
     const existing = queuedPrompts.find((prompt) => prompt.id === command.message.messageId);
     if (existing) {
       if (!queuedPromptMatchesCommand(existing, command)) {
@@ -282,6 +297,11 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
   const decision = evaluateQueuedPromptFlush({ thread, ...command, releasedAt });
   if (decision.status !== "ready") return yield* queueDecisionError(decision.reason);
   const prefix = decision.prompts;
+  // Even "Send now" waits: the tool behind this provider is being replaced. A control operation
+  // continues a turn that was already running, which the update itself waits for.
+  const continuesRunningWork = command.controlOperationId !== undefined;
+  if (!continuesRunningWork && isProviderHeld(releaseProvider(command, thread, prefix[0])))
+    return yield* queueDecisionError("queue_tool_updating");
   const flushedEvent: Omit<OrchestrationEvent, "sequence"> = {
     ...withEventBase({
       aggregateKind: "thread",
@@ -309,6 +329,8 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
           ? {
               ...prefix[0]!,
               modelSelection: prefix[0]!.modelSelection ?? command.releaseSettings.modelSelection,
+              providerModeSelection:
+                prefix[0]!.providerModeSelection ?? command.releaseSettings.providerModeSelection,
               runtimeMode: prefix[0]!.runtimeMode ?? command.releaseSettings.runtimeMode,
               interactionMode:
                 prefix[0]!.interactionMode ?? command.releaseSettings.interactionMode,
@@ -320,6 +342,8 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
       messageId: command.messageId,
       prompts: prefix,
     }),
-  });
-  return [...queuedReleaseSettingsEvents(command, thread), flushedEvent, ...startEvents];
+  }).pipe(
+    continuesRunningWork ? Effect.provideService(ProviderHold, noProviderHeld) : (start) => start,
+  );
+  return [...queuedReleaseSettingsEvents(command, thread, readModel), flushedEvent, ...startEvents];
 });

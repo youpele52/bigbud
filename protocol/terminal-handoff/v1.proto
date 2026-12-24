@@ -1,0 +1,208 @@
+syntax = "proto3";
+
+package bigbud.terminal_handoff.v1;
+
+// The state a local terminal host saves for the program that replaces it with
+// `exec` (in-place upgrade). It never leaves the machine. A newer program must
+// keep reading every `format` it advertises, so fields are only ever added.
+message HostHandoff {
+  uint32 format = 1;
+  string agent_epoch = 2;
+  string from_build_digest = 3;
+  bool exit_when_orphaned_and_empty = 4;
+  int32 listener_fd = 5;
+  // Encoded bigbud.remote_agent.v1 HostPolicy and PtyLifecycleNotice messages.
+  bytes host_policy = 6;
+  repeated bytes notices = 7;
+  uint64 next_notice_id = 8;
+  repeated LostTerminal lost = 9;
+  // Absent when an owner was connected.
+  optional uint64 orphaned_since_ms = 10;
+  repeated Workspace workspaces = 11;
+  repeated Terminal terminals = 12;
+  repeated CreateFailure create_failures = 13;
+  repeated AcceptedOperation accepted_operations = 14;
+}
+
+message LostTerminal {
+  string pty_id = 1;
+  uint64 lost_at_ms = 2;
+}
+
+message Workspace {
+  string handle = 1;
+  string root = 2;
+  uint64 references = 3;
+}
+
+message CreateFailure {
+  string pty_id = 1;
+  bytes request_digest = 2;
+  string error = 3;
+}
+
+message AcceptedOperation {
+  string operation_id = 1;
+  bytes request_digest = 2;
+  uint64 remaining_ms = 3;
+  optional string result_sha256 = 4;
+}
+
+message Terminal {
+  string id = 1;
+  uint32 pid = 2;
+  State state = 3;
+  LaunchUnknown launch = 4;
+  uint64 next_sequence = 5;
+  uint64 first_retained_sequence = 6;
+  uint64 retention_bytes = 7;
+  // Consecutive chunks; the first one is `first_retained_sequence`.
+  repeated bytes output = 8;
+  optional int32 exit_code = 9;
+  optional int32 signal = 10;
+  // The child was reaped but its exit is not delivered yet.
+  optional Exit reaped = 11;
+  // Present while the terminal runs.
+  optional int32 master_fd = 12;
+  Input input = 13;
+  bytes request_digest = 14;
+  optional uint64 remaining_ms = 15;
+  optional PaneIdentity pane = 16;
+  string workspace_handle = 17;
+  optional Lifecycle lifecycle = 18;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    STATE_EXITED = 2;
+    STATE_CLOSED = 3;
+  }
+
+  enum LaunchUnknown {
+    LAUNCH_UNKNOWN_UNSPECIFIED = 0;
+    LAUNCH_UNKNOWN_CHANNEL_CLOSED = 1;
+    LAUNCH_UNKNOWN_TIMEOUT = 2;
+    LAUNCH_UNKNOWN_PARTIAL_RECEIPT = 3;
+    LAUNCH_UNKNOWN_MALFORMED_RECEIPT = 4;
+    LAUNCH_UNKNOWN_CHANNEL_ERROR = 5;
+  }
+}
+
+message Exit {
+  optional int32 code = 1;
+  optional int32 signal = 2;
+}
+
+message PaneIdentity {
+  string thread_id = 1;
+  string pane_id = 2;
+  string kind = 3;
+}
+
+message Input {
+  bytes identity = 1;
+  uint64 high_water = 2;
+  uint64 expired_through = 3;
+  bool fenced = 4;
+  repeated InputRecord records = 5;
+  optional InputReceipt receipt = 6;
+}
+
+message InputRecord {
+  uint64 sequence = 1;
+  bytes digest = 2;
+  InputOutcome outcome = 3;
+  uint64 age_ms = 4;
+}
+
+message InputReceipt {
+  uint64 sequence = 1;
+  bytes sha256 = 2;
+  uint64 byte_length = 3;
+  InputOutcome outcome = 4;
+}
+
+// Only settled outcomes are ever handed over.
+message InputOutcome {
+  Kind kind = 1;
+  uint64 written = 2;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_WRITTEN = 1;
+    KIND_FAILED_BEFORE_WRITE = 2;
+    KIND_PARTIAL_UNKNOWN = 3;
+    KIND_NOT_ADMITTED = 4;
+  }
+}
+
+message Lifecycle {
+  bool managed = 1;
+  uint32 cols = 2;
+  uint32 rows = 3;
+  uint64 scrollback_rows = 4;
+  uint64 last_checkpoint_ms = 5;
+  Activity activity = 6;
+  Responder responder = 7;
+  // A screen checkpoint covering all output; absent when the host had no screen.
+  optional bytes screen = 8;
+  bool spool = 9;
+}
+
+message Activity {
+  uint64 created_at = 1;
+  optional uint64 last_input = 2;
+  optional uint64 last_output = 3;
+  optional uint64 resize_applied_at = 4;
+  bool visible = 5;
+  optional uint64 last_focus = 6;
+  optional uint64 last_focus_end = 7;
+  optional uint64 keep_open_at = 8;
+  bool foreground_program = 9;
+  OwnerHint owner_hint = 10;
+  optional uint64 busy_changed_at = 11;
+  optional IdleWarning warning = 12;
+
+  enum OwnerHint {
+    OWNER_HINT_UNSPECIFIED = 0;
+    OWNER_HINT_BUSY = 1;
+    OWNER_HINT_IDLE = 2;
+    OWNER_HINT_UNKNOWN = 3;
+  }
+}
+
+message IdleWarning {
+  uint64 period = 1;
+  uint64 closes_at = 2;
+}
+
+message Responder {
+  // Absent while a renderer answers.
+  optional uint64 answer_after = 1;
+  bool stopped = 2;
+  // 0xRRGGBB.
+  optional uint32 foreground = 3;
+  optional uint32 background = 4;
+  repeated SeenQuery recent = 5;
+}
+
+message SeenQuery {
+  uint64 sequence = 1;
+  bool answered = 2;
+  Kind kind = 3;
+  uint32 row = 4;
+  uint32 col = 5;
+  bool private = 6;
+  uint32 mode = 7;
+  bool mode_set = 8;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PRIMARY_DEVICE_ATTRIBUTES = 1;
+    KIND_DEVICE_STATUS = 2;
+    KIND_CURSOR_POSITION = 3;
+    KIND_FOREGROUND_COLOR = 4;
+    KIND_BACKGROUND_COLOR = 5;
+    KIND_MODE_STATUS = 6;
+  }
+}

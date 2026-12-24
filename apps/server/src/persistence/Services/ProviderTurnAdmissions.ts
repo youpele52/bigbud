@@ -4,13 +4,13 @@ import type {
   ProviderTurnAdmissionState,
   ProviderTurnAdmissionBinding,
 } from "@bigbud/contracts/orchestration/providerTurnAdmission.ts";
-import { ServiceMap, Schema } from "effect";
+import { Context, Schema } from "effect";
 import type * as Effect from "effect/Effect";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 
 import type { PersistenceSqlError, PersistenceDecodeError } from "../Errors.ts";
 
-export class ProviderTurnAdmissionConflict extends Schema.TaggedErrorClass<ProviderTurnAdmissionConflict>()(
+export class ProviderTurnAdmissionConflict extends Schema.TaggedError<ProviderTurnAdmissionConflict>()(
   "ProviderTurnAdmissionConflict",
   { detail: Schema.String },
 ) {}
@@ -86,7 +86,7 @@ export interface ProviderTurnAdmissionsShape {
   ) => Effect.Effect<ReadonlyArray<ProviderTurnAdmission>, ProviderTurnAdmissionError>;
 }
 
-export class ProviderTurnAdmissions extends ServiceMap.Service<
+export class ProviderTurnAdmissions extends Context.Service<
   ProviderTurnAdmissions,
   ProviderTurnAdmissionsShape
 >()("bigbud/persistence/ProviderTurnAdmissions") {}

@@ -1,6 +1,6 @@
 /** Structured text generation through the shared Claude CLI, including its CLIProxy harness. */
 import { Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError, ThreadId } from "@bigbud/contracts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/shared/git";
 import { type TextGenerationShape, TextGeneration } from "../Services/TextGeneration.ts";
@@ -22,6 +22,7 @@ import { CliProxyLifecycle } from "../../provider/Services/CliProxy/Lifecycle.ts
 import { CliProxyLifecycleLive } from "../../provider/Layers/CliProxy/Lifecycle.ts";
 import { resolveCliProxyRuntimeConfig } from "../../provider/Layers/CliProxy/RuntimeConfig.ts";
 import { makeGeneratePromptSuggestion } from "./TextGeneration.promptSuggestion.ts";
+import { makeGenerateTerminalCommandSuggestion } from "./TextGeneration.terminalCommand.ts";
 import { makeClaudeJsonRunner } from "./ClaudeTextGeneration.runner.ts";
 
 const makeClaudeTextGeneration = Effect.gen(function* () {
@@ -119,7 +120,7 @@ const makeClaudeTextGeneration = Effect.gen(function* () {
   ) {
     if (input.modelSelection.provider !== "cliProxy") return undefined;
     return (yield* resolveCliProxyRuntimeConfig({
-      threadId: ThreadId.makeUnsafe(`internal-metadata:${crypto.randomUUID()}`),
+      threadId: ThreadId.make(`internal-metadata:${crypto.randomUUID()}`),
       provider: "cliProxy",
       modelSelection: input.modelSelection,
       cwd: input.cwd,
@@ -217,6 +218,16 @@ const makeClaudeTextGeneration = Effect.gen(function* () {
           ...args,
           operation: "generatePromptSuggestion",
           outputSchemaJson: outputSchema,
+        }),
+    }),
+    generateTerminalCommandSuggestion: makeGenerateTerminalCommandSuggestion({
+      provider: "claudeAgent",
+      run: ({ outputSchema, ...args }) =>
+        runClaudeJson({
+          ...args,
+          operation: "generateTerminalCommandSuggestion",
+          outputSchemaJson: outputSchema,
+          toolFree: true,
         }),
     }),
   } satisfies TextGenerationShape;

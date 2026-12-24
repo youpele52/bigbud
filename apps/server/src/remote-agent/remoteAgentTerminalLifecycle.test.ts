@@ -81,13 +81,10 @@ describe("remote host-wide controls per connection", () => {
     current = second;
     expect(hostWide.connectionKey()).not.toBe(firstKey);
     expect(remoteAgentConnectionKey(first)).toBe(firstKey);
-    await expect(hostWide.closeAll({ reason: "quit", managedOnly: true })).resolves.toBe(2);
+    await expect(hostWide.closeOwned([])).resolves.toEqual({ closed: 0, incomplete: true });
     expect(first.sentOfType("hostPolicyUpdateRequest")).toHaveLength(1);
     expect(first.sentOfType("ptyCloseAllRequest")).toHaveLength(0);
-    expect(second.sentOfType("ptyCloseAllRequest")[0]).toMatchObject({
-      reason: "quit",
-      managedOnly: true,
-    });
+    expect(second.sentOfType("ptyCloseAllRequest")).toHaveLength(0);
   });
 
   it("receives host notices on the current connection", async () => {
@@ -107,13 +104,12 @@ describe("remote host-wide controls per connection", () => {
   it("never sends a host-wide frame to an agent before protocol 1.9", async () => {
     const connection = new FakeLifecycleConnection(["terminal.pty"]);
     const hostWide = remoteAgentPtyHostWide(() => connection);
-    for (const call of [
-      hostWide.updatePolicy(policy),
-      hostWide.closeAll({ reason: "quit", managedOnly: true }),
-    ])
-      expect(isRemoteAgentLifecycleUnsupported(await call.catch((cause: unknown) => cause))).toBe(
-        true,
-      );
+    expect(
+      isRemoteAgentLifecycleUnsupported(
+        await hostWide.updatePolicy(policy).catch((cause: unknown) => cause),
+      ),
+    ).toBe(true);
+    await expect(hostWide.closeOwned([])).resolves.toEqual({ closed: 0, incomplete: true });
     expect(connection.sent).toHaveLength(0);
   });
 });

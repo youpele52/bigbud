@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { MAX_REMOTE_AGENT_TERMINAL_OWNERS } from "../../remote-agent/remoteAgentInstall.registry.ts";
 import { parseRemoteAgentOwner } from "../../remote-agent/remoteAgentOwners.ts";
 import { remoteAgentReplayFence } from "./RemoteAgentRuntimeBindings.replay.ts";
@@ -8,7 +8,7 @@ import { remoteAgentReplayFence } from "./RemoteAgentRuntimeBindings.replay.ts";
 export const makeRemoteAgentOwnerInventory = Effect.fn("makeRemoteAgentOwnerInventory")(
   function* () {
     const sql = yield* SqlClient.SqlClient;
-    const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+    const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
     const replayFence = remoteAgentReplayFence(sql);
     const pruneTerminal = async (expectedTarget?: string) => {
       const result = await run(

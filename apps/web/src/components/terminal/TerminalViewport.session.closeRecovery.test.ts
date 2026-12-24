@@ -29,7 +29,7 @@ vi.mock("../../stores/remoteAccess/remoteAccess.store", () => ({
   REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE: "disconnected",
 }));
 
-const threadId = ThreadId.makeUnsafe("close-recovery");
+const threadId = ThreadId.make("close-recovery");
 const terminalId = "default";
 const lookupMiss = new TerminalSessionLookupError({ threadId, terminalId });
 const failedSnapshot: TerminalSessionSnapshot = {

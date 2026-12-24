@@ -1,6 +1,8 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { dispatchCommandWithOutcomeRecovery } from "~/lib/orchestrationCommandRecovery";
 import { QueueDecisionReason } from "@bigbud/contracts/orchestration/orchestration.queueDecision.ts";
 import { Schema } from "effect";
+import { providerUpdatingMessage } from "~/components/maintenance/maintenance.heldProviders";
 import { toastManager } from "~/components/ui/toast.manager";
 import type {
   CommandId,
@@ -41,6 +43,7 @@ export interface QueuedPromptSubmission {
   readonly replyToMessageId?: MessageId;
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
+  readonly providerModeSelection?: ProviderModeSelection;
   readonly interactionMode?: ProviderInteractionMode;
 }
 
@@ -73,6 +76,7 @@ interface UsePromptQueueInput<T extends QueuedPrompt = QueuedPrompt> {
     | {
         readonly modelSelection?: ModelSelection;
         readonly runtimeMode: RuntimeMode;
+        readonly providerModeSelection?: ProviderModeSelection;
         readonly interactionMode: ProviderInteractionMode;
       }
     | undefined;
@@ -174,6 +178,9 @@ export function buildComposerFollowUpCommand(input: {
     },
     ...(submission.modelSelection !== undefined
       ? { modelSelection: submission.modelSelection }
+      : {}),
+    ...(submission.providerModeSelection
+      ? { providerModeSelection: submission.providerModeSelection }
       : {}),
     ...(submission.runtimeMode !== undefined ? { runtimeMode: submission.runtimeMode } : {}),
     ...(submission.interactionMode !== undefined
@@ -285,10 +292,14 @@ export function usePromptQueue<T extends QueuedPrompt>(input: UsePromptQueueInpu
         "code" in error &&
         Schema.is(QueueDecisionReason)(error.code)
       ) {
+        const provider = input.releaseSettings?.modelSelection?.provider;
         toastManager.add({
           type: "info",
           title: "Queue status",
-          description: promptQueueErrorMessage(error),
+          description:
+            error.code === "queue_tool_updating" && provider
+              ? providerUpdatingMessage(provider)
+              : promptQueueErrorMessage(error),
           data: { threadId: input.threadId },
         });
       } else input.onError(promptQueueErrorMessage(error));

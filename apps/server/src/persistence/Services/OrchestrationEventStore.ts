@@ -4,7 +4,7 @@
  * Owns durable append/replay access to the orchestration event stream. It does
  * not reduce events into read models or apply command validation rules.
  *
- * Uses Effect `ServiceMap.Service` for dependency injection and exposes typed
+ * Uses Effect `Context.Service` for dependency injection and exposes typed
  * persistence/decode errors for event append and replay operations.
  *
  * @module OrchestrationEventStore
@@ -16,7 +16,7 @@ import {
   ThreadId,
   ProjectId,
 } from "@bigbud/contracts";
-import { Option, ServiceMap } from "effect";
+import { Option, Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 import type { OrchestrationEventStoreError } from "../Errors.ts";
@@ -140,7 +140,7 @@ export interface OrchestrationEventStoreShape {
  * })
  * ```
  */
-export class OrchestrationEventStore extends ServiceMap.Service<
+export class OrchestrationEventStore extends Context.Service<
   OrchestrationEventStore,
   OrchestrationEventStoreShape
 >()("t3/persistence/Services/OrchestrationEventStore") {}

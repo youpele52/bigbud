@@ -10,7 +10,7 @@ import type {
   ServerThreadRetentionError,
 } from "@bigbud/contracts/server/threadRetention.ts";
 import type { Effect } from "effect";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 export interface ThreadRetentionShape {
   readonly preview: (
@@ -35,6 +35,6 @@ export interface ThreadRetentionShape {
   readonly start: Effect.Effect<void>;
 }
 
-export class ThreadRetention extends ServiceMap.Service<ThreadRetention, ThreadRetentionShape>()(
+export class ThreadRetention extends Context.Service<ThreadRetention, ThreadRetentionShape>()(
   "bigbud/retention/Services/ThreadRetention",
 ) {}

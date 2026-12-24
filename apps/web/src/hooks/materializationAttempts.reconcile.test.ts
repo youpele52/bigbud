@@ -8,8 +8,8 @@ import {
 } from "../stores/materialization/materializationLedger";
 import { reconcilePersistedMaterializationAttempts } from "./materializationAttempts.reconcile";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const projectId = ProjectId.makeUnsafe("project-1");
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
 
 function seedAttempt() {
   return beginMaterializationAttempt({
@@ -17,8 +17,8 @@ function seedAttempt() {
     projectId,
     aggregateKind: "thread",
     aggregateId: threadId,
-    commandId: CommandId.makeUnsafe("command-1"),
-    messageId: MessageId.makeUnsafe("message-1"),
+    commandId: CommandId.make("command-1"),
+    messageId: MessageId.make("message-1"),
     kind: "turn",
     createdAt: "2026-08-26T12:00:00.000Z",
     requestDigest: "sha256:request",
@@ -33,8 +33,8 @@ function seedExistingThreadAttempt() {
     projectId,
     aggregateKind: "thread",
     aggregateId: threadId,
-    commandId: CommandId.makeUnsafe("command-1"),
-    messageId: MessageId.makeUnsafe("message-1"),
+    commandId: CommandId.make("command-1"),
+    messageId: MessageId.make("message-1"),
     kind: "turn",
     createdAt: "2026-08-26T12:00:00.000Z",
     requestDigest: "sha256:request",

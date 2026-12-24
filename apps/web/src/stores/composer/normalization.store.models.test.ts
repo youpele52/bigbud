@@ -5,6 +5,19 @@ import {
   normalizeProviderModelOptions,
 } from "./normalization.store.models";
 
+it("hydrates native max only for oh-my-pi", () => {
+  const selection = {
+    provider: "ohMyPi",
+    model: "same",
+    subProviderID: "one",
+    options: { thinkingLevel: "max" },
+  };
+  expect(normalizeModelSelection(selection)).toEqual(selection);
+  expect(
+    normalizeProviderModelOptions({ pi: selection.options, ohMyPi: selection.options }),
+  ).toEqual({ ohMyPi: selection.options });
+});
+
 describe("CLIProxyAPI persisted effort", () => {
   it.each(["low", "medium", "high", "xhigh", "max"])("preserves %s during hydration", (effort) => {
     expect(normalizeProviderModelOptions({ cliProxy: { effort: ` ${effort} ` } })).toEqual({

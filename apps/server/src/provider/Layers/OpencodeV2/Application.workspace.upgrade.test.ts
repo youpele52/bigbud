@@ -46,7 +46,7 @@ it("retains uncertain admission across replacement and settles only after exact 
       h.runtime.send({
         threadId,
         modelSelection: workspaceModel,
-        requestMessageId: MessageId.makeUnsafe("uncertain-upgrade"),
+        requestMessageId: MessageId.make("uncertain-upgrade"),
         input: "unconfirmed",
       }),
     ).rejects.toThrow();

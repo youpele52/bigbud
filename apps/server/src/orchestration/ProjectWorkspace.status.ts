@@ -1,7 +1,7 @@
 import type { CommandId } from "@bigbud/contracts";
 import { ProjectWorkspaceTransitionStatus } from "@bigbud/contracts/orchestration/orchestration.rpc.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { toPersistenceSqlError } from "../persistence/Errors.ts";
 
 /** Inspection only. Never clears a fence, repeats a move, or launches a provider. */

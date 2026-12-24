@@ -23,9 +23,9 @@ import { makeRecoveryMemory, type RecoveryContext } from "./ProviderTurnSupervis
 /** Wall time the machine woke in every scenario. */
 export const WOKE_AT_MS = Date.parse("2026-10-22T10:10:00.000Z");
 export const SLEPT_AT_MS = WOKE_AT_MS - 10 * 60_000;
-export const threadId = ThreadId.makeUnsafe("recovering-thread");
-export const messageId = MessageId.makeUnsafe("original-message");
-export const turnId = TurnId.makeUnsafe("original-turn");
+export const threadId = ThreadId.make("recovering-thread");
+export const messageId = MessageId.make("original-message");
+export const turnId = TurnId.make("original-turn");
 
 export const recoveryTestLayer = Layer.mergeAll(
   ThreadRecoveryIntentRepositoryLive,

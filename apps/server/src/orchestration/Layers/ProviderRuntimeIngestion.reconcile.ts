@@ -174,6 +174,16 @@ export function buildThreadReconciliationCommand(input: {
     threadId: input.thread.id,
     session: nextSession,
     expectedSessionEpoch: input.thread.session?.sessionEpoch ?? 0,
+    ...((input.thread.session?.status === "error" || input.thread.session?.status === "starting") &&
+    !input.thread.session.activeTurnId &&
+    !input.thread.pendingTurnStart
+      ? {
+          expectedUnboundSession: {
+            status: input.thread.session.status,
+            updatedAt: input.thread.session.updatedAt,
+          },
+        }
+      : {}),
     ...(input.thread.session?.activeTurnId
       ? { expectedActiveTurnId: input.thread.session.activeTurnId }
       : {}),

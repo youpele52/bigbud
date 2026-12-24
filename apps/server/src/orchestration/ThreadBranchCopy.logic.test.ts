@@ -9,7 +9,7 @@ import {
   toBranchMessage,
 } from "./ThreadBranchCopy.logic.ts";
 
-const branch = ThreadId.makeUnsafe("branch");
+const branch = ThreadId.make("branch");
 
 describe("branch copy logic", () => {
   it("bounds a batch by count and text, but always takes one message", () => {
@@ -23,18 +23,18 @@ describe("branch copy logic", () => {
     const a = branchCopyMessageId(branch, "source-a");
     expect(branchCopyMessageId(branch, "source-a")).toBe(a);
     expect(a < branchCopyMessageId(branch, "source-b")).toBe(true);
-    expect(branchCopyMessageId(ThreadId.makeUnsafe("other"), "source-a")).not.toBe(a);
+    expect(branchCopyMessageId(ThreadId.make("other"), "source-a")).not.toBe(a);
   });
 
   it("copies the full message, points replies at the copy and drops the source turn", () => {
     const copied = toBranchMessage(branch, {
-      messageId: MessageId.makeUnsafe("source-2"),
-      threadId: ThreadId.makeUnsafe("source"),
+      messageId: MessageId.make("source-2"),
+      threadId: ThreadId.make("source"),
       turnId: null,
       role: "assistant",
       text: "full text",
       replyTo: {
-        messageId: MessageId.makeUnsafe("source-1"),
+        messageId: MessageId.make("source-1"),
         role: "user",
         createdAt: "2026-01-01T00:00:00.000Z",
         excerpt: "question",

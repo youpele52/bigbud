@@ -8,7 +8,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -24,22 +24,22 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
       const now = new Date().toISOString();
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
         createdAt: now,
       });
 
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-a1"),
+        eventId: EventId.make("evt-a1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-a"),
+        aggregateId: ProjectId.make("project-a"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-a1"),
+        commandId: CommandId.make("cmd-a1"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-a1"),
+        correlationId: CorrelationId.make("cmd-a1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-a"),
+          projectId: ProjectId.make("project-a"),
           title: "Project A",
           workspaceRoot: "/tmp/project-a",
           defaultModelSelection: null,
@@ -51,17 +51,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-a2"),
+        eventId: EventId.make("evt-a2"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-a"),
+        aggregateId: ThreadId.make("thread-a"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-a2"),
+        commandId: CommandId.make("cmd-a2"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-a2"),
+        correlationId: CorrelationId.make("cmd-a2"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-a"),
-          projectId: ProjectId.makeUnsafe("project-a"),
+          threadId: ThreadId.make("thread-a"),
+          projectId: ProjectId.make("project-a"),
           title: "Thread A",
           modelSelection: {
             provider: "codex",
@@ -77,17 +77,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-a3"),
+        eventId: EventId.make("evt-a3"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-a"),
+        aggregateId: ThreadId.make("thread-a"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-a3"),
+        commandId: CommandId.make("cmd-a3"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-a3"),
+        correlationId: CorrelationId.make("cmd-a3"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-a"),
-          messageId: MessageId.makeUnsafe("message-a"),
+          threadId: ThreadId.make("thread-a"),
+          messageId: MessageId.make("message-a"),
           role: "assistant",
           text: "hello",
           turnId: null,
@@ -101,17 +101,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-a4"),
+        eventId: EventId.make("evt-a4"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-a"),
+        aggregateId: ThreadId.make("thread-a"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-a4"),
+        commandId: CommandId.make("cmd-a4"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-a4"),
+        correlationId: CorrelationId.make("cmd-a4"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-a"),
-          messageId: MessageId.makeUnsafe("message-a"),
+          threadId: ThreadId.make("thread-a"),
+          messageId: MessageId.make("message-a"),
           role: "assistant",
           text: " world",
           turnId: null,
@@ -156,22 +156,22 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
       const now = new Date().toISOString();
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-empty"),
+        threadId: ThreadId.make("thread-empty"),
         createdAt: now,
       });
 
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-empty-1"),
+        eventId: EventId.make("evt-empty-1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-empty"),
+        aggregateId: ProjectId.make("project-empty"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-empty-1"),
+        commandId: CommandId.make("cmd-empty-1"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-empty-1"),
+        correlationId: CorrelationId.make("cmd-empty-1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-empty"),
+          projectId: ProjectId.make("project-empty"),
           title: "Project Empty",
           workspaceRoot: "/tmp/project-empty",
           defaultModelSelection: null,
@@ -183,17 +183,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-empty-2"),
+        eventId: EventId.make("evt-empty-2"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-empty"),
+        aggregateId: ThreadId.make("thread-empty"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-empty-2"),
+        commandId: CommandId.make("cmd-empty-2"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-empty-2"),
+        correlationId: CorrelationId.make("cmd-empty-2"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-empty"),
-          projectId: ProjectId.makeUnsafe("project-empty"),
+          threadId: ThreadId.make("thread-empty"),
+          projectId: ProjectId.make("project-empty"),
           title: "Thread Empty",
           modelSelection: {
             provider: "codex",
@@ -209,17 +209,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-empty-3"),
+        eventId: EventId.make("evt-empty-3"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-empty"),
+        aggregateId: ThreadId.make("thread-empty"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-empty-3"),
+        commandId: CommandId.make("cmd-empty-3"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-empty-3"),
+        correlationId: CorrelationId.make("cmd-empty-3"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-empty"),
-          messageId: MessageId.makeUnsafe("assistant-empty"),
+          threadId: ThreadId.make("thread-empty"),
+          messageId: MessageId.make("assistant-empty"),
           role: "assistant",
           text: "Hello",
           turnId: null,
@@ -231,17 +231,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-empty-4"),
+        eventId: EventId.make("evt-empty-4"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-empty"),
+        aggregateId: ThreadId.make("thread-empty"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-empty-4"),
+        commandId: CommandId.make("cmd-empty-4"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-empty-4"),
+        correlationId: CorrelationId.make("cmd-empty-4"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-empty"),
-          messageId: MessageId.makeUnsafe("assistant-empty"),
+          threadId: ThreadId.make("thread-empty"),
+          messageId: MessageId.make("assistant-empty"),
           role: "assistant",
           text: " world",
           turnId: null,
@@ -253,17 +253,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-empty-5"),
+        eventId: EventId.make("evt-empty-5"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-empty"),
+        aggregateId: ThreadId.make("thread-empty"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-empty-5"),
+        commandId: CommandId.make("cmd-empty-5"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-empty-5"),
+        correlationId: CorrelationId.make("cmd-empty-5"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-empty"),
-          messageId: MessageId.makeUnsafe("assistant-empty"),
+          threadId: ThreadId.make("thread-empty"),
+          messageId: MessageId.make("assistant-empty"),
           role: "assistant",
           text: "",
           turnId: null,

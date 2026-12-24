@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Completed purge jobs survive removal of canonical identities and projections.
  * Project purges create individual thread jobs too. Keep every recorded thread ID

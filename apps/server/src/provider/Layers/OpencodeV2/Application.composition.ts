@@ -30,6 +30,7 @@ import { validV2Publication } from "./Runtime.publication.ts";
 import { warnV2SharedRollback } from "./Application.rollback.ts";
 import { invalidatedV2Snapshot } from "./Application.snapshot.ts";
 import { makeV2ApplicationInvoke } from "./Application.invoke.ts";
+import { makeV2ProviderTurnLookup } from "./Application.providerTurns.ts";
 import { makeV2ApplicationGraph, type V2ApplicationGraph } from "./Application.graph.ts";
 import { V2GenerationCoordinator } from "./Application.generation.ts";
 
@@ -38,6 +39,7 @@ export const makeV2ApplicationRegistration = Effect.fn("makeV2ApplicationRegistr
   function* () {
     const settings = yield* ServerSettingsService;
     const journal = yield* ProviderTurnAdmissions;
+    const providerTurnCompleted = yield* makeV2ProviderTurnLookup();
     const bindingService = yield* Effect.serviceOption(OpencodeV2SharedBindings);
     const bindings = Option.getOrUndefined(bindingService);
     // Composition precedes startup phases; initialize the existing idempotent settings service
@@ -169,6 +171,7 @@ export const makeV2ApplicationRegistration = Effect.fn("makeV2ApplicationRegistr
           serverConfig.value,
           bindings,
           backend,
+          providerTurnCompleted,
         ).pipe(
           Scope.provide(scope),
           Effect.provideService(ServerSettingsService, settings),

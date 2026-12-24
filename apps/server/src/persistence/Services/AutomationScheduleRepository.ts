@@ -11,7 +11,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -250,7 +250,7 @@ export interface AutomationScheduleRepositoryShape {
   ) => Effect.Effect<void, AutomationScheduleRepositoryError>;
 }
 
-export class AutomationScheduleRepository extends ServiceMap.Service<
+export class AutomationScheduleRepository extends Context.Service<
   AutomationScheduleRepository,
   AutomationScheduleRepositoryShape
 >()("t3/persistence/Services/AutomationScheduleRepository/AutomationScheduleRepository") {}

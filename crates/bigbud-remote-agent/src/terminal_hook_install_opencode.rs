@@ -5,7 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "bigbud-terminal.js";
-const PRIOR_TEMPLATES: [&str; 3] = [
+const PRIOR_TEMPLATES: [&str; 5] = [
+    "c65e3b2686a9ab8203ea5ebf7500663e4360ce05112f8d492383c8907becdfc9",
+    "148f453ec9f1ca35bd12e7a1276706a6c18d98151fef9b0f975463d5d79d0078",
     "9073a23024306bc5bf03a8ee4e1f71ed733d61656a70e3cd0099b36e9187db69",
     "bf4ac9edf972507140f9bfea6a6030e7fe3adb14b2c0c0b19552598163f259f0",
     "39c0bbfde8e2109cc64eeb4b9cbb535c2b13669f24b32c532242e2620e039972",

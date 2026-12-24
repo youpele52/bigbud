@@ -10,12 +10,12 @@ const mocks = vi.hoisted(() => ({ retry: vi.fn(() => Promise.resolve()) }));
 vi.mock("~/rpc/nativeApi", () => ({
   readNativeApi: () => ({ server: { retryTextGeneration: mocks.retry } }),
 }));
-const threadId = ThreadId.makeUnsafe("thread-fixture");
+const threadId = ThreadId.make("thread-fixture");
 const status = (
   kind: "failed" | "completed" | "retry-requested" | "uncertain",
   operation: "title" | "summary" = "title",
 ): OrchestrationThreadActivity => ({
-  id: EventId.makeUnsafe(`fixture:${operation}:${kind}`),
+  id: EventId.make(`fixture:${operation}:${kind}`),
   kind: `text-generation.${kind}`,
   tone: "info",
   summary: `Couldn’t generate thread ${operation}. You can retry without resending your message.`,
@@ -25,18 +25,18 @@ const status = (
 });
 function proof(count = 3): OrchestrationThreadActivity[] {
   return Array.from({ length: count }, (_, index) => {
-    const turnId = TurnId.makeUnsafe(`turn-${index}`);
+    const turnId = TurnId.make(`turn-${index}`);
     return [
       {
         ...status("failed"),
-        id: EventId.makeUnsafe(`bound-${index}`),
+        id: EventId.make(`bound-${index}`),
         kind: "text-generation.user-turn-bound",
         turnId,
         payload: { messageId: `user-${index}` },
       },
       {
         ...status("failed"),
-        id: EventId.makeUnsafe(`success-${index}`),
+        id: EventId.make(`success-${index}`),
         kind: "text-generation.model-succeeded",
         turnId,
         payload: { provider: "codex", model: "verified-model" },
@@ -144,7 +144,7 @@ describe("thread generation notices", () => {
         activities={[
           ...activities,
           status("completed"),
-          { ...status("failed"), id: EventId.makeUnsafe("later-failure") },
+          { ...status("failed"), id: EventId.make("later-failure") },
         ]}
       />,
     );

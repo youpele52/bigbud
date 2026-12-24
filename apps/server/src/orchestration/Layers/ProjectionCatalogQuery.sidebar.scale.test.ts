@@ -2,7 +2,7 @@ import { BUILT_IN_CHATS_PROJECT_ID } from "@bigbud/contracts/constants/project.c
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { performance } from "node:perf_hooks";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -82,7 +82,7 @@ layer("ProjectionCatalogQuery sidebar at scale", (it) => {
         const projects = yield* time(query.getStartupProjectCatalog({ scope: "local", limit: 20 }));
         const page = yield* time(
           query.getProjectThreadSummaries({
-            projectId: ProjectId.makeUnsafe("scale-project-01"),
+            projectId: ProjectId.make("scale-project-01"),
             limit: 4,
             sortOrder: "updated_at",
           }),

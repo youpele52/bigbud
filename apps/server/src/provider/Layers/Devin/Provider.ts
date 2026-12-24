@@ -1,3 +1,8 @@
+import {
+  acpListings,
+  discoveredModeGroups,
+  type ModeListings,
+} from "../../providerModeDiscovery.ts";
 import type { DevinSettings, ServerProvider, ServerSettingsError } from "@bigbud/contracts";
 import {
   Cause,
@@ -11,7 +16,7 @@ import {
   Result,
   Stream,
 } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   buildServerProvider,
@@ -56,6 +61,7 @@ export {
   discoverDevinModelCapabilitiesViaAcp,
   discoverDevinModelsViaAcp,
 } from "./Provider.discovery.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 export { getDevinFallbackModels } from "./Provider.shared.ts";
 
 function buildInitialDevinProviderSnapshot(devinSettings: DevinSettings): ServerProvider {
@@ -100,9 +106,7 @@ const runDevinCommand = (args: ReadonlyArray<string>) =>
       Effect.flatMap((service) => service.getSettings),
       Effect.map((settings) => settings.providers.devin),
     );
-    const command = ChildProcess.make(devinSettings.binaryPath, [...args], {
-      shell: process.platform === "win32",
-    });
+    const command = makeShellSafeCommand(devinSettings.binaryPath, [...args], {});
 
     const child = yield* spawner.spawn(command);
     const [stdout, stderr, exitCode] = yield* Effect.all(
@@ -208,13 +212,14 @@ export const checkDevinProviderStatus = Effect.fn("checkDevinProviderStatus")(
 
     let discoveredModels =
       Option.none<ReadonlyArray<import("@bigbud/contracts").ServerProviderModel>>();
+    let listings: ModeListings = {};
     let discoveryWarning: string | undefined;
     let credentialsVerified = false;
     if (parsed.auth.status !== "unauthenticated") {
       const discoveryExit = yield* Effect.exit(
-        discoverDevinModelsViaAcp(devinSettings).pipe(
-          Effect.timeoutOption(DEVIN_ACP_MODEL_DISCOVERY_TIMEOUT_MS),
-        ),
+        discoverDevinModelsViaAcp(devinSettings, (state) => {
+          listings = acpListings(state);
+        }).pipe(Effect.timeoutOption(DEVIN_ACP_MODEL_DISCOVERY_TIMEOUT_MS)),
       );
       if (Exit.isFailure(discoveryExit)) {
         const prettyCause = Cause.pretty(discoveryExit.cause);
@@ -235,16 +240,19 @@ export const checkDevinProviderStatus = Effect.fn("checkDevinProviderStatus")(
       }
     }
 
-    return buildDevinProviderSnapshot({
-      checkedAt,
-      devinSettings,
-      parsed: credentialsVerified ? markDevinCredentialsVerified(parsed) : parsed,
-      discoveredModels: Option.getOrElse(
-        Option.filter(discoveredModels, (models) => models.length > 0),
-        () => [] as const,
-      ),
-      ...(discoveryWarning ? { discoveryWarning } : {}),
-    });
+    return {
+      ...buildDevinProviderSnapshot({
+        checkedAt,
+        devinSettings,
+        parsed: credentialsVerified ? markDevinCredentialsVerified(parsed) : parsed,
+        discoveredModels: Option.getOrElse(
+          Option.filter(discoveredModels, (models) => models.length > 0),
+          () => [] as const,
+        ),
+        ...(discoveryWarning ? { discoveryWarning } : {}),
+      }),
+      modeGroups: discoveredModeGroups(PROVIDER, listings),
+    };
   },
 );
 

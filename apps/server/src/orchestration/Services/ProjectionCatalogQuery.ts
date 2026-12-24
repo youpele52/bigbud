@@ -9,7 +9,7 @@ import type {
   GetSelectedThreadDetailResult,
 } from "@bigbud/contracts/orchestration/orchestration.detail.ts";
 import type { GetSidebarThreadCatalogResult } from "@bigbud/contracts/orchestration/orchestration.catalog.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import { Schema } from "effect";
 import type { Effect, Option } from "effect";
 
@@ -69,7 +69,7 @@ export interface ListCatalogThreadsResult {
   readonly threads: ReadonlyArray<CatalogThreadRow>;
 }
 
-export class ProjectionThreadDetailNotFoundError extends Schema.TaggedErrorClass<ProjectionThreadDetailNotFoundError>()(
+export class ProjectionThreadDetailNotFoundError extends Schema.TaggedError<ProjectionThreadDetailNotFoundError>()(
   "ProjectionThreadDetailNotFoundError",
   { threadId: Schema.String },
 ) {}
@@ -119,7 +119,7 @@ export interface ProjectionCatalogQueryShape {
   ) => Effect.Effect<DetailPaging.GetProjectWorktreePathsResult, ProjectionRepositoryError>;
 }
 
-export class ProjectionCatalogQuery extends ServiceMap.Service<
+export class ProjectionCatalogQuery extends Context.Service<
   ProjectionCatalogQuery,
   ProjectionCatalogQueryShape
 >()("bigbud/orchestration/Services/ProjectionCatalogQuery") {}

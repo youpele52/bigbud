@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package bigbud.remote_agent.v1;
+
+// workspace.scoped-read 1.1 and workspace.scoped-create 1.2. The caller must
+// authorize each endpoint independently. No other owner handle crosses this link.
+message ScopedCopyOpenRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string binding_digest = 3;
+  uint64 revision = 4;
+  string role = 5; // read or create
+  string canonical_root = 6;
+  string root_identity = 7;
+  string leaf = 8;
+  string leaf_identity = 9; // required for read, forbidden for exclusive creation
+  string expected_version = 10; // SHA-256; optional only on first read
+  uint64 expected_size = 11;
+}
+
+// Sequential, at most 256 KiB. No pathname or grant override. A close after a
+// lost open response can identify the exact stream by the original request ID.
+message ScopedCopyStepRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string binding_digest = 3;
+  uint64 revision = 4;
+  string open_request_id = 5;
+  string handle = 6;
+  string action = 7; // read, write, attest, publish, close
+  uint64 offset = 8;
+  uint32 limit = 9;
+  bytes content = 10;
+  string digest = 11;
+}
+
+message ScopedCopyResponse {
+  string request_id = 1;
+  string binding_digest = 2;
+  string handle = 3;
+  string version = 4;
+  uint64 size = 5;
+  uint64 offset = 6;
+  string digest = 7; // SHA-256 of exactly [0, offset)
+  bytes content = 8;
+  bool published = 9;
+  string error_code = 10;
+  bool closed = 11;
+}

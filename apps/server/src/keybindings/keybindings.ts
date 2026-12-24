@@ -9,9 +9,7 @@
 import {
   KeybindingRule,
   KeybindingsConfigError,
-  MAX_KEYBINDINGS_COUNT,
   ResolvedKeybindingsConfig,
-  THREAD_JUMP_KEYBINDING_COMMANDS,
   type ServerConfigIssue,
 } from "@bigbud/contracts";
 import {
@@ -24,26 +22,39 @@ import {
   Path,
   PubSub,
   Ref,
-  ServiceMap,
+  Context,
   Scope,
   Stream,
 } from "effect";
+import {
+  DEFAULT_KEYBINDINGS,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+} from "@bigbud/shared/keybindings/defaults";
 import * as Semaphore from "effect/Semaphore";
 import { ServerConfig } from "../startup/config";
 import {
   compileResolvedKeybindingRule,
   compileResolvedKeybindingsConfig,
+  increasesOmittedInheritedDefaults,
   mergeWithDefaultKeybindings,
   ResolvedKeybindingFromConfig,
 } from "./keybindings.compiler";
 import {
   makeLoadRuntimeCustomKeybindingsConfig,
-  makeLoadWritableCustomKeybindingsConfig,
   makeReadConfigExists,
   makeReadRawConfig,
   makeWriteConfigAtomically,
 } from "./keybindings.persistence";
 import { makeStartWatcher, makeSyncDefaultKeybindingsOnStartup } from "./keybindings.runtime";
+import { makeUpsertKeybindingRule } from "./keybindings.upsert";
+import {
+  encodeEditableRules,
+  hasKeybindingsRecoveryFile,
+  keybindingsSourceRevision,
+  validateEditableRules,
+  writeSafeConfigEffect,
+  type EditableKeybindingsSnapshot,
+} from "./keybindings.edit";
 
 export {
   compileResolvedKeybindingRule,
@@ -53,42 +64,7 @@ export {
 } from "./keybindings.compiler";
 export { parseKeybindingShortcut } from "./keybindings.parser";
 
-export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
-  { key: "mod+j", command: "terminal.toggle", when: "!terminalFocus || isMac" },
-  { key: "mod+shift+j", command: "terminalPanel.toggle" },
-  { key: "mod+b", command: "sidebar.toggle", when: "!terminalFocus || isMac" },
-  { key: "mod+,", command: "settings.toggle" },
-  { key: "mod+f", command: "search.toggle", when: "!terminalFocus" },
-  { key: "mod+f", command: "terminal.find", when: "terminalFocus" },
-  { key: "mod+d", command: "terminal.split", when: "terminalFocus" },
-  { key: "mod+shift+d", command: "terminal.splitDown", when: "terminalFocus" },
-  { key: "mod+n", command: "terminal.new", when: "terminalFocus" },
-  { key: "mod+w", command: "terminal.close", when: "terminalFocus" },
-  { key: "mod+w", command: "rightPanel.closeTab", when: "!terminalFocus" },
-  { key: "mod+g", command: "git.toggle", when: "!terminalFocus || isMac" },
-  { key: "mod+shift+g", command: "diff.toggle" },
-  { key: "mod+shift+b", command: "browser.toggle" },
-  { key: "mod+shift+e", command: "files.toggle" },
-  { key: "alt+mod+b", command: "rightPanel.toggle", when: "!terminalFocus || isMac" },
-  { key: "mod+t", command: "rightPanel.newTab", when: "!terminalFocus || isMac" },
-  { key: "mod+p", command: "commandPalette.toggle", when: "!terminalFocus || isMac" },
-  { key: "mod+l", command: "chat.focus", when: "!terminalFocus || isMac" },
-  { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
-  { key: "mod+alt+n", command: "chat.newLocal", when: "!terminalFocus" },
-  { key: "mod+shift+n", command: "notes.toggle" },
-  { key: "mod+shift+s", command: "sidecar.toggle" },
-  { key: "mod+shift+t", command: "planCard.toggle" },
-  { key: "mod+o", command: "project.open", when: "!terminalFocus || isMac" },
-  { key: "mod+shift+o", command: "editor.openFavorite" },
-  { key: "mod+shift+[", command: "thread.previous" },
-  { key: "mod+shift+]", command: "thread.next" },
-  ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
-    key: `mod+${index + 1}`,
-    command,
-  })),
-];
-
-const DEFAULT_RESOLVED_KEYBINDINGS = compileResolvedKeybindingsConfig(DEFAULT_KEYBINDINGS);
+export { DEFAULT_KEYBINDINGS };
 
 export interface KeybindingsConfigState {
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -104,12 +80,6 @@ export interface KeybindingsChangeEvent {
  * KeybindingsShape - Service API for keybinding configuration operations.
  */
 export interface KeybindingsShape {
-  /**
-   * Start the keybindings runtime and attach file watching.
-   *
-   * Safe to call multiple times. The first successful call establishes the
-   * runtime; later calls await the same startup.
-   */
   readonly start: Effect.Effect<void, KeybindingsConfigError>;
 
   /**
@@ -136,17 +106,21 @@ export interface KeybindingsShape {
    */
   readonly getSnapshot: Effect.Effect<KeybindingsConfigState, KeybindingsConfigError>;
 
+  /** Read strict editable source rows with a compare-and-swap revision. */
+  readonly getEditableSnapshot: Effect.Effect<EditableKeybindingsSnapshot, KeybindingsConfigError>;
+
+  /** Replace the complete ordered source rule list if its exact source revision is current. */
+  readonly editRules: (input: {
+    readonly revision: string;
+    readonly rules: readonly KeybindingRule[];
+  }) => Effect.Effect<EditableKeybindingsSnapshot, KeybindingsConfigError>;
+
   /**
    * Stream of keybindings config change events.
    */
   readonly streamChanges: Stream.Stream<KeybindingsChangeEvent>;
+  readonly openChanges: Effect.Effect<Stream.Stream<KeybindingsChangeEvent>, never, Scope.Scope>;
 
-  /**
-   * Upsert a keybinding rule and persist the resulting configuration.
-   *
-   * Writes config atomically and enforces the max rule count by truncating
-   * oldest entries when needed.
-   */
   readonly upsertKeybindingRule: (
     rule: KeybindingRule,
   ) => Effect.Effect<ResolvedKeybindingsConfig, KeybindingsConfigError>;
@@ -155,7 +129,7 @@ export interface KeybindingsShape {
 /**
  * Keybindings - Service tag for keybinding configuration operations.
  */
-export class Keybindings extends ServiceMap.Service<Keybindings, KeybindingsShape>()(
+export class Keybindings extends Context.Service<Keybindings, KeybindingsShape>()(
   "t3/keybindings",
 ) {}
 
@@ -165,8 +139,9 @@ const makeKeybindings = Effect.gen(function* () {
   const path = yield* Path.Path;
   const upsertSemaphore = yield* Semaphore.make(1);
   const resolvedConfigCacheKey = "resolved" as const;
-  const changesPubSub = yield* PubSub.unbounded<KeybindingsChangeEvent>();
+  const changesPubSub = yield* PubSub.sliding<KeybindingsChangeEvent>(1);
   const startedRef = yield* Ref.make(false);
+  const lastGoodKeybindingsRef = yield* Ref.make<ResolvedKeybindingsConfig | undefined>(undefined);
   const startedDeferred = yield* Deferred.make<void, KeybindingsConfigError>();
   const watcherScope = yield* Scope.make("sequential");
   yield* Effect.addFinalizer(() => Scope.close(watcherScope, Exit.void));
@@ -175,11 +150,6 @@ const makeKeybindings = Effect.gen(function* () {
 
   const readConfigExists = makeReadConfigExists(fs, keybindingsConfigPath);
   const readRawConfig = makeReadRawConfig(fs, keybindingsConfigPath);
-  const loadWritableCustomKeybindingsConfig = makeLoadWritableCustomKeybindingsConfig({
-    keybindingsConfigPath,
-    readConfigExists,
-    readRawConfig,
-  });
   const loadRuntimeCustomKeybindingsConfig = makeLoadRuntimeCustomKeybindingsConfig({
     keybindingsConfigPath,
     readConfigExists,
@@ -191,15 +161,19 @@ const makeKeybindings = Effect.gen(function* () {
     path,
   });
 
-  const loadConfigStateFromDisk = loadRuntimeCustomKeybindingsConfig().pipe(
-    Effect.map(({ keybindings, issues }) => ({
-      keybindings: mergeWithDefaultKeybindings(
-        DEFAULT_RESOLVED_KEYBINDINGS,
-        compileResolvedKeybindingsConfig(keybindings),
-      ),
-      issues,
-    })),
-  );
+  const loadConfigStateFromDisk = Effect.gen(function* () {
+    const { keybindings, issues } = yield* loadRuntimeCustomKeybindingsConfig();
+    const resolvedKeybindings = mergeWithDefaultKeybindings(
+      DEFAULT_RESOLVED_KEYBINDINGS,
+      compileResolvedKeybindingsConfig(keybindings),
+    );
+    const lastGoodKeybindings = yield* Ref.get(lastGoodKeybindingsRef);
+    if (issues.length === 0 || lastGoodKeybindings === undefined) {
+      yield* Ref.set(lastGoodKeybindingsRef, resolvedKeybindings);
+      return { keybindings: resolvedKeybindings, issues };
+    }
+    return { keybindings: lastGoodKeybindings, issues };
+  });
 
   const resolvedConfigCache = yield* Cache.make<
     typeof resolvedConfigCacheKey,
@@ -219,6 +193,118 @@ const makeKeybindings = Effect.gen(function* () {
 
   const serializeWrite = upsertSemaphore.withPermits(1);
 
+  const loadEditableSource = Effect.gen(function* () {
+    if (yield* hasKeybindingsRecoveryFile(keybindingsConfigPath)) {
+      return yield* Effect.fail(
+        new KeybindingsConfigError({
+          configPath: keybindingsConfigPath,
+          detail: "unresolved keybindings recovery file; compare or recover it before editing",
+        }),
+      );
+    }
+    const exists = yield* readConfigExists;
+    if (!exists)
+      return { revision: keybindingsSourceRevision(undefined), rules: [] as KeybindingRule[] };
+    const source = yield* readRawConfig;
+    const decoded = yield* Effect.try({
+      try: () => JSON.parse(source) as unknown,
+      catch: (cause) =>
+        new KeybindingsConfigError({
+          configPath: keybindingsConfigPath,
+          detail: "expected JSON array",
+          cause,
+        }),
+    });
+    if (!Array.isArray(decoded)) {
+      return yield* Effect.fail(
+        new KeybindingsConfigError({
+          configPath: keybindingsConfigPath,
+          detail: "expected JSON array",
+        }),
+      );
+    }
+    const rules = yield* validateEditableRules(decoded, keybindingsConfigPath);
+    if (rules.length !== decoded.length) {
+      return yield* Effect.fail(
+        new KeybindingsConfigError({
+          configPath: keybindingsConfigPath,
+          detail: "keybindings source is lossy",
+        }),
+      );
+    }
+    return { revision: keybindingsSourceRevision(source), rules: [...rules] };
+  });
+
+  const getEditableSnapshot = Effect.map(loadEditableSource, (source) => ({
+    ...source,
+    defaults: DEFAULT_KEYBINDINGS,
+  }));
+
+  const editRules = (input: {
+    readonly revision: string;
+    readonly rules: readonly KeybindingRule[];
+  }) =>
+    serializeWrite(
+      Effect.gen(function* () {
+        const source = yield* loadEditableSource;
+        if (input.revision !== source.revision) {
+          return yield* Effect.fail(
+            new KeybindingsConfigError({
+              configPath: keybindingsConfigPath,
+              detail: "keybindings source changed; reload before saving",
+            }),
+          );
+        }
+        const rules = yield* validateEditableRules(input.rules, keybindingsConfigPath);
+        if (
+          increasesOmittedInheritedDefaults(
+            DEFAULT_RESOLVED_KEYBINDINGS,
+            compileResolvedKeybindingsConfig(source.rules),
+            compileResolvedKeybindingsConfig(rules),
+          )
+        ) {
+          return yield* new KeybindingsConfigError({
+            configPath: keybindingsConfigPath,
+            detail: "This edit would displace a default shortcut. Remove another rule first.",
+          });
+        }
+        const encoded = yield* encodeEditableRules(rules).pipe(
+          Effect.mapError(
+            (cause) =>
+              new KeybindingsConfigError({
+                configPath: keybindingsConfigPath,
+                detail: "invalid keybindings rules",
+                cause,
+              }),
+          ),
+        );
+        yield* fs.makeDirectory(path.dirname(keybindingsConfigPath), { recursive: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new KeybindingsConfigError({
+                configPath: keybindingsConfigPath,
+                detail: "failed to prepare keybindings config directory",
+                cause,
+              }),
+          ),
+        );
+        yield* writeSafeConfigEffect({
+          configPath: keybindingsConfigPath,
+          expectedRevision: source.revision,
+          content: encoded,
+        });
+        yield* invalidateResolvedConfigCache;
+        const configState = yield* loadConfigStateFromDisk;
+        yield* Cache.set(resolvedConfigCache, resolvedConfigCacheKey, configState);
+        yield* emitChange(configState);
+        return {
+          revision: keybindingsSourceRevision(encoded),
+          rules,
+          defaults: DEFAULT_KEYBINDINGS,
+        };
+      }),
+    );
+
   const revalidateAndEmit = serializeWrite(
     Effect.gen(function* () {
       yield* invalidateResolvedConfigCache;
@@ -231,7 +317,6 @@ const makeKeybindings = Effect.gen(function* () {
     serializeWrite,
     keybindingsConfigPath,
     defaultKeybindings: DEFAULT_KEYBINDINGS,
-    readConfigExists,
     loadRuntimeCustomKeybindingsConfig,
     writeConfigAtomically,
     invalidateResolvedConfigCache,
@@ -268,6 +353,18 @@ const makeKeybindings = Effect.gen(function* () {
     yield* Deferred.succeed(startedDeferred, undefined).pipe(Effect.orDie);
   });
 
+  const upsertKeybindingRule = makeUpsertKeybindingRule({
+    configPath: keybindingsConfigPath,
+    loadSource: loadEditableSource,
+    defaultResolved: DEFAULT_RESOLVED_KEYBINDINGS,
+    setSnapshot: (keybindings) =>
+      Effect.gen(function* () {
+        yield* Ref.set(lastGoodKeybindingsRef, keybindings);
+        yield* Cache.set(resolvedConfigCache, resolvedConfigCacheKey, { keybindings, issues: [] });
+      }),
+    emit: (keybindings) => emitChange({ keybindings, issues: [] }),
+  });
+
   return {
     start,
     ready: Deferred.await(startedDeferred),
@@ -275,42 +372,14 @@ const makeKeybindings = Effect.gen(function* () {
     loadConfigState: loadConfigStateFromCacheOrDisk,
     getSnapshot: loadConfigStateFromCacheOrDisk,
     get streamChanges() {
-      return Stream.fromPubSub(changesPubSub);
+      return Stream.fromPubSub(changesPubSub).pipe(Stream.rechunk(1));
     },
-    upsertKeybindingRule: (rule) =>
-      upsertSemaphore.withPermits(1)(
-        Effect.gen(function* () {
-          const customConfig = yield* loadWritableCustomKeybindingsConfig();
-          const nextConfig = [
-            ...customConfig.filter((entry) => entry.command !== rule.command),
-            rule,
-          ];
-          const cappedConfig =
-            nextConfig.length > MAX_KEYBINDINGS_COUNT
-              ? nextConfig.slice(-MAX_KEYBINDINGS_COUNT)
-              : nextConfig;
-          if (nextConfig.length > MAX_KEYBINDINGS_COUNT) {
-            yield* Effect.logWarning("truncating keybindings config to max entries", {
-              path: keybindingsConfigPath,
-              maxEntries: MAX_KEYBINDINGS_COUNT,
-            });
-          }
-          yield* writeConfigAtomically(cappedConfig);
-          const nextResolved = mergeWithDefaultKeybindings(
-            DEFAULT_RESOLVED_KEYBINDINGS,
-            compileResolvedKeybindingsConfig(cappedConfig),
-          );
-          yield* Cache.set(resolvedConfigCache, resolvedConfigCacheKey, {
-            keybindings: nextResolved,
-            issues: [],
-          });
-          yield* emitChange({
-            keybindings: nextResolved,
-            issues: [],
-          });
-          return nextResolved;
-        }),
-      ),
+    openChanges: PubSub.subscribe(changesPubSub).pipe(
+      Effect.map((subscription) => Stream.fromSubscription(subscription).pipe(Stream.rechunk(1))),
+    ),
+    getEditableSnapshot,
+    editRules,
+    upsertKeybindingRule: (rule) => upsertSemaphore.withPermits(1)(upsertKeybindingRule(rule)),
   } satisfies KeybindingsShape;
 });
 

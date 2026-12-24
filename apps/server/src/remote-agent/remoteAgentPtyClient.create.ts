@@ -10,7 +10,7 @@ import { RemoteAgentPtyError, RemoteAgentPtyLimitError } from "./remoteAgentPtyC
 export class RemoteAgentPtyClient {
   constructor(
     readonly connection: RemoteAgentConnection,
-    private readonly reconnect?: () => Promise<RemoteAgentConnection>,
+    private readonly reconnect?: (signal: AbortSignal) => Promise<RemoteAgentConnection>,
   ) {}
 
   async create(input: {
@@ -24,6 +24,7 @@ export class RemoteAgentPtyClient {
     readonly rows: number;
     readonly environment?: ReadonlyArray<{ readonly name: string; readonly value: string }>;
     readonly profileLaunch?: boolean;
+    readonly strictAttach?: boolean;
     /** Protocol 1.9 fields; callers send only what the host advertises. */
     readonly lifecycle?: RemoteAgentPtyCreateLifecycleFields;
     /** Protocol 1.10 X2 inventory identity; absent on a legacy create. */
@@ -77,7 +78,13 @@ export class RemoteAgentPtyClient {
       process.setLaunchStatus(response.value.launchStatus);
       if (input.profileLaunch && process.launchStatus !== "unconfirmed")
         throw new RemoteAgentPtyError("PTY_OUTCOME_UNKNOWN", "Profile launch evidence is missing.");
-      await process.attach(0);
+      // Creation already subscribes us. Resume from this observer's contiguous
+      // cursor: an ACK for an early prompt can have retired sequence zero.
+      await process.attach(
+        input.strictAttach ? undefined : 0,
+        undefined,
+        input.strictAttach ? { strictPid: response.value.pid } : undefined,
+      );
       if (input.profileLaunch && process.launchStatus !== "unconfirmed")
         throw new RemoteAgentPtyError("PTY_OUTCOME_UNKNOWN", "Profile attach evidence is missing.");
       return process;

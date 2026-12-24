@@ -20,7 +20,7 @@ registerProviderCommandReactorTestCleanup();
 it("carries the committed delegated tier through provider startup and first-send effects", async () => {
   const selection = { provider: "cursor", model: "synthetic" } as const;
   const observed: Array<string | undefined> = [];
-  const captureEffort = ExactDelegatedAcpEffort.asEffect().pipe(
+  const captureEffort = ExactDelegatedAcpEffort.pipe(
     Effect.tap((effort) => Effect.sync(() => observed.push(effort))),
   );
   const harness = await createHarness({
@@ -59,8 +59,8 @@ it("carries the committed delegated tier through provider startup and first-send
     if (!createThread) throw new Error("Missing real delegation dispatcher");
     await Effect.runPromise(
       createThread({
-        callerThreadId: ThreadId.makeUnsafe("thread-1"),
-        sourceMessageId: MessageId.makeUnsafe("delegated-acp-source"),
+        callerThreadId: ThreadId.make("thread-1"),
+        sourceMessageId: MessageId.make("delegated-acp-source"),
         invocationId: "delegated-acp-tool",
         title: "Child",
         task: "Synthetic task",

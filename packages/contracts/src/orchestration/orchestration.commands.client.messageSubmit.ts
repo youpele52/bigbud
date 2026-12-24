@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { ProviderModeSelection } from "./orchestration.providerModes";
+import { Effect, Schema } from "effect";
 
 import {
   CommandId,
@@ -36,6 +37,7 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
   /** Explicit execution settings are retained with supported queued submissions. */
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
@@ -49,10 +51,12 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
    * refused it as busy. The client command schema intentionally omits this field.
    */
   redeliverSentMessage: Schema.optional(Schema.Boolean),
+  /** Server-only fence: a superseded request cannot park behind a different turn. */
+  expectedStartSequence: Schema.optional(Schema.Int),
   /** Server-only; never accepted on the client submission schema. */
   pendingInteractionGate: Schema.optional(PendingInteractionGate),
   delivery: Schema.Literals(["auto", "queue"]).pipe(
-    Schema.withDecodingDefault(() => "auto" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   createdAt: IsoDateTime,
 });
@@ -75,6 +79,7 @@ export const ClientThreadMessageSubmitCommand = Schema.Struct({
   ),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
@@ -82,7 +87,7 @@ export const ClientThreadMessageSubmitCommand = Schema.Struct({
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
   nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   delivery: Schema.Literals(["auto", "queue"]).pipe(
-    Schema.withDecodingDefault(() => "auto" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   createdAt: IsoDateTime,
 });

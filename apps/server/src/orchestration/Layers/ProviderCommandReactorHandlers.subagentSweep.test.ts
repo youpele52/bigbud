@@ -20,8 +20,8 @@ import {
   withSubagentSweepAfterInterrupt,
 } from "./ProviderCommandReactorHandlers.subagentSweep.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const turnId = TurnId.makeUnsafe("turn-1");
+const threadId = ThreadId.make("thread-1");
+const turnId = TurnId.make("turn-1");
 const REQUESTED_AT = "2026-10-21T10:00:00.000Z";
 
 const threadWith = (input: {
@@ -163,7 +163,7 @@ it.effect("sweeps after an acknowledged Stop, or an idle Stop even when unacknow
         })({
           type: "thread.turn-interrupt-requested",
           payload: { threadId, createdAt: REQUESTED_AT },
-          commandId: CommandId.makeUnsafe("interrupt"),
+          commandId: CommandId.make("interrupt"),
         } as unknown as Extract<OrchestrationEvent, { type: "thread.turn-interrupt-requested" }>);
 
       yield* run({ acknowledged: false, activeTurnId: turnId });

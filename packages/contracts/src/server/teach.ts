@@ -20,10 +20,10 @@ export const TeachListProjectsResult = Schema.Struct({
 });
 export type TeachListProjectsResult = typeof TeachListProjectsResult.Type;
 
-export class TeachListProjectsError extends Schema.TaggedErrorClass<TeachListProjectsError>()(
+export class TeachListProjectsError extends Schema.TaggedError<TeachListProjectsError>()(
   "TeachListProjectsError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

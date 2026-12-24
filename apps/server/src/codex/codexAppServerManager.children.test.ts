@@ -15,7 +15,7 @@ function makeContext() {
       status: "running",
       threadId: "bigbud-thread",
       sessionEpoch: 1,
-      activeTurnId: TurnId.makeUnsafe("parent-turn"),
+      activeTurnId: TurnId.make("parent-turn"),
       resumeCursor: { threadId: PARENT },
     },
     collabReceiverTurns: new Map(),
@@ -108,7 +108,7 @@ describe("Codex child agent threads", () => {
 describe("interruptChildTurns", () => {
   it("interrupts each running listed child once and skips idle or unknown ones", async () => {
     const context = makeContext();
-    context.collabChildTurns.set(CHILD, TurnId.makeUnsafe("child-turn"));
+    context.collabChildTurns.set(CHILD, TurnId.make("child-turn"));
     context.collabChildTurns.set("idle-child", null);
     const sendRequest = vi.fn(async () => ({}));
 
@@ -123,8 +123,8 @@ describe("interruptChildTurns", () => {
 
   it("tries every child and reports failures afterwards", async () => {
     const context = makeContext();
-    context.collabChildTurns.set("a", TurnId.makeUnsafe("turn-a"));
-    context.collabChildTurns.set("b", TurnId.makeUnsafe("turn-b"));
+    context.collabChildTurns.set("a", TurnId.make("turn-a"));
+    context.collabChildTurns.set("b", TurnId.make("turn-b"));
     const sendRequest = vi.fn(async (_context: unknown, _method: string, params: unknown) => {
       if ((params as { threadId: string }).threadId === "a") throw new Error("gone");
       return {};

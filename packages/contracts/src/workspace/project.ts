@@ -43,13 +43,13 @@ export const ProjectSearchEntriesResult = Schema.Struct({
 });
 export type ProjectSearchEntriesResult = typeof ProjectSearchEntriesResult.Type;
 
-export class ProjectSearchEntriesError extends Schema.TaggedErrorClass<ProjectSearchEntriesError>()(
+export class ProjectSearchEntriesError extends Schema.TaggedError<ProjectSearchEntriesError>()(
   "ProjectSearchEntriesError",
   {
     message: TrimmedNonEmptyString,
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -86,11 +86,11 @@ export const ProjectSearchFileContentsResult = Schema.Struct({
 });
 export type ProjectSearchFileContentsResult = typeof ProjectSearchFileContentsResult.Type;
 
-export class ProjectSearchFileContentsError extends Schema.TaggedErrorClass<ProjectSearchFileContentsError>()(
+export class ProjectSearchFileContentsError extends Schema.TaggedError<ProjectSearchFileContentsError>()(
   "ProjectSearchFileContentsError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -106,13 +106,13 @@ export const ProjectListDirectoryResult = Schema.Struct({
 });
 export type ProjectListDirectoryResult = typeof ProjectListDirectoryResult.Type;
 
-export class ProjectListDirectoryError extends Schema.TaggedErrorClass<ProjectListDirectoryError>()(
+export class ProjectListDirectoryError extends Schema.TaggedError<ProjectListDirectoryError>()(
   "ProjectListDirectoryError",
   {
     message: TrimmedNonEmptyString,
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -186,12 +186,12 @@ export const ProjectDirectoryWatchEvent = Schema.Union([
 ]);
 export type ProjectDirectoryWatchEvent = typeof ProjectDirectoryWatchEvent.Type;
 
-export class ProjectDirectoryWatchError extends Schema.TaggedErrorClass<ProjectDirectoryWatchError>()(
+export class ProjectDirectoryWatchError extends Schema.TaggedError<ProjectDirectoryWatchError>()(
   "ProjectDirectoryWatchError",
   {
     message: TrimmedNonEmptyString,
     retryable: Schema.Boolean,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -280,13 +280,13 @@ export const ProjectReadFilePreviewResult = Schema.Struct({
 });
 export type ProjectReadFilePreviewResult = typeof ProjectReadFilePreviewResult.Type;
 
-export class ProjectReadFilePreviewError extends Schema.TaggedErrorClass<ProjectReadFilePreviewError>()(
+export class ProjectReadFilePreviewError extends Schema.TaggedError<ProjectReadFilePreviewError>()(
   "ProjectReadFilePreviewError",
   {
     message: TrimmedNonEmptyString,
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -321,7 +321,7 @@ export const ProjectWriteFileDisposition = Schema.Literals([
 ]);
 export type ProjectWriteFileDisposition = typeof ProjectWriteFileDisposition.Type;
 
-export class ProjectWriteFileError extends Schema.TaggedErrorClass<ProjectWriteFileError>()(
+export class ProjectWriteFileError extends Schema.TaggedError<ProjectWriteFileError>()(
   "ProjectWriteFileError",
   {
     message: TrimmedNonEmptyString,
@@ -335,6 +335,6 @@ export class ProjectWriteFileError extends Schema.TaggedErrorClass<ProjectWriteF
     writeDisposition: Schema.optional(ProjectWriteFileDisposition),
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

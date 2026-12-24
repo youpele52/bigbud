@@ -216,7 +216,7 @@ export function mapPiAsyncSubagentWidget(
         events.push(
           providerSubagentEvent(
             eventBase({
-              eventId: EventId.makeUnsafe(randomUUID()),
+              eventId: EventId.make(randomUUID()),
               createdAt,
               threadId: session.threadId,
               sessionEpoch: session.sessionEpoch,
@@ -295,7 +295,7 @@ export function mapPiAsyncSubagentWidget(
     observedOrdinals.set(session, observedOrdinal);
     events.push({
       ...eventBase({
-        eventId: EventId.makeUnsafe(randomUUID()),
+        eventId: EventId.make(randomUUID()),
         createdAt,
         threadId: session.threadId,
         sessionEpoch: session.sessionEpoch,
@@ -309,7 +309,7 @@ export function mapPiAsyncSubagentWidget(
       type: "task.removed",
       payload: {
         // Ingestion resolves native removal references to the stored thread/epoch ID.
-        taskId: RuntimeTaskId.makeUnsafe(nativeId),
+        taskId: RuntimeTaskId.make(nativeId),
         source: "background",
         replacement: "snapshot",
         freshness: {

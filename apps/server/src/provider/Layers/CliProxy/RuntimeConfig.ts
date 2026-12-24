@@ -1,3 +1,4 @@
+import { pinVoiceGateway } from "../../../voice/summaryDispatch.ts";
 import type { ProviderSessionStartInput, ServerSettings } from "@bigbud/contracts";
 import type { CliProxyDiagnostic } from "@bigbud/contracts/server/server.providers.ts";
 import { Effect } from "effect";
@@ -215,6 +216,13 @@ export function makeResolveCliProxyRuntimeConfig(options: CliProxyRuntimeConfigO
 
     const electronRunAsNode = process.env.ELECTRON_RUN_AS_NODE;
     const modelCapabilities = selectedModel.capabilities ?? UNKNOWN_CLIPROXY_CAPABILITIES;
+    pinVoiceGateway(
+      settingsService,
+      input.threadId,
+      input.sessionEpoch ?? 0,
+      config.baseUrl,
+      config.apiKey,
+    );
     const protectedEnvironment = Object.freeze({
       ANTHROPIC_BASE_URL: config.baseUrl.toString().replace(/\/$/u, ""),
       ANTHROPIC_AUTH_TOKEN: config.apiKey,

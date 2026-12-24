@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@bigbud/contracts";
-import type { CopilotClient, CopilotSession, SessionEvent } from "@github/copilot-sdk";
+import type { CopilotClient, CopilotSession, SessionEvent } from "@microsoft/copilot-sdk";
 import { it, expect } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { vi } from "vitest";
@@ -64,7 +64,7 @@ it.effect(
       const adapter = yield* CopilotAdapter;
       const config = yield* ServerConfig;
       const fixture = writeProviderAttachmentFixtures(config.attachmentsDir);
-      const threadId = ThreadId.makeUnsafe("attachment-turn");
+      const threadId = ThreadId.make("attachment-turn");
       yield* adapter.startSession({
         threadId,
         provider: "copilot",

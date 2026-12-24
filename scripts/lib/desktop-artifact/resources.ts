@@ -1,12 +1,14 @@
+import { appIcons, appIconAsset, type AppIcon } from "@bigbud/shared/appIcon";
 import { Effect, FileSystem, Path } from "effect";
 import { join } from "node:path";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import type { DesktopReleaseIdentity } from "@bigbud/shared/desktopReleaseIdentity";
 import { findDesktopSshOwnerTarget, sshOwnerServerRelativePath } from "../packaged-ssh-owner.ts";
 import { resolveCatalogDependencies } from "../resolve-catalog.ts";
 import {
   BuildScriptError,
+  RepoRoot,
   ProductionLinuxIconSource,
   ProductionMacIconSource,
   ProductionWindowsIconSource,
@@ -296,6 +298,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(
           const binaries = [
             "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
             "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+            "Contents/Resources/server/maintenance/bin/bigbud-maintenance",
+            "Contents/Resources/server/delivery/bin/bigbud-delivery",
+            "Contents/Resources/server/voice/bin/bigbud-voice",
+            "Contents/Resources/server/voice/bin/bigbud-voice-target",
+            "Contents/Resources/server/voice/bin/bigbud-voice-speech",
           ];
           const sshOwner = findDesktopSshOwnerTarget(platform, arch);
           if (sshOwner) {
@@ -356,6 +363,17 @@ export const assertPlatformBuildResources = Effect.fn("assertPlatformBuildResour
   stageResourcesDir: string,
   verbose: boolean,
 ) {
+  const root = yield* RepoRoot;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const icons = path.join(stageResourcesDir, "app-icons");
+  yield* fs.makeDirectory(icons, { recursive: true });
+  for (const icon of Object.keys(appIcons) as AppIcon[]) {
+    yield* fs.copyFile(
+      path.join(root, "assets", appIconAsset(icon)),
+      path.join(icons, `${icon}.png`),
+    );
+  }
   if (platform === "mac") {
     yield* stageMacIcons(stageResourcesDir, verbose);
     return;

@@ -17,7 +17,7 @@ describe("Claude SDK callback publication races", () => {
     Effect.gen(function* () {
       const { context } = yield* makeApprovalTestHarness();
       const runtime = yield* makeClaudeEventRuntime(new Map([[context.session.threadId, context]]));
-      const requestId = ApprovalRequestId.makeUnsafe("pending-publication");
+      const requestId = ApprovalRequestId.make("pending-publication");
       const decision = Deferred.makeUnsafe<ProviderApprovalDecision>();
       const completion = yield* Deferred.make<void>();
       const createdAt = "2026-11-23T12:00:00.000Z";
@@ -35,9 +35,9 @@ describe("Claude SDK callback publication races", () => {
         type: "request.resolved",
         provider: "claudeAgent",
         threadId: context.session.threadId,
-        eventId: EventId.makeUnsafe("terminal-publication"),
+        eventId: EventId.make("terminal-publication"),
         createdAt,
-        requestId: RuntimeRequestId.makeUnsafe(requestId),
+        requestId: RuntimeRequestId.make(requestId),
         payload: { requestType: "command_execution_approval", decision: "cancel" },
       });
       const reader = yield* Stream.runHead(runtime.stream).pipe(Effect.forkChild);
@@ -90,9 +90,7 @@ describe("Claude SDK callback publication races", () => {
           attempt++
         )
           yield* Effect.yieldNow;
-        const pending = harness.context.pendingApprovals.get(
-          ApprovalRequestId.makeUnsafe("overlap"),
-        );
+        const pending = harness.context.pendingApprovals.get(ApprovalRequestId.make("overlap"));
         assert.isDefined(pending);
         yield* Deferred.succeed(pending!.decision, "acceptForSession");
         yield* Deferred.succeed(gate, undefined);
@@ -144,7 +142,7 @@ describe("Claude SDK callback publication races", () => {
           0,
         );
         assert.equal(
-          harness.context.requestLedger.get(ApprovalRequestId.makeUnsafe("publish-race"))?.state,
+          harness.context.requestLedger.get(ApprovalRequestId.make("publish-race"))?.state,
           "resolved",
         );
         assert.equal(
@@ -181,7 +179,7 @@ describe("Claude SDK callback publication races", () => {
           0,
         );
         assert.equal(
-          harness.context.requestLedger.get(ApprovalRequestId.makeUnsafe("failed-open"))?.state,
+          harness.context.requestLedger.get(ApprovalRequestId.make("failed-open"))?.state,
           "resolved",
         );
         assert.equal(
@@ -197,7 +195,7 @@ describe("Claude SDK callback publication races", () => {
     "handles abortion while attaching the listener and removes it after an interrupted wait",
     () =>
       Effect.gen(function* () {
-        const services = yield* Effect.services();
+        const services = yield* Effect.context();
         const controller = new AbortController();
         const add = controller.signal.addEventListener.bind(controller.signal);
         vi.spyOn(controller.signal, "addEventListener").mockImplementation((...args) => {
@@ -257,9 +255,7 @@ describe("Claude SDK callback publication races", () => {
       yield* Effect.yieldNow;
       duplicate.abort();
       assert.deepEqual(yield* Effect.promise(() => second), { action: "cancel" });
-      const pending = harness.context.pendingUserInputs.get(
-        ApprovalRequestId.makeUnsafe("duplicate"),
-      );
+      const pending = harness.context.pendingUserInputs.get(ApprovalRequestId.make("duplicate"));
       assert.isDefined(pending);
       yield* Deferred.succeed(pending!.answers, { answer: "yes" });
       assert.deepEqual(yield* Effect.promise(() => first), {

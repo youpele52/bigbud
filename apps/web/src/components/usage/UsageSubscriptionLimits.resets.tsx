@@ -2,11 +2,12 @@ import type { ServerProviderManualResets } from "@bigbud/contracts/server/usageL
 import { Separator } from "../ui/separator";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { limitResetExpiryRows } from "./UsageSubscriptionLimits.resets.logic";
-import { formatSubscriptionTimestamp } from "./UsageSubscriptionLimits.timestamp";
 
 export function UsageSubscriptionManualResets({
   resets,
+  formatTimestamp,
 }: {
+  readonly formatTimestamp: (value: string) => string;
   readonly resets: ServerProviderManualResets;
 }) {
   const missing = resets.availableCount - resets.availableExpiries.length;
@@ -35,7 +36,7 @@ export function UsageSubscriptionManualResets({
                 {expiry === null ? (
                   "No expiry"
                 ) : (
-                  <time dateTime={expiry}>Expires {formatSubscriptionTimestamp(expiry)}</time>
+                  <time dateTime={expiry}>Expires {formatTimestamp(expiry)}</time>
                 )}
               </li>
             ))}

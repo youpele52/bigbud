@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 /** Resource inventory queries; no deletion or native session mutation. */
 export function makeEntityPurgeResourceSql(sql: SqlClient.SqlClient) {

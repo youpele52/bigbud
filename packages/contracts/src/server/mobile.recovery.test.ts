@@ -13,12 +13,12 @@ import {
   MobileRecoverySubscriptionInput,
 } from "./mobile.recovery";
 
-const threadId = ThreadId.makeUnsafe("mobile-recovery-contract-thread");
+const threadId = ThreadId.make("mobile-recovery-contract-thread");
 
 function makeEvent(sequence: number) {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`mobile-recovery-contract-event-${sequence}`),
+    eventId: EventId.make(`mobile-recovery-contract-event-${sequence}`),
     aggregateKind: "thread" as const,
     aggregateId: threadId,
     occurredAt: "2026-09-09T00:00:00.000Z",
@@ -105,7 +105,7 @@ describe("mobile recovery contracts", () => {
 
   it("bounds command outcome reads to a thread and small result", () => {
     const input = Schema.decodeUnknownSync(MobileRecoveryCommandOutcomeInput)({
-      commandId: CommandId.makeUnsafe("command-1"),
+      commandId: CommandId.make("command-1"),
       threadId,
     });
     expect(input.threadId).toBe(threadId);

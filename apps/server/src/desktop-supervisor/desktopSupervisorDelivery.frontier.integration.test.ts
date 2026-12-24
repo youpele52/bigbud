@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeEntityPurgeSql } from "../deletion/Layers/EntityPurge.sql.ts";
 import { OrchestrationEventStoreLive } from "../persistence/Layers/OrchestrationEventStore.ts";
@@ -18,17 +18,17 @@ layer("canonical purge sequence-frontier recovery", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
-      const runPromise = Effect.runPromiseWith(yield* Effect.services<never>());
+      const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
       const now = "2026-08-30T00:00:00.000Z";
-      const projectId = ProjectId.makeUnsafe("project-frontier-integration");
-      const threadId = ThreadId.makeUnsafe("thread-frontier-integration");
+      const projectId = ProjectId.make("project-frontier-integration");
+      const threadId = ThreadId.make("thread-frontier-integration");
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("event-frontier-project"),
+        eventId: EventId.make("event-frontier-project"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("command-frontier-project"),
+        commandId: CommandId.make("command-frontier-project"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -44,11 +44,11 @@ layer("canonical purge sequence-frontier recovery", (it) => {
       });
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("event-frontier-thread"),
+        eventId: EventId.make("event-frontier-thread"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("command-frontier-thread"),
+        commandId: CommandId.make("command-frontier-thread"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -66,11 +66,11 @@ layer("canonical purge sequence-frontier recovery", (it) => {
       });
       yield* eventStore.append({
         type: "thread.deleted",
-        eventId: EventId.makeUnsafe("event-frontier-thread-deleted"),
+        eventId: EventId.make("event-frontier-thread-deleted"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("command-frontier-thread-deleted"),
+        commandId: CommandId.make("command-frontier-thread-deleted"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -138,11 +138,11 @@ layer("canonical purge sequence-frontier recovery", (it) => {
 
       const appended = yield* eventStore.append({
         type: "project.deleted",
-        eventId: EventId.makeUnsafe("event-frontier-next"),
+        eventId: EventId.make("event-frontier-next"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("command-frontier-next"),
+        commandId: CommandId.make("command-frontier-next"),
         causationEventId: null,
         correlationId: null,
         metadata: {},

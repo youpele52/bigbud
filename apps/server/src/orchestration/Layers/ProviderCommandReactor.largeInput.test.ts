@@ -33,11 +33,11 @@ describe("large current requests through reactor composition", () => {
     async (enabled) => {
       vi.stubEnv("BIGBUD_CAPABILITY_CONTEXT_ENABLED", enabled);
       const harness = await createHarness();
-      const referenceId = ThreadId.makeUnsafe("reference-thread");
+      const referenceId = ThreadId.make("reference-thread");
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("create-reference"),
+          commandId: CommandId.make("create-reference"),
           threadId: referenceId,
           projectId: (await Effect.runPromise(harness.engine.getReadModel())).projects[0]!.id,
           title: "ATTACHED_THREAD",
@@ -52,10 +52,10 @@ describe("large current requests through reactor composition", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.assistant.delta",
-          commandId: CommandId.makeUnsafe("reference-text"),
+          commandId: CommandId.make("reference-text"),
           threadId: referenceId,
-          messageId: MessageId.makeUnsafe("reference-answer"),
-          turnId: TurnId.makeUnsafe("reference-turn"),
+          messageId: MessageId.make("reference-answer"),
+          turnId: TurnId.make("reference-turn"),
           delta: "REFERENCE_BODY",
           createdAt: now(),
         }),
@@ -63,10 +63,10 @@ describe("large current requests through reactor composition", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.assistant.complete",
-          commandId: CommandId.makeUnsafe("reference-complete"),
+          commandId: CommandId.make("reference-complete"),
           threadId: referenceId,
-          messageId: MessageId.makeUnsafe("reference-answer"),
-          turnId: TurnId.makeUnsafe("reference-turn"),
+          messageId: MessageId.make("reference-answer"),
+          turnId: TurnId.make("reference-turn"),
           createdAt: now(),
         }),
       );
@@ -107,10 +107,10 @@ describe("large current requests through reactor composition", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.assistant.delta",
-          commandId: CommandId.makeUnsafe("history-delta"),
+          commandId: CommandId.make("history-delta"),
           threadId: THREAD,
-          messageId: MessageId.makeUnsafe("history"),
-          turnId: TurnId.makeUnsafe("turn-1"),
+          messageId: MessageId.make("history"),
+          turnId: TurnId.make("turn-1"),
           delta: history,
           createdAt: now(),
         }),
@@ -118,10 +118,10 @@ describe("large current requests through reactor composition", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.assistant.complete",
-          commandId: CommandId.makeUnsafe("history-complete"),
+          commandId: CommandId.make("history-complete"),
           threadId: THREAD,
-          messageId: MessageId.makeUnsafe("history"),
-          turnId: TurnId.makeUnsafe("turn-1"),
+          messageId: MessageId.make("history"),
+          turnId: TurnId.make("turn-1"),
           createdAt: now(),
         }),
       );

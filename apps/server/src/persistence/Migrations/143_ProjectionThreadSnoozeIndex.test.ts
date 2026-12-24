@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeListPendingThreadSnoozes } from "../Layers/ProjectionThreads.organization.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -59,11 +59,11 @@ layer("143_ProjectionThreadSnoozeIndex", (it) => {
       const last = first.at(-1)!;
       const second = yield* list({
         limit: 2,
-        after: { until: last.until, threadId: ThreadId.makeUnsafe(last.threadId) },
+        after: { until: last.until, threadId: ThreadId.make(last.threadId) },
       });
       assert.deepStrictEqual(second, [
         {
-          threadId: ThreadId.makeUnsafe("b-late"),
+          threadId: ThreadId.make("b-late"),
           snoozeId: "s-late",
           until: "2026-10-30T02:00:00.000Z",
         },

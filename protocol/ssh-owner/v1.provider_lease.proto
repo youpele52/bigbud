@@ -8,9 +8,9 @@ package bigbud.ssh_owner.v1;
 // The owner discovers the executable on the exact target (the account's login
 // `command -v`, then known install locations), checks it with the shared
 // provider executable guard, and compiles the only argv: `--version` for a
-// probe, `--mode rpc` (Pi) or `app-server` (Codex) for a lease. A request
+// probe, `--mode rpc` (Pi) or `--mode rpc-ui` (OMP) or `app-server` (Codex) for a lease. A request
 // names the provider kind and the authorized session only: never a program,
-// argument, environment, socket path or session file.
+// argument, environment, socket path or arbitrary flags.
 //
 // A lease is per target and generation, lives in that target's lanes and is
 // reaped with them. Its byte channel is two owner-created private Unix
@@ -22,6 +22,8 @@ enum ProviderLeaseKind {
   PROVIDER_LEASE_KIND_UNSPECIFIED = 0;
   PROVIDER_LEASE_KIND_PI = 1;
   PROVIDER_LEASE_KIND_CODEX = 2;
+  // Target-owned rpc-ui. Probe stdout: omp/version then absolute thread directory.
+  PROVIDER_LEASE_KIND_OH_MY_PI = 3;
 }
 
 message ProviderLeaseScope {
@@ -34,12 +36,15 @@ message ProviderLeaseScope {
   // Codex only: the owner-compiled default-mode question feature. Refused for
   // Pi and for a probe.
   bool default_mode_user_input = 5;
-  // Pi only: resume this session file. The target resolves it (`readlink -e`)
-  // and admits it only beneath the account's resolved `~/.pi/agent/sessions`.
+  // Pi or OMP: validate this resume file. The target resolves it (`readlink -e`)
+  // and for OMP requires a nonempty direct child of the target thread directory.
+  // For Pi it must be beneath the account's resolved `~/.pi/agent/sessions`.
   optional string session_file = 6;
   // Codex only: `CODEX_HOME`. The target resolves it and admits only an
   // existing directory beneath the account's resolved home.
   optional string codex_home = 7;
+  // OMP only: always-ask, write or yolo. Absent selects native permissions.
+  optional string omp_approval = 8;
 }
 
 // Bounded `--version` run: 5 s and 4 KiB per stream for Pi, 18 s and 1 MiB

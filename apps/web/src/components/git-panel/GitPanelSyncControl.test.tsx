@@ -56,9 +56,9 @@ describe("GitPanelSyncControl", () => {
   });
 
   it("shows a confirmed fetch time and hides unavailable timestamps", () => {
-    expect(markup(status())).not.toContain("Last fetch");
-    expect(markup(status({ lastFetchAt: null }))).not.toContain("Last fetch");
-    expect(markup(status({ lastFetchAt: "invalid" }))).not.toContain("Last fetch");
+    expect(markup(status())).toContain("Last fetch unknown");
+    expect(markup(status({ lastFetchAt: null }))).toContain("Last fetch unknown");
+    expect(markup(status({ lastFetchAt: "invalid" }))).toContain("Last fetch unknown");
     expect(markup(status({ lastFetchAt: new Date().toISOString() }), "disconnected")).not.toContain(
       "Last fetch",
     );
@@ -73,6 +73,34 @@ describe("GitPanelSyncControl", () => {
     expect(output).not.toContain("47 ahead ·");
     expect(output).not.toContain("Last observed fetch");
     expect(output).not.toContain("10s ago");
+  });
+
+  it("mutes a recently synced branch without disabling manual fetch", () => {
+    const output = markup(status({ lastFetchAt: new Date(Date.now() - 10_000).toISOString() }));
+    expect(output).toContain("Last fetch 10s");
+    expect(output).not.toContain("Up to date");
+    expect(output).not.toContain("10s ago");
+    expect(output).toContain('aria-label="Fetch"');
+    expect(output).toContain("text-muted-foreground hover:text-foreground");
+    expect(output).not.toContain("disabled=");
+  });
+
+  it("does not imply sync from stale, missing or unrelated fetch evidence", () => {
+    const lastFetchAt = new Date().toISOString();
+    for (const overrides of [
+      { hasUpstream: false },
+      { hasOriginRemote: false },
+      { branch: null },
+      { aheadCount: 1 },
+      { behindCount: 1 },
+      { lastFetchAt: new Date(Date.now() - 65_000).toISOString() },
+      { lastFetchAt: "invalid" },
+    ]) {
+      const output = markup(status({ lastFetchAt, ...overrides }));
+      expect(output).not.toContain("text-muted-foreground hover:text-foreground");
+    }
+    expect(markup(status())).toContain("Last fetch unknown");
+    expect(markup(status({ lastFetchAt }), "offline")).not.toContain("Last fetch");
   });
 
   it("shows Fetch when there are no directional commits", () => {

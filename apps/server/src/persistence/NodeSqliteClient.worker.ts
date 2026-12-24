@@ -15,11 +15,11 @@ import { fileURLToPath } from "node:url";
 
 import * as Effect from "effect/Effect";
 import * as Scope from "effect/Scope";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
-import * as Client from "effect/unstable/sql/SqlClient";
-import type { Connection } from "effect/unstable/sql/SqlConnection";
-import { ConnectionError, SqlError, classifySqliteError } from "effect/unstable/sql/SqlError";
+import * as Client from "effect/sql/SqlClient";
+import type { Connection } from "effect/sql/SqlConnection";
+import { ConnectionError, SqlError, classifySqliteError } from "effect/sql/SqlError";
 
 import {
   DEFAULT_NODE_SQLITE_WORKER_TIMEOUTS,
@@ -94,7 +94,7 @@ export const makeWorkerConnection = Effect.fn("makeWorkerConnection")(function* 
     mode: NodeSqliteWorkerExecuteMode,
   ): Effect.Effect<ReadonlyArray<any>, SqlError> =>
     Effect.withFiber((fiber) => {
-      const safeIntegers = Boolean(ServiceMap.get(fiber.services, Client.SafeIntegers));
+      const safeIntegers = Boolean(Context.get(fiber.context, Client.SafeIntegers));
       return Effect.callback<ReadonlyArray<any>, SqlError>((resume) => {
         bridge.execute({ kind: "execute", sql, params, mode, safeIntegers }, (response) => {
           if (response.ok) return resume(Effect.succeed(response.rows));
@@ -113,6 +113,12 @@ export const makeWorkerConnection = Effect.fn("makeWorkerConnection")(function* 
     },
     executeValues(sql, params) {
       return run(sql, params, "values") as Effect.Effect<
+        ReadonlyArray<ReadonlyArray<unknown>>,
+        SqlError
+      >;
+    },
+    executeValuesUnprepared(sql, params) {
+      return run(sql, params ?? [], "valuesUnprepared") as Effect.Effect<
         ReadonlyArray<ReadonlyArray<unknown>>,
         SqlError
       >;

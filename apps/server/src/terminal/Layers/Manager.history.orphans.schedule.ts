@@ -8,7 +8,7 @@
  */
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { TerminalManagerShape } from "../Services/Manager";
 import type { MissingThreadIds } from "./Manager.history.orphans";

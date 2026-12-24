@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { LEGACY_RETIREMENT_PROFILE_SCOPE } from "../persistence/Layers/LegacyRetirement.ts";
 import { BackendInstance } from "../startup/backendInstance.ts";
@@ -289,7 +289,7 @@ export const SshOwnerProductionBootLive = Layer.effectDiscard(
     let release: (() => Effect.Effect<void>) | undefined;
     let freshLoginRelease: (() => void) | undefined;
     let freshLoginHandle: SshOwnerProductionHandle | undefined;
-    const runFork = Effect.runForkWith(yield* Effect.services<never>());
+    const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const assertLockHeld = Effect.tryPromise({
       try: () => instance.assertHeld(),
       catch: () =>

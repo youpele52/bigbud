@@ -9,6 +9,7 @@ import {
   type OrchestrationSession,
   type OrchestrationSessionStatus,
   type OrchestrationThread,
+  ProjectId,
   ThreadId,
 } from "@bigbud/contracts";
 import { resolveModelSlugForProvider } from "@bigbud/shared/model";
@@ -102,9 +103,20 @@ export function mapMessage(
         name: attachment.name,
         mimeType: attachment.mimeType,
         sizeBytes: attachment.sizeBytes,
-        threadId: ThreadId.makeUnsafe(attachment.threadId),
+        threadId: ThreadId.make(attachment.threadId),
         title: attachment.title,
         ...(attachment.watchForCompletion ? { watchForCompletion: true } : {}),
+      };
+    }
+    if (attachment.type === "project") {
+      return {
+        type: "project" as const,
+        id: attachment.id,
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        sizeBytes: attachment.sizeBytes,
+        projectId: ProjectId.make(attachment.projectId),
+        title: attachment.title,
       };
     }
     if (attachment.type === "path") {
@@ -116,6 +128,8 @@ export function mapMessage(
         sizeBytes: attachment.sizeBytes,
         path: attachment.path,
         entryKind: attachment.entryKind,
+        ...(attachment.workspace ? { workspace: attachment.workspace } : {}),
+        ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
       };
     }
     if (attachment.type === "file") {
@@ -126,6 +140,7 @@ export function mapMessage(
         mimeType: attachment.mimeType,
         sizeBytes: attachment.sizeBytes,
         ...(attachment.sourcePath !== undefined ? { sourcePath: attachment.sourcePath } : {}),
+        ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
       };
     }
     return {
@@ -210,6 +225,11 @@ export function mapThread(thread: OrchestrationThread): Thread {
     modelSelection: normalizeModelSlug(thread.modelSelection),
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode,
+    providerModeSelection: thread.providerModeSelection ?? null,
+    pendingSelection: thread.pendingSelection ?? null,
+    ...(thread.accessFollowsParent !== undefined
+      ? { accessFollowsParent: thread.accessFollowsParent }
+      : {}),
     session,
     messages: thread.messages.map(mapMessage),
     proposedPlans: thread.proposedPlans.map(mapProposedPlan),

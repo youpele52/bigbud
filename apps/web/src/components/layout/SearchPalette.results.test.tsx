@@ -20,8 +20,8 @@ const visibility: SectionVisibility = {
 function message(id: string, snippet: string): MessageSearchResult {
   return {
     id,
-    threadId: ThreadId.makeUnsafe(`thread-${id}`),
-    messageId: MessageId.makeUnsafe(id),
+    threadId: ThreadId.make(`thread-${id}`),
+    messageId: MessageId.make(id),
     threadTitle: `Thread ${id}`,
     projectName: "Project",
     text: snippet,
@@ -34,7 +34,7 @@ function message(id: string, snippet: string): MessageSearchResult {
 function thread(id: string, title: string): ThreadSearchResult {
   return {
     id,
-    threadId: ThreadId.makeUnsafe(id),
+    threadId: ThreadId.make(id),
     title,
     projectName: "Project",
     matchedMessageText: "",

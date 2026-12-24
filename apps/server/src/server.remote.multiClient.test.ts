@@ -17,18 +17,18 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Fiber, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { serverTestLayer, withWsRpcClient, type WsRpcClient } from "./server.test.helpers.ts";
 import { serverHttpTestLayer } from "./server.test.http.ts";
 import { makeRemoteBackendUnderTest, remoteWsUrl } from "./server.test.remote.ts";
 
 const createdAt = "2026-11-17T00:00:00.000Z";
-const projectId = ProjectId.makeUnsafe("project-remote-multi-client");
+const projectId = ProjectId.make("project-remote-multi-client");
 
 const projectCreate = {
   type: "project.create",
-  commandId: CommandId.makeUnsafe("cmd-remote-project"),
+  commandId: CommandId.make("cmd-remote-project"),
   projectId,
   title: "Remote",
   workspaceRoot: null,
@@ -39,8 +39,8 @@ const projectCreate = {
 const threadCreate = (id: string, title = `Thread ${id}`) =>
   ({
     type: "thread.create",
-    commandId: CommandId.makeUnsafe(`cmd-create-${id}`),
-    threadId: ThreadId.makeUnsafe(id),
+    commandId: CommandId.make(`cmd-create-${id}`),
+    threadId: ThreadId.make(id),
     projectId,
     title,
     modelSelection: { provider: "codex", model: "gpt-5-codex" },
@@ -136,12 +136,12 @@ it.layer(serverTestLayer)("remote backend > multiple clients", (it) => {
       const backend = yield* makeRemoteBackendUnderTest();
       const create = threadCreate("thread-approval");
       const threadId = create.threadId;
-      const requestId = ApprovalRequestId.makeUnsafe("approval-request-shared");
+      const requestId = ApprovalRequestId.make("approval-request-shared");
       yield* backend.engine.dispatch(projectCreate);
       yield* backend.engine.dispatch(create);
       yield* backend.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-approval-session"),
+        commandId: CommandId.make("cmd-approval-session"),
         threadId,
         session: {
           threadId,
@@ -161,10 +161,10 @@ it.layer(serverTestLayer)("remote backend > multiple clients", (it) => {
       ) =>
         backend.engine.dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(`cmd-${kind}`),
+          commandId: CommandId.make(`cmd-${kind}`),
           threadId,
           activity: {
-            id: EventId.makeUnsafe(`activity-${kind}`),
+            id: EventId.make(`activity-${kind}`),
             tone: "approval",
             kind,
             summary: kind,
@@ -178,7 +178,7 @@ it.layer(serverTestLayer)("remote backend > multiple clients", (it) => {
       const respond = (client: WsRpcClient, id: string, decision: "accept" | "decline") =>
         client[ORCHESTRATION_WS_METHODS.dispatchCommand]({
           type: "thread.approval.respond",
-          commandId: CommandId.makeUnsafe(id),
+          commandId: CommandId.make(id),
           threadId,
           requestId,
           decision,
@@ -273,8 +273,8 @@ it.layer(serverTestLayer)("remote backend > multiple clients", (it) => {
               );
               const last = yield* clientB[ORCHESTRATION_WS_METHODS.dispatchCommand]({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("cmd-rename-one"),
-                threadId: ThreadId.makeUnsafe("thread-one"),
+                commandId: CommandId.make("cmd-rename-one"),
+                threadId: ThreadId.make("thread-one"),
                 title: "Renamed from laptop B",
               });
               yield* reachedSequence(tail, last.sequence);

@@ -350,7 +350,7 @@ if (typeof window !== "undefined") {
       const incoming = sanitizePersistedThreadLastVisitedAt(parsed.threadLastVisitedAtById);
       const markVisited = useUiStateStore.getState().markThreadVisited;
       for (const [threadId, visitedAt] of Object.entries(incoming)) {
-        markVisited(ThreadId.makeUnsafe(threadId), visitedAt);
+        markVisited(ThreadId.make(threadId), visitedAt);
       }
     } catch {
       // Ignore malformed persisted UI from another window.

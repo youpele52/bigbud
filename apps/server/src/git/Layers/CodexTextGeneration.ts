@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError } from "@bigbud/contracts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/shared/git";
 
@@ -20,6 +20,7 @@ import {
 } from "../Utils.ts";
 import { materializeImageAttachments } from "./CodexTextGeneration.helpers.ts";
 import { makeGeneratePromptSuggestion } from "./TextGeneration.promptSuggestion.ts";
+import { makeGenerateTerminalCommandSuggestion } from "./TextGeneration.terminalCommand.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { makeCodexJsonRunner } from "./CodexTextGeneration.runner.ts";
 
@@ -182,6 +183,16 @@ const makeCodexTextGeneration = Effect.gen(function* () {
         runCodexJson({
           ...args,
           operation: "generatePromptSuggestion",
+          outputSchemaJson: outputSchema,
+        }),
+    }),
+    // `exec --ephemeral -s read-only` keeps no session and cannot write (A0.3).
+    generateTerminalCommandSuggestion: makeGenerateTerminalCommandSuggestion({
+      provider: "codex",
+      run: ({ outputSchema, ...args }) =>
+        runCodexJson({
+          ...args,
+          operation: "generateTerminalCommandSuggestion",
           outputSchemaJson: outputSchema,
         }),
     }),

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   parseRemoteAgentOwner,
   type RemoteAgentOwnerStore,
@@ -11,7 +11,7 @@ import { remoteAgentReplayFence } from "./RemoteAgentRuntimeBindings.replay.ts";
 export const makeRemoteAgentRuntimeReservations = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const replayFence = remoteAgentReplayFence(sql);
-  const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+  const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
   return {
     reserve: async (
       owner,

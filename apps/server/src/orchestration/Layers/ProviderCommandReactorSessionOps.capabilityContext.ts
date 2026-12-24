@@ -42,12 +42,17 @@ const contentHash = (text: string): string =>
 const appendBlock = (text: string, block: string): string =>
   text.length > 0 ? `${block}\n\n${text}` : block;
 
-export function serializeAgentBrowserPreference(preference: AgentBrowserPreference): string {
+export function serializeAgentBrowserPreference(
+  preference: AgentBrowserPreference,
+  provider?: string,
+): string {
   const currentDefault = preference === "bigbud" ? "bigbud browser" : "system default browser";
   return [
     "<agent_browser_preference>",
     `Current default: ${currentDefault}. This is a preference, not a restriction; an explicit user request for the other browser always overrides it.`,
-    'Use the `browser` tool for the bigbud browser. Use `computer_use` with `action: "navigate"` and `surface: "desktop"` for the system default browser.',
+    provider === "ohMyPi"
+      ? 'Use `bigbud_browser` for the bigbud browser and `bigbud_computer_use` with `action: "navigate"` and `surface: "desktop"` for the system default browser. Native OMP tools are not substitutes for these bigbud tools.'
+      : 'Use the `browser` tool for the bigbud browser. Use `computer_use` with `action: "navigate"` and `surface: "desktop"` for the system default browser.',
     "System-browser interaction requires the desktop app, full-access runtime mode, and enabled desktop computer use; surface the existing tool error when any requirement is unavailable.",
     "Provider-native web search is separate and unaffected.",
     "</agent_browser_preference>",
@@ -103,7 +108,13 @@ export function buildCapabilityAwareProviderInput(input: {
   input.state.lastMemoryHash = memoryHash;
 
   if (sendLp || input.state.lastAgentBrowserPreference !== input.agentBrowserPreference) {
-    result = appendBlock(result, serializeAgentBrowserPreference(input.agentBrowserPreference));
+    result = appendBlock(
+      result,
+      serializeAgentBrowserPreference(
+        input.agentBrowserPreference,
+        input.provider ?? input.thread.modelSelection.provider,
+      ),
+    );
   }
   input.state.lastAgentBrowserPreference = input.agentBrowserPreference;
 

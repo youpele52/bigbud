@@ -303,10 +303,19 @@ export function successfulTransportOutcome(
   return undefined;
 }
 
-/** Remote panes carry their workspace cwd and, when hooks are on, the integration files. */
+/**
+ * Remote panes carry their workspace cwd, the hook integration when hooks are on and the
+ * prompt-marker scripts when suggestions are on. The create sends one of them per host: hooks
+ * (which include the markers) to hosts that run them, otherwise the markers alone.
+ */
 function remoteSpawnFields(ctx: ProcessLifecycleContext, remoteCwd: string) {
   const agentHookFiles = ctx.remoteAgentHookFiles?.();
-  return { remoteCwd, ...(agentHookFiles ? { agentHookFiles } : {}) };
+  const shellIntegrationFiles = ctx.remoteShellIntegrationFiles?.();
+  return {
+    remoteCwd,
+    ...(agentHookFiles ? { agentHookFiles } : {}),
+    ...(shellIntegrationFiles ? { shellIntegrationFiles } : {}),
+  };
 }
 
 /** Default Windows PowerShell launches load the hook integration; nothing else changes. */

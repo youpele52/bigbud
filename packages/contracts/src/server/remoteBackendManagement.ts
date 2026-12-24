@@ -68,7 +68,7 @@ export const RemoteBackendStopResult = Schema.Struct({
 });
 export type RemoteBackendStopResult = typeof RemoteBackendStopResult.Type;
 
-export class RemoteBackendManagementError extends Schema.TaggedErrorClass<RemoteBackendManagementError>()(
+export class RemoteBackendManagementError extends Schema.TaggedError<RemoteBackendManagementError>()(
   "RemoteBackendManagementError",
   {
     code: Schema.Literals(["unavailable", "not-found", "not-installed", "busy", "failed"]),
@@ -98,7 +98,7 @@ export const WorkspaceModeConvertResult = Schema.Struct({
 });
 export type WorkspaceModeConvertResult = typeof WorkspaceModeConvertResult.Type;
 
-export class WorkspaceModeConvertError extends Schema.TaggedErrorClass<WorkspaceModeConvertError>()(
+export class WorkspaceModeConvertError extends Schema.TaggedError<WorkspaceModeConvertError>()(
   "WorkspaceModeConvertError",
   {
     code: Schema.Literals([

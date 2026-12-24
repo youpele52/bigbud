@@ -11,11 +11,11 @@ import {
 } from "./ProviderCommandReactor.test.helpers.ts";
 import { settleActiveTurn } from "./ProviderCommandReactor.test.settleTurn.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 const turnStart = (id: string, provider?: "claudeAgent") => ({
   type: "thread.turn.start" as const,
-  commandId: CommandId.makeUnsafe(`cmd-${id}`),
+  commandId: CommandId.make(`cmd-${id}`),
   threadId,
   message: { messageId: asMessageId(id), role: "user" as const, text: id, attachments: [] },
   ...(provider ? { modelSelection: { provider, model: "claude-opus-4-6" } } : {}),
@@ -27,7 +27,7 @@ const turnStart = (id: string, provider?: "claudeAgent") => ({
 const createdAt = new Date().toISOString();
 const ready = (commandId: string) => ({
   type: "thread.session.set" as const,
-  commandId: CommandId.makeUnsafe(commandId),
+  commandId: CommandId.make(commandId),
   threadId,
   session: {
     threadId,
@@ -60,7 +60,7 @@ describe("ProviderCommandReactor pending turn starts", () => {
     // flush starts `second`.
     await dispatch({
       type: "thread.turn.start.failed",
-      commandId: CommandId.makeUnsafe("cmd-first-failed"),
+      commandId: CommandId.make("cmd-first-failed"),
       threadId,
       context: "provider-turn-start",
       detail: "first failed",

@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts";
 import { expect, it } from "vitest";
 import { makeIdleSweepPaging } from "./ThreadOrganizationReactor.idle.paging.ts";
 const row = {
-  threadId: ThreadId.makeUnsafe("thread"),
+  threadId: ThreadId.make("thread"),
   activityAt: "2026-10-01T00:00:00.000Z",
   state: "present",
   revision: 0,

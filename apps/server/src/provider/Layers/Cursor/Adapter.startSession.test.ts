@@ -30,7 +30,7 @@ vi.mock("../../acp/CursorAcpSupport.ts", async (importOriginal) => {
   };
 });
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-cursor-orchestration");
+const THREAD_ID = ThreadId.make("thread-cursor-orchestration");
 
 describe("CursorAdapter startSession orchestration wiring", () => {
   it.effect("starts ACP sessions with the thread orchestration MCP", () =>
@@ -128,7 +128,7 @@ describe("CursorAdapter startSession orchestration wiring", () => {
   it.effect("keeps Direct SSH on the SSH owner even when the agent PTY resolver is available", () =>
     Effect.gen(function* () {
       capturedAcpInputs.length = 0;
-      const threadId = ThreadId.makeUnsafe("thread-cursor-direct-ssh");
+      const threadId = ThreadId.make("thread-cursor-direct-ssh");
       const sessions = new Map<ThreadId, CursorSessionContext>();
       const notificationScope = yield* Scope.make();
       const deps = makeAcpStartSessionTestDeps({

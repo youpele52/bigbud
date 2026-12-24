@@ -93,7 +93,10 @@ it("batches per target and isolates local, Direct SSH and agent-backed PID space
   expect(terminalPaneWork(direct)).toBe("busy");
   expect(terminalPaneWork(agent)).toBe("busy");
   expect(terminalPaneWork(unknown)).toBe("unknown");
-  expect(f.events.filter((event) => event.type === "activity")).toHaveLength(3);
+  // Three running changes, plus the idle local pane's first assessment ("known" for suggestions).
+  const activity = f.events.filter((event) => event.type === "activity");
+  expect(activity).toHaveLength(4);
+  expect(activity.every((event) => event.subprocessKnown === true)).toBe(true);
 });
 
 it("keeps identity on transient failures/missing roots and clears only after confirmed idle scans", async () => {

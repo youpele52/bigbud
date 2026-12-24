@@ -57,7 +57,7 @@ export function ChatThreadRouteView() {
   const bootstrapComplete = useStore((store) => store.bootstrapComplete);
   const navigate = useNavigate();
   const threadId = Route.useParams({
-    select: (params) => ThreadId.makeUnsafe(params.threadId),
+    select: (params) => ThreadId.make(params.threadId),
   });
   useOrganizationEngagement(threadId);
   useTerminalViewReport(threadId);

@@ -17,6 +17,15 @@ import {
 } from "./types.store";
 import { isBrowserAnnotationAttachment } from "./types.annotation.store";
 
+function pathKey(file: ComposerFileAttachment) {
+  return JSON.stringify([file.workspace?.hostId, file.workspace?.destinationId, file.filePath]);
+}
+
+/** A dropped project is attached once per draft, keyed by its project ID. */
+function projectReferenceKey(file: ComposerFileAttachment): string[] {
+  return file.attachmentMode === "project-reference" && file.projectId ? [file.projectId] : [];
+}
+
 type SetFn = StoreApi<ComposerDraftStoreState>["setState"];
 type GetFn = StoreApi<ComposerDraftStoreState>["getState"];
 
@@ -122,12 +131,13 @@ export function createComposerAttachmentActions(
       set((state) => {
         const existing = state.draftsByThreadId[threadId] ?? createEmptyThreadDraft();
         const existingIds = new Set(existing.files.map((file) => file.id));
-        const existingPaths = new Set(existing.files.map((file) => file.filePath).filter(Boolean));
+        const existingPaths = new Set(existing.files.map(pathKey));
         const existingThreadIds = new Set(
           existing.files
             .filter((file) => file.attachmentMode === "thread-reference" && file.threadId)
             .map((file) => file.threadId!),
         );
+        const existingProjectIds = new Set(existing.files.flatMap(projectReferenceKey));
         const deduped: ComposerFileAttachment[] = [];
         for (const file of files) {
           if (existingIds.has(file.id)) continue;
@@ -138,21 +148,48 @@ export function createComposerAttachmentActions(
           ) {
             continue;
           }
-          if (file.filePath && existingPaths.has(file.filePath)) continue;
+          const [projectId] = projectReferenceKey(file);
+          if (projectId && existingProjectIds.has(projectId)) continue;
+          if (file.filePath && existingPaths.has(pathKey(file))) continue;
           deduped.push(file);
           existingIds.add(file.id);
           if (file.filePath) {
-            existingPaths.add(file.filePath);
+            existingPaths.add(pathKey(file));
           }
           if (file.attachmentMode === "thread-reference" && file.threadId) {
             existingThreadIds.add(file.threadId);
           }
+          if (projectId) existingProjectIds.add(projectId);
         }
         if (deduped.length === 0) return state;
+        const persistedFileAttachments = [
+          ...existing.persistedFileAttachments,
+          ...deduped.flatMap(
+            ({ id, name, mimeType, sizeBytes, filePath, entryKind, attachmentMode, workspace }) =>
+              attachmentMode === "path-reference" && workspace
+                ? [
+                    {
+                      id,
+                      name,
+                      mimeType,
+                      sizeBytes,
+                      filePath,
+                      entryKind,
+                      attachmentMode,
+                      workspace,
+                    },
+                  ]
+                : [],
+          ),
+        ];
         return {
           draftsByThreadId: {
             ...state.draftsByThreadId,
-            [threadId]: { ...existing, files: [...existing.files, ...deduped] },
+            [threadId]: {
+              ...existing,
+              files: [...existing.files, ...deduped],
+              persistedFileAttachments,
+            },
           },
         };
       });
@@ -193,7 +230,7 @@ export function createComposerAttachmentActions(
             continue;
           }
           removedReferences.push({
-            draftThreadId: ThreadId.makeUnsafe(threadId),
+            draftThreadId: ThreadId.make(threadId),
             files: removedFiles,
           });
           const removedFileIds = new Set(removedFiles.map((file) => file.id));

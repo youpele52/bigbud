@@ -25,6 +25,7 @@ import {
 import {
   CROSS_PROJECT_TARGET_TOOL_NOTE,
   CROSS_PROJECT_THREAD_WRITE_GUIDANCE,
+  EXPLICIT_ASSIGNMENT_GUIDANCE,
 } from "../orchestration-tools/threadCoordinationGuidance.shared.ts";
 
 export const BIGBUD_CAPABILITY_TRACKS: ReadonlyArray<CapabilityTrack> = [
@@ -126,13 +127,13 @@ export const BIGBUD_CAPABILITY_TRACKS: ReadonlyArray<CapabilityTrack> = [
   threadToolTrack({
     id: "thread.create",
     displayName: "Create standalone thread",
-    description: CREATE_THREAD_TOOL_DESCRIPTION,
+    description: `${CREATE_THREAD_TOOL_DESCRIPTION} ${EXPLICIT_ASSIGNMENT_GUIDANCE}`,
     summary: "Create a standalone bigbud thread and optionally watch it for completion.",
-    triggers: ["Independent work should run in a standalone thread."],
+    triggers: ["The user explicitly requests a new worker thread."],
     risk: "mutating",
     workflow:
       "Call create_thread once with a title and self-contained task. Where create_thread offers modelSelection, you may pass a provider and model from list_available_models; omit it to use your own model. If the installed tool exposes modelSelection.effort, use an exact tier listed for that model and target. Poll the accepted child with get_thread_status; configured effort is not confirmation that the provider honored it.",
-    permissions: `Use another project only when the user asks; creating there first needs the user's confirmation. ${CROSS_PROJECT_TARGET_TOOL_NOTE} Only models the user can use are accepted; otherwise the child uses your model.`,
+    permissions: `${EXPLICIT_ASSIGNMENT_GUIDANCE} Use only the requested project. ${CROSS_PROJECT_TARGET_TOOL_NOTE} Only models the user can use are accepted; otherwise the child uses your model.`,
     examples: [
       "Create a child thread to investigate the server failure.",
       'Delegate to a listed model: create_thread({ title: "Audit", task: "...", modelSelection: { provider: "claudeAgent", model: "claude-sonnet" } }).',
@@ -149,10 +150,10 @@ export const BIGBUD_CAPABILITY_TRACKS: ReadonlyArray<CapabilityTrack> = [
     displayName: "List available models",
     description: LIST_AVAILABLE_MODELS_TOOL_DESCRIPTION,
     summary: "List models the user can use for a new thread.",
-    triggers: ["New work would be better served by a different provider or model."],
+    triggers: ["The user asks about available models or explicitly requests delegation."],
     risk: "read-only",
     workflow:
-      "Call list_available_models, pick a listed provider and model, and pass it as modelSelection to create_thread. When agentModelChoice is parent, omit modelSelection. Unknown effort support is not an advertised tier.",
+      "For an explicitly requested worker, call list_available_models, pick a listed provider and model, and pass it as modelSelection to create_thread. When agentModelChoice is parent, omit modelSelection. Unknown effort support is not an advertised tier.",
     permissions: "Read-only. Lists only models the user has enabled, trusted and signed in to.",
     examples: ["List the models available for a delegated research thread."],
     antiPatterns: ["Do not request a model that is not listed; it falls back to your model."],
@@ -166,7 +167,9 @@ export const BIGBUD_CAPABILITY_TRACKS: ReadonlyArray<CapabilityTrack> = [
     displayName: "Send thread message",
     description: SEND_THREAD_MESSAGE_TOOL_DESCRIPTION,
     summary: "Message a thread in any project; another project may first need user confirmation.",
-    triggers: ["An agent needs to follow up in another thread, in this or another project."],
+    triggers: [
+      "Report results, follow up within scope, or send an assignment the user explicitly requested.",
+    ],
     risk: "mutating",
     workflow:
       "Call send_thread_message with the target thread ID and message. Use delivery queue only when explicitly desired.",

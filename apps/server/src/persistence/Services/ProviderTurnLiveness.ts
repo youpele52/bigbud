@@ -3,7 +3,7 @@ import type {
   ProviderTurnInspectionState,
   ProviderTurnLiveness,
 } from "@bigbud/contracts/orchestration/providerTurnLiveness";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type { PersistenceSqlError } from "../Errors.ts";
@@ -51,7 +51,7 @@ export interface ProviderTurnLivenessRepositoryShape {
   >;
 }
 
-export class ProviderTurnLivenessRepository extends ServiceMap.Service<
+export class ProviderTurnLivenessRepository extends Context.Service<
   ProviderTurnLivenessRepository,
   ProviderTurnLivenessRepositoryShape
 >()("bigbud/persistence/Services/ProviderTurnLivenessRepository") {}

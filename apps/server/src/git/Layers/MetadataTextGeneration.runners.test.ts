@@ -4,7 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts/core/settings.ts";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
@@ -86,7 +86,12 @@ function fixture(
           return ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(1),
             exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(outcome === "rejected" ? 1 : 0)),
+            exitStatus: Effect.succeed({
+              _tag: "Exited" as const,
+              code: ChildProcessSpawner.ExitCode(outcome === "rejected" ? 1 : 0),
+            }),
             isRunning: Effect.succeed(false),
+            unref: Effect.succeed(Effect.void),
             kill: () => Effect.void,
             stdin: Sink.drain,
             stdout: Stream.make(

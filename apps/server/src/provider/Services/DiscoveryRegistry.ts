@@ -1,5 +1,5 @@
 import type { ProviderKind, ServerDiscoveryCatalog } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 export interface DiscoveryRegistryShape {
@@ -8,7 +8,6 @@ export interface DiscoveryRegistryShape {
   readonly streamChanges: Stream.Stream<ServerDiscoveryCatalog>;
 }
 
-export class DiscoveryRegistry extends ServiceMap.Service<
-  DiscoveryRegistry,
-  DiscoveryRegistryShape
->()("t3/provider/Services/DiscoveryRegistry") {}
+export class DiscoveryRegistry extends Context.Service<DiscoveryRegistry, DiscoveryRegistryShape>()(
+  "t3/provider/Services/DiscoveryRegistry",
+) {}

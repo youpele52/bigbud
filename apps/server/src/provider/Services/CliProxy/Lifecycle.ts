@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 export type CliProxyLaunchStrategy = "homebrew" | "systemd-user" | "direct" | "none";
 
@@ -19,9 +19,10 @@ export type CliProxyActivationResult =
 export interface CliProxyLifecycleShape {
   isClaudeRunnable(input: { readonly binaryPath: string }): Promise<CliProxyCommandResult>;
   activate(input: { readonly configPath: string }): Promise<CliProxyActivationResult>;
+  /** Restarts the proxy only if bigbud itself started it; never touches anyone else's. */
+  restart(): Promise<"restarted" | "not_owned" | "failed">;
 }
 
-export class CliProxyLifecycle extends ServiceMap.Service<
-  CliProxyLifecycle,
-  CliProxyLifecycleShape
->()("bigbud/provider/Services/CliProxyLifecycle") {}
+export class CliProxyLifecycle extends Context.Service<CliProxyLifecycle, CliProxyLifecycleShape>()(
+  "bigbud/provider/Services/CliProxyLifecycle",
+) {}

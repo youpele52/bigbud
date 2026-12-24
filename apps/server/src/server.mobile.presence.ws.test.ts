@@ -14,9 +14,9 @@ it.layer(serverTestLayer)("server router seam > mobile presence", (it) => {
       const observed: boolean[] = [];
       const archived: OrchestrationEvent = {
         sequence: 1,
-        eventId: EventId.makeUnsafe("mobile-presence-event"),
+        eventId: EventId.make("mobile-presence-event"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-default"),
+        aggregateId: ThreadId.make("thread-default"),
         occurredAt: "2026-10-15T00:00:00.000Z",
         commandId: null,
         causationEventId: null,
@@ -24,7 +24,7 @@ it.layer(serverTestLayer)("server router seam > mobile presence", (it) => {
         metadata: {},
         type: "thread.archived",
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-default"),
+          threadId: ThreadId.make("thread-default"),
           archivedAt: "2026-10-15T00:00:00.000Z",
           updatedAt: "2026-10-15T00:00:00.000Z",
         },

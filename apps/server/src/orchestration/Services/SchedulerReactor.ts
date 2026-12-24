@@ -3,7 +3,7 @@ import {
   type AutomationRunId,
   type ServerAutomationTriggerStatus,
 } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Scope } from "effect";
 
 export type AutomationTriggerResult = {
@@ -34,6 +34,6 @@ export interface SchedulerReactorShape {
 /**
  * SchedulerReactor - Service tag for the automation scheduler reactor.
  */
-export class SchedulerReactor extends ServiceMap.Service<SchedulerReactor, SchedulerReactorShape>()(
+export class SchedulerReactor extends Context.Service<SchedulerReactor, SchedulerReactorShape>()(
   "t3/orchestration/Services/SchedulerReactor/SchedulerReactor",
 ) {}

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { Effect, Layer } from "effect";
 
 import { RemoteAgentRuntimeOwners } from "../persistence/Layers/RemoteAgentRuntimeBindings.service.ts";
@@ -28,12 +28,15 @@ import { latchTerminalHostPreference } from "./localTerminalHost.preference.ts";
 import { probeLocalTerminalHost } from "./localTerminalHost.probe.ts";
 import { makeLocalTerminalHostProcesses } from "./localTerminalHost.process.ts";
 import { makeLocalTerminalHostRegistry } from "./localTerminalHost.registry.ts";
+import {
+  localTerminalHostUpgradeEnabled,
+  upgradeLocalTerminalHost,
+} from "./localTerminalHost.upgrade.ts";
 
 /**
  * Whether the local terminal host participates at all. Enabled mode always does. Adopt-only (the
  * kill switch, and the default before Q1) participates only when a host root already exists, so
- * a user who never set the flag gets exactly the in-process behavior. Windows stays in-process
- * until M10.
+ * a user who never set the flag gets exactly the in-process behavior. Windows requires a second, explicit preview flag.
  */
 export function localTerminalHostSelection(input: {
   readonly stateDir: string;
@@ -43,15 +46,29 @@ export function localTerminalHostSelection(input: {
   /** Overrides the saved Settings preference (tests); defaults to the value latched at startup. */
   readonly preferenceEnabled?: boolean;
 }): LocalTerminalHostMode | undefined {
-  if ((input.platform ?? process.platform) === "win32") return undefined;
+  const windows = (input.platform ?? process.platform) === "win32";
+  const environment = input.environment ?? process.env;
+  if (windows && environment.BIGBUD_WINDOWS_TERMINAL_HOST_PREVIEW !== "1") return undefined;
   const mode = resolveLocalTerminalHostMode(
-    input.environment ?? process.env,
-    undefined,
+    environment,
+    windows ? false : undefined,
     input.preferenceEnabled ?? latchTerminalHostPreference(input.stateDir),
   );
   if (mode === "enabled") return mode;
+  // With the preview authorized, turning off new launches must not abandon live panes.
   const { root } = localTerminalHostPaths(input.stateDir);
   return (input.rootExists ?? existsSync)(root) ? mode : undefined;
+}
+
+/** Resolve once before deriving pipe names. Rust only accepts a canonical local drive. */
+function terminalHostStateDir(stateDir: string): string | undefined {
+  if (process.platform !== "win32") return stateDir;
+  try {
+    const canonical = realpathSync.native(stateDir);
+    return /^[a-z]:\\/i.test(canonical) ? canonical : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -68,14 +85,19 @@ export const makeLocalTerminalHostPtyLive = <E, R>(
       const config = yield* ServerConfig;
       const inProcess = yield* PtyAdapter;
       const owners = yield* RemoteAgentRuntimeOwners;
-      const services = yield* Effect.services<never>();
+      const services = yield* Effect.context<never>();
       const log = (message: string, detail?: Record<string, unknown>) =>
         Effect.runForkWith(services)(
           Effect.logWarning(message, detail ?? {}).pipe(
             Effect.annotateLogs({ component: "local-terminal-host" }),
           ),
         );
-      const paths = localTerminalHostPaths(config.stateDir);
+      const stateDir = terminalHostStateDir(config.stateDir);
+      if (!stateDir) {
+        log("Windows terminal host state is unavailable; using in-process terminals.");
+        return Layer.succeed(PtyAdapter, inProcess);
+      }
+      const paths = localTerminalHostPaths(stateDir);
       const processes = makeLocalTerminalHostProcesses();
       const controller = makeLocalTerminalHostController({
         mode,
@@ -97,6 +119,9 @@ export const makeLocalTerminalHostPtyLive = <E, R>(
         prepareGeneration: (generation) =>
           prepareLocalTerminalHostGeneration(paths.root, generation),
         launch: (input) => launchLocalTerminalHost(input),
+        ...(localTerminalHostUpgradeEnabled()
+          ? { upgrade: (input) => upgradeLocalTerminalHost(input) }
+          : {}),
       });
       const local = yield* Effect.acquireRelease(
         Effect.sync(() =>
@@ -104,7 +129,7 @@ export const makeLocalTerminalHostPtyLive = <E, R>(
             controller,
             owners,
             fallback: inProcess,
-            stateDir: config.stateDir,
+            stateDir,
             log,
           }),
         ),

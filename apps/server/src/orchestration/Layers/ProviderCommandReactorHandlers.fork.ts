@@ -28,7 +28,7 @@ import { isForkThreadPresent } from "../deciderThreads.fork.logic.ts";
 /** Same source and failure always name the same fork thread (uuid-shaped). */
 export function autoForkThreadId(sourceThreadId: ThreadId, failureEventId: EventId): ThreadId {
   const hex = createHash("sha256").update(`${sourceThreadId}\0${failureEventId}`).digest("hex");
-  return ThreadId.makeUnsafe(
+  return ThreadId.make(
     `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`,
   );
 }
@@ -69,7 +69,7 @@ export function makeRequestAutomaticFork(input: {
       for (const forkThreadId of new Set(automaticForkThreadIds(source))) {
         const fork = yield* ensureOrchestrationThreadState(
           input.orchestrationEngine,
-          ThreadId.makeUnsafe(forkThreadId),
+          ThreadId.make(forkThreadId),
           "operational",
         );
         if (isForkThreadPresent(fork)) present.add(forkThreadId);
@@ -90,7 +90,7 @@ export function makeRequestAutomaticFork(input: {
       if (!capabilities || capabilities.conversationFork === "unsupported") return;
       yield* input.orchestrationEngine.dispatch({
         type: "thread.fork",
-        commandId: CommandId.makeUnsafe(`server:thread-fork:${request.failureEventId}`),
+        commandId: CommandId.make(`server:thread-fork:${request.failureEventId}`),
         sourceThreadId: request.sourceThreadId,
         threadId: autoForkThreadId(request.sourceThreadId, request.failureEventId),
         reason: "recovery-failed",

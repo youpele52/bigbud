@@ -4,6 +4,10 @@ import {
   projectV2NativeConfigSources,
 } from "./NativeCompatibility.sources.ts";
 import { V2DiagnosticError } from "./PluginSetup.diagnostics.ts";
+import {
+  v2ObservedConfigPolicyStatements,
+  v2ObservedToolRequiresApproval,
+} from "./PluginSetup.policy.native.ts";
 import { inspectV2PluginControls } from "./PluginSetup.policy.ts";
 import type { V2ThreadRegistration } from "./Orchestration.registration.ts";
 import {
@@ -23,6 +27,7 @@ export async function assertV2NativeRuntimePolicy(
   proof: PolicyProof,
   signal?: AbortSignal,
   registration?: V2ThreadRegistration,
+  approvalTool?: string,
 ) {
   const authority = {
     signal: signal ?? new AbortController().signal,
@@ -37,6 +42,10 @@ export async function assertV2NativeRuntimePolicy(
     { signal: authority.signal, timeoutMs: 5000 },
   );
   await assertV2NativeSourcePolicy(entries, proof, signal, registration);
+  if (approvalTool === undefined) return;
+  if (!registration?.tools.includes(approvalTool))
+    throw new V2DiagnosticError("config-controls", "policy-unsupported");
+  return v2ObservedToolRequiresApproval(v2ObservedConfigPolicyStatements(entries), approvalTool);
 }
 
 /** Validate the exact observed projection before eligibility or publication; no raw machine reads. */

@@ -1,10 +1,10 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 import type { RemoteMobileAdmissionStamp } from "../mobile/Services/MobileRemoteControlAdmission.ts";
 export type { RemoteMobileAdmissionStamp } from "../mobile/Services/MobileRemoteControlAdmission.ts";
 
 /** Supplied only by a real identity-checked gateway lifecycle owner, never by socket binding. */
-export class RemoteMobileGatewayStatus extends ServiceMap.Service<
+export class RemoteMobileGatewayStatus extends Context.Service<
   RemoteMobileGatewayStatus,
   {
     readonly ready: Effect.Effect<boolean>;

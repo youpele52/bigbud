@@ -4,10 +4,10 @@ import { OrchestrationCommandOutcomeError } from "./orchestrationCommandRecovery
 
 it("retains a factual queue reason when recovering a lost dispatch response", () => {
   const error = new OrchestrationCommandOutcomeError({
-    commandId: CommandId.makeUnsafe("queue-attempt"),
+    commandId: CommandId.make("queue-attempt"),
     status: "rejected",
     aggregateKind: "thread",
-    aggregateId: ThreadId.makeUnsafe("thread"),
+    aggregateId: ThreadId.make("thread"),
     rejectedAt: "2026-10-28T12:00:00.000Z",
     resultSequence: 1,
     reason: "queue_pending_start",

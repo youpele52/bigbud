@@ -32,12 +32,12 @@ describe("ProviderCommandReactor cleanup executor preparation failures", () => {
 
   it("records the executor's reason, without stack frames, when Delete Now cannot prepare cleanup", async () => {
     const harness = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("delete-with-unprepared-cleanup"),
+        commandId: CommandId.make("delete-with-unprepared-cleanup"),
         threadId,
       }),
     );

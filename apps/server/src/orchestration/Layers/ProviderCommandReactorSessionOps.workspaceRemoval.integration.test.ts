@@ -111,7 +111,7 @@ describe("sending after removal of a linked checkout", () => {
       threadId,
       createdAt,
       messageText: "hi",
-      requestMessageId: MessageId.makeUnsafe("removed-worktree-first-send"),
+      requestMessageId: MessageId.make("removed-worktree-first-send"),
       modelSelection: { provider: "codex" as const, model: "default-model" },
       runtimeMode: "full-access" as const,
       interactionMode: "default" as const,
@@ -132,7 +132,7 @@ describe("sending after removal of a linked checkout", () => {
       sendTurnForThread(harness.services)({
         ...input,
         messageText: "next",
-        requestMessageId: MessageId.makeUnsafe("removed-worktree-second-send"),
+        requestMessageId: MessageId.make("removed-worktree-second-send"),
       }),
     );
     expect(harness.sendTurn).toHaveBeenCalledTimes(2);

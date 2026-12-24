@@ -24,7 +24,7 @@ it("loads the integration only into default PowerShell launches", () => {
 
 it("defines every wrapper only when the user has none and never without a registration", () => {
   const script = powershellScript();
-  for (const name of ["claude", "codex", "copilot", "opencode"])
+  for (const name of ["claude", "codex", "copilot", "opencode", "omp", "pi"])
     expect(script).toContain(`function global:${name} { __bigbud_agent_launch '${name}'`);
   expect(script).toContain("$env:BIGBUD_TERMINAL_LAUNCH_TOKEN");
   expect(script).toContain('"--terminal-launch-$Name"');

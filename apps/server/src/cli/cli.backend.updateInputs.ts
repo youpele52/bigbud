@@ -8,8 +8,8 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake.ts";
 import { parseRemoteAgentInstallSource } from "../remote-agent/remoteAgentInstallManager.ts";
 import { developmentGraphOverridesAllowed } from "../remote-backend/developmentOverrides.ts";
@@ -73,15 +73,15 @@ export const backendUpdateInputsCommand = Command.make("update-inputs").pipe(
   ),
   Command.withSubcommands([
     Command.make("set", {
-      authorityId: Flag.string("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
-      graphVersionsDirectory: Flag.string("graph-versions-dir").pipe(
+      authorityId: Flag.String("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
+      graphVersionsDirectory: Flag.String("graph-versions-dir").pipe(
         Flag.withDescription("Directory holding one producer output directory per version."),
       ),
-      trustedKeys: Flag.string("trusted-keys").pipe(
+      trustedKeys: Flag.String("trusted-keys").pipe(
         Flag.optional,
         Flag.withDescription("Owner-private JSON map of extra pinned Ed25519 public keys."),
       ),
-      installSource: Flag.string("install-source").pipe(
+      installSource: Flag.String("install-source").pipe(
         Flag.optional,
         Flag.withDescription("Owner-private signed Rust install source JSON."),
       ),

@@ -9,6 +9,8 @@ interface ComposerPromptQueueProps {
   queuedPrompts: readonly QueuedPrompt[];
   canSendNow: boolean;
   queueHold?: boolean;
+  /** Why these messages are waiting for a tool update. */
+  updateNote?: string | null;
   onRecoverPrompt?: (id: string) => void;
   canRecover?: boolean;
   onRemovePrompt: (id: string) => void;
@@ -23,6 +25,7 @@ export function ComposerPromptQueue({
   queuedPrompts,
   canSendNow,
   queueHold = false,
+  updateNote = null,
   onRecoverPrompt,
   canRecover = false,
   onRemovePrompt,
@@ -80,6 +83,11 @@ export function ComposerPromptQueue({
         <p role="status" className="mt-1 text-xs text-muted-foreground">
           A message was held before delivery. Only a confirmed resolution in the original session
           can release an interaction hold automatically. Recover to draft or discard the held entry.
+        </p>
+      ) : null}
+      {updateNote ? (
+        <p role="status" className="mt-1 text-xs text-muted-foreground">
+          {updateNote}
         </p>
       ) : null}
       <div className="mt-2 flex max-h-24 flex-col gap-1 overflow-y-auto">

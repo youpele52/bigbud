@@ -13,11 +13,11 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { identity } from "effect/Function";
 import * as Scope from "effect/Scope";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
-import * as Client from "effect/unstable/sql/SqlClient";
-import type { Connection } from "effect/unstable/sql/SqlConnection";
-import { SqlError, classifySqliteError } from "effect/unstable/sql/SqlError";
+import * as Client from "effect/sql/SqlClient";
+import type { Connection } from "effect/sql/SqlConnection";
+import { SqlError, classifySqliteError } from "effect/sql/SqlError";
 
 export interface InProcessConnectionOptions {
   readonly prepareCacheSize?: number | undefined;
@@ -49,20 +49,20 @@ export const makeInProcessConnection = Effect.fn("makeInProcessConnection")(func
   const prepareCacheTTL = options.prepareCacheTTL ?? Duration.minutes(10);
   // Only successful prepares are cached. A failed prepare (e.g. a column added later by a
   // migration or repair on this connection) must be retried on the next execution, not replayed.
-  const prepareCache = yield* Cache.makeWith({
+  const prepare = (sql: string) =>
+    Effect.try({
+      try: () => db.prepare(sql),
+      catch: (cause) =>
+        new SqlError({
+          reason: classifySqliteError(cause, {
+            message: "Failed to prepare statement",
+            operation: "prepare",
+          }),
+        }),
+    });
+  const prepareCache = yield* Cache.makeWith(prepare, {
     capacity: options.prepareCacheSize ?? 200,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? prepareCacheTTL : Duration.zero),
-    lookup: (sql: string) =>
-      Effect.try({
-        try: () => db.prepare(sql),
-        catch: (cause) =>
-          new SqlError({
-            reason: classifySqliteError(cause, {
-              message: "Failed to prepare statement",
-              operation: "prepare",
-            }),
-          }),
-      }),
   });
 
   const runStatement = (
@@ -72,7 +72,7 @@ export const makeInProcessConnection = Effect.fn("makeInProcessConnection")(func
     toCompletion = false,
   ) =>
     Effect.withFiber<ReadonlyArray<any>, SqlError>((fiber) => {
-      statement.setReadBigInts(Boolean(ServiceMap.get(fiber.services, Client.SafeIntegers)));
+      statement.setReadBigInts(Boolean(Context.get(fiber.context, Client.SafeIntegers)));
       try {
         if (hasRows(statement)) {
           return Effect.succeed(statement.all(...(params as any)));
@@ -99,30 +99,32 @@ export const makeInProcessConnection = Effect.fn("makeInProcessConnection")(func
   const run = (sql: string, params: ReadonlyArray<unknown>, raw = false) =>
     Effect.flatMap(Cache.get(prepareCache, sql), (s) => runStatement(s, params, raw));
 
+  const valuesOf = (statement: StatementSync, params: ReadonlyArray<unknown>) =>
+    Effect.try({
+      try: () => {
+        if (hasRows(statement)) {
+          statement.setReturnArrays(true);
+          // Safe to cast to array after we've setReturnArrays(true)
+          return statement.all(...(params as any)) as unknown as ReadonlyArray<
+            ReadonlyArray<unknown>
+          >;
+        }
+        statement.run(...(params as any));
+        return [];
+      },
+      catch: (cause) =>
+        new SqlError({
+          reason: classifySqliteError(cause, {
+            message: "Failed to execute statement",
+            operation: "execute",
+          }),
+        }),
+    });
+
   const runValues = (sql: string, params: ReadonlyArray<unknown>) =>
     Effect.acquireUseRelease(
       Cache.get(prepareCache, sql),
-      (statement) =>
-        Effect.try({
-          try: () => {
-            if (hasRows(statement)) {
-              statement.setReturnArrays(true);
-              // Safe to cast to array after we've setReturnArrays(true)
-              return statement.all(...(params as any)) as unknown as ReadonlyArray<
-                ReadonlyArray<unknown>
-              >;
-            }
-            statement.run(...(params as any));
-            return [];
-          },
-          catch: (cause) =>
-            new SqlError({
-              reason: classifySqliteError(cause, {
-                message: "Failed to execute statement",
-                operation: "execute",
-              }),
-            }),
-        }),
+      (statement) => valuesOf(statement, params),
       (statement) =>
         Effect.sync(() => {
           if (hasRows(statement)) {
@@ -141,8 +143,14 @@ export const makeInProcessConnection = Effect.fn("makeInProcessConnection")(func
     executeValues(sql, params) {
       return runValues(sql, params);
     },
+    executeValuesUnprepared(sql, params) {
+      // A fresh statement, so array mode never leaks into the prepare cache.
+      return Effect.flatMap(prepare(sql), (statement) => valuesOf(statement, params ?? []));
+    },
     executeUnprepared(sql, params, rowTransform) {
-      const effect = runStatement(db.prepare(sql), params ?? [], false, true);
+      const effect = Effect.flatMap(prepare(sql), (statement) =>
+        runStatement(statement, params ?? [], false, true),
+      );
       return rowTransform ? Effect.map(effect, rowTransform) : effect;
     },
     executeStream(_sql, _params) {

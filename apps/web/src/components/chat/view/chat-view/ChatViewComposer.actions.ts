@@ -19,25 +19,6 @@ interface UseChatViewComposerActionsInput {
 }
 
 export function useChatViewComposerActions(input: UseChatViewComposerActionsInput) {
-  const setPromptAndCursor = useCallback(
-    (nextPrompt: string) => {
-      input.base.promptRef.current = nextPrompt;
-      input.base.setPrompt(nextPrompt);
-      input.base.setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
-      input.base.setComposerTrigger(detectComposerTrigger(nextPrompt, nextPrompt.length));
-    },
-    [input.base],
-  );
-
-  const onMicTranscript = useCallback(
-    (text: string) => {
-      if (text === input.base.promptRef.current) return;
-      setPromptAndCursor(text);
-      input.runtime.scheduleComposerFocus();
-    },
-    [input.base.promptRef, input.runtime, setPromptAndCursor],
-  );
-
   const insertMention = useCallback(
     (mention: string) => {
       const snapshot = input.base.composerEditorRef.current?.readSnapshot();
@@ -121,7 +102,6 @@ export function useChatViewComposerActions(input: UseChatViewComposerActionsInpu
 
   return {
     insertMention,
-    onMicTranscript,
     onOpenReadDialog,
     onSubmitReadFiles,
     onSubmitReadUrl,

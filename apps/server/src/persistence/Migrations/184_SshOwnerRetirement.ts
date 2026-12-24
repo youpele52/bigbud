@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Build A schema ceiling for owner-death retirement. These rows mirror the
 // owner's private retirement journal; the journal is authoritative for

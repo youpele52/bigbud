@@ -55,9 +55,9 @@ const thread = {
 function submission(attachments: ReadonlyArray<UploadChatAttachment>) {
   return {
     type: "thread.message.submit" as const,
-    commandId: CommandId.makeUnsafe("submit-identity"),
-    threadId: ThreadId.makeUnsafe("thread-identity"),
-    message: { messageId: MessageId.makeUnsafe("message-identity"), text: "hello", attachments },
+    commandId: CommandId.make("submit-identity"),
+    threadId: ThreadId.make("thread-identity"),
+    message: { messageId: MessageId.make("message-identity"), text: "hello", attachments },
     delivery: "auto" as const,
     createdAt: "2026-09-11T00:00:00.000Z",
   };
@@ -153,10 +153,10 @@ describe("submission attachment identity", () => {
         const first = yield* normalize(command);
         expect(first.message.attachments![0]!.id).not.toBe(first.message.attachments![1]!.id);
         const variants = [
-          { ...command, commandId: CommandId.makeUnsafe("another-command") },
+          { ...command, commandId: CommandId.make("another-command") },
           {
             ...command,
-            message: { ...command.message, messageId: MessageId.makeUnsafe("another-message") },
+            message: { ...command.message, messageId: MessageId.make("another-message") },
           },
           submission([{ ...image, name: "other.png" }]),
         ];

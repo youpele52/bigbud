@@ -44,6 +44,12 @@ import {
   unconfirmed,
 } from "./Manager.shell.remote.test.helpers";
 
+const file = (relativePath: string) => ({
+  relativePath,
+  content: Uint8Array.of(35),
+  executable: false,
+});
+
 it.layer(NodeServices.layer, { excludeTestServices: true })(
   "owned remote Manager profiles",
   (it) => {
@@ -99,6 +105,28 @@ it.layer(NodeServices.layer, { excludeTestServices: true })(
           expect(adapter.processes[0]?.killSignals).toEqual([]);
           expect(targets).toHaveLength(1);
         }),
+    );
+
+    it.effect("hands a remote pane both integration lists so the create can pick per host", () =>
+      Effect.gen(function* () {
+        const hooks = [file("zsh/hooks.zsh")];
+        const markers = [file("zsh/.zshenv")];
+        let hooksOn = true;
+        const { manager, adapter } = yield* remoteFixture({
+          remoteAgentHookFiles: () => (hooksOn ? hooks : undefined),
+          remoteShellIntegrationFiles: () => markers,
+        });
+        const input = { executionTargetId: target, cwd: "/work", shellSelection: selection };
+        yield* manager.open(openInput(input));
+        expect(adapter.spawnInputs[0]).toMatchObject({
+          agentHookFiles: hooks,
+          shellIntegrationFiles: markers,
+        });
+        hooksOn = false;
+        yield* manager.open(openInput({ ...input, terminalId: "second" }));
+        expect(adapter.spawnInputs[1]?.agentHookFiles).toBeUndefined();
+        expect(adapter.spawnInputs[1]?.shellIntegrationFiles).toEqual(markers);
+      }),
     );
 
     for (const fail of ["old-agent", "missing-profile"] as const) {

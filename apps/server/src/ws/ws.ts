@@ -2,12 +2,12 @@ import { makeRemoteBackendRelayRoute } from "../remote-backend/clientRelay.route
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Scope from "effect/Scope";
 import { randomUUID } from "node:crypto";
 import { WsRpcGroup } from "@bigbud/contracts";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
-import { RpcSerialization } from "effect/unstable/rpc";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { RpcSerialization } from "effect/rpc";
 
 import { ServerConfig } from "../startup/config";
 import { makeWsRpcContext } from "./wsRpcContext";
@@ -35,12 +35,14 @@ import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmi
 import { makeWsRpcSshConnectionStateHandlers } from "./wsRpcHandlers.sshConnectionState.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
+import { makeWsRpcTerminalCommandSuggestionHandlers } from "./wsRpcHandlers.terminalCommandSuggestions.ts";
 import { makeWsRpcTransferHandlers } from "./wsRpcHandlers.transfer.ts";
 import { makeWsRpcBrowserUploadHandlers } from "./wsRpcHandlers.transfer.browserUpload.ts";
 import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remoteBackendDeployment.ts";
 import { makeWsRpcRemoteBackendManagementHandlers } from "./wsRpcHandlers.remoteBackendManagement.ts";
 import { makeWsRpcRemoteHostProvidersHandlers } from "./wsRemoteHostProviders.ts";
 import { makeWsRpcRemoteBackendUpdateHandlers } from "./wsRpcHandlers.remoteBackendUpdate.ts";
+import { makeTerminalHelperAuthority, makeTerminalHelperHandlers } from "./wsTerminalHelper.ts";
 import { makeRuntimeUpdateSetupAuthority } from "../remote-backend/runtimeUpdate.authority.ts";
 import { makeWsRpcProviderProvisioningHandlers } from "./wsRpcHandlers.providerProvisioning.ts";
 import { makeProviderProvisioningAuthority } from "../provider-provisioning/provisionAuthority.ts";
@@ -51,6 +53,9 @@ import {
 import type { BootstrapCommandLock } from "./wsBootstrap.lock.ts";
 import { makeWsRpcHttpEffectWithSshMonitorCleanup } from "./wsSshMonitor.protocol.ts";
 import { forgetSshMonitorInstance } from "../ssh/sshMonitor.connections.ts";
+import { makeWsRpcWorkspaceAccessHandlers } from "./wsRpcHandlers.workspaceAccess.ts";
+import { makeWsRpcWorkspaceIsolationHandlers } from "./wsRpcHandlers.workspaceIsolation.ts";
+import { makeWorkspaceAccessAuthority } from "./wsWorkspaceAccessAuthority.ts";
 import { authorizeWebsocketRpcConnection } from "./wsConnectionAuthorization.ts";
 import { withWsSshOwnerProductionWorkspace } from "./wsSshOwnerProduction.workspace.ts";
 import {
@@ -97,6 +102,9 @@ const makeWsRpcLayer = (
       const databaseCompactionHandlers = yield* makeWsRpcDatabaseCompactionHandlers;
       const metadataWarningHandlers = yield* makeWsRpcMetadataWarningHandlers;
       const searchHandlers = yield* makeWsRpcSearchHandlers;
+      const commandSuggestionHandlers = yield* makeWsRpcTerminalCommandSuggestionHandlers(
+        context.terminalManager,
+      );
       const projectionProjects = Option.getOrUndefined(context.projectionProjectRepository);
       const transferResolverContext = {
         ...context,
@@ -108,11 +116,31 @@ const makeWsRpcLayer = (
       const runtimeUpdateHandlers = yield* makeWsRpcRemoteBackendUpdateHandlers();
       const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
 
-      return WsRpcGroup.of({
+      // Grouped: one spread chain over every handler set is too deep for TS (TS2589).
+      const terminalHandlers = {
+        ...makeTerminalHelperHandlers(context),
+        ...makeWsRpcGitTerminalHandlers(context, worktreeScope),
+        ...makeWsRpcTerminalSessionHandlers(context),
+        ...makeWsRpcTerminalLifecycleHandlers(context),
+        ...makeWsRpcTerminalAgentHookHandlers(projectionProjects),
+        ...commandSuggestionHandlers,
+      };
+
+      const workspaceAccessHandlers = yield* makeWsRpcWorkspaceAccessHandlers(context);
+      const workspaceIsolationHandlers = yield* makeWsRpcWorkspaceIsolationHandlers(context);
+      const remoteHandlers = {
+        ...workspaceAccessHandlers,
+        ...workspaceIsolationHandlers,
         ...relayHandlers,
         ...deploymentHandlers,
         ...managementHandlers,
         ...runtimeUpdateHandlers,
+        ...makeWsRpcSshOwnerAdmissionHandlers(),
+        ...makeWsRpcSshConnectionStateHandlers(),
+        ...makeWsRpcRemoteHostProvidersHandlers(),
+        ...makeWsRpcBackendDrainHandlers(),
+      };
+      const appHandlers = {
         ...makeWsRpcCopilotRuntimeHandlers(context),
         ...makeWsRpcPeerPairingHandlers(),
         ...makeWsRpcProviderProvisioningHandlers(context),
@@ -121,26 +149,27 @@ const makeWsRpcLayer = (
         ...makeWsRpcBrowserHandlers(),
         ...makeWsRpcKanbanHandlers(context),
         ...makeWsRpcNotesHandlers(context),
+      };
+      const serviceHandlers = {
         ...makeWsRpcTeachHandlers(context),
         ...makeWsRpcUsageHandlers(context),
         ...makeWsRpcSubagentHandlers(context),
         ...makeWsRpcProviderControlsHandlers(context),
-        ...makeWsRpcGitTerminalHandlers(context, worktreeScope),
-        ...makeWsRpcTerminalSessionHandlers(context),
-        ...makeWsRpcTerminalLifecycleHandlers(context),
-        ...makeWsRpcTerminalAgentHookHandlers(projectionProjects),
         ...makeWsRpcWorktreeHandlers(context, worktreeScope),
         ...makeWsRpcConnectionDiagnosticsHandlers(context),
         ...computerUseHandlers,
         ...databaseCompactionHandlers,
-        ...makeWsRpcBackendDrainHandlers(),
-        ...makeWsRpcSshOwnerAdmissionHandlers(),
-        ...makeWsRpcSshConnectionStateHandlers(),
-        ...makeWsRpcRemoteHostProvidersHandlers(),
         ...metadataWarningHandlers,
         ...searchHandlers,
         ...transferHandlers,
         ...browserUploadHandlers,
+      };
+
+      return WsRpcGroup.of({
+        ...terminalHandlers,
+        ...remoteHandlers,
+        ...appHandlers,
+        ...serviceHandlers,
       });
     }),
   );
@@ -152,6 +181,8 @@ export const makeWebsocketRpcRouteLayer = (
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      const workspaceAuthority = makeWorkspaceAccessAuthority();
+      const helperAuthority = makeTerminalHelperAuthority();
       const setupAuthority = makeRuntimeUpdateSetupAuthority();
       const provisioningAuthority = makeProviderProvisioningAuthority();
       const transferPeerAuthority = makeTransferPeerAuthority();
@@ -167,7 +198,9 @@ export const makeWebsocketRpcRouteLayer = (
       const wsRpcRuntimeLayer = Layer.mergeAll(
         makeWsRpcLayer(withBootstrapCommandLock, worktreeScope, monitorInstanceId, relay.handlers),
         RpcSerialization.layerJson,
+        workspaceAuthority.layer,
         retentionMutationAuthorization.layer,
+        helperAuthority.layer,
         setupAuthority.layer,
         provisioningAuthority.layer,
         transferPeerAuthority.layer,
@@ -214,7 +247,17 @@ export const makeWebsocketRpcRouteLayer = (
           };
           const authorizedHeaders = provisioningAuthority.authorizeHeaders(
             setupAuthority.authorizeHeaders(
-              retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
+              workspaceAuthority.authorizeHeaders(
+                retentionMutationAuthorization.authorizeHeaders(
+                  helperAuthority.authorizeHeaders(request.headers, {
+                    ...connection,
+                    remoteAddress: request.remoteAddress,
+                    trustedLocal,
+                  }),
+                  trustedLocal,
+                ),
+                { ...connection, tokenRequired: Boolean(config.authToken) },
+              ),
               connection,
             ),
             { ...connection, trustedLocal },

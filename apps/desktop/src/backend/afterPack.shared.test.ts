@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   lstatSync,
@@ -17,6 +18,7 @@ const require = createRequire(import.meta.url);
 const afterPackShared = require("../../scripts/afterPack.shared.cjs") as {
   assertPackagedBundledSkills: (serverDir: string) => void;
   assertPackagedDesktopSupervisor: (serverDir: string, platformName: string) => void;
+  assertPackagedNativeSidecars: (serverDir: string, platformName: string) => void;
   ensurePosixBackendModulesSymlink: (serverDir: string) => void;
   shouldEnsurePosixBackendModulesSymlink: (platformName: string) => boolean;
   resolvePackagedServerDir: (context: {
@@ -106,6 +108,38 @@ describe("afterPack.shared", () => {
       expect(() =>
         afterPackShared.assertPackagedDesktopSupervisor(serverDir, "linux"),
       ).not.toThrow();
+    } finally {
+      rmSync(serverDir, { recursive: true, force: true });
+    }
+  });
+
+  it("requires integrity-matched maintenance and delivery sidecars", () => {
+    const serverDir = makeTempDir("after-pack-maintenance-");
+    try {
+      for (const [directory, binary] of [
+        ["maintenance", "bigbud-maintenance"],
+        ["delivery", "bigbud-delivery"],
+      ] as const) {
+        const artifactDir = join(serverDir, directory, "bin");
+        mkdirSync(artifactDir, { recursive: true });
+        const bytes = Buffer.from(`${binary} fixture`);
+        writeFileSync(join(artifactDir, binary), bytes, { mode: 0o755 });
+        writeFileSync(
+          join(artifactDir, "artifact-manifest.json"),
+          JSON.stringify({
+            schemaVersion: 1,
+            binary,
+            targetTriple: "x86_64-unknown-linux-gnu",
+            sizeBytes: bytes.length,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+          }),
+        );
+      }
+      expect(() => afterPackShared.assertPackagedNativeSidecars(serverDir, "linux")).not.toThrow();
+      writeFileSync(join(serverDir, "delivery", "bin", "bigbud-delivery"), "tampered");
+      expect(() => afterPackShared.assertPackagedNativeSidecars(serverDir, "linux")).toThrow(
+        /integrity evidence mismatch/,
+      );
     } finally {
       rmSync(serverDir, { recursive: true, force: true });
     }

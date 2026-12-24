@@ -86,7 +86,8 @@ export async function prepareManagedAttachmentContext(
 ) {
   const prepared: PreparedAttachment[] = [];
   for (const attachment of attachments) {
-    if (attachment.type === "path" || attachment.type === "thread") continue;
+    if (attachment.type === "path" || attachment.type === "thread" || attachment.type === "project")
+      continue;
     prepared.push(await readManagedProviderAttachment(attachment, attachmentsDir, pathReachable));
   }
   const context = await prepareAttachmentContext(prompt, prepared);

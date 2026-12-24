@@ -59,8 +59,8 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
     renderDialog({ keyPath: "/Users/me/.ssh/open_stack" });
     await expect.element(page.getByRole("heading", { name: "Sign in to dev-1" })).toBeVisible();
     const line = page.getByTestId("ssh-target-line");
-    await expect.element(line).toHaveTextContent("dev-1");
-    await expect.element(line).toHaveTextContent("root@159.195.252.150");
+    await expect.element(line).toMatchTextContent("dev-1");
+    await expect.element(line).toMatchTextContent("root@159.195.252.150");
     await expect
       .element(page.getByText("Unlock your key ~/.ssh/open_stack to continue."))
       .toBeVisible();
@@ -78,7 +78,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
       keyPath: "~/.ssh/id",
       error: "Incorrect passphrase for this SSH key.",
     });
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Wrong passphrase.");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Wrong passphrase.");
     await screen.rerender(
       <SidebarUnlockSshKeyDialog
         open
@@ -94,7 +94,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
     );
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(
+      .toMatchTextContent(
         "Can't reach dev-1 (159.195.252.150). Check your VPN or network connection, then retry.",
       );
   });
@@ -131,7 +131,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
       .toBeVisible();
     await expect
       .element(page.getByTestId("ssh-target-line"))
-      .toHaveTextContent("ops@devbox.example.test:2222");
+      .toMatchTextContent("ops@devbox.example.test:2222");
     await expect.element(page.getByRole("button", { name: "Trust and connect" })).toBeEnabled();
     expect(page.getByText("(used for this connection only, never saved)").query()).toBeNull();
     const value = page.getByText(fingerprint);

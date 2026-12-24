@@ -20,9 +20,14 @@ it("subagent probes cannot launch or inspect an executable without independently
   }
 });
 
-it("native children remain denied on shared/local/remote/disabled paths in every mode, including named agents", () => {
+it("native children are allowed only on the shared local path in Full access, including named agents", () => {
   for (const mode of ["approval-required", "auto-accept-edits", "full-access"] as const) {
     for (const enabled of [false, true]) {
+      const local = v2SharedToolPolicy(mode, undefined, enabled, undefined, true);
+      for (const agent of ["*", "general", "explore", "custom-agent"])
+        expect(v2PermissionEffect(local, "subagent", agent)).toBe(
+          enabled && mode === "full-access" ? "allow" : "deny",
+        );
       const policies = [v2SharedToolPolicy(mode, undefined, enabled)];
       for (const nativeWorkspace of [false, true])
         for (const boundedFiles of [false, true])
@@ -38,5 +43,6 @@ it("native children remain denied on shared/local/remote/disabled paths in every
           expect(v2PermissionEffect(policy, "subagent", agent)).toBe("deny");
     }
   }
-  expect(PROVIDER_SUBAGENT_CAPABILITIES.opencodeV2).toMatchObject({ support: "gated", fields: [] });
+  expect(PROVIDER_SUBAGENT_CAPABILITIES.opencodeV2).toMatchObject({ support: "native" });
+  expect(PROVIDER_SUBAGENT_CAPABILITIES.opencodeV2.stop).toBeUndefined();
 });

@@ -9,7 +9,7 @@ import { makeTestCoordination } from "./ThreadCoordinationConfirmation.test.help
 
 const challenge = {
   code: "BB-7Q4KM2XZ",
-  projectId: ProjectId.makeUnsafe("project-b"),
+  projectId: ProjectId.make("project-b"),
   projectTitle: "Billing",
   targetIsRemote: false,
 };
@@ -31,6 +31,7 @@ describe("threadCoordinationQuestionTool", () => {
     expect(threadCoordinationQuestionTool("opencode")?.name).toBe("question");
     expect(threadCoordinationQuestionTool("opencodeV2")?.name).toBe("question");
     expect(threadCoordinationQuestionTool("pi")?.name).toBe("ask_user");
+    expect(threadCoordinationQuestionTool("ohMyPi")?.name).toBe("ask");
   });
 
   it("returns nothing for unknown, unverified, missing or prototype-key providers", () => {
@@ -94,7 +95,7 @@ describe("requireCrossProjectConfirmation with a caller provider", () => {
       Effect.runPromise(
         requireCrossProjectConfirmation({
           coordination,
-          callerThreadId: ThreadId.makeUnsafe("caller-codex"),
+          callerThreadId: ThreadId.make("caller-codex"),
           callerProvider: "codex",
           project: { id: challenge.projectId, title: "Billing", targetIsRemote: false },
         }),

@@ -49,8 +49,8 @@ describe("ProviderCommandReactor harness cleanup", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-cleanup-pending-write"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-cleanup-pending-write"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("message-cleanup-pending-write"),
           role: "user",

@@ -46,7 +46,7 @@ describe("mobile session replacement", () => {
       sessionId: "direct-route",
       scheduler: makeScheduler(),
     });
-    const selected = controller.selectThread(ThreadId.makeUnsafe("selected-before-start"));
+    const selected = controller.selectThread(ThreadId.make("selected-before-start"));
     controller.start();
     await selected;
     expect(controller.getState().selectedThreadId).toBe("selected-before-start");

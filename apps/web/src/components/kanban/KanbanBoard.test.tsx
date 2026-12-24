@@ -14,7 +14,7 @@ vi.mock("./kanban.dnd", async () => {
 });
 
 const sampleCard = {
-  cardId: KanbanCardId.makeUnsafe("kanban/global/task-1.md"),
+  cardId: KanbanCardId.make("kanban/global/task-1.md"),
   projectId: null,
   title: "sleep earlier than 12am",
   status: "todo" as const,

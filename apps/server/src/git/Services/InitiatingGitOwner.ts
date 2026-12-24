@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 export interface InitiatingGitRepository {
   readonly worktree: string;
@@ -104,7 +104,7 @@ export interface InitiatingGitOwnerShape {
   };
 }
 
-export class InitiatingGitOwner extends ServiceMap.Service<
+export class InitiatingGitOwner extends Context.Service<
   InitiatingGitOwner,
   InitiatingGitOwnerShape
 >()("t3/git/Services/InitiatingGitOwner") {}

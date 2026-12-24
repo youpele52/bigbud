@@ -14,12 +14,20 @@ export const registerCodexEventDelivery = Effect.fn("registerCodexEventDelivery"
   nativeEventLogger: EventNdjsonLogger | undefined,
   onFailure: (cause: unknown) => void,
 ) {
-  const services = yield* Effect.services<never>();
+  const services = yield* Effect.context<never>();
   const subagents = makeCodexSubagentTracker();
   const consume = Effect.fn("consumeCodexEvent")(function* (event: ProviderEvent) {
     if (nativeEventLogger) yield* nativeEventLogger.write(event, event.threadId);
     yield* Queue.offerAll(runtimeEventQueue, [
-      ...mapToRuntimeEvents(event, event.threadId),
+      ...mapToRuntimeEvents(event, event.threadId, () => {
+        if (event.sessionEpoch === undefined) return undefined;
+        return manager
+          .listSessions()
+          .find(
+            (session) =>
+              session.threadId === event.threadId && session.sessionEpoch === event.sessionEpoch,
+          );
+      }),
       ...subagents.map(event),
     ]);
   });
@@ -34,7 +42,7 @@ export const registerCodexEventDelivery = Effect.fn("registerCodexEventDelivery"
         Effect.gen(function* () {
           for (const session of sessions) {
             const warning: ProviderEvent = {
-              id: EventId.makeUnsafe(randomUUID()),
+              id: EventId.make(randomUUID()),
               kind: "notification",
               provider: "codex",
               threadId: session.threadId,

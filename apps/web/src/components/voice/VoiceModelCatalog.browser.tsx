@@ -1,0 +1,161 @@
+import "../../index.css";
+import { SettingsSearchProvider } from "../settings/SettingsSearch.context";
+
+import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+
+import { VoiceModelCatalog } from "./VoiceModelCatalog";
+
+const command = vi.fn(async (_command: unknown) => undefined);
+
+function voiceState(recommended: string | null = "recognizer-00"): VoiceState {
+  const recognizers: VoiceModel[] = Array.from({ length: 20 }, (_, index) => {
+    const suffix = String(index).padStart(2, "0");
+    return {
+      id: `recognizer-${suffix}`,
+      name: `Recognizer ${suffix}`,
+      bytes: 1_000_000,
+      languages: ["English"],
+      live: false,
+      ...(index === 19 ? { compatible: false } : {}),
+      installed: index === 19,
+      external: false,
+      license: "Test",
+      repository: "https://example.test/recognizer",
+    };
+  });
+
+  return {
+    preferences: {
+      enabled: false,
+      global: false,
+      paused: false,
+      shortcut: "Alt+V",
+      language: "en",
+      model: null,
+      device: null,
+      previewMain: true,
+      previewFloaty: true,
+      previewExternal: false,
+      waveform: true,
+      cleanup: "off",
+    },
+    models: [
+      ...recognizers,
+      {
+        id: "apple-speech",
+        name: "Apple Speech",
+        bytes: 0,
+        languages: ["English"],
+        live: false,
+        installed: false,
+        external: false,
+        license: "macOS",
+        repository: "",
+      },
+      {
+        id: "speech-detector",
+        name: "Silero speech detector",
+        bytes: 1_000_000,
+        languages: [],
+        live: false,
+        installed: true,
+        external: false,
+        license: "Test",
+        repository: "https://example.test/silero",
+      },
+    ],
+    recommended,
+    devices: [],
+    microphone: "granted",
+    shortcutActive: false,
+    download: null,
+    status: "idle",
+    sessionId: null,
+    scanning: false,
+    error: null,
+    externalDelivery: "automatic",
+  };
+}
+
+async function expectAllModelsOnce(
+  view: Awaited<ReturnType<typeof render>>,
+  browseAlreadyOpen = false,
+) {
+  if (!browseAlreadyOpen) await view.getByText("Browse all 20 speech models").click();
+  for (let index = 0; index < 20; index += 1) {
+    const suffix = String(index).padStart(2, "0");
+    expect(view.getByRole("heading", { name: `Recognizer ${suffix}` }).all()).toHaveLength(1);
+  }
+  expect(view.getByRole("heading", { name: "Apple Speech" }).all()).toHaveLength(1);
+}
+
+describe("VoiceModelCatalog", () => {
+  beforeEach(() => {
+    command.mockClear();
+    window.desktopBridge = { voice: { command } } as never;
+  });
+
+  afterEach(() => {
+    delete window.desktopBridge;
+  });
+
+  it("reveals a searched model and deselects only the recognizer", async () => {
+    const state = voiceState();
+    const view = await render(
+      <SettingsSearchProvider query="Recognizer 19" terms={["Voice"]}>
+        <VoiceModelCatalog
+          state={{ ...state, preferences: { ...state.preferences, model: "recognizer-19" } }}
+        />
+      </SettingsSearchProvider>,
+    );
+    await expect.element(view.getByRole("heading", { name: "Recognizer 19" })).toBeVisible();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      await view.getByRole("button", { name: "Deselect" }).click();
+    } finally {
+      confirm.mockRestore();
+    }
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: "configure",
+      preferences: { model: null },
+    });
+  });
+
+  it("counts downloadable recognizers separately and keeps download distinct from selection", async () => {
+    const view = await render(<VoiceModelCatalog state={voiceState()} />);
+
+    expect(
+      view.getByText(/20 speech model downloads plus Apple Speech managed by macOS/),
+    ).toBeVisible();
+    expect(view.getByText("Browse all 20 speech models")).toBeVisible();
+    expect(view.getByRole("heading", { name: "Apple Speech" })).toBeVisible();
+    expect(command).not.toHaveBeenCalled();
+
+    await view.getByText("Browse all 20 speech models").click();
+    await expectAllModelsOnce(view, true);
+    await expect.element(view.getByRole("heading", { name: "Recognizer 01" })).toBeVisible();
+    await expect.element(view.getByRole("button", { name: "Use this model" })).toBeDisabled();
+
+    await view.getByRole("button", { name: "Download" }).nth(1).click();
+    expect(command).toHaveBeenCalledOnce();
+    expect(command).toHaveBeenCalledWith({ type: "install", model: "recognizer-01" });
+    expect(command).not.toHaveBeenCalledWith(expect.objectContaining({ type: "configure" }));
+  });
+
+  it("shows each recognizer once with Apple recommended", async () => {
+    const view = await render(<VoiceModelCatalog state={voiceState("apple-speech")} />);
+
+    expect(view.getByRole("heading", { name: "Apple Speech" }).all()).toHaveLength(1);
+    expect(command).not.toHaveBeenCalled();
+    await expectAllModelsOnce(view);
+  });
+
+  it("shows each recognizer once without an active recommendation", async () => {
+    const view = await render(<VoiceModelCatalog state={voiceState(null)} />);
+
+    expect(command).not.toHaveBeenCalled();
+    await expectAllModelsOnce(view, true);
+  });
+});

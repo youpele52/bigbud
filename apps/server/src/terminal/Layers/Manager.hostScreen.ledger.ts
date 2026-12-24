@@ -62,24 +62,28 @@ export class TerminalHostOutputLedger {
    */
   charsThrough(sequence: number): number | undefined {
     if (sequence > this.lastSequence) return undefined;
-    let found: number | undefined;
-    for (let index = 0; index < this.sequences.length; index++) {
-      const slot = (this.head + index) % this.sequences.length;
-      if (this.sequences[slot]! > sequence) break;
-      found = this.offsets[slot]!;
-    }
-    return found ?? 0;
+    return this.lookup(this.sequences, this.offsets, sequence) ?? 0;
   }
 
   /** The newest sequence whose output lies entirely within the first `chars` chars. */
   sequenceAtChars(chars: number): number | undefined {
-    let found: number | undefined;
-    for (let index = 0; index < this.sequences.length; index++) {
-      const slot = (this.head + index) % this.sequences.length;
-      if (this.offsets[slot]! > chars) break;
-      found = this.sequences[slot]!;
+    return this.lookup(this.offsets, this.sequences, chars);
+  }
+
+  /** Upper bound in logical ring order: empty chunks can share a char offset. */
+  private lookup(keys: readonly number[], values: readonly number[], through: number) {
+    const size = keys.length;
+    if (!size) return undefined;
+    const newest = this.head === 0 ? size - 1 : this.head - 1;
+    if (keys[newest]! <= through) return values[newest];
+    let low = 0;
+    let high = size - 1;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (keys[(this.head + mid) % size]! <= through) low = mid + 1;
+      else high = mid;
     }
-    return found;
+    return low === 0 ? undefined : values[(this.head + low - 1) % size];
   }
 }
 

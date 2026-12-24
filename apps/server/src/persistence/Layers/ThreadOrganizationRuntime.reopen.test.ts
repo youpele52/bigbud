@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import migration from "../Migrations/146_ThreadOrganizationRuntime.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";

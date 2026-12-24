@@ -10,14 +10,14 @@ import {
 } from "@bigbud/contracts";
 
 export const now = "2026-08-01T00:00:00.000Z";
-export const threadId = ThreadId.makeUnsafe("thread-policy");
-export const turnId = TurnId.makeUnsafe("turn-policy");
-export const prompt = (id: string) => ({ id: MessageId.makeUnsafe(id), text: id, createdAt: now });
+export const threadId = ThreadId.make("thread-policy");
+export const turnId = TurnId.make("turn-policy");
+export const prompt = (id: string) => ({ id: MessageId.make(id), text: id, createdAt: now });
 export function operation(
   overrides: Partial<OrchestrationTurnControlOperation> = {},
 ): OrchestrationTurnControlOperation {
   return {
-    operationId: CommandId.makeUnsafe("control"),
+    operationId: CommandId.make("control"),
     action: "steer",
     reservedPromptIds: [prompt("one").id],
     sessionEpoch: 1,
@@ -32,7 +32,7 @@ export function operation(
 export function thread(overrides: Partial<OrchestrationThread> = {}): OrchestrationThread {
   return {
     id: threadId,
-    projectId: ProjectId.makeUnsafe("project"),
+    projectId: ProjectId.make("project"),
     title: "Queue policy",
     elevatorSummary: null,
     elevatorSummaryMessageCount: 0,

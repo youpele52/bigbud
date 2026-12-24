@@ -17,6 +17,9 @@ use crate::terminal_spool::{SpoolLimits, SpoolStore};
 
 #[path = "pty_lifecycle.policy_wire.rs"]
 mod policy_wire;
+#[cfg(unix)]
+#[path = "pty_lifecycle.host.transfer.rs"]
+mod transfer;
 pub(crate) use policy_wire::{policy_from_wire, policy_to_wire};
 
 /// Delivers one unsolicited lifecycle frame (83, 84, 93) to every connected owner. It must not
@@ -40,6 +43,7 @@ pub(crate) mod kind {
 
 /// What `--supervisor` was started with, plus test seams.
 pub(crate) struct HostOptions {
+    pub terminal_helper: bool,
     pub local_desktop_host: bool,
     pub spool_limits: SpoolLimits,
     pub clock: Arc<dyn Clock>,
@@ -48,6 +52,7 @@ pub(crate) struct HostOptions {
 impl Default for HostOptions {
     fn default() -> Self {
         Self {
+            terminal_helper: false,
             local_desktop_host: false,
             spool_limits: SpoolLimits::default(),
             clock: Arc::new(SystemClock),
@@ -69,6 +74,7 @@ struct NoticeRing {
 pub(crate) struct HostLifecycle {
     epoch: String,
     clock: Arc<dyn Clock>,
+    terminal_helper: bool,
     local_desktop_host: bool,
     policy: Mutex<PolicySlot>,
     pub(crate) engine: Mutex<PolicyEngine>,
@@ -100,6 +106,16 @@ impl HostLifecycle {
     /// Opens the spool under `state_root` (when given) and sweeps what a previous host left.
     /// A spool that cannot open only disables `terminal.spool`; the host still runs.
     pub(crate) fn new(epoch: &str, state_root: Option<&Path>, options: HostOptions) -> Arc<Self> {
+        Self::open(epoch, state_root, options, &[])
+    }
+
+    /// `live` names terminals that are still running after an in-place upgrade.
+    fn open(
+        epoch: &str,
+        state_root: Option<&Path>,
+        options: HostOptions,
+        live: &[String],
+    ) -> Arc<Self> {
         let now = options.clock.now_ms();
         let retirement_marker = state_root.map(|root| root.join("ssh-spawn-retired"));
         let ssh_spawn_retired = retirement_marker
@@ -112,7 +128,7 @@ impl HostLifecycle {
         });
         let mut lost = BTreeMap::new();
         if let Some(store) = &spool {
-            match store.sweep(now) {
+            match store.sweep_except(now, live) {
                 Ok(report) => {
                     for spool in report.lost {
                         lost.insert(spool.pty_id, spool.lost_at_ms);
@@ -121,12 +137,21 @@ impl HostLifecycle {
                 Err(error) => eprintln!("terminal spool sweep failed: {}", error.code()),
             }
         }
+        let mut state = PolicyState::default();
+        if options.terminal_helper {
+            let _initial = state.apply(HostPolicy {
+                lifecycle_enabled: true,
+                orphan_ms: 0,
+                ..HostPolicy::default()
+            });
+        }
         Arc::new(Self {
+            terminal_helper: options.terminal_helper,
             epoch: epoch.to_owned(),
             clock: options.clock,
             local_desktop_host: options.local_desktop_host,
             policy: Mutex::new(PolicySlot {
-                state: PolicyState::default(),
+                state,
                 pressure_enabled: false,
             }),
             engine: Mutex::new(PolicyEngine::default()),
@@ -149,6 +174,10 @@ impl HostLifecycle {
 
     pub(crate) fn now_ms(&self) -> u64 {
         self.clock.now_ms()
+    }
+
+    pub(crate) fn terminal_helper(&self) -> bool {
+        self.terminal_helper
     }
 
     pub(crate) fn local_desktop_host(&self) -> bool {
@@ -257,6 +286,9 @@ impl HostLifecycle {
     /// Applies a push (the latest revision wins) and returns the effective clamped values.
     pub(crate) fn apply_policy(&self, wire: Option<&v1::HostPolicy>) -> v1::HostPolicy {
         let mut slot = lock(&self.policy);
+        if self.terminal_helper {
+            return policy_to_wire(slot.state.current(), slot.pressure_enabled);
+        }
         let (policy, pressure) = policy_from_wire(wire);
         match slot.state.apply(policy) {
             PolicyUpdate::Applied(effective) => {

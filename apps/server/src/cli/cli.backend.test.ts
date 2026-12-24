@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Command from "effect/unstable/cli/Command";
+import * as Command from "effect/cli/Command";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { NetService } from "@bigbud/shared/Net";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

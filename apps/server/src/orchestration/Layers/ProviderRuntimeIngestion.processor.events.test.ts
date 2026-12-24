@@ -9,7 +9,7 @@ import {
 import { isDuplicateClaudeLifecycleUpsert } from "./ProviderRuntimeIngestion.tasks.map.ts";
 
 const existingAgent: OrchestrationTask = {
-  id: RuntimeTaskId.makeUnsafe("thread-a:7:child-1"),
+  id: RuntimeTaskId.make("thread-a:7:child-1"),
   kind: "providerSubagent",
   nativeId: "child-1",
   activityFresh: true,
@@ -24,7 +24,7 @@ const existingAgent: OrchestrationTask = {
 describe("provider runtime task identity", () => {
   it("creates the exact globally scoped ID once at ingestion", () => {
     const id = scopedProviderSubagentId({
-      threadId: ThreadId.makeUnsafe("thread-a"),
+      threadId: ThreadId.make("thread-a"),
       sessionEpoch: 7,
       nativeId: "child-1",
     });
@@ -36,17 +36,17 @@ describe("provider runtime task identity", () => {
   it("prevents native child ID collisions across threads and sessions", () => {
     const ids = [
       scopedProviderSubagentId({
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
         sessionEpoch: 1,
         nativeId: "child-1",
       }),
       scopedProviderSubagentId({
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
         sessionEpoch: 2,
         nativeId: "child-1",
       }),
       scopedProviderSubagentId({
-        threadId: ThreadId.makeUnsafe("thread-b"),
+        threadId: ThreadId.make("thread-b"),
         sessionEpoch: 1,
         nativeId: "child-1",
       }),
@@ -64,9 +64,9 @@ describe("provider runtime task identity", () => {
 
   it("does not borrow classification from the same native ID in an old session", () => {
     const identity = resolveRuntimeTaskIdentity({
-      threadId: ThreadId.makeUnsafe("thread-a"),
+      threadId: ThreadId.make("thread-a"),
       sessionEpoch: 8,
-      incomingTaskId: RuntimeTaskId.makeUnsafe("child-1"),
+      incomingTaskId: RuntimeTaskId.make("child-1"),
       currentTasks: [existingAgent],
     });
 
@@ -80,9 +80,9 @@ describe("provider runtime task identity", () => {
 
   it("preserves provider-subagent classification when a partial update omits kind", () => {
     const identity = resolveRuntimeTaskIdentity({
-      threadId: ThreadId.makeUnsafe("thread-a"),
+      threadId: ThreadId.make("thread-a"),
       sessionEpoch: 7,
-      incomingTaskId: RuntimeTaskId.makeUnsafe("child-1"),
+      incomingTaskId: RuntimeTaskId.make("child-1"),
       currentTasks: [existingAgent],
     });
 

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 
 import { BIGBUD_LINUX_EXECUTABLE_NAME } from "@bigbud/shared/platform";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import { assertBundledSkillsDirectory } from "./bundledSkills.ts";
 import { findDesktopWorkspaceAgentTarget } from "../workspace-agent-target.ts";
@@ -13,7 +13,7 @@ import { assertLinuxBackendModulesLink } from "./linuxArtifactVerify.backendModu
 import { BuildScriptError, commandOutputOptions, runCommand } from "./shared.ts";
 import { assertLinuxElectronRuntimeFiles } from "./linuxRuntimeFiles.ts";
 import { assertWorkspaceAgentBinary } from "./workspaceAgent.ts";
-import { assertLinuxDesktopSupervisor } from "./linuxArtifactVerify.supervisor.ts";
+import { assertLinuxNativeSidecars } from "./linuxArtifactVerify.supervisor.ts";
 
 const LINUX_X64_WORKSPACE_AGENT = findDesktopWorkspaceAgentTarget("linux", "x64")!;
 
@@ -78,11 +78,10 @@ export const extractAppImage = Effect.fn("extractAppImage")(function* (
   yield* Effect.log(`[desktop-artifact] Extracting AppImage: ${appImagePath}`);
 
   yield* runCommand(
-    ChildProcess.make({
+    ChildProcess.make(appImagePath, ["--appimage-extract"], {
       cwd: tempDir,
       ...commandOutputOptions(verbose),
-      shell: true,
-    })`${appImagePath} --appimage-extract`,
+    }),
   );
 
   const squashfsRoot = path.join(tempDir, "squashfs-root");
@@ -116,7 +115,7 @@ export const verifyLinuxUnpackedArtifact = Effect.fn("verifyLinuxUnpackedArtifac
     "Linux unpacked artifact verification failed",
     LINUX_X64_WORKSPACE_AGENT,
   );
-  yield* assertLinuxDesktopSupervisor(unpackedDir, "Linux unpacked artifact verification failed");
+  yield* assertLinuxNativeSidecars(unpackedDir, "Linux unpacked artifact verification failed");
   yield* Effect.log("[desktop-artifact] Unpacked Linux artifact verification passed.");
 });
 
@@ -145,7 +144,7 @@ export const verifyLinuxAppImageArtifact = Effect.fn("verifyLinuxAppImageArtifac
     "AppImage artifact verification failed",
     LINUX_X64_WORKSPACE_AGENT,
   );
-  yield* assertLinuxDesktopSupervisor(extractedRoot, "AppImage artifact verification failed");
+  yield* assertLinuxNativeSidecars(extractedRoot, "AppImage artifact verification failed");
 
   yield* Effect.log("[desktop-artifact] AppImage artifact verification passed.");
 });
@@ -168,10 +167,11 @@ export const smokeTestLinuxAppImage = Effect.fn("smokeTestLinuxAppImage")(functi
   yield* Effect.log(`[desktop-artifact] Smoke testing AppImage: ${appImagePath}`);
 
   yield* runCommand(
-    ChildProcess.make({
-      ...commandOutputOptions(verbose),
-      shell: true,
-    })`${appImagePath} --appimage-extract-and-run --no-sandbox --version`,
+    ChildProcess.make(
+      appImagePath,
+      ["--appimage-extract-and-run", "--no-sandbox", "--version"],
+      commandOutputOptions(verbose),
+    ),
   );
 
   yield* Effect.log("[desktop-artifact] AppImage smoke test passed.");

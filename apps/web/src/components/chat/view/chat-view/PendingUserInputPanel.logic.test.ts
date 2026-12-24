@@ -5,7 +5,7 @@ import { derivePendingUserInputProgress } from "../../../../logic/user-input/pen
 import {
   derivePendingComposerAction,
   derivePendingUserInputPanelModel,
-  pendingUserInputComposerPlaceholder,
+  pendingUserInputAnswerPlaceholder,
 } from "./PendingUserInputPanel.logic";
 
 const deploy: UserInputQuestion = {
@@ -40,7 +40,7 @@ it("derives a counter, history-matching title and selection state for the active
     multiple: false,
     canGoPrevious: false,
     canGoNext: true,
-    hint: "Add context in the message box, or just send your selection.",
+    hint: "Add context in the answer box, or just submit your selection.",
   });
   expect(first.options.map((option) => option.selected)).toEqual([false, true]);
   const second = model([deploy, areas], 1);
@@ -60,9 +60,7 @@ it("hides the context hint where text cannot travel with a choice", () => {
   expect(model([strict as UserInputQuestion], 0).hint).toBeNull();
   const ids = { ...deploy, options: [{ id: "a", label: "A", description: "A" }] };
   expect(model([ids], 0).hint).toBeNull();
-  expect(model([{ ...deploy, options: [] }], 0).hint).toBe(
-    "Type your answer in the message box and send.",
-  );
+  expect(model([{ ...deploy, options: [] }], 0).hint).toBe("Type your answer in the answer box.");
 });
 
 it("says only one pick is sent when a single-choice question asks for several", () => {
@@ -77,7 +75,7 @@ it("says only one pick is sent when a single-choice question asks for several", 
   };
   expect(model([pi], 0).hint).toBe("Only one option can be picked here.");
   expect(model([{ ...deploy, question }], 0).hint).toBe(
-    "Only one option can be picked here. Name any others in the message box.",
+    "Only one option can be picked here. Name any others in the answer box.",
   );
   expect(model([{ ...deploy, question, multiSelect: true }], 0).hint).not.toContain("Only one");
 });
@@ -103,12 +101,9 @@ it("offers Next/Submit whenever a question is pending, regardless of provider mo
 
 it("only promises context where it is sent, and flags typed text a choice will drop", () => {
   const ids = { ...deploy, options: [{ id: "a", label: "A", description: "A" }] };
-  expect(pendingUserInputComposerPlaceholder(deploy)).toBe(
-    "Add context, or just send your selection",
-  );
-  expect(pendingUserInputComposerPlaceholder(ids)).toBe(
-    "Pick an option, or type an answer instead",
-  );
+  expect(pendingUserInputAnswerPlaceholder(deploy)).toBe("Add context (optional)");
+  expect(pendingUserInputAnswerPlaceholder({ ...deploy, options: [] })).toBe("Type your answer");
+  expect(pendingUserInputAnswerPlaceholder(ids)).toBe("Pick an option, or type an answer instead");
   expect(
     model([ids], 0, { deploy: { selectedOptionIds: ["a"], customAnswer: "x" } }).textIgnored,
   ).toBe(true);

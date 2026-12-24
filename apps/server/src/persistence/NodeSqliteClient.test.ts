@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqliteClient from "./NodeSqliteClient.ts";
 
@@ -25,6 +25,14 @@ layer("NodeSqliteClient", (it) => {
       assert.equal(values.length, 2);
       assert.equal(values[0]?.[1], "alpha");
       assert.equal(values[1]?.[1], "beta");
+    }),
+  );
+
+  it.effect("reports an unprepared statement that cannot be prepared as a SqlError", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const error = yield* Effect.flip(sql`INSERT INTO missing_table VALUES (${1})`.unprepared);
+      assert.equal(error._tag, "SqlError");
     }),
   );
 });

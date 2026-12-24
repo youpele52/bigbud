@@ -2,7 +2,7 @@ import { unrelatedGatewayServices } from "./mobileOwnerPairing.boundaryServices.
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/unstable/http/HttpRouter";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "vitest";
 import { RemoteCallbackRoutesLive } from "../server.remote.callbacks.ts";

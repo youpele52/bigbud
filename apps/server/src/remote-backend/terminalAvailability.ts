@@ -1,6 +1,6 @@
-import { Effect, Layer, Ref, ServiceMap } from "effect";
+import { Effect, Layer, Ref, Context } from "effect";
 
-export class RemoteTerminalAvailability extends ServiceMap.Service<
+export class RemoteTerminalAvailability extends Context.Service<
   RemoteTerminalAvailability,
   {
     readonly available: Effect.Effect<boolean>;

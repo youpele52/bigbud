@@ -15,7 +15,7 @@ import {
   ThreadId,
   TurnId,
 } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import {
   CodexUsageObservation,
   UsageAccountingV2,
@@ -181,7 +181,7 @@ export interface ProjectionThreadActivityRepositoryShape {
 /**
  * ProjectionThreadActivityRepository - Service tag for thread activity persistence.
  */
-export class ProjectionThreadActivityRepository extends ServiceMap.Service<
+export class ProjectionThreadActivityRepository extends Context.Service<
   ProjectionThreadActivityRepository,
   ProjectionThreadActivityRepositoryShape
 >()("t3/persistence/Services/ProjectionThreadActivities/ProjectionThreadActivityRepository") {}

@@ -84,7 +84,7 @@ describe.skipIf(process.platform === "win32")(
       });
       const sessions = new OpencodeV2DevelopmentSessions(manager);
       try {
-        const threadId = ThreadId.makeUnsafe("synthetic-thread");
+        const threadId = ThreadId.make("synthetic-thread");
         const session = await sessions.start({
           threadId,
           config: input,
@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")(
         const identity = {
           namespace: "foreground" as const,
           ownerThreadId: threadId,
-          requestMessageId: MessageId.makeUnsafe("synthetic-request"),
+          requestMessageId: MessageId.make("synthetic-request"),
         };
         const row = {
           ...identity,

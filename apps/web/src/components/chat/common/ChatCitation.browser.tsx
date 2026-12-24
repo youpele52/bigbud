@@ -150,7 +150,7 @@ it("dismisses Cite on escape and a thread switch", async () => {
   await expect.poll(() => document.querySelector("[data-chat-cite-toolbar]")).toBeNull();
   selectChatText(contentFor("cite-user"), 1, 4);
   await expect.element(page.getByRole("button", { name: "Cite", exact: true })).toBeVisible();
-  await screen.rerender(<CitationBrowserHarness threadId={ThreadId.makeUnsafe("other-thread")} />);
+  await screen.rerender(<CitationBrowserHarness threadId={ThreadId.make("other-thread")} />);
   await expect.poll(() => document.querySelector("[data-chat-cite-toolbar]")).toBeNull();
   await screen.unmount();
 });

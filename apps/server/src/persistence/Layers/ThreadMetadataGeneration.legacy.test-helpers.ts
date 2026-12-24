@@ -1,6 +1,6 @@
 import { CommandId, EventId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { calculateCommandPayloadDigest } from "../../orchestration/commandDigest.ts";
 
@@ -15,7 +15,7 @@ export const seedThread = Effect.fn("seedLegacyMetadataThread")(function* (id: s
     queued_prompts_json, created_at, updated_at, last_activity_at
   ) VALUES (${id}, ${id}, 'Legacy', '{"provider":"codex","model":"verified"}',
     'full-access', 'default', '[]', ${at}, ${at}, ${at})`;
-  return ThreadId.makeUnsafe(id);
+  return ThreadId.make(id);
 });
 export const seedActivity = Effect.fn("seedLegacyMetadataActivity")(function* (
   threadId: ThreadId,
@@ -27,11 +27,11 @@ export const seedActivity = Effect.fn("seedLegacyMetadataActivity")(function* (
   const sql = yield* SqlClient.SqlClient;
   const command = {
     type: "thread.activity.append" as const,
-    commandId: CommandId.makeUnsafe(`server:${id}`),
+    commandId: CommandId.make(`server:${id}`),
     threadId,
     createdAt: at,
     activity: {
-      id: EventId.makeUnsafe(id),
+      id: EventId.make(id),
       tone: "info" as const,
       kind,
       summary: "Legacy metadata evidence",

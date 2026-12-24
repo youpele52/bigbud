@@ -41,8 +41,8 @@ function dispatchTurn(
   return Effect.runPromise(
     engine.dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe(`cmd-identical-prompt-${suffix}`),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make(`cmd-identical-prompt-${suffix}`),
+      threadId: ThreadId.make("thread-1"),
       message: {
         messageId: asMessageId(messageId),
         role: "user",

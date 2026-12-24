@@ -8,8 +8,8 @@ import type { ServerConfigShape } from "../startup/config.ts";
 import { reviewAndUpdateMemory } from "./LearningReview.ts";
 import { MemoryConflictError, type MemoryStoreShape } from "./Services/MemoryStore.ts";
 
-const projectId = ProjectId.makeUnsafe("project-review");
-const threadId = ThreadId.makeUnsafe("thread-review");
+const projectId = ProjectId.make("project-review");
+const threadId = ThreadId.make("thread-review");
 const unchanged = { userMemory: null, globalMemory: null, projectMemory: null, skillPatch: null };
 
 function fixture(response: unknown = unchanged) {

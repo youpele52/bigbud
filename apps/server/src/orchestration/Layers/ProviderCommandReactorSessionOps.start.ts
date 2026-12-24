@@ -5,6 +5,7 @@ import type {
   RuntimeMode,
   ThreadId,
 } from "@bigbud/contracts";
+import { adapterProviderModeSelection } from "../providerModeCommand.ts";
 import { Effect } from "effect";
 
 import { resolveProviderSessionExecutionTargets } from "../../provider/providerSessionExecutionTargets.ts";
@@ -61,6 +62,9 @@ export function startProviderSession(input: {
       modelSelection: input.modelSelection,
       ...(input.resumeCursor !== undefined ? { resumeCursor: input.resumeCursor } : {}),
       runtimeMode: input.runtimeMode,
+      ...(input.thread.pendingSelection
+        ? {}
+        : adapterProviderModeSelection(input.thread, { runtimeMode: input.runtimeMode })),
       sessionEpoch: nextSessionEpoch,
     }),
   );

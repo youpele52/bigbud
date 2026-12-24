@@ -185,6 +185,8 @@ const makeDiscoveryRegistry = Effect.gen(function* () {
           fs.readFileString(descriptor.path).pipe(
             Effect.map((content) => {
               const parsed = parseDiscoveryFile({ ...descriptor, content });
+              // OpenCode V2 native agents match their source file by system prompt hash
+              // (see DiscoveryRegistry.native.ts), so hash shared `.opencode/agents/*.md` bodies.
               return {
                 ...parsed,
                 systemPromptHash:

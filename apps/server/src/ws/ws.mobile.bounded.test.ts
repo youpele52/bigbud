@@ -1,7 +1,7 @@
 import { MessageId, ProjectId, ThreadId, type OrchestrationReadModel } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ORCHESTRATION_PROJECTOR_NAMES } from "../orchestration/Layers/ProjectionPipeline.ts";
 import { projectionSnapshotLayer } from "../orchestration/Layers/ProjectionSnapshotQuery.test.helpers.ts";
@@ -9,7 +9,7 @@ import { ProjectionSnapshotQuery } from "../orchestration/Services/ProjectionSna
 import { readBoundedMobileSnapshot, readBoundedMobileThread } from "./ws.mobile.bounded.ts";
 import type { WsRpcContext } from "./wsRpcContext.ts";
 
-const threadId = ThreadId.makeUnsafe("mobile-thread");
+const threadId = ThreadId.make("mobile-thread");
 const AT = "2026-01-01T00:00:00.000Z";
 
 function shell(): OrchestrationReadModel {
@@ -20,7 +20,7 @@ function shell(): OrchestrationReadModel {
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("mobile-project"),
+        projectId: ProjectId.make("mobile-project"),
         title: "Mobile",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
         runtimeMode: "full-access",
@@ -64,7 +64,7 @@ function context(input: { readonly detailMissing?: boolean } = {}) {
                   thread: {
                     ...shell().threads[0],
                     messages: ["older", "newest"].map((text) => ({
-                      id: MessageId.makeUnsafe(`message-${text}`),
+                      id: MessageId.make(`message-${text}`),
                       role: "user",
                       text,
                       attachments: [],

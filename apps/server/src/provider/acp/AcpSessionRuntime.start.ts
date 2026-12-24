@@ -1,6 +1,7 @@
-import { Deferred, Effect, Exit, Ref } from "effect";
+import { Deferred, Duration, Effect, Ref, Schema } from "effect";
 import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/schema";
+import * as EffectAcpSchema from "effect-acp/schema";
+import type { SubagentClientCapabilities } from "effect-acp/subagents";
 
 import {
   extractModelConfigId,
@@ -12,6 +13,19 @@ import type {
   AcpSessionRequestLogEvent,
   AcpSessionRuntimeStartResult,
 } from "./AcpSessionRuntime.methods.ts";
+import {
+  loadOrCreateSession,
+  type AcpRunLoggedRequest,
+  type AcpSessionSetupAgent,
+  type AcpSessionSetupOptions,
+} from "./AcpSessionRuntime.sessionSetup.ts";
+
+/** `detail` of the `AcpTransportError` raised when `authenticate` outlives `authenticateTimeout`. */
+export const ACP_AUTHENTICATE_TIMEOUT_DETAIL = "ACP authenticate timed out";
+
+export function isAcpAuthenticateTimeoutError(error: EffectAcpErrors.AcpError): boolean {
+  return error._tag === "AcpTransportError" && error.detail === ACP_AUTHENTICATE_TIMEOUT_DETAIL;
+}
 
 export type AcpStartState =
   | { readonly _tag: "NotStarted" }
@@ -21,47 +35,53 @@ export type AcpStartState =
     }
   | { readonly _tag: "Started"; readonly result: AcpSessionRuntimeStartResult };
 
-interface AcpSessionRuntimeStartDeps {
-  readonly options: {
-    readonly cwd: string;
-    readonly resumeSessionId?: string;
-    readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
-    readonly clientCapabilities?: EffectAcpSchema.InitializeRequest["clientCapabilities"];
-    readonly clientInfo: {
-      readonly name: string;
-      readonly version: string;
-    };
-    readonly authMethodId?: string;
-    readonly requestLogger?: (event: AcpSessionRequestLogEvent) => Effect.Effect<void, never>;
+/** The generated v0.11.3 client capabilities plus the ACP v1 `subagents` opt-in. */
+export type AcpClientCapabilitiesOptions = NonNullable<
+  EffectAcpSchema.InitializeRequest["clientCapabilities"]
+> &
+  SubagentClientCapabilities;
+
+export interface AcpSessionStartOptions extends AcpSessionSetupOptions {
+  readonly clientCapabilities?: AcpClientCapabilitiesOptions;
+  readonly clientInfo: {
+    readonly name: string;
+    readonly version: string;
   };
+  readonly authMethodId?: string;
+  readonly requestLogger?: (event: AcpSessionRequestLogEvent) => Effect.Effect<void, never>;
+  /** Unset means no bound (today's behaviour). On expiry the process is stopped. */
+  readonly authenticateTimeout?: Duration.Input;
+}
+
+interface AcpSessionRuntimeStartDeps {
+  readonly options: AcpSessionStartOptions;
   readonly acp: {
-    readonly agent: {
+    readonly agent: AcpSessionSetupAgent & {
       readonly initialize: (
         payload: EffectAcpSchema.InitializeRequest,
       ) => Effect.Effect<EffectAcpSchema.InitializeResponse, EffectAcpErrors.AcpError>;
       readonly authenticate: (
         payload: EffectAcpSchema.AuthenticateRequest,
       ) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
-      readonly loadSession: (
-        payload: EffectAcpSchema.LoadSessionRequest,
-      ) => Effect.Effect<EffectAcpSchema.LoadSessionResponse, EffectAcpErrors.AcpError>;
-      readonly createSession: (
-        payload: EffectAcpSchema.NewSessionRequest,
-      ) => Effect.Effect<EffectAcpSchema.NewSessionResponse, EffectAcpErrors.AcpError>;
+    };
+    /** Untyped request; sends `initialize` when it carries keys the v0.11.3 encoder drops. */
+    readonly raw?: {
+      readonly request: (
+        method: string,
+        payload: unknown,
+      ) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
     };
   };
   readonly modeStateRef: Ref.Ref<AcpSessionModeState | undefined>;
   readonly configOptionsRef: Ref.Ref<ReadonlyArray<EffectAcpSchema.SessionConfigOption>>;
   readonly startStateRef: Ref.Ref<AcpStartState>;
+  /** Stops the agent process; used when `authenticate` times out. */
+  readonly stopProcess: Effect.Effect<void>;
 }
 
 export function makeStartMethods(
   deps: AcpSessionRuntimeStartDeps,
-  runLoggedRequest: <A>(
-    method: string,
-    payload: unknown,
-    effect: Effect.Effect<A, EffectAcpErrors.AcpError>,
-  ) => Effect.Effect<A, EffectAcpErrors.AcpError>,
+  runLoggedRequest: AcpRunLoggedRequest,
 ) {
   const initializeClientCapabilities = {
     fs: {
@@ -79,7 +99,11 @@ export function makeStartMethods(
     ...(deps.options.clientCapabilities?._meta
       ? { _meta: deps.options.clientCapabilities._meta }
       : {}),
-  } satisfies NonNullable<EffectAcpSchema.InitializeRequest["clientCapabilities"]>;
+    // ACP v1 subagents opt-in; absent unless the vendor passes it, so others stay unchanged.
+    ...(deps.options.clientCapabilities?.subagents
+      ? { subagents: deps.options.clientCapabilities.subagents }
+      : {}),
+  } satisfies AcpClientCapabilitiesOptions;
 
   const startOnce = Effect.gen(function* () {
     const initializePayload = {
@@ -91,7 +115,7 @@ export function makeStartMethods(
     const initializeResult = yield* runLoggedRequest(
       "initialize",
       initializePayload,
-      deps.acp.agent.initialize(initializePayload),
+      sendInitialize(deps, initializePayload),
     );
 
     const authMethodId = resolveAuthMethodId(initializeResult, deps.options.authMethodId);
@@ -103,11 +127,16 @@ export function makeStartMethods(
       yield* runLoggedRequest(
         "authenticate",
         authenticatePayload,
-        deps.acp.agent.authenticate(authenticatePayload),
+        boundAuthenticate(deps, deps.acp.agent.authenticate(authenticatePayload)),
       );
     }
 
-    const { sessionId, sessionSetupResult } = yield* loadOrCreateSession(deps, runLoggedRequest);
+    const { sessionId, sessionSetupResult } = yield* loadOrCreateSession(
+      deps.options,
+      deps.acp.agent,
+      initializeResult,
+      runLoggedRequest,
+    );
     yield* Ref.set(deps.modeStateRef, parseSessionModeState(sessionSetupResult));
     yield* Ref.set(deps.configOptionsRef, sessionConfigOptionsFromSetup(sessionSetupResult));
 
@@ -151,6 +180,36 @@ export function makeStartMethods(
   return { start };
 }
 
+const decodeInitializeResponse = Schema.decodeUnknownEffect(EffectAcpSchema.InitializeResponse);
+
+/**
+ * The typed `initialize` encodes against the v0.11.3 schema, which drops `subagents`. An opted-in
+ * payload is therefore sent untyped and its response decoded; every other payload keeps the
+ * typed path byte for byte.
+ */
+function sendInitialize(
+  deps: Pick<AcpSessionRuntimeStartDeps, "acp">,
+  payload: EffectAcpSchema.InitializeRequest & {
+    readonly clientCapabilities: AcpClientCapabilitiesOptions;
+  },
+): Effect.Effect<EffectAcpSchema.InitializeResponse, EffectAcpErrors.AcpError> {
+  const raw = deps.acp.raw;
+  if (!payload.clientCapabilities.subagents || !raw) return deps.acp.agent.initialize(payload);
+  return raw.request("initialize", payload).pipe(
+    Effect.flatMap((response) =>
+      decodeInitializeResponse(response).pipe(
+        Effect.mapError(
+          (cause) =>
+            new EffectAcpErrors.AcpProtocolParseError({
+              detail: "Invalid initialize response",
+              cause,
+            }),
+        ),
+      ),
+    ),
+  );
+}
+
 function resolveAuthMethodId(
   initializeResult: EffectAcpSchema.InitializeResponse,
   preferredAuthMethodId: string | undefined,
@@ -174,70 +233,28 @@ function sessionConfigOptionsFromSetup(
   return response?.configOptions ?? [];
 }
 
-function loadOrCreateSession(
-  deps: Pick<AcpSessionRuntimeStartDeps, "options" | "acp">,
-  runLoggedRequest: <A>(
-    method: string,
-    payload: unknown,
-    effect: Effect.Effect<A, EffectAcpErrors.AcpError>,
-  ) => Effect.Effect<A, EffectAcpErrors.AcpError>,
-): Effect.Effect<
-  {
-    readonly sessionId: string;
-    readonly sessionSetupResult:
-      | EffectAcpSchema.LoadSessionResponse
-      | EffectAcpSchema.NewSessionResponse
-      | EffectAcpSchema.ResumeSessionResponse;
-  },
-  EffectAcpErrors.AcpError
-> {
-  if (deps.options.resumeSessionId) {
-    const resumedSessionId = deps.options.resumeSessionId;
-    const loadPayload = {
-      sessionId: resumedSessionId,
-      cwd: deps.options.cwd,
-      mcpServers: deps.options.mcpServers ?? [],
-    } satisfies EffectAcpSchema.LoadSessionRequest;
-    return runLoggedRequest(
-      "session/load",
-      loadPayload,
-      deps.acp.agent.loadSession(loadPayload),
-    ).pipe(
-      Effect.exit,
-      Effect.flatMap((resumed) => {
-        if (Exit.isSuccess(resumed)) {
-          return Effect.succeed({
-            sessionId: resumedSessionId,
-            sessionSetupResult: resumed.value,
-          });
-        }
-        return createSession(deps, runLoggedRequest);
-      }),
-    );
+function boundAuthenticate<A>(
+  deps: Pick<AcpSessionRuntimeStartDeps, "options" | "stopProcess">,
+  authenticate: Effect.Effect<A, EffectAcpErrors.AcpError>,
+): Effect.Effect<A, EffectAcpErrors.AcpError> {
+  const timeout = deps.options.authenticateTimeout;
+  if (timeout === undefined) {
+    return authenticate;
   }
-  return createSession(deps, runLoggedRequest);
-}
-
-function createSession(
-  deps: Pick<AcpSessionRuntimeStartDeps, "options" | "acp">,
-  runLoggedRequest: <A>(
-    method: string,
-    payload: unknown,
-    effect: Effect.Effect<A, EffectAcpErrors.AcpError>,
-  ) => Effect.Effect<A, EffectAcpErrors.AcpError>,
-) {
-  const createPayload = {
-    cwd: deps.options.cwd,
-    mcpServers: deps.options.mcpServers ?? [],
-  } satisfies EffectAcpSchema.NewSessionRequest;
-  return runLoggedRequest(
-    "session/new",
-    createPayload,
-    deps.acp.agent.createSession(createPayload),
-  ).pipe(
-    Effect.map((sessionSetupResult) => ({
-      sessionId: sessionSetupResult.sessionId,
-      sessionSetupResult,
-    })),
+  return authenticate.pipe(
+    Effect.timeoutOrElse({
+      duration: timeout,
+      orElse: () =>
+        deps.stopProcess.pipe(
+          Effect.andThen(
+            Effect.fail(
+              new EffectAcpErrors.AcpTransportError({
+                detail: ACP_AUTHENTICATE_TIMEOUT_DETAIL,
+                cause: { timeout: Duration.format(Duration.fromInputUnsafe(timeout)) },
+              }),
+            ),
+          ),
+        ),
+    }),
   );
 }

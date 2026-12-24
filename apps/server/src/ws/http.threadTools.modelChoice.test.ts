@@ -9,7 +9,7 @@ import { buildAppUnderTest, getHttpServerUrl, serverTestLayer } from "../server.
 import { serverHttpTestLayer } from "../server.test.http.ts";
 import { deriveServerPaths } from "../startup/config.ts";
 
-const callerThreadId = ThreadId.makeUnsafe("thread-http-model-choice-caller");
+const callerThreadId = ThreadId.make("thread-http-model-choice-caller");
 const token = "thread-http-model-choice-token";
 
 describe("thread orchestration model choice routes", () => {

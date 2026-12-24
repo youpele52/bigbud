@@ -1,6 +1,6 @@
 import { EventId, type ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 export function makeAcpStartSessionTestDeps<SessionContext>(input: {
   readonly stateDir: string;
@@ -20,7 +20,7 @@ export function makeAcpStartSessionTestDeps<SessionContext>(input: {
     stopSessionInternal: () => Effect.void,
     makeEventStamp: () =>
       Effect.succeed({
-        eventId: EventId.makeUnsafe("evt-acp-start-session"),
+        eventId: EventId.make("evt-acp-start-session"),
         createdAt: "2026-06-30T00:00:00.000Z",
       }),
     offerRuntimeEvent: () => Effect.void,

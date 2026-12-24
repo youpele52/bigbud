@@ -123,10 +123,10 @@ it("opens a line from the user's own attached request, which records no project 
     const tools = toolsFor(fixture);
     await tools.dispatch({
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe("client-attached-request"),
+      commandId: CommandId.make("client-attached-request"),
       threadId: callerId,
       message: {
-        messageId: MessageId.makeUnsafe("attached-request"),
+        messageId: MessageId.make("attached-request"),
         text: "tell the attached thread to say hi",
         attachments: [threadAttachment(targetId, "Target")],
       },

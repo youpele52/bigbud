@@ -4,7 +4,7 @@ import nodePath from "node:path";
 import { ThreadId } from "@bigbud/contracts";
 import { decodeJsonResult } from "@bigbud/shared/schemaJson";
 import { Data, Effect, Result } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ProjectionRepositoryError } from "../../persistence/Errors.ts";
 import { purgeManifestDigest } from "../../persistence/PurgeManifest.ts";
@@ -142,7 +142,7 @@ export function makeEntityPurgeClaims(input: {
   ) {
     assertManifestResourceKind(job, resource);
     if (job.entityKind !== "thread") return;
-    const threadId = ThreadId.makeUnsafe(job.entityId);
+    const threadId = ThreadId.make(job.entityId);
     if (resource.kind === "managed-worktree") {
       yield* assertWorktreeExclusive(threadId, resource);
     }
@@ -294,7 +294,7 @@ export function makeEntityPurgeClaims(input: {
         Effect.gen(function* () {
           if (job.entityKind === "thread") {
             const active = yield* queries.countThreadRuntimes({
-              threadId: ThreadId.makeUnsafe(job.entityId),
+              threadId: ThreadId.make(job.entityId),
             });
             if (active.count > 0) {
               return yield* Effect.fail(new Error("thread has an active durable activity lease"));
@@ -307,7 +307,7 @@ export function makeEntityPurgeClaims(input: {
           );
           let claimedJob = job;
           if (job.entityKind === "thread") {
-            const threadId = ThreadId.makeUnsafe(job.entityId);
+            const threadId = ThreadId.make(job.entityId);
             const resourceManifest = yield* Effect.forEach(
               job.resourceManifest,
               (resource) =>

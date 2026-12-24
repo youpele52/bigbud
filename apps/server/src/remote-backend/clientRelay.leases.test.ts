@@ -148,7 +148,7 @@ it("RPC metadata is required and remote-mode handler cannot use local relay priv
     Effect.runPromise(
       remote[WS_METHODS.serverOpenRemoteBackendRelay](
         { profileId: f.profile.profile.profileId, requestId: randomUUID() },
-        { clientId: 1 },
+        { client: { id: 1 } },
       ),
     ),
   ).rejects.toMatchObject({ code: "unavailable" });
@@ -206,7 +206,7 @@ it.skipIf(process.platform !== "linux")(
           route.lifecycle.ready(async () => new Set([1]));
           retained = yield* route.handlers[WS_METHODS.serverOpenRemoteBackendRelay](
             { profileId: f.profile.profile.profileId, requestId: randomUUID() },
-            { clientId: 1 },
+            { client: { id: 1 } },
           );
           expect(yield* Effect.promise(() => fetchLease(retained!))).toBe("lease-output");
         }),
@@ -239,7 +239,7 @@ it("authless local configuration cannot activate even an injected approved profi
         route.lifecycle.ready(async () => new Set([1]));
         return yield* route.handlers[WS_METHODS.serverOpenRemoteBackendRelay](
           { profileId: f.profile.profile.profileId, requestId: randomUUID() },
-          { clientId: 1 },
+          { client: { id: 1 } },
         ).pipe(
           Effect.match({
             onSuccess: () => false,

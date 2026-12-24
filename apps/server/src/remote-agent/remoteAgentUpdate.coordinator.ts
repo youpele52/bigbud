@@ -1,4 +1,6 @@
-import { Effect, Scope, ServiceMap } from "effect";
+import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
+import * as Context from "effect/Context";
 
 import { assertSshTargetConnected } from "../ssh/sshTargetDisconnects.ts";
 import { isSshTargetDisconnected } from "../ssh/sshTargetDisconnects.ts";
@@ -19,7 +21,6 @@ import {
   type RemoteAgentUpdateScheduler,
   type RemoteAgentUpdateTrigger,
 } from "./remoteAgentUpdate.scheduler.ts";
-import { registerRemoteAgentUpdateTrigger } from "./remoteAgentInstall.maintenance.ts";
 import { remoteAgentOwners } from "./remoteAgentOwners.ts";
 import type { RemoteAgentRegistry } from "./remoteAgentInstall.registry.ts";
 import { emptyRemoteAgentRegistry } from "./remoteAgentInstall.registry.ts";
@@ -34,7 +35,30 @@ import {
   type RemoteAgentInventoryCapacityIssue,
 } from "./remoteAgentUpdate.inventory.ts";
 
+import type {
+  RemoteAgentUpdatePolicyRequest,
+  RemoteAgentUpdateTargetIdentity,
+  RemoteAgentUpdatePolicyDecision,
+  RemoteAgentUpdatePolicy,
+} from "./remoteAgentUpdate.policy.ts";
+export type {
+  RemoteAgentUpdateTargetIdentity,
+  RemoteAgentUpdatePolicyRequest,
+  RemoteAgentUpdatePolicyDecision,
+  RemoteAgentUpdatePolicy,
+} from "./remoteAgentUpdate.policy.ts";
+
 export interface RemoteAgentUpdateCoordinatorShape {
+  readonly activated?: (target: string, buildId: string, version: string) => Promise<void>;
+  readonly setMaintenancePolicy: (policy: RemoteAgentUpdatePolicy | undefined) => void;
+  readonly listEligibleTargets: () => Promise<ReadonlyArray<RemoteAgentUpdateTargetIdentity>>;
+  readonly checkRelease?: (target: RemoteAgentUpdateTargetIdentity) => Promise<string>;
+  readonly prepareScheduledCandidate: (target: RemoteAgentUpdateTargetIdentity) => Promise<void>;
+  readonly authorizeFreshActivation: (
+    target: RemoteAgentUpdateTargetIdentity,
+    requestId: string,
+    registryRevision: number,
+  ) => Promise<RemoteAgentUpdatePolicyDecision>;
   readonly start: Effect.Effect<void, never, Scope.Scope>;
   readonly enqueue: (input: {
     readonly target: string;
@@ -54,9 +78,14 @@ export interface RemoteAgentUpdateCoordinatorShape {
     target: string,
     requestId: string,
   ) => Promise<RemoteAgentAdmissionPreparation>;
+  readonly prepareManualForAdmission: (
+    target: string,
+    requestId: string,
+    exactBuildId?: string,
+  ) => Promise<RemoteAgentAdmissionPreparation>;
 }
 
-export class RemoteAgentUpdateCoordinator extends ServiceMap.Service<
+export class RemoteAgentUpdateCoordinator extends Context.Service<
   RemoteAgentUpdateCoordinator,
   RemoteAgentUpdateCoordinatorShape
 >()("bigbud/remote-agent/RemoteAgentUpdateCoordinator") {}
@@ -81,10 +110,6 @@ export interface RemoteAgentUpdateCoordinatorDependencies {
   ) => RemoteAgentConnection | Promise<RemoteAgentConnection>;
   readonly logger?: (cause: unknown, target?: string) => void;
   readonly scheduler?: RemoteAgentUpdateScheduler;
-}
-
-function sourceLoader(): RemoteAgentInstallSourceLoader {
-  return makeRemoteAgentInstallSourceLoader();
 }
 
 async function isReusableTarget(
@@ -114,7 +139,7 @@ export function makeRemoteAgentUpdateCoordinator(
   dependencies: RemoteAgentUpdateCoordinatorDependencies = {},
 ): RemoteAgentUpdateCoordinatorShape {
   const manager = dependencies.installManager ?? makeRemoteAgentInstallManager();
-  const loadSource = dependencies.loadInstallSource ?? sourceLoader();
+  const loadSource = dependencies.loadInstallSource ?? makeRemoteAgentInstallSourceLoader();
   const openControl = dependencies.openControl ?? openRemoteAgentControl;
   const hasReusableCredentials =
     dependencies.hasReusableCredentials ??
@@ -137,7 +162,7 @@ export function makeRemoteAgentUpdateCoordinator(
   const runPreparation = makeRemoteAgentPreparationQueue();
   const rootByTarget = new Map<string, string>();
   const stateByRoot = new Map<string, RemoteAgentRegistry>();
-  let sourceChangeInFlight: Promise<void> | undefined;
+  let maintenancePolicy: RemoteAgentUpdatePolicy | undefined;
 
   const onState = (target: string, control: RemoteAgentControl, state: RemoteAgentRegistry) => {
     rootByTarget.set(target, control.root);
@@ -149,66 +174,167 @@ export function makeRemoteAgentUpdateCoordinator(
     onState,
     ...(dependencies.connect ? { connect: dependencies.connect } : {}),
   });
+  const decide = async (
+    request: RemoteAgentUpdatePolicyRequest,
+  ): Promise<RemoteAgentUpdatePolicyDecision> => {
+    const policy = maintenancePolicy;
+    if (!policy) return { allowed: false };
+    try {
+      return await policy(request);
+    } catch (cause) {
+      logger(
+        cause,
+        "target" in request ? request.target.executionTargetId : request.executionTargetId,
+      );
+      return { allowed: false };
+    }
+  };
   const prepare = async (target: string, item: RemoteAgentUpdateScheduleItem): Promise<void> => {
-    // User-disconnected targets are skipped quietly, without opening SSH or logging.
-    if (!isRemoteAgentExecutionTarget(target) || isSshTargetDisconnected(target)) return;
+    // Only the explicit retry path remains on the legacy scheduler.
     if (
-      !item.triggers.has("authenticated") &&
-      !item.forceRetry &&
-      !(await isReusableTarget(target, hasReusableCredentials))
+      !item.forceRetry ||
+      !isRemoteAgentExecutionTarget(target) ||
+      isSshTargetDisconnected(target)
     )
       return;
+    if (!(await isReusableTarget(target, hasReusableCredentials))) return;
     const control = await openControl(target);
     rootByTarget.set(target, control.root);
     await runPreparation(stateKey(target, control.root), async () => {
-      await discover(target, control, { refreshSource: false, forceRetry: item.forceRetry });
+      await discover(target, control, { refreshSource: false, forceRetry: true });
     });
   };
 
+  const authorizeFreshActivation = async (
+    target: RemoteAgentUpdateTargetIdentity,
+    requestId: string,
+    registryRevision: number,
+  ): Promise<RemoteAgentUpdatePolicyDecision> => {
+    if (
+      isSshTargetDisconnected(target.executionTargetId) ||
+      rootByTarget.get(target.executionTargetId) !== target.root
+    )
+      return { allowed: false };
+    return decide({
+      action: "fresh-activation",
+      target,
+      registryRevision,
+      requestId,
+    });
+  };
   const knownTargets = dependencies.knownTargets ?? defaultTargetList;
   scheduler =
     dependencies.scheduler ??
     makeRemoteAgentUpdateScheduler({
-      discoverTargets: async () =>
-        (await knownTargets()).filter((target) => !isSshTargetDisconnected(target)),
+      discoverTargets: async () => [],
       refreshSource: () => loadSource.refresh(),
       check: prepare,
       onError: logger,
     });
 
   let started = false;
-  let unregister: (() => void) | undefined;
   const start = Effect.gen(function* () {
     if (started) return;
     started = true;
-    unregister = registerRemoteAgentUpdateTrigger((target) =>
-      scheduler.enqueue(target, "slot-reclaimable"),
-    );
-    scheduler.start();
+    // Legacy startup/authentication/source polling is intentionally disabled.
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        unregister?.();
-        unregister = undefined;
         scheduler.stop();
         started = false;
       }),
     );
   });
 
-  return {
+  const reusable = async ({ executionTargetId: id, root }: RemoteAgentUpdateTargetIdentity) =>
+    isRemoteAgentExecutionTarget(id) &&
+    !isSshTargetDisconnected(id) &&
+    rootByTarget.get(id) === root &&
+    (await isReusableTarget(id, hasReusableCredentials));
+
+  const coordinator: RemoteAgentUpdateCoordinatorShape = {
     start,
-    enqueue: (input) => scheduler.enqueue(input.target, input.trigger),
-    retry: (target) => scheduler.enqueue(target, "explicit-retry"),
-    sourceChanged: () => {
-      if (sourceChangeInFlight) return sourceChangeInFlight;
-      const current = scheduler.refreshNow();
-      let shared!: Promise<void>;
-      shared = current.finally(() => {
-        if (sourceChangeInFlight === shared) sourceChangeInFlight = undefined;
-      });
-      sourceChangeInFlight = shared;
-      return shared;
+    activated: async (target, buildId, version) => {
+      const root = rootByTarget.get(target);
+      if (root && maintenancePolicy)
+        await maintenancePolicy({
+          action: "activated",
+          target: { executionTargetId: target, root },
+          buildId,
+          version,
+        });
     },
+    setMaintenancePolicy: (policy) => {
+      maintenancePolicy = policy;
+    },
+    listEligibleTargets: async () => {
+      const targets = await knownTargets();
+      const eligible: RemoteAgentUpdateTargetIdentity[] = [];
+      for (const executionTargetId of new Set(targets)) {
+        const root = rootByTarget.get(executionTargetId);
+        if (!root || !isRemoteAgentExecutionTarget(executionTargetId)) continue;
+        eligible.push({ executionTargetId, root });
+      }
+      return eligible;
+    },
+    checkRelease: async (target) => {
+      if (!(await reusable(target))) throw new Error("Remote agent unavailable");
+      const source = await loadSource.refresh();
+      if (!(await reusable(target))) throw new Error("Remote agent changed");
+      const { artifact } = await manager.resolveArtifact({
+        executionTargetId: target.executionTargetId,
+        source,
+        verifySignature: true,
+      });
+      return artifact.version;
+    },
+    prepareScheduledCandidate: async (target) => {
+      const preflight = await decide({
+        action: "preflight",
+        executionTargetId: target.executionTargetId,
+      });
+      if (!preflight.allowed || !(await reusable(target))) return;
+      const control = await openControl(target.executionTargetId);
+      rootByTarget.set(target.executionTargetId, control.root);
+      if (control.root !== target.root) return;
+      await runPreparation(stateKey(target.executionTargetId, target.root), async () => {
+        const state = await control.registry.read();
+        const permission = await decide({
+          action: "scheduled-candidate",
+          target,
+          registryRevision: state.revision,
+        });
+        if (!permission.allowed || rootByTarget.get(target.executionTargetId) !== target.root)
+          return;
+        await discover(target.executionTargetId, control, {
+          refreshSource: true,
+          forceRetry: false,
+          authorizeEffects: async () => {
+            const latestPreflight = await decide({
+              action: "preflight",
+              executionTargetId: target.executionTargetId,
+            });
+            if (
+              !latestPreflight.allowed ||
+              rootByTarget.get(target.executionTargetId) !== target.root
+            )
+              return false;
+            const current = await control.registry.read();
+            const recheck = await decide({
+              action: "scheduled-candidate",
+              target,
+              registryRevision: current.revision,
+            });
+            return recheck.allowed && recheck.policyRevision === permission.policyRevision;
+          },
+        });
+      });
+    },
+    authorizeFreshActivation,
+    enqueue: (input) => {
+      if (input.trigger === "explicit-retry") scheduler.enqueue(input.target, input.trigger);
+    },
+    retry: (target) => scheduler.enqueue(target, "explicit-retry"),
+    sourceChanged: () => Promise.resolve(),
     getStatus: async (target, reconnectRequestId) => {
       if (!(await isReusableTarget(target, hasReusableCredentials)))
         return statusFromState(
@@ -220,6 +346,7 @@ export function makeRemoteAgentUpdateCoordinator(
           reconnectRequestId,
         );
       const control = await openControl(target);
+      rootByTarget.set(target, control.root);
       const state = await control.registry.read();
       stateByRoot.set(stateKey(target, control.root), state);
       let capacityIssue: RemoteAgentInventoryCapacityIssue | null = null;
@@ -240,7 +367,27 @@ export function makeRemoteAgentUpdateCoordinator(
     prepareForAdmission: makeRemoteAgentAdmissionPreparation({
       openControl,
       runPreparation,
+      targetIdentity: (target, root) => {
+        rootByTarget.set(target, root);
+        return { executionTargetId: target, root };
+      },
       discover,
+      authorize: (request) =>
+        request.action === "fresh-activation"
+          ? authorizeFreshActivation(request.target, request.requestId, request.registryRevision)
+          : decide(request),
     }),
-  } satisfies RemoteAgentUpdateCoordinatorShape;
+    prepareManualForAdmission: makeRemoteAgentAdmissionPreparation({
+      openControl,
+      runPreparation,
+      manual: true,
+      discover,
+      targetIdentity: (target, root) => {
+        rootByTarget.set(target, root);
+        return { executionTargetId: target, root };
+      },
+      authorize: (request) => decide(request),
+    }),
+  };
+  return coordinator;
 }

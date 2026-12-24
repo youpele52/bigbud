@@ -22,8 +22,8 @@ vi.mock("../../lib/orchestrationCommandRecovery", () => ({
 
 import { moveThreadsToState } from "./Sidebar.inyosira.actions";
 
-const threadId = ThreadId.makeUnsafe("thread");
-const otherId = ThreadId.makeUnsafe("other");
+const threadId = ThreadId.make("thread");
+const otherId = ThreadId.make("other");
 
 beforeEach(() => {
   mocks.toast.mockReset();

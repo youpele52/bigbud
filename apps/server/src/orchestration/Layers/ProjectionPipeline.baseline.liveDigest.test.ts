@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Layer, ManagedRuntime, Path } from "effect";
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ComputerUse } from "../../computer-use/Services/ComputerUse.ts";
 import { isPersistenceError, toPersistenceSqlError } from "../../persistence/Errors.ts";
@@ -70,7 +70,7 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
   await run(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe(`${projectId}-create`),
+      commandId: CommandId.make(`${projectId}-create`),
       projectId,
       title: "Cascade",
       workspaceRoot: `/tmp/${projectId}`,
@@ -85,8 +85,8 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
     await run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(`${projectId}-create-${id}`),
-        threadId: ThreadId.makeUnsafe(`${projectId}-${id}`),
+        commandId: CommandId.make(`${projectId}-create-${id}`),
+        threadId: ThreadId.make(`${projectId}-${id}`),
         projectId,
         title: id,
         modelSelection,
@@ -97,7 +97,7 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
         ...(parent
           ? {
               parentThread: {
-                threadId: ThreadId.makeUnsafe(`${projectId}-${parent}`),
+                threadId: ThreadId.make(`${projectId}-${parent}`),
                 projectId,
                 title: parent,
               },
@@ -110,25 +110,38 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
   await run(
     engine.dispatch({
       type: "project.delete",
-      commandId: CommandId.makeUnsafe(`${projectId}-delete`),
+      commandId: CommandId.make(`${projectId}-delete`),
       projectId,
     }),
   );
   return engine;
 };
 
+/** The first baseline is sealed from live data; every later one is verified by replay. */
+const sealBaseline = async (runtime: Runtime) => {
+  const run = runWith(runtime);
+  const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
+  const engine = await run(Effect.service(OrchestrationEngineService));
+  // The engine runs the startup backfills in the background; baselines wait for them.
+  await run(pipeline.backfillUsageContributions);
+  const { snapshotSequence } = await run(engine.getReadModel());
+  await run(pipeline.ensureVerifiedBaselineThroughWithoutCompaction!(snapshotSequence));
+  return snapshotSequence;
+};
+
 it("verifies a cascade's intermediate baseline while the project delete lands, without cooldown", async () => {
   const runtime = makeRuntime();
   const run = runWith(runtime);
   try {
-    const projectId = ProjectId.makeUnsafe("live-digest");
+    const projectId = ProjectId.make("live-digest");
     const engine = await startProjectCascade(runtime, projectId);
+    await sealBaseline(runtime);
     const threadDeleted = await run(
       engine.dispatch({
         type: "thread.delete.finalize",
-        commandId: CommandId.makeUnsafe("live-digest-finalize-parent"),
-        threadId: ThreadId.makeUnsafe("live-digest-parent"),
-        threadIds: ["live-digest-parent", "live-digest-child"].map((id) => ThreadId.makeUnsafe(id)),
+        commandId: CommandId.make("live-digest-finalize-parent"),
+        threadId: ThreadId.make("live-digest-parent"),
+        threadIds: ["live-digest-parent", "live-digest-child"].map((id) => ThreadId.make(id)),
         mode: "subtree",
         origin: "project-cascade",
         createdAt: at,
@@ -136,7 +149,7 @@ it("verifies a cascade's intermediate baseline while the project delete lands, w
     );
     const finalizeProject = engine.dispatch({
       type: "project.delete.finalize",
-      commandId: CommandId.makeUnsafe("live-digest-finalize-project"),
+      commandId: CommandId.make("live-digest-finalize-project"),
       projectId,
       createdAt: at,
     });
@@ -217,23 +230,25 @@ it("rejects a candidate the replay does not reproduce, even when live projection
   const runtime = makeRuntime();
   const run = runWith(runtime);
   try {
-    const projectId = ProjectId.makeUnsafe("tampered");
+    const projectId = ProjectId.make("tampered");
     const engine = await run(Effect.service(OrchestrationEngineService));
     const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
     const sql = await run(Effect.service(SqlClient.SqlClient));
-    const frontier = (
-      await run(
+    const createProject = (id: ProjectId) =>
+      run(
         engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("tampered-create"),
-          projectId,
+          commandId: CommandId.make(`${id}-create`),
+          projectId: id,
           title: "Tampered",
-          workspaceRoot: "/tmp/tampered",
+          workspaceRoot: `/tmp/${id}`,
           defaultModelSelection: modelSelection,
           createdAt: at,
         }),
-      )
-    ).sequence;
+      );
+    await createProject(projectId);
+    const sealedSequence = await sealBaseline(runtime);
+    const frontier = (await createProject(ProjectId.make("tampered-second"))).sequence;
 
     // A projection change no event explains. Replaying the canonical history cannot produce
     // it, so a candidate captured now must fail verification. Before the fix the digest read
@@ -248,7 +263,8 @@ it("rejects a candidate the replay does not reproduce, even when live projection
     const rows = await run(sql<{ readonly sequence: number }>`
       SELECT sequence FROM projection_baselines
     `);
-    assert.deepEqual(rows, []);
+    // The source baseline survives; the rejected candidate does not.
+    assert.deepEqual(rows, [{ sequence: sealedSequence }]);
   } finally {
     await runtime.dispose();
   }

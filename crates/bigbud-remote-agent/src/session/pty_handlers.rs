@@ -24,6 +24,16 @@ impl AgentSession {
         &mut self,
         request: v1::PtyAttachRequest,
     ) -> Result<Vec<v1::Frame>, SessionError> {
+        let (header, replay) = self.prepare_pty_replay(request)?;
+        Ok(std::iter::once(header).chain(replay).collect())
+    }
+
+    /// Freeze the replay range under the session mutex, retaining only shared chunks.
+    /// A paced writer can materialize one frame at a time after the lock is released.
+    pub(crate) fn prepare_pty_replay(
+        &mut self,
+        request: v1::PtyAttachRequest,
+    ) -> Result<(v1::Frame, impl Iterator<Item = v1::Frame> + use<>), SessionError> {
         let handle = self.pty(&request.pty_id)?;
         let snapshot = handle
             .snapshot()
@@ -33,26 +43,19 @@ impl AgentSession {
             Err(pty::PtyError::ReplayGap { .. }) => (Vec::new(), true),
             Err(error) => return Err(SessionError::Pty(error.to_string())),
         };
-        let mut responses = vec![pty_attach_response_frame(
+        let header = pty_attach_response_frame(
             &request.request_id,
             &request.pty_id,
             &snapshot,
             handle.launch_outcome(),
             replay_gap,
-        )];
-        responses.extend(
-            chunks.into_iter().map(|chunk| {
-                pty_output_frame(&request.pty_id, chunk.sequence, chunk.bytes.to_vec())
-            }),
         );
-        if snapshot.state != pty::PtyState::Running {
-            responses.push(pty_exited_frame(
-                &request.pty_id,
-                snapshot.exit_code,
-                snapshot.signal,
-            ));
-        }
-        Ok(responses)
+        let exit = (snapshot.state != pty::PtyState::Running)
+            .then(|| pty_exited_frame(&request.pty_id, snapshot.exit_code, snapshot.signal));
+        let output = chunks.into_iter().map(move |chunk| {
+            pty_output_frame(&request.pty_id, chunk.sequence, chunk.bytes.to_vec())
+        });
+        Ok((header, output.chain(exit)))
     }
 
     /// Appends one output chunk to the replay ring and returns its frame plus the shared

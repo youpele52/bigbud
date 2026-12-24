@@ -1,3 +1,7 @@
+import {
+  dispatchCodexDestination,
+  type CodexDestinationDispatcher,
+} from "./codexThreadDynamicTools.destination.ts";
 import { isRemoteAgentToolName } from "./remoteAgentTools.shared.ts";
 import { isPeerToolName } from "./peerTools.shared.ts";
 import { createHash } from "node:crypto";
@@ -16,7 +20,6 @@ import type {
   CodexDynamicToolCallHandler,
   CodexDynamicToolCallResult,
 } from "../codex/codexAppServerManager.types.ts";
-import type { ThreadOrchestrationToolDispatcherShape } from "./ThreadOrchestrationToolDispatcher.ts";
 import { getThreadOrchestrationToolDispatcher } from "./ThreadOrchestrationToolDispatcher.ts";
 import {
   readCapabilityGuide,
@@ -34,10 +37,11 @@ import {
   decodeComputerUseToolRequest,
   dispatchComputerUseToolRequest,
 } from "./computerUseToolRequest.ts";
+import { CALLER_INPUT_PARSE_OPTIONS } from "@bigbud/shared/callerInputParseOptions";
 
 export { createCodexThreadOrchestrationDynamicTools } from "./codexThreadDynamicTools.specs.ts";
 
-const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction);
+const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction, CALLER_INPUT_PARSE_OPTIONS);
 
 function inputText(text: string): CodexDynamicToolCallResult["contentItems"][number] {
   return { type: "inputText", text };
@@ -56,33 +60,30 @@ function inputImage(
   };
 }
 
-function requireDispatcher(): ThreadOrchestrationToolDispatcherShape {
-  const dispatcher = getThreadOrchestrationToolDispatcher();
-  if (!dispatcher) {
-    throw new Error("Thread orchestration tools are not ready.");
-  }
-  return dispatcher;
-}
-
 export function createCodexThreadOrchestrationDynamicToolHandler(
   threadId: ThreadId,
-  sourceMessageId: MessageId = MessageId.makeUnsafe(
+  sourceMessageId: MessageId = MessageId.make(
     createHash("sha256").update(`codex:${threadId}`).digest("hex"),
   ),
+  destination?: CodexDestinationDispatcher,
 ): CodexDynamicToolCallHandler {
-  return async ({
-    namespace,
-    tool,
-    arguments: args,
-    requestId,
-    sourceMessageId: requestSource,
-    turnId,
-  }) => {
+  return async (input) => {
+    const {
+      namespace,
+      tool,
+      arguments: args,
+      requestId,
+      sourceMessageId: requestSource,
+      turnId,
+    } = input;
     if (namespace !== BIGBUD_ORCHESTRATION_NAMESPACE) {
       throw new Error(`Unsupported dynamic tool namespace: ${namespace ?? "<none>"}`);
     }
 
-    const dispatcher = requireDispatcher();
+    if (destination || tool.startsWith("destination_"))
+      return dispatchCodexDestination(threadId, input, destination);
+    const dispatcher = getThreadOrchestrationToolDispatcher();
+    if (!dispatcher) throw new Error("Thread orchestration tools are not ready.");
     const capabilityCatalog = getEffectiveCapabilityCatalog(threadId);
 
     if (isRemoteAgentToolName(tool)) {
@@ -182,7 +183,7 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
             threadId,
             summary,
             invocationId: String(requestId),
-            sourceMessageId: MessageId.makeUnsafe(requestSource ?? sourceMessageId),
+            sourceMessageId: MessageId.make(requestSource ?? sourceMessageId),
           }),
         );
         return { contentItems: [inputText(JSON.stringify(result))], success: true };
@@ -198,10 +199,10 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
             threadId,
             title,
             ...(renameArgs.targetThreadId !== undefined
-              ? { targetThreadId: ThreadId.makeUnsafe(renameArgs.targetThreadId.trim()) }
+              ? { targetThreadId: ThreadId.make(renameArgs.targetThreadId.trim()) }
               : {}),
             invocationId: String(requestId),
-            sourceMessageId: MessageId.makeUnsafe(requestSource ?? sourceMessageId),
+            sourceMessageId: MessageId.make(requestSource ?? sourceMessageId),
           }),
         );
         return {
@@ -244,11 +245,11 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
           dispatcher.createThread
             ? dispatcher.createThread({
                 callerThreadId: threadId,
-                sourceMessageId: MessageId.makeUnsafe(requestSource ?? sourceMessageId),
+                sourceMessageId: MessageId.make(requestSource ?? sourceMessageId),
                 invocationId: String(requestId),
                 title,
                 task,
-                ...(projectId ? { projectId: ProjectId.makeUnsafe(projectId) } : {}),
+                ...(projectId ? { projectId: ProjectId.make(projectId) } : {}),
                 watchForCompletion: argRecord?.watchForCompletion === true,
                 // Raw: the server validates it and falls back rather than failing (Goal 11).
                 ...(argRecord?.modelSelection !== undefined
@@ -286,7 +287,7 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
         const status = await Effect.runPromise(
           dispatcher.getStatus({
             callerThreadId: threadId,
-            threadId: ThreadId.makeUnsafe(targetThreadId),
+            threadId: ThreadId.make(targetThreadId),
           }),
         );
         return {
@@ -306,7 +307,7 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
           dispatcher.sendMessage
             ? dispatcher.sendMessage({
                 callerThreadId: threadId,
-                threadId: ThreadId.makeUnsafe(targetThreadId),
+                threadId: ThreadId.make(targetThreadId),
                 message,
                 delivery,
                 invocationId: String(requestId),
@@ -324,7 +325,7 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
           dispatcher.listThreads
             ? dispatcher.listThreads({
                 callerThreadId: threadId,
-                ...(projectId ? { projectId: ProjectId.makeUnsafe(projectId) } : {}),
+                ...(projectId ? { projectId: ProjectId.make(projectId) } : {}),
                 status: normalizeListThreadsStatus(argRecord?.status),
                 ...(typeof argRecord?.limit === "number" ? { limit: argRecord.limit } : {}),
                 includeExcerpt: argRecord?.includeExcerpt === true,
@@ -352,7 +353,7 @@ export function createCodexThreadOrchestrationDynamicToolHandler(
         const result = await Effect.runPromise(
           dispatcher.setPinned({
             callerThreadId: threadId,
-            threadId: ThreadId.makeUnsafe(targetThreadId),
+            threadId: ThreadId.make(targetThreadId),
             pinned: tool === "pin_thread",
           }),
         );

@@ -194,7 +194,7 @@ describe("deriveMessagesTimelineRows", () => {
   });
 
   it("only shows assistant copy on the final assistant message in a turn", () => {
-    const turnId = TurnId.makeUnsafe("turn-1");
+    const turnId = TurnId.make("turn-1");
     const rows = deriveMessagesTimelineRows({
       timelineEntries: [
         {
@@ -202,7 +202,7 @@ describe("deriveMessagesTimelineRows", () => {
           kind: "message",
           createdAt: "2026-01-01T00:00:01Z",
           message: {
-            id: MessageId.makeUnsafe("assistant-1"),
+            id: MessageId.make("assistant-1"),
             role: "assistant",
             text: "First chunk",
             turnId,
@@ -215,7 +215,7 @@ describe("deriveMessagesTimelineRows", () => {
           kind: "message",
           createdAt: "2026-01-01T00:00:02Z",
           message: {
-            id: MessageId.makeUnsafe("assistant-2"),
+            id: MessageId.make("assistant-2"),
             role: "assistant",
             text: "Final chunk",
             turnId,
@@ -246,7 +246,7 @@ describe("deriveMessagesTimelineRows", () => {
           kind: "message",
           createdAt: "2026-01-01T00:00:01Z",
           message: {
-            id: MessageId.makeUnsafe("assistant-standalone"),
+            id: MessageId.make("assistant-standalone"),
             role: "assistant",
             text: "Standalone answer",
             turnId: null,

@@ -9,7 +9,7 @@ import type {
   VisibleBrowserLeaseSnapshot,
   VisibleBrowserRendererId,
 } from "@bigbud/contracts";
-import { Data, Effect, ServiceMap, Stream } from "effect";
+import { Data, Effect, Context, Stream } from "effect";
 
 export class VisibleBrowserControlError extends Data.TaggedError("VisibleBrowserControlError")<{
   readonly message: string;
@@ -39,7 +39,7 @@ export interface VisibleBrowserControlShape {
   ) => Effect.Effect<ReadonlyArray<VisibleBrowserLeaseSnapshot>>;
 }
 
-export class VisibleBrowserControl extends ServiceMap.Service<
+export class VisibleBrowserControl extends Context.Service<
   VisibleBrowserControl,
   VisibleBrowserControlShape
 >()("bigbud/browser/Services/VisibleBrowserControl") {}

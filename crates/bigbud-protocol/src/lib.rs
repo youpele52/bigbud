@@ -1,14 +1,16 @@
 pub mod computer_use;
 mod frame;
 mod generated;
+pub mod handoff;
+mod worker;
 
 pub use frame::{
     FrameError, decode_frame, encode_frame, encoded_frame_length, read_frame, write_frame,
 };
-pub use generated::{service_lease, v1};
+pub use generated::{delivery_v1, maintenance_v1, service_lease, v1, worker_v1};
 
 pub const PROTOCOL_MAJOR: u32 = 1;
-pub const PROTOCOL_MINOR: u32 = 11;
+pub const PROTOCOL_MINOR: u32 = 12;
 pub const DEFAULT_MAX_FRAME_BYTES: usize = 1024 * 1024;
 
 /// Protocol 1.9 terminal lifecycle limits and names (`pty_lifecycle.proto`).
@@ -18,6 +20,8 @@ pub mod pty_lifecycle {
     pub const SPOOL_CAPABILITY: &str = "terminal.spool";
     pub const QUERY_RESPONDER_CAPABILITY: &str = "terminal.query-responder";
     pub const LOCAL_LAUNCH_CAPABILITY: &str = "terminal.local-launch";
+    /// The host can replace its own program and keep its terminals.
+    pub const UPGRADE_CAPABILITY: &str = "supervisor.in-place-upgrade";
     /// Largest `PtyScreenSnapshotChunk.bytes`.
     pub const SNAPSHOT_CHUNK_MAX_BYTES: usize = 192 * 1024;
     /// Largest `PtyScreenSnapshotHeader.chunk_count`.
@@ -32,3 +36,9 @@ pub mod pty_lifecycle {
     pub const PTY_LIMIT_REACHED: &str = "PTY_LIMIT_REACHED";
     pub const UNSUPPORTED: &str = "UNSUPPORTED";
 }
+
+pub use worker::{
+    DEFAULT_MAX_WORKER_MESSAGE_BYTES, MAX_WORKER_CAPABILITIES, MAX_WORKER_REQUEST_ID_BYTES,
+    WORKER_PROTOCOL_MAJOR, WORKER_PROTOCOL_MINOR, WorkerProtocolError, decode_worker_envelope,
+    encode_worker_envelope, read_worker_envelope,
+};

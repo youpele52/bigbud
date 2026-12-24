@@ -1,3 +1,5 @@
+import { releaseCodexIsolation } from "./codexAppServerManager.isolation.ts";
+import { retireCodexDestination } from "./codexAppServerManager.destination.ts";
 import type { CodexSessionContext, CodexWriteOptions } from "./codexAppServerManager.types.ts";
 import { CodexRpcError, codexRequestKey } from "./codexAppServerManager.errors.ts";
 
@@ -38,6 +40,8 @@ function writerFor(context: CodexSessionContext): Writer {
 
 /** Closes this process transport once, preserving each request's dispatch certainty. */
 export function closeCodexTransport(context: CodexSessionContext, cause: Error): void {
+  releaseCodexIsolation(context);
+  retireCodexDestination(context);
   const writer = writerFor(context);
   if (!writer.closed) {
     writer.closed = cause;

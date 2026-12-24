@@ -1,6 +1,6 @@
 import { ThreadId } from "@bigbud/contracts";
 import { Deferred, Effect, Fiber, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 
 import { BrowserManager, type BrowserManagerShape } from "../../browser/Services/BrowserManager.ts";
@@ -15,7 +15,7 @@ const ComputerUseLive = ComputerUseLiveWithSettings.pipe(
 import { Open, OpenError, type OpenShape } from "../../utils/open.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 const open: OpenShape = {
   openBrowser: () => Effect.void,

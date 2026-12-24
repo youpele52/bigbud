@@ -5,7 +5,7 @@
  * need. The façade exists to make backend selection a single composition
  * concern for server surfaces.
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { WorkspaceFilesShape } from "./WorkspaceFiles.ts";
 import type { WorkspaceMutationsShape } from "./WorkspaceMutations.ts";
@@ -22,11 +22,11 @@ export interface WorkspaceRuntimeBackendShape {
 
 export type WorkspaceRuntimeShape = WorkspaceRuntimeBackendShape;
 
-export class WorkspaceRuntime extends ServiceMap.Service<WorkspaceRuntime, WorkspaceRuntimeShape>()(
+export class WorkspaceRuntime extends Context.Service<WorkspaceRuntime, WorkspaceRuntimeShape>()(
   "bigbud/workspace-runtime/Services/WorkspaceRuntime",
 ) {}
 
-export class RemoteWorkspaceRuntime extends ServiceMap.Service<
+export class RemoteWorkspaceRuntime extends Context.Service<
   RemoteWorkspaceRuntime,
   WorkspaceRuntimeBackendShape
 >()("bigbud/workspace-runtime/Services/RemoteWorkspaceRuntime") {}

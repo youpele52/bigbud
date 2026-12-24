@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake";
 import {
   runBackendSetupCli,
@@ -41,30 +41,30 @@ const startupConsentRefused = Effect.sync(() => {
   process.exitCode = 1;
 });
 const setup = Command.make("setup", {
-  graphRoot: Flag.string("graph-root").pipe(
+  graphRoot: Flag.String("graph-root").pipe(
     Flag.withDescription(
       "Canonical private directory containing the complete signed executable graph.",
     ),
   ),
-  graphManifest: Flag.string("graph-manifest").pipe(
+  graphManifest: Flag.String("graph-manifest").pipe(
     Flag.withDescription("Owner-private signed graph JSON outside the graph directory."),
   ),
-  rustManifest: Flag.string("rust-manifest").pipe(
+  rustManifest: Flag.String("rust-manifest").pipe(
     Flag.withDescription("Owner-private signed Rust artifact manifest."),
   ),
-  trustedKeys: Flag.string("trusted-keys").pipe(
+  trustedKeys: Flag.String("trusted-keys").pipe(
     Flag.withDescription(
       "Owner-private JSON map of pinned Ed25519 PUBLIC keys, separate from the graph.",
     ),
   ),
-  backendHome: Flag.string("backend-home").pipe(
+  backendHome: Flag.String("backend-home").pipe(
     Flag.withDescription("Private backend data home, separate from the executable graph."),
   ),
-  requestId: Flag.string("request-id").pipe(
+  requestId: Flag.String("request-id").pipe(
     Flag.withDescription("Stable lowercase UUIDv4 identifying this explicit setup attempt."),
   ),
-  confirmFreshSetup: Flag.boolean("confirm-fresh-setup"),
-  restart: Flag.choice("restart", ["on-failure", "never"]).pipe(Flag.withDefault("on-failure")),
+  confirmFreshSetup: Flag.Boolean("confirm-fresh-setup").pipe(Flag.withDefault(false)),
+  restart: Flag.Literals("restart", ["on-failure", "never"]).pipe(Flag.withDefault("on-failure")),
 }).pipe(
   Command.withDescription(
     "Configure a fresh Linux account backend and admit its signed Rust runtime. Backend startup remains disabled.",
@@ -79,7 +79,7 @@ const setup = Command.make("setup", {
         }),
   ),
 );
-const authority = () => Flag.string("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId));
+const authority = () => Flag.String("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId));
 function native(
   name: "status" | "enable" | "disable-boot" | "start" | "stop",
   action: BackendNativeAction,
@@ -87,9 +87,9 @@ function native(
 ) {
   return Command.make(name, {
     authorityId: authority(),
-    confirmStartup: Flag.boolean("confirm-startup"),
-    forUpgrade: Flag.boolean("for-upgrade"),
-    savedWork: Flag.boolean("i-have-saved-my-work"),
+    confirmStartup: Flag.Boolean("confirm-startup").pipe(Flag.withDefault(false)),
+    forUpgrade: Flag.Boolean("for-upgrade").pipe(Flag.withDefault(false)),
+    savedWork: Flag.Boolean("i-have-saved-my-work").pipe(Flag.withDefault(false)),
   }).pipe(
     Command.withDescription(description),
     Command.withHandler((input) =>

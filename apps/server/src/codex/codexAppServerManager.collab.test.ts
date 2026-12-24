@@ -4,6 +4,7 @@ import { createCollabNotificationHarness } from "./codexAppServerManager.test.he
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("collab child conversation routing", () => {

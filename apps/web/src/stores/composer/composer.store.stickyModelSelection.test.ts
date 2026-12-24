@@ -40,7 +40,7 @@ describe("composerDraftStore sticky composer settings", () => {
 
   it("applies sticky activeProvider to new drafts", () => {
     const store = useComposerDraftStore.getState();
-    const threadId = ThreadId.makeUnsafe("thread-sticky-active-provider");
+    const threadId = ThreadId.make("thread-sticky-active-provider");
 
     store.setStickyModelSelection(modelSelection("claudeAgent", "opus"));
     store.applyStickyState(threadId);
@@ -55,7 +55,7 @@ describe("composerDraftStore sticky composer settings", () => {
 });
 
 describe("composerDraftStore provider-scoped option updates", () => {
-  const threadId = ThreadId.makeUnsafe("thread-provider");
+  const threadId = ThreadId.make("thread-provider");
 
   beforeEach(() => {
     resetComposerDraftStore();

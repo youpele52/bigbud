@@ -19,6 +19,7 @@ Latest instructions supersede the earlier upgrade-prompt proposal: working exist
 - Existing progress is `SidebarUpdatePill.tsx`, mounted by `Sidebar.footer.tsx`. Reuse its rendering and position, not a separate toast.
 - Custom binary settings already exist in `ProviderCard.tsx`. Health probes and native title generation also call `makeCopilotClientOptions`: resolution must be shared.
 - `@bigbud/shared/DevPortCoordinator` provides atomic cross-process coordination with PID liveness, not age-based lock stealing. Reuse this established algorithm.
+- Superseded for current versions by `docs/plans/2026-12-23-copilot-download-only-sdk-v2-plan.md` (download-only Copilot, `@microsoft/copilot-sdk` 2.0.16, runtime 1.0.129). The evidence above describes the 1.0.26/1.0.103 state.
 
 ## Approved rollout policy: existing bundled installations
 

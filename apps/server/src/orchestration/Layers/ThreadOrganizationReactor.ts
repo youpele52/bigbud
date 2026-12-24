@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { makeOrganizationBridge } from "../../thread-organization/organizationBridge.ts";
 import { runOrganizationLifecycle } from "../../thread-organization/organizationLifecycle.ts";

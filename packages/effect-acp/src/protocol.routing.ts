@@ -3,15 +3,18 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as RpcClientError from "effect/unstable/rpc/RpcClientError";
-import * as RpcMessage from "effect/unstable/rpc/RpcMessage";
+import * as RpcClientError from "effect/rpc/RpcClientError";
+import * as RpcMessage from "effect/rpc/RpcMessage";
 
 import * as AcpSchema from "./_generated/schema.gen.ts";
 import { CLIENT_METHODS } from "./_generated/meta.gen.ts";
 import * as AcpError from "./errors.ts";
 import type { AcpIncomingNotification, AcpPatchedProtocolOptions } from "./protocol.ts";
+import { stripSessionContentFromPermissionRequest } from "./protocol.routing.sessionContent.ts";
+import { makeSessionUpdateRouting } from "./protocol.routing.sessionUpdate.ts";
 
-const decodeSessionUpdate = Schema.decodeUnknownEffect(AcpSchema.SessionNotification);
+type WireRequestId = RpcMessage.RequestEncoded["id"];
+
 const decodeElicitationComplete = Schema.decodeUnknownEffect(
   AcpSchema.ElicitationCompleteNotification,
 );
@@ -39,34 +42,35 @@ export const makeProtocolRouting = ({
   options,
   offerOutgoing,
 }: ProtocolRoutingDeps) => {
+  // Effect 4.2 passes JSON-RPC ids through as sent (string | number); ext requests are keyed by text.
   const resolveExtPending = (
-    requestId: string,
+    requestId: WireRequestId,
     onFound: (deferred: Deferred.Deferred<unknown, AcpError.AcpError>) => Effect.Effect<void>,
   ) =>
     Ref.modify(extPending, (pending) => {
-      const deferred = pending.get(requestId);
+      const deferred = pending.get(String(requestId));
       if (!deferred) {
         return [Effect.void, pending] as const;
       }
       const next = new Map(pending);
-      next.delete(requestId);
+      next.delete(String(requestId));
       return [onFound(deferred), next] as const;
     }).pipe(Effect.flatten);
 
-  const removeExtPending = (requestId: string) =>
+  const removeExtPending = (requestId: WireRequestId) =>
     Ref.update(extPending, (pending) => {
-      if (!pending.has(requestId)) {
+      if (!pending.has(String(requestId))) {
         return pending;
       }
       const next = new Map(pending);
-      next.delete(requestId);
+      next.delete(String(requestId));
       return next;
     });
 
-  const completeExtPendingFailure = (requestId: string, error: AcpError.AcpError) =>
+  const completeExtPendingFailure = (requestId: WireRequestId, error: AcpError.AcpError) =>
     resolveExtPending(requestId, (deferred) => Deferred.fail(deferred, error));
 
-  const completeExtPendingSuccess = (requestId: string, value: unknown) =>
+  const completeExtPendingSuccess = (requestId: WireRequestId, value: unknown) =>
     resolveExtPending(requestId, (deferred) => Deferred.succeed(deferred, value));
 
   const failAllExtPending = (error: AcpError.AcpError) =>
@@ -87,6 +91,8 @@ export const makeProtocolRouting = ({
       ),
       Effect.asVoid,
     );
+
+  const routeSessionUpdate = makeSessionUpdateRouting(dispatchNotification);
 
   const emitClientProtocolError = (error: AcpError.AcpError) =>
     Queue.offer(clientQueue, {
@@ -121,7 +127,7 @@ export const makeProtocolRouting = ({
       ] as const;
     }).pipe(Effect.flatten);
 
-  const respondWithSuccess = (requestId: string, value: unknown) =>
+  const respondWithSuccess = (requestId: WireRequestId, value: unknown) =>
     offerOutgoing({
       _tag: "Exit",
       requestId,
@@ -131,7 +137,7 @@ export const makeProtocolRouting = ({
       },
     });
 
-  const respondWithError = (requestId: string, error: AcpError.AcpRequestError) =>
+  const respondWithError = (requestId: WireRequestId, error: AcpError.AcpRequestError) =>
     offerOutgoing({
       _tag: "Exit",
       requestId,
@@ -161,24 +167,7 @@ export const makeProtocolRouting = ({
   const handleRequestEncoded = (message: RpcMessage.RequestEncoded) => {
     if (message.id === "") {
       if (message.tag === CLIENT_METHODS.session_update) {
-        return decodeSessionUpdate(message.payload).pipe(
-          Effect.map(
-            (params) =>
-              ({
-                _tag: "SessionUpdate",
-                method: CLIENT_METHODS.session_update,
-                params,
-              }) satisfies AcpIncomingNotification,
-          ),
-          Effect.mapError(
-            (cause) =>
-              new AcpError.AcpProtocolParseError({
-                detail: `Invalid ${CLIENT_METHODS.session_update} notification payload`,
-                cause,
-              }),
-          ),
-          Effect.flatMap(dispatchNotification),
-        );
+        return routeSessionUpdate(message.payload);
       }
       if (message.tag === CLIENT_METHODS.session_elicitation_complete) {
         return decodeElicitationComplete(message.payload).pipe(
@@ -214,13 +203,18 @@ export const makeProtocolRouting = ({
       );
     }
 
-    return Queue.offer(serverQueue, message).pipe(Effect.asVoid);
+    return Queue.offer(
+      serverQueue,
+      message.tag === CLIENT_METHODS.session_request_permission
+        ? { ...message, payload: stripSessionContentFromPermissionRequest(message.payload) }
+        : message,
+    ).pipe(Effect.asVoid);
   };
 
   const handleExitEncoded = (message: RpcMessage.ResponseExitEncoded) =>
     Ref.get(extPending).pipe(
       Effect.flatMap((pending) => {
-        if (!pending.has(message.requestId)) {
+        if (!pending.has(String(message.requestId))) {
           return Queue.offer(clientQueue, message).pipe(Effect.asVoid);
         }
         if (message.exit._tag === "Success") {
@@ -251,7 +245,7 @@ export const makeProtocolRouting = ({
       case "Chunk":
         return Ref.get(extPending).pipe(
           Effect.flatMap((pending) =>
-            pending.has(message.requestId)
+            pending.has(String(message.requestId))
               ? completeExtPendingFailure(
                   message.requestId,
                   AcpError.AcpRequestError.internalError(

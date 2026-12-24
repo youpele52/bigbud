@@ -19,9 +19,9 @@ import {
 } from "./OrchestrationEngine.test.runtime.ts";
 
 export async function makeAdmissionFixture(runtime: ReturnType<typeof createRuntime>) {
-  const threadId = ThreadId.makeUnsafe("metadata-admission");
+  const threadId = ThreadId.make("metadata-admission");
   const engine = await engineFor(runtime);
-  for (const command of createCommands(ProjectId.makeUnsafe("admission-project"), [threadId])) {
+  for (const command of createCommands(ProjectId.make("admission-project"), [threadId])) {
     await runtime.runPromise(
       engine.dispatch(
         command.type === "project.create"
@@ -35,9 +35,9 @@ export async function makeAdmissionFixture(runtime: ReturnType<typeof createRunt
   await runtime.runPromise(
     engine.dispatch({
       type: "thread.message.assistant.complete",
-      commandId: CommandId.makeUnsafe("source"),
+      commandId: CommandId.make("source"),
       threadId,
-      messageId: MessageId.makeUnsafe("source"),
+      messageId: MessageId.make("source"),
       text: "Repair durable metadata recovery",
       createdAt: initialTime,
     }),

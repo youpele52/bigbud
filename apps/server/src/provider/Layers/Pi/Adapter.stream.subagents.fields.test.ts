@@ -11,9 +11,9 @@ const tasks = (events: ReadonlyArray<ProviderRuntimeEvent>) =>
 
 const makeSession = () =>
   ({
-    threadId: ThreadId.makeUnsafe("thread-pi"),
+    threadId: ThreadId.make("thread-pi"),
     sessionEpoch: 4,
-    activeTurnId: TurnId.makeUnsafe("turn-1"),
+    activeTurnId: TurnId.make("turn-1"),
   }) as ActivePiSession;
 
 // Shapes follow the Pi 0.80.3 subagent extension `details.results` and pi-ai messages

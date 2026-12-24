@@ -4,9 +4,10 @@ import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 
-/** OD4: the kill switch for agent-chosen models on delegated (child) threads. */
+/** OD4 kill switch for agent-chosen models, plus the cross-project fallback thread switch. */
 export function DelegatedThreadsSettingsSection() {
   const choice = useSettings((settings) => settings.delegatedThreadModelChoice);
+  const fallbackThreads = useSettings((settings) => settings.workspaceFallbackThreads);
   const { updateSettings } = useUpdateSettings();
   const agentChooses = choice === "agent";
 
@@ -36,6 +37,33 @@ export function DelegatedThreadsSettingsSection() {
               updateSettings({ delegatedThreadModelChoice: checked ? "agent" : "parent" })
             }
             aria-label="Let agents choose models for delegated threads"
+          />
+        }
+      />
+      <SettingsRow
+        title="Start threads in projects this thread cannot reach"
+        description="When a thread cannot work in another project you name, start a thread in that project for the task and report back here. Turn off to get an explanation instead."
+        searchTerms={["delegate", "project", "workspace", "fallback", "cross-project"]}
+        resetAction={
+          fallbackThreads !== DEFAULT_UNIFIED_SETTINGS.workspaceFallbackThreads ? (
+            <SettingResetButton
+              label="project fallback threads"
+              onClick={() =>
+                updateSettings({
+                  workspaceFallbackThreads: DEFAULT_UNIFIED_SETTINGS.workspaceFallbackThreads,
+                })
+              }
+            />
+          ) : undefined
+        }
+        control={
+          <Switch
+            tone="success"
+            checked={fallbackThreads}
+            onCheckedChange={(checked) =>
+              updateSettings({ workspaceFallbackThreads: Boolean(checked) })
+            }
+            aria-label="Start threads in projects this thread cannot reach"
           />
         }
       />

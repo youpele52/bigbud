@@ -13,7 +13,7 @@ import { now, readModel, threadId } from "./deciderThreads.turn.queue.test.helpe
 
 type Events = ReadonlyArray<Omit<OrchestrationEvent, "sequence">>;
 
-const SENT_ID = MessageId.makeUnsafe("sent");
+const SENT_ID = MessageId.make("sent");
 const sent = {
   id: SENT_ID,
   role: "user" as const,
@@ -37,9 +37,9 @@ const submit = (
   overrides: { readonly redeliverSentMessage?: boolean; readonly id?: string } = {},
 ) => ({
   type: "thread.message.submit" as const,
-  commandId: CommandId.makeUnsafe(`submit-${overrides.id ?? "sent"}`),
+  commandId: CommandId.make(`submit-${overrides.id ?? "sent"}`),
   threadId,
-  message: { messageId: MessageId.makeUnsafe(overrides.id ?? "sent"), text: sent.text },
+  message: { messageId: MessageId.make(overrides.id ?? "sent"), text: sent.text },
   ...(overrides.redeliverSentMessage ? { redeliverSentMessage: true } : {}),
   delivery: "queue" as const,
   createdAt: now,
@@ -47,7 +47,7 @@ const submit = (
 
 const visible = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
-    id: MessageId.makeUnsafe(`queued-${index}`),
+    id: MessageId.make(`queued-${index}`),
     text: `Prompt ${index}`,
     createdAt: now,
   }));
@@ -75,7 +75,7 @@ describe("already-sent message redelivery", () => {
       decideThreadTurnStartCommand({
         command: {
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("retry"),
+          commandId: CommandId.make("retry"),
           threadId,
           message: { messageId: SENT_ID, role: "user", text: sent.text, attachments: [] },
           runtimeMode: "full-access",
@@ -149,10 +149,10 @@ describe("already-sent message redelivery", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush"),
+          commandId: CommandId.make("flush"),
           threadId,
-          messageIds: [SENT_ID, MessageId.makeUnsafe("queued-0")],
-          messageId: MessageId.makeUnsafe("queue-message:digest"),
+          messageIds: [SENT_ID, MessageId.make("queued-0")],
+          messageId: MessageId.make("queue-message:digest"),
           createdAt: now,
         },
         readModel: readModel({

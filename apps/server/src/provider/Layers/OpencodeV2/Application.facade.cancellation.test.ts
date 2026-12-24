@@ -11,8 +11,8 @@ const wire = vi.hoisted(() => ({}) as V2FacadeSyntheticWire);
 
 it("a live production-facade request still creates its exact owned history and dispatches one prompt", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
-    const threadId = ThreadId.makeUnsafe("live-production-control"),
-      requestMessageId = MessageId.makeUnsafe("live-production-control-input");
+    const threadId = ThreadId.make("live-production-control"),
+      requestMessageId = MessageId.make("live-production-control-input");
     await Effect.runPromise(
       f.registration.adapterService.startSession({
         threadId,
@@ -70,8 +70,8 @@ it.each(["start", "send"] as const)(
   "interrupting production registration.adapterService.%s during setup cannot later admit the cancelled request",
   async (kind) => {
     await withV2FacadeCancellationFixture(wire, async (f) => {
-      const threadId = ThreadId.makeUnsafe(`cancel-production-${kind}`),
-        requestMessageId = MessageId.makeUnsafe(`cancel-production-${kind}-input`);
+      const threadId = ThreadId.make(`cancel-production-${kind}`),
+        requestMessageId = MessageId.make(`cancel-production-${kind}-input`);
       const input = {
         threadId,
         cwd: f.directory,
@@ -152,7 +152,7 @@ it("the production facade preserves normal 30-second startup deferral as setup-o
         return wait(...args);
       });
       try {
-        const threadId = ThreadId.makeUnsafe("production-normal-deferral"),
+        const threadId = ThreadId.make("production-normal-deferral"),
           start = Effect.runPromise(
             Effect.exit(
               f.registration.adapterService.startSession({
@@ -191,8 +191,8 @@ it("the production facade preserves normal 30-second startup deferral as setup-o
 
 it("production facade cancellation after ready but during the final model read issues no journal reservation", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
-    const threadId = ThreadId.makeUnsafe("production-final-model-cancel"),
-      requestMessageId = MessageId.makeUnsafe("production-final-model-cancel-input");
+    const threadId = ThreadId.make("production-final-model-cancel"),
+      requestMessageId = MessageId.make("production-final-model-cancel-input");
     await Effect.runPromise(
       f.registration.adapterService.startSession({
         threadId,

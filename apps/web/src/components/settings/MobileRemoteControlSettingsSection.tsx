@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRightIcon, SmartphoneIcon, TabletSmartphoneIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -30,6 +32,7 @@ import {
 const MOBILE_REMOTE_SESSIONS_QUERY_KEY = ["mobile-remote-sessions"] as const;
 
 export function MobileRemoteControlSettingsSection() {
+  const timestampFormat = useTimestampFormat();
   const settings = useSettings();
   const { updateSettings } = useUpdateSettings();
   const queryClient = useQueryClient();
@@ -241,7 +244,7 @@ export function MobileRemoteControlSettingsSection() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">{session.label}</p>
                   <p className="text-xs text-muted-foreground">
-                    Expires {new Date(session.expiresAt).toLocaleString()}
+                    Expires {formatClock(session.expiresAt, timestampFormat, "date-time")}
                   </p>
                 </div>
                 <Button

@@ -32,7 +32,7 @@ it("relay_list_returns_available_after_setup", async () => {
   const program = Effect.gen(function* () {
     yield* runMigrations();
     const repository = yield* RemoteBackendProfiles;
-    const run = Effect.runPromiseWith(yield* Effect.services());
+    const run = Effect.runPromiseWith(yield* Effect.context());
     const store: DeploymentProfileStore = {
       list: () => run(repository.list()),
       get: (id) => run(repository.get(id)),

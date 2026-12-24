@@ -1,0 +1,79 @@
+{
+  "content": [
+    {
+      "text": "⚠️ cua-driver 0.76.3 on darwin — degraded\n  ✅ binary_version: cua-driver 0.76.3\n  ✅ platform_supported: macOS 27.3 (arm64)\n  ✅ session_active: MCP session is active.\n  ❌ bundle_identity: Embedded mode is set, but the parent process is not an identifiable macOS application.\n  ❌ tcc_accessibility: Accessibility is NOT granted for this process.\n  ✅ tcc_screen_recording: Screen Recording is granted.\n  ❌ ax_capability: AX is not trusted; UI inspection and event posting will fail.\n  ⏭ screen_capture_capability: Direct ScreenCaptureKit readiness was not probed because health_report is read-only. For standalone CuaDriver, use `cua-driver permissions grant` to request and verify it explicitly. For an embedded or linked driver, use the host's permission flow for the app or executable macOS attributes this process's permission request to; the standalone command does not verify the host's capture readiness.\n  ✅ windowserver_connection: No invalid WindowServer connection observed.",
+      "type": "text"
+    }
+  ],
+  "structuredContent": {
+    "build": {
+      "exe_sha256": "a7c018d5ae5784350f6bf2d7c53e4df794731ecbb489a1d069a78f2e1ffb914d",
+      "git_sha": "c41cbc0c629bcf7eafea959a6ed4919b9717eecf",
+      "version": "0.76.3"
+    },
+    "checks": [
+      {
+        "message": "cua-driver 0.76.3",
+        "name": "binary_version",
+        "status": "pass"
+      },
+      {
+        "data": {
+          "architecture": "arm64",
+          "os_version": "27.3"
+        },
+        "message": "macOS 27.3 (arm64)",
+        "name": "platform_supported",
+        "status": "pass"
+      },
+      {
+        "message": "MCP session is active.",
+        "name": "session_active",
+        "status": "pass"
+      },
+      {
+        "data": {
+          "configured_bundle_identifier": "ai.bigbud.desktop.contract-test",
+          "executable_path": "<TEMP_DIR>/extract/cua-driver",
+          "identity_source": "parent_application",
+          "parent_process_id": 0
+        },
+        "hint": "Spawn `cua-driver serve --embedded` directly from the signed host app process. Do not launch it through a shell, gateway, `open`, or NSWorkspace.",
+        "message": "Embedded mode is set, but the parent process is not an identifiable macOS application.",
+        "name": "bundle_identity",
+        "status": "fail"
+      },
+      {
+        "hint": "Grant Accessibility to the app or executable macOS attributes this process's permission request to in System Settings → Privacy & Security → Accessibility. For standalone CuaDriver, use CuaDriver.app. For an embedded or linked driver, follow the host's permission setup; a grant to a separate CuaDriver.app does not verify this process's access.",
+        "message": "Accessibility is NOT granted for this process.",
+        "name": "tcc_accessibility",
+        "status": "fail"
+      },
+      {
+        "message": "Screen Recording is granted.",
+        "name": "tcc_screen_recording",
+        "status": "pass"
+      },
+      {
+        "hint": "Resolve tcc_accessibility first — AX capability follows directly from the Accessibility TCC grant.",
+        "message": "AX is not trusted; UI inspection and event posting will fail.",
+        "name": "ax_capability",
+        "status": "fail"
+      },
+      {
+        "message": "Direct ScreenCaptureKit readiness was not probed because health_report is read-only. For standalone CuaDriver, use `cua-driver permissions grant` to request and verify it explicitly. For an embedded or linked driver, use the host's permission flow for the app or executable macOS attributes this process's permission request to; the standalone command does not verify the host's capture readiness.",
+        "name": "screen_capture_capability",
+        "status": "skip"
+      },
+      {
+        "message": "No invalid WindowServer connection observed.",
+        "name": "windowserver_connection",
+        "status": "pass"
+      }
+    ],
+    "driver_version": "0.76.3",
+    "overall": "degraded",
+    "platform": "darwin",
+    "schema_version": "1"
+  }
+}

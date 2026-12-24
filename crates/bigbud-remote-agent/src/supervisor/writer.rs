@@ -1,7 +1,9 @@
+use super::Stream;
 use bigbud_protocol::{DEFAULT_MAX_FRAME_BYTES, v1};
 use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::net::Shutdown;
+#[cfg(all(test, unix))]
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -41,7 +43,7 @@ struct Shared {
     queue: Mutex<Queue>,
     changed: Condvar,
     closed: AtomicBool,
-    socket: UnixStream,
+    socket: Stream,
     /// Frames fully written so far; PTY backpressure uses it to tell a slow peer from a stuck one.
     written: std::sync::atomic::AtomicU64,
 }
@@ -54,16 +56,16 @@ pub(in crate::supervisor) struct OutboundWriter {
 }
 
 impl OutboundWriter {
-    pub(super) fn start(stream: UnixStream) -> io::Result<Arc<Self>> {
+    pub(super) fn start(stream: Stream) -> io::Result<Arc<Self>> {
         Self::start_with_kind(stream, false)
     }
 
-    pub(super) fn start_with_kind(stream: UnixStream, control_only: bool) -> io::Result<Arc<Self>> {
+    pub(super) fn start_with_kind(stream: Stream, control_only: bool) -> io::Result<Arc<Self>> {
         Self::start_worker(stream, control_only, || {})
     }
 
     fn start_worker(
-        mut stream: UnixStream,
+        mut stream: Stream,
         control_only: bool,
         after_run: impl FnOnce() + Send + 'static,
     ) -> io::Result<Arc<Self>> {
@@ -111,7 +113,7 @@ impl OutboundWriter {
         })()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn enqueue(&self, response: &v1::Frame) -> io::Result<()> {
         self.admit(response, true)
     }
@@ -228,7 +230,7 @@ impl OutboundWriter {
     }
 }
 
-fn run(shared: &Shared, stream: &mut UnixStream) {
+fn run(shared: &Shared, stream: &mut Stream) {
     loop {
         let frame = {
             let mut queue = match shared.queue.lock() {
@@ -305,9 +307,9 @@ fn run(shared: &Shared, stream: &mut UnixStream) {
     shared.changed.notify_all();
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "writer.shutdown.tests.rs"]
 mod shutdown_tests;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "writer.tests.rs"]
 mod tests;

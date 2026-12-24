@@ -19,6 +19,10 @@ pub(super) fn encode_event(event: &Event) -> io::Result<Vec<u8>> {
         Kind::ApprovalShown => 6,
         Kind::ToolDone => 7,
         Kind::TurnInterrupted => 8,
+        Kind::QuestionShown => 9,
+        Kind::QuestionDone => 10,
+        Kind::ClaudeQuestionCandidate => 11,
+        Kind::ClaudeApprovalCandidate => 12,
     });
     put_id(&mut result, &event.session)?;
     match event.prompt.as_deref() {
@@ -48,6 +52,10 @@ pub(super) fn decode_event(bytes: &[u8]) -> Option<Event> {
         6 => Kind::ApprovalShown,
         7 => Kind::ToolDone,
         8 => Kind::TurnInterrupted,
+        9 => Kind::QuestionShown,
+        10 => Kind::QuestionDone,
+        11 => Kind::ClaudeQuestionCandidate,
+        12 => Kind::ClaudeApprovalCandidate,
         _ => return None,
     };
     // Keyless turn events are allowed for providers without turn identity (Copilot).

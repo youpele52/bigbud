@@ -1,3 +1,4 @@
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 /**
  * ProviderSessionRuntimeRepository - Repository interface for provider runtime sessions.
  *
@@ -12,7 +13,7 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@bigbud/contracts";
-import { Option, Schema, ServiceMap } from "effect";
+import { Option, Schema, Context } from "effect";
 import type { Effect } from "effect";
 
 import type { ProviderSessionRuntimeRepositoryError } from "../Errors.ts";
@@ -25,6 +26,7 @@ export const ProviderSessionRuntime = Schema.Struct({
   workspaceExecutionTargetId: ExecutionTargetId,
   executionTargetId: ExecutionTargetId,
   runtimeMode: RuntimeMode,
+  providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   status: ProviderSessionRuntimeStatus,
   lastSeenAt: IsoDateTime,
   resumeCursor: Schema.NullOr(Schema.Unknown),
@@ -140,7 +142,7 @@ export interface ProviderSessionRuntimeRepositoryShape {
 /**
  * ProviderSessionRuntimeRepository - Service tag for provider runtime persistence.
  */
-export class ProviderSessionRuntimeRepository extends ServiceMap.Service<
+export class ProviderSessionRuntimeRepository extends Context.Service<
   ProviderSessionRuntimeRepository,
   ProviderSessionRuntimeRepositoryShape
 >()("t3/persistence/Services/ProviderSessionRuntime/ProviderSessionRuntimeRepository") {}

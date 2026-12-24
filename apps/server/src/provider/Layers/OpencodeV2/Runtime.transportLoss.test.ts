@@ -6,7 +6,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 it("accepted native execution stays accepted on transport loss, no abort/exit/resend; late proof alone terminalizes", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("transport-not-native-death");
+    const threadId = ThreadId.make("transport-not-native-death");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -22,7 +22,7 @@ it("accepted native execution stays accepted on transport loss, no abort/exit/re
       threadId,
       modelSelection,
       input: "still executing",
-      requestMessageId: MessageId.makeUnsafe("transport-accepted"),
+      requestMessageId: MessageId.make("transport-accepted"),
     });
     const owner = runtime.get(threadId),
       row = owner.row!;
@@ -54,7 +54,7 @@ it("accepted native execution stays accepted on transport loss, no abort/exit/re
 
 it("stop on unavailable transport is finite unconfirmed cleanup, never a successful native exit", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("stop-unknown-ssh");
+    const threadId = ThreadId.make("stop-unknown-ssh");
     await runtime.start({
       threadId,
       cwd: directory,

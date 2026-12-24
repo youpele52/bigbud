@@ -24,13 +24,13 @@ vi.mock("../../../rpc/nativeApi", () => {
   return { readNativeApi, ensureNativeApi: readNativeApi };
 });
 
-const threadId = ThreadId.makeUnsafe("older-pages-thread");
+const threadId = ThreadId.make("older-pages-thread");
 const TOTAL = 45;
 const PAGE = 15;
 
 function storedMessage(index: number) {
   return {
-    id: MessageId.makeUnsafe(`older-${String(index).padStart(2, "0")}`),
+    id: MessageId.make(`older-${String(index).padStart(2, "0")}`),
     role: index % 2 === 0 ? ("user" as const) : ("assistant" as const),
     text: `Message ${index}. ${"A line of conversation that wraps a little. ".repeat(3)}`,
     attachments: [],
@@ -55,7 +55,7 @@ function detailPage(input: GetSelectedThreadDetailInput): GetSelectedThreadDetai
   return {
     projectionSequence: 1,
     threadId,
-    projectId: ProjectId.makeUnsafe("older-pages-project"),
+    projectId: ProjectId.make("older-pages-project"),
     activityTurnId: null,
     messages: messages.toReversed(),
     messageWindow: {

@@ -1,12 +1,12 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Stdio from "effect/Stdio";
-import * as RpcClient from "effect/unstable/rpc/RpcClient";
-import * as RpcServer from "effect/unstable/rpc/RpcServer";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcServer from "effect/rpc/RpcServer";
 
 import * as AcpSchema from "./_generated/schema.gen.ts";
 import { AGENT_METHODS, CLIENT_METHODS } from "./_generated/meta.gen.ts";
@@ -14,7 +14,7 @@ import { makeAgentHandlerRuntime, type AcpAgentCoreRequestHandlers } from "./age
 import * as AcpError from "./errors.ts";
 import * as AcpProtocol from "./protocol.ts";
 import * as AcpRpcs from "./rpc.ts";
-import { callRpc, runHandler } from "./_internal/shared.ts";
+import { callRpc, makeTypedRpcRequestIds, runHandler } from "./_internal/shared.ts";
 import * as AcpTerminal from "./terminal.ts";
 
 export interface AcpAgentOptions {
@@ -144,9 +144,7 @@ export interface AcpAgentShape {
   ) => Effect.Effect<void>;
 }
 
-export class AcpAgent extends ServiceMap.Service<AcpAgent, AcpAgentShape>()(
-  "effect-acp/AcpAgent",
-) {}
+export class AcpAgent extends Context.Service<AcpAgent, AcpAgentShape>()("effect-acp/AcpAgent") {}
 
 export const make = Effect.fn("effect-acp/AcpAgent.make")(function* (
   stdio: Stdio.Stdio,
@@ -204,9 +202,8 @@ export const make = Effect.fn("effect-acp/AcpAgent.make")(function* (
     Effect.forkScoped,
   );
 
-  let nextRpcRequestId = 1n << 32n;
   const rpc = yield* RpcClient.make(AcpRpcs.ClientRpcs, {
-    generateRequestId: () => nextRpcRequestId++ as never,
+    generateRequestId: makeTypedRpcRequestIds(),
   }).pipe(Effect.provideService(RpcClient.Protocol, transport.clientProtocol));
 
   return {

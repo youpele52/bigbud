@@ -1,7 +1,15 @@
 import { type ServerDiscoveredSkill } from "@bigbud/contracts";
+import type { EditorState } from "lexical";
 import { type ClipboardEventHandler } from "react";
 
 import { type TerminalContextDraft } from "~/lib/terminalContext";
+
+export interface ComposerPromptEditorDictationSnapshot {
+  readonly value: string;
+  readonly cursor: number;
+  readonly terminalContextIds: string[];
+  readonly editorState: EditorState;
+}
 
 export interface ComposerPromptEditorHandle {
   focus: () => void;
@@ -13,6 +21,12 @@ export interface ComposerPromptEditorHandle {
     expandedCursor: number;
     terminalContextIds: string[];
   };
+  readDictationSnapshot: () => ComposerPromptEditorDictationSnapshot;
+  insertDictationAtSnapshot: (
+    text: string,
+    snapshot: ComposerPromptEditorDictationSnapshot,
+  ) => boolean;
+  insertDictationAtCurrentSelection: (text: string) => boolean;
 }
 
 export interface ComposerPromptEditorProps {
@@ -39,4 +53,5 @@ export interface ComposerPromptEditorProps {
     event: KeyboardEvent,
   ) => boolean;
   onPaste: ClipboardEventHandler<HTMLElement>;
+  onFocusChange?: ((focused: boolean) => void) | undefined;
 }

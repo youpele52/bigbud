@@ -7,17 +7,18 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Stdio from "effect/Stdio";
-import * as RpcClient from "effect/unstable/rpc/RpcClient";
-import * as RpcClientError from "effect/unstable/rpc/RpcClientError";
-import * as RpcMessage from "effect/unstable/rpc/RpcMessage";
-import * as RpcSerialization from "effect/unstable/rpc/RpcSerialization";
-import * as RpcServer from "effect/unstable/rpc/RpcServer";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcClientError from "effect/rpc/RpcClientError";
+import * as RpcMessage from "effect/rpc/RpcMessage";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
 
 import * as AcpSchema from "./_generated/schema.gen.ts";
 import { CLIENT_METHODS } from "./_generated/meta.gen.ts";
 import * as AcpError from "./errors.ts";
 import { makeProtocolRouting } from "./protocol.routing.ts";
 import { makeAcpRequestIdMap } from "./_internal/requestIds.ts";
+import type { SubagentUpdateNotification } from "./subagents.ts";
 
 export interface AcpProtocolLogEvent {
   readonly direction: "incoming" | "outgoing";
@@ -30,6 +31,12 @@ export type AcpIncomingNotification =
       readonly _tag: "SessionUpdate";
       readonly method: typeof CLIENT_METHODS.session_update;
       readonly params: typeof AcpSchema.SessionNotification.Type;
+    }
+  | {
+      /** ACP v1 `subagent_update`, decoded outside the generated v0.11.3 union. */
+      readonly _tag: "SubagentUpdate";
+      readonly method: typeof CLIENT_METHODS.session_update;
+      readonly params: SubagentUpdateNotification;
     }
   | {
       readonly _tag: "ElicitationComplete";
@@ -219,14 +226,15 @@ export const makeAcpPatchedProtocol = Effect.fn("makeAcpPatchedProtocol")(functi
   yield* Stream.fromQueue(outgoing).pipe(Stream.run(options.stdio.stdout()), Effect.forkScoped);
 
   const clientProtocol: RpcClient.Protocol["Service"] = {
-    run: (f) =>
+    run: (_clientId, f) =>
       Stream.fromQueue(clientQueue).pipe(
         Stream.runForEach((message) => f(message)),
         Effect.forever,
       ),
-    send: (request) => offerOutgoing(request).pipe(Effect.mapError(toRpcClientError)),
+    send: (_clientId, request) => offerOutgoing(request).pipe(Effect.mapError(toRpcClientError)),
     supportsAck: true,
     supportsTransferables: false,
+    codecFor: parserFactory.codecFor,
   };
 
   const serverProtocol: RpcServer.Protocol["Service"] = {
@@ -243,6 +251,9 @@ export const makeAcpPatchedProtocol = Effect.fn("makeAcpPatchedProtocol")(functi
     supportsAck: true,
     supportsTransferables: false,
     supportsSpanPropagation: true,
+    // Notifications (id "") are routed before the server queue, as before Effect 4.2.
+    supportsNotifications: false,
+    codecFor: parserFactory.codecFor,
   };
 
   const sendNotification = Effect.fn("sendNotification")(function* (
@@ -267,7 +278,8 @@ export const makeAcpPatchedProtocol = Effect.fn("makeAcpPatchedProtocol")(functi
     yield* Ref.update(extPending, (pending) => new Map(pending).set(String(requestId), deferred));
     yield* offerOutgoing({
       _tag: "Request",
-      id: String(requestId),
+      // Effect 4.2 writes ids as given; a number keeps the pre-4.2 JSON-RPC wire format.
+      id: Number(requestId),
       tag: method,
       payload,
       headers: [],

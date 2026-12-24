@@ -28,6 +28,7 @@ function SettingsContentLayout() {
   const { open: sidebarOpen } = useSidebar();
   const showRestoreDefaults = [
     "/settings/general",
+    "/settings/appearance",
     "/settings/notifications",
     "/settings/providers",
     "/settings/ai",

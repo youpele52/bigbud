@@ -19,6 +19,22 @@ import {
 } from "./updaterChannelPolicy";
 import { getAutoUpdateDisabledReason, shouldBroadcastDownloadProgress } from "./updateState";
 import {
+  applyDesktopUpdateReceiptState,
+  beginQuietUpdateReceipt,
+  canQuietlyInstallDownloadedUpdate,
+  configureQuietUpdateInstall,
+  installDownloadedUpdateOnQuit,
+  reconcileDesktopUpdateLaunchReceipt,
+  reportDesktopUpdateLaunchReceipt,
+  quietUpdateContinueQuit,
+  type QuietUpdateInstallDeps,
+} from "./autoUpdater.quietInstall";
+export {
+  installDownloadedUpdateOnQuit,
+  reconcileDesktopUpdateLaunchReceipt,
+  reportDesktopUpdateLaunchReceipt,
+} from "./autoUpdater.quietInstall";
+import {
   createInitialDesktopUpdateState,
   reduceDesktopUpdateStateOnCheckFailure,
   reduceDesktopUpdateStateOnCheckStart,
@@ -35,18 +51,9 @@ import {
 import type { DesktopRuntimeInfo } from "@bigbud/contracts";
 
 // ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-const AUTO_UPDATE_STARTUP_DELAY_MS = 15_000;
-const AUTO_UPDATE_POLL_INTERVAL_MS = 4 * 60 * 60 * 1000;
-
-// ---------------------------------------------------------------------------
 // Module-level state
 // ---------------------------------------------------------------------------
 
-export let updatePollTimer: ReturnType<typeof setInterval> | null = null;
-export let updateStartupTimer: ReturnType<typeof setTimeout> | null = null;
 export let updateCheckInFlight = false;
 export let updateDownloadInFlight = false;
 export let updaterConfigured = false;
@@ -92,21 +99,23 @@ export function emitUpdateState(): void {
   }
 }
 
+let onDownload: ((state: DesktopUpdateState) => void) | undefined;
+export function observeDownload(observer: (state: DesktopUpdateState) => void) {
+  onDownload = observer;
+}
 export function setUpdateState(patch: Partial<DesktopUpdateState>): void {
   if (!_updateState) return;
   _updateState = { ..._updateState, ...patch };
+  try {
+    onDownload?.(_updateState);
+  } catch {
+    console.warn("Desktop update journal unavailable.");
+  }
   emitUpdateState();
 }
 
 export function clearUpdatePollTimer(): void {
-  if (updateStartupTimer) {
-    clearTimeout(updateStartupTimer);
-    updateStartupTimer = null;
-  }
-  if (updatePollTimer) {
-    clearInterval(updatePollTimer);
-    updatePollTimer = null;
-  }
+  // Kept as a compatibility hook for app teardown; Rust owns update scheduling.
 }
 
 export function shouldEnableAutoUpdates(): boolean {
@@ -212,10 +221,11 @@ export interface AutoUpdaterDeps {
   readonly drainBeforeInstall?: UpdateInstallCoordinatorDeps["drainBeforeInstall"];
   /**
    * Called when `before-quit-for-update` fires on the Electron built-in
-   * autoUpdater. Used by main.ts to run the same backend-stop / timer-clear
-   * path as `before-quit`, since the two events are mutually exclusive.
+   * autoUpdater. Used by main.ts to run the same runtime teardown path as
+   * `before-quit`, since the two events are mutually exclusive.
    */
   readonly onBeforeQuitForUpdate: () => void;
+  readonly quietUpdateInstall?: QuietUpdateInstallDeps;
 }
 
 export function configureAutoUpdater(deps: AutoUpdaterDeps): void {
@@ -246,6 +256,14 @@ export function configureAutoUpdater(deps: AutoUpdaterDeps): void {
     enabled,
     status: enabled ? "idle" : "disabled",
   };
+  configureQuietUpdateInstall(deps.quietUpdateInstall, {
+    getCoordinator: () => _installCoordinator,
+    getState: () => _updateState,
+    getIsQuitting: deps.getIsQuitting,
+    onReceiptState: (receipt) => {
+      if (_updateState) setUpdateState(applyDesktopUpdateReceiptState(_updateState, receipt));
+    },
+  });
   _installCoordinator = createUpdateInstallCoordinator({
     beginUpdatePreparation: deps.beginUpdatePreparation,
     drainBeforeInstall: deps.drainBeforeInstall,
@@ -272,6 +290,9 @@ export function configureAutoUpdater(deps: AutoUpdaterDeps): void {
     prepareForUpdateInstall: deps.prepareForUpdateInstall,
     quitAndInstall: (...args) => autoUpdater.quitAndInstall(...args),
     setIsQuitting: deps.setIsQuitting,
+    beforeQuietInstall: beginQuietUpdateReceipt,
+    canQuietInstall: canQuietlyInstallDownloadedUpdate,
+    onQuietInstallFailure: quietUpdateContinueQuit,
   });
 
   if (!enabled) {
@@ -367,17 +388,4 @@ export function configureAutoUpdater(deps: AutoUpdaterDeps): void {
     setUpdateState(reduceDesktopUpdateStateOnDownloadComplete(_updateState, info.version));
     console.info(`[desktop-updater] Update downloaded: ${info.version}`);
   });
-
-  clearUpdatePollTimer();
-
-  updateStartupTimer = setTimeout(() => {
-    updateStartupTimer = null;
-    void checkForUpdates("startup");
-  }, AUTO_UPDATE_STARTUP_DELAY_MS);
-  updateStartupTimer.unref();
-
-  updatePollTimer = setInterval(() => {
-    void checkForUpdates("poll");
-  }, AUTO_UPDATE_POLL_INTERVAL_MS);
-  updatePollTimer.unref();
 }

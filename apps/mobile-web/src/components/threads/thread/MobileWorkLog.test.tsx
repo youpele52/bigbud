@@ -31,6 +31,15 @@ describe("mobile work-log disclosure", () => {
     expect(markup).not.toContain("aria-controls");
     expect(markup).not.toContain("printf fixture");
   });
+  it("marks an explicit failure before the long command and leaves other outcomes neutral", () => {
+    const failed = { ...entries[0]!, commandFailed: true as const, command: "x".repeat(500) };
+    const markup = renderToStaticMarkup(<MobileWorkLog entries={[failed]} />);
+    expect(markup).toContain(">Failed</span>");
+    expect(markup.indexOf(">Failed</span>")).toBeLessThan(markup.indexOf("truncate"));
+    expect(renderToStaticMarkup(<MobileWorkLog entries={entries} />)).not.toContain(
+      ">Failed</span>",
+    );
+  });
   it("does not add an empty disclosure", () => {
     expect(renderToStaticMarkup(<MobileWorkLog entries={[]} />)).toBe("");
   });

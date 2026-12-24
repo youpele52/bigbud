@@ -50,5 +50,7 @@ export function useCopilotRuntime() {
     client.setQueryData(pendingDismissalKey, false);
     return state;
   }, [act, client]);
-  return { ...query, act, dismiss, pendingDismissal: pendingDismissal.data };
+  /** Server-persisted, so a dismissed outcome stays hidden after reloads and restarts. */
+  const dismissJob = useCallback((jobId: string) => act({ action: "acknowledge", jobId }), [act]);
+  return { ...query, act, dismiss, dismissJob, pendingDismissal: pendingDismissal.data };
 }

@@ -2,21 +2,21 @@ import { Schema } from "effect";
 import { ExecutionTargetId } from "../core/baseSchemas";
 import { SshErrorInfo } from "../server/server.sshErrorDetails";
 
-export class GitCommandError extends Schema.TaggedErrorClass<GitCommandError>()("GitCommandError", {
+export class GitCommandError extends Schema.TaggedError<GitCommandError>()("GitCommandError", {
   operation: Schema.String,
   command: Schema.String,
   cwd: Schema.String,
   detail: Schema.String,
   /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
   ssh: Schema.optional(SshErrorInfo),
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return `Git command failed in ${this.operation}: ${this.command} (${this.cwd}) - ${this.detail}`;
   }
 }
 
-export class GitExecutionTargetError extends Schema.TaggedErrorClass<GitExecutionTargetError>()(
+export class GitExecutionTargetError extends Schema.TaggedError<GitExecutionTargetError>()(
   "GitExecutionTargetError",
   {
     operation: Schema.String,
@@ -24,7 +24,7 @@ export class GitExecutionTargetError extends Schema.TaggedErrorClass<GitExecutio
     detail: Schema.String,
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -33,17 +33,17 @@ export class GitExecutionTargetError extends Schema.TaggedErrorClass<GitExecutio
   }
 }
 
-export class GitHubCliError extends Schema.TaggedErrorClass<GitHubCliError>()("GitHubCliError", {
+export class GitHubCliError extends Schema.TaggedError<GitHubCliError>()("GitHubCliError", {
   operation: Schema.String,
   detail: Schema.String,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return `GitHub CLI failed in ${this.operation}: ${this.detail}`;
   }
 }
 
-export class TextGenerationError extends Schema.TaggedErrorClass<TextGenerationError>()(
+export class TextGenerationError extends Schema.TaggedError<TextGenerationError>()(
   "TextGenerationError",
   {
     operation: Schema.String,
@@ -54,7 +54,7 @@ export class TextGenerationError extends Schema.TaggedErrorClass<TextGenerationE
     metadataOutcome: Schema.optional(
       Schema.Literals(["failed", "unavailable", "cancelled", "uncertain"]),
     ),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -62,12 +62,12 @@ export class TextGenerationError extends Schema.TaggedErrorClass<TextGenerationE
   }
 }
 
-export class GitManagerError extends Schema.TaggedErrorClass<GitManagerError>()("GitManagerError", {
+export class GitManagerError extends Schema.TaggedError<GitManagerError>()("GitManagerError", {
   operation: Schema.String,
   detail: Schema.String,
   /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
   ssh: Schema.optional(SshErrorInfo),
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return `Git manager failed in ${this.operation}: ${this.detail}`;

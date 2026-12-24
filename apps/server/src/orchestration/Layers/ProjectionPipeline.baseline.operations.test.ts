@@ -6,7 +6,10 @@ import {
   PersistenceSqlError,
   type ProjectionRepositoryError,
 } from "../../persistence/Errors.ts";
-import { emptyBaselinePayloadSource } from "../../persistence/ProjectionBaselineRows.ts";
+import {
+  emptyBaselinePayloadSource,
+  PROJECTION_REPLAY_VERSION,
+} from "../../persistence/ProjectionBaselineRows.ts";
 import type {
   ProjectionBaseline,
   ProjectionBaselineRepositoryShape,
@@ -18,6 +21,7 @@ const candidate: ProjectionBaseline = {
   baselineId: 17,
   sequence: 17,
   formatVersion: 2,
+  replayVersion: PROJECTION_REPLAY_VERSION,
   payloadHash: "hash-17",
   verificationStatus: "candidate",
   verificationDetail: null,

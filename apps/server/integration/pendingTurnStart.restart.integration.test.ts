@@ -19,9 +19,9 @@ const model = DEFAULT_MODEL_BY_PROVIDER.codex;
 
 const send = (id: string): OrchestrationCommand => ({
   type: "thread.turn.start",
-  commandId: CommandId.makeUnsafe(`send-${id}`),
+  commandId: CommandId.make(`send-${id}`),
   threadId: THREAD_ID,
-  message: { messageId: MessageId.makeUnsafe(id), role: "user", text: id, attachments: [] },
+  message: { messageId: MessageId.make(id), role: "user", text: id, attachments: [] },
   runtimeMode: "approval-required",
   interactionMode: "default",
   createdAt,
@@ -36,7 +36,7 @@ const seedCrashedStart = (dbPath: string, workspaceDir: string) =>
       const commands: ReadonlyArray<OrchestrationCommand> = [
         {
           type: "project.create",
-          commandId: CommandId.makeUnsafe("cmd-project-create"),
+          commandId: CommandId.make("cmd-project-create"),
           projectId: PROJECT_ID,
           title: "Integration Project",
           workspaceRoot: workspaceDir,
@@ -45,7 +45,7 @@ const seedCrashedStart = (dbPath: string, workspaceDir: string) =>
         },
         {
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("cmd-thread-create"),
+          commandId: CommandId.make("cmd-thread-create"),
           threadId: THREAD_ID,
           projectId: PROJECT_ID,
           title: "Integration Thread",
@@ -59,7 +59,7 @@ const seedCrashedStart = (dbPath: string, workspaceDir: string) =>
         send("first"),
         {
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("bound-ready"),
+          commandId: CommandId.make("bound-ready"),
           threadId: THREAD_ID,
           session: {
             threadId: THREAD_ID,
@@ -116,7 +116,7 @@ it.live("delivers the queue behind a start a crash orphaned, with the real react
       assert.equal(inputs.length, 1);
       assert.isTrue(inputs[0]!.endsWith("second"));
       assert.deepEqual(thread.queuedPrompts, []);
-      assert.equal(thread.session?.activeTurnId, TurnId.makeUnsafe("turn-1"));
+      assert.equal(thread.session?.activeTurnId, TurnId.make("turn-1"));
       assert.deepEqual(
         thread.messages.filter((message) => message.role === "user").map((message) => message.id),
         ["first", "second"],

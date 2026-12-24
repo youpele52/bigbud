@@ -10,7 +10,7 @@ import {
 
 function project(id: string, name: string): Project {
   return {
-    id: ProjectId.makeUnsafe(id),
+    id: ProjectId.make(id),
     name,
     cwd: null,
     defaultModelSelection: null,
@@ -20,7 +20,7 @@ function project(id: string, name: string): Project {
 
 function thread(id: string, projectId: ProjectId, createdAt: string): SidebarThreadSummary {
   return {
-    id: ThreadId.makeUnsafe(id),
+    id: ThreadId.make(id),
     projectId,
     title: id,
     interactionMode: "default",
@@ -42,7 +42,7 @@ function thread(id: string, projectId: ProjectId, createdAt: string): SidebarThr
 describe("composer project picker logic", () => {
   it("returns at most four recent Chats threads", () => {
     const chatsProjectId = BUILT_IN_CHATS_PROJECT_ID;
-    const otherProjectId = ProjectId.makeUnsafe("other");
+    const otherProjectId = ProjectId.make("other");
     const threads = [
       thread("chat-1", chatsProjectId, "2026-01-01T00:00:00.000Z"),
       thread("chat-2", chatsProjectId, "2026-01-02T00:00:00.000Z"),

@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { backfillOrganizationAgePage } from "../../persistence/Layers/ProjectionThreads.agingBackfill.ts";
 
 /** One scoped worker per pipeline instance, even across repeated bootstrap calls. No timers

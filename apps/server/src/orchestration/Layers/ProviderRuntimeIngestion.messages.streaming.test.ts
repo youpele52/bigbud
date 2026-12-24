@@ -51,9 +51,7 @@ describe("ProviderRuntimeIngestion", () => {
 
     await harness.drain();
     const midReadModel = await Effect.runPromise(harness.engine.getReadModel());
-    const midThread = midReadModel.threads.find(
-      (entry) => entry.id === ThreadId.makeUnsafe("thread-1"),
-    );
+    const midThread = midReadModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(
       midThread?.messages.some(
         (message: ProviderRuntimeTestMessage) => message.id === "assistant:item-buffered",
@@ -94,8 +92,8 @@ describe("ProviderRuntimeIngestion", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-streaming-mode"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-streaming-mode"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("message-streaming-mode"),
           role: "user",
@@ -199,8 +197,8 @@ describe("ProviderRuntimeIngestion", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe(`cmd-turn-${provider}-markdown`),
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          commandId: CommandId.make(`cmd-turn-${provider}-markdown`),
+          threadId: ThreadId.make("thread-1"),
           message: {
             messageId: asMessageId(`message-${provider}-markdown`),
             role: "user",

@@ -17,8 +17,8 @@ describe("OrchestrationEngine", () => {
       system.run(
         engine.dispatch({
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("cmd-invariant-missing-thread"),
-          threadId: ThreadId.makeUnsafe("thread-missing"),
+          commandId: CommandId.make("cmd-invariant-missing-thread"),
+          threadId: ThreadId.make("thread-missing"),
           message: {
             messageId: asMessageId("msg-missing"),
             role: "user",
@@ -33,7 +33,7 @@ describe("OrchestrationEngine", () => {
     ).rejects.toThrow("Thread 'thread-missing' does not exist");
 
     await expect(
-      system.run(engine.getCommandOutcome!(CommandId.makeUnsafe("cmd-invariant-missing-thread"))),
+      system.run(engine.getCommandOutcome!(CommandId.make("cmd-invariant-missing-thread"))),
     ).resolves.toMatchObject({ status: "rejected", reason: "other" });
 
     await system.dispose();
@@ -44,11 +44,11 @@ describe("OrchestrationEngine", () => {
     const { engine } = system;
     const createdAt = now();
     const projectId = asProjectId("project-empty-flush");
-    const threadId = ThreadId.makeUnsafe("thread-empty-flush");
+    const threadId = ThreadId.make("thread-empty-flush");
 
     const acceptedCommand = {
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-empty-flush"),
+      commandId: CommandId.make("cmd-project-empty-flush"),
       projectId,
       title: "Empty Flush Project",
       workspaceRoot: "/tmp/project-empty-flush",
@@ -66,7 +66,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-empty-flush"),
+        commandId: CommandId.make("cmd-thread-empty-flush"),
         threadId,
         projectId,
         title: "Empty Flush Thread",
@@ -81,7 +81,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-empty-flush"),
+        commandId: CommandId.make("cmd-turn-empty-flush"),
         threadId,
         message: {
           messageId: asMessageId("message-empty-flush"),
@@ -95,7 +95,7 @@ describe("OrchestrationEngine", () => {
       }),
     );
 
-    const commandId = CommandId.makeUnsafe("cmd-empty-flush");
+    const commandId = CommandId.make("cmd-empty-flush");
     await expect(
       system.run(
         engine.dispatch({
@@ -125,7 +125,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-duplicate-create"),
+        commandId: CommandId.make("cmd-project-duplicate-create"),
         projectId: asProjectId("project-duplicate"),
         title: "Duplicate Project",
         workspaceRoot: "/tmp/project-duplicate",
@@ -140,8 +140,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-duplicate-1"),
-        threadId: ThreadId.makeUnsafe("thread-duplicate"),
+        commandId: CommandId.make("cmd-thread-duplicate-1"),
+        threadId: ThreadId.make("thread-duplicate"),
         projectId: asProjectId("project-duplicate"),
         title: "duplicate",
         modelSelection: {
@@ -156,13 +156,13 @@ describe("OrchestrationEngine", () => {
       }),
     );
 
-    const duplicateCommandId = CommandId.makeUnsafe("cmd-thread-duplicate-2");
+    const duplicateCommandId = CommandId.make("cmd-thread-duplicate-2");
     await expect(
       system.run(
         engine.dispatch({
           type: "thread.create",
           commandId: duplicateCommandId,
-          threadId: ThreadId.makeUnsafe("thread-duplicate"),
+          threadId: ThreadId.make("thread-duplicate"),
           projectId: asProjectId("project-duplicate"),
           title: "duplicate",
           modelSelection: {
@@ -193,7 +193,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-workspace-1"),
+        commandId: CommandId.make("cmd-project-workspace-1"),
         projectId: asProjectId("project-workspace-1"),
         title: "Workspace",
         workspaceRoot: "/tmp/workspace",
@@ -206,7 +206,7 @@ describe("OrchestrationEngine", () => {
       system.run(
         system.engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("cmd-project-workspace-2"),
+          commandId: CommandId.make("cmd-project-workspace-2"),
           projectId: asProjectId("project-workspace-2"),
           title: "Workspace duplicate",
           workspaceRoot: "/tmp/workspace",
@@ -227,7 +227,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-remote-1"),
+        commandId: CommandId.make("cmd-project-remote-1"),
         projectId: asProjectId("project-remote-1"),
         title: "Remote 1",
         workspaceRoot: sharedWorkspace,
@@ -241,7 +241,7 @@ describe("OrchestrationEngine", () => {
       system.run(
         system.engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("cmd-project-remote-duplicate"),
+          commandId: CommandId.make("cmd-project-remote-duplicate"),
           projectId: asProjectId("project-remote-duplicate"),
           title: "Remote duplicate",
           workspaceRoot: sharedWorkspace,
@@ -255,7 +255,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-remote-2"),
+        commandId: CommandId.make("cmd-project-remote-2"),
         projectId: asProjectId("project-remote-2"),
         title: "Remote 2",
         workspaceRoot: sharedWorkspace,
@@ -280,7 +280,7 @@ describe("OrchestrationEngine", () => {
       await system.run(
         engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe(`cmd-${projectId}`),
+          commandId: CommandId.make(`cmd-${projectId}`),
           projectId: asProjectId(projectId),
           title: projectId,
           workspaceRoot: `/tmp/${projectId}`,
@@ -292,8 +292,8 @@ describe("OrchestrationEngine", () => {
         await system.run(
           engine.dispatch({
             type: "thread.create",
-            commandId: CommandId.makeUnsafe("cmd-thread-parent"),
-            threadId: ThreadId.makeUnsafe(threadId),
+            commandId: CommandId.make("cmd-thread-parent"),
+            threadId: ThreadId.make(threadId),
             projectId: asProjectId(projectId),
             title: "parent",
             modelSelection: { provider: "codex", model: "gpt-5-codex" },
@@ -310,8 +310,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-child"),
-        threadId: ThreadId.makeUnsafe("thread-child"),
+        commandId: CommandId.make("cmd-thread-child"),
+        threadId: ThreadId.make("thread-child"),
         projectId: asProjectId("project-child"),
         title: "child",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
@@ -320,7 +320,7 @@ describe("OrchestrationEngine", () => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-parent"),
+          threadId: ThreadId.make("thread-parent"),
           title: "parent",
           projectId: asProjectId("project-parent"),
         },

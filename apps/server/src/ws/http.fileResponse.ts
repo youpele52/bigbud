@@ -1,7 +1,7 @@
 import { open } from "node:fs/promises";
 
 import { Effect } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 export interface LocalFileResponseHeaders {
   readonly "Cache-Control"?: string;

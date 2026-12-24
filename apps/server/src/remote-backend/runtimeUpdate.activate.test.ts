@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, assert, it } from "vitest";
 
 import { runtimeArchiveKeyForManifest } from "./runtimeArchive.key.ts";

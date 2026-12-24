@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { DESKTOP_SUPERVISOR_REPLAY_BUFFER_CAPACITY } from "../../desktop-supervisor/desktopSupervisorConfig.ts";
 import { inspectCompleteReplay } from "../../desktop-supervisor/desktopSupervisorDelivery.session.replay.ts";
@@ -44,7 +44,7 @@ it.effect(
       assert.equal(behind.retainedFromSequenceExclusive, retained);
       assert.equal(behind.latestSequence, 6_000);
       assert.deepEqual(behind.events, []);
-      const services = yield* Effect.services<never>();
+      const services = yield* Effect.context<never>();
       const readReplay = (from: number, limit?: number) =>
         Effect.runPromiseWith(services)(Effect.orDie(eventStore.readReplay(from, limit)));
       const recovering = yield* Effect.promise(() =>

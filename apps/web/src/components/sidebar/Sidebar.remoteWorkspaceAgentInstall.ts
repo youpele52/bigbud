@@ -37,12 +37,14 @@ export interface RemoteAgentInstallAndConnectResult {
 export async function connectFreshRemoteAgent(
   api: Pick<RemoteAgentInstallApi, "server">,
   executionTargetId: string,
+  stagedOperationId?: string,
 ): Promise<ServerConnectRemoteAgentResult> {
   const requestId = getRemoteAgentAdmissionRequestId(executionTargetId);
   const connected = await api.server.connectRemoteAgent({
     executionTargetId,
     requestId,
     intent: "fresh",
+    ...(stagedOperationId ? { stagedOperationId } : {}),
     replace: true,
   });
   useRemoteAccessStore.getState().recordRemoteConnection(executionTargetId, connected);

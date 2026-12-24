@@ -6,7 +6,7 @@ import { deriveWorkLogEntries } from "./workLog/workLog";
 
 it("renders the notice only for its backend run, never as a duplicate work log error", () => {
   const activity: OrchestrationThreadActivity = {
-    id: EventId.makeUnsafe("failed-turn"),
+    id: EventId.make("failed-turn"),
     createdAt: "2026-10-17T21:27:53.000Z",
     tone: "error",
     kind: PROVIDER_TURN_FAILURE_NOTICE_KIND,

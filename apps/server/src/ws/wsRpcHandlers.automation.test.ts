@@ -9,8 +9,8 @@ import type { WsRpcContext } from "./wsRpcContext";
 import { makeWsRpcAutomationHandlers } from "./wsRpcHandlers.automation.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
-const automationId = AutomationId.makeUnsafe("auto-rpc-test");
-const threadId = ThreadId.makeUnsafe("thread-rpc-test");
+const automationId = AutomationId.make("auto-rpc-test");
+const threadId = ThreadId.make("thread-rpc-test");
 
 function makeHandlers(
   context: Pick<WsRpcContext, "automationScheduleRepository" | "schedulerReactor">,
@@ -43,7 +43,7 @@ describe("wsRpcHandlers.automation", () => {
       });
       return yield* Effect.exit(
         handlers[WS_METHODS.serverPauseAutomation]({
-          automationId: AutomationId.makeUnsafe("missing"),
+          automationId: AutomationId.make("missing"),
         }),
       );
     }).pipe(Effect.provide(testLayer), Effect.runPromise);
@@ -69,7 +69,7 @@ describe("wsRpcHandlers.automation", () => {
       const repository = yield* AutomationScheduleRepository;
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-rpc"),
+        projectId: ProjectId.make("project-rpc"),
         targetThreadId: threadId,
         title: "RPC test",
         prompt: "Run",
@@ -113,7 +113,7 @@ describe("wsRpcHandlers.automation", () => {
       const repository = yield* AutomationScheduleRepository;
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-rpc-2"),
+        projectId: ProjectId.make("project-rpc-2"),
         targetThreadId: threadId,
         title: "RPC test",
         prompt: "Run",
@@ -153,7 +153,7 @@ describe("wsRpcHandlers.automation", () => {
       const repository = yield* AutomationScheduleRepository;
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-rpc-resume"),
+        projectId: ProjectId.make("project-rpc-resume"),
         targetThreadId: threadId,
         title: "Active",
         prompt: "Run",
@@ -196,7 +196,7 @@ describe("wsRpcHandlers.automation", () => {
       const repository = yield* AutomationScheduleRepository;
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-rpc-resume-success"),
+        projectId: ProjectId.make("project-rpc-resume-success"),
         targetThreadId: threadId,
         title: "Paused",
         prompt: "Run",
@@ -249,7 +249,7 @@ describe("wsRpcHandlers.automation", () => {
 
       return yield* Effect.exit(
         handlers[WS_METHODS.serverDeleteAutomation]({
-          automationId: AutomationId.makeUnsafe("missing-delete"),
+          automationId: AutomationId.make("missing-delete"),
         }),
       );
     }).pipe(Effect.provide(testLayer), Effect.runPromise);
@@ -267,7 +267,7 @@ describe("wsRpcHandlers.automation", () => {
       const repository = yield* AutomationScheduleRepository;
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-rpc-trigger-completed"),
+        projectId: ProjectId.make("project-rpc-trigger-completed"),
         targetThreadId: threadId,
         title: "Completed trigger",
         prompt: "Run",

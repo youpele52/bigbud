@@ -113,7 +113,27 @@ export function makeSendTurn(deps: {
                 ),
               )
           : Option.none();
-      const turn = yield* routed.adapter.sendTurn(input);
+      const turn = yield* routed.adapter.sendTurn(input).pipe(
+        Effect.tapError((error) => {
+          if (
+            !attempts ||
+            Option.isNone(attempt) ||
+            !("notSubmitted" in error) ||
+            error.notSubmitted !== true ||
+            error.provider !== routed.adapter.provider
+          )
+            return Effect.void;
+          // Failure to roll back is conservative: keep the ambiguity marker and the original error.
+          return attempts.releaseUnsubmitted(attempt.value).pipe(
+            Effect.catch(() =>
+              Effect.logWarning("could not release unsubmitted provider attempt", {
+                threadId: input.threadId,
+                attemptId: attempt.value.attemptId,
+              }),
+            ),
+          );
+        }),
+      );
       yield* recordAcceptedSendTurn({
         adapter: routed.adapter,
         directory: deps.directory,

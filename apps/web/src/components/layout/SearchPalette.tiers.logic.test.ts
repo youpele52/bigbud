@@ -15,15 +15,15 @@ import {
 } from "./SearchPalette.tiers.logic";
 import type { TerminalSearchResult } from "./SearchPalette.terminalResults.logic";
 
-const THREAD = ThreadId.makeUnsafe("current-thread");
-const PROJECT = ProjectId.makeUnsafe("current-project");
+const THREAD = ThreadId.make("current-thread");
+const PROJECT = ProjectId.make("current-project");
 const context = { currentThreadId: THREAD, currentProjectId: PROJECT };
 
 function hit(id: string, threadId: string, projectId: string): ConversationMessageSearchHit {
   return {
-    messageId: MessageId.makeUnsafe(id),
-    threadId: ThreadId.makeUnsafe(threadId),
-    projectId: ProjectId.makeUnsafe(projectId),
+    messageId: MessageId.make(id),
+    threadId: ThreadId.make(threadId),
+    projectId: ProjectId.make(projectId),
     threadTitle: "Thread",
     projectName: "Project",
     snippet: `Needle ${id}`,
@@ -100,7 +100,7 @@ describe("search tiers", () => {
       [
         {
           id: "",
-          threadId: ThreadId.makeUnsafe("t1"),
+          threadId: ThreadId.make("t1"),
           projectId: PROJECT,
           title: "a",
           projectName: "P",
@@ -109,8 +109,8 @@ describe("search tiers", () => {
         },
         {
           id: "",
-          threadId: ThreadId.makeUnsafe("t2"),
-          projectId: ProjectId.makeUnsafe("other"),
+          threadId: ThreadId.make("t2"),
+          projectId: ProjectId.make("other"),
           title: "b",
           projectName: "O",
           matchedMessageText: "",
@@ -123,7 +123,7 @@ describe("search tiers", () => {
     expect(threads.other.map((row) => row.id)).toEqual(["bigbudData:thread:local:t2"]);
     const terminal = (threadId: ThreadId) => ({ threadId }) as TerminalSearchResult;
     const terminals = partitionTerminalTiers(
-      [terminal(ThreadId.makeUnsafe("x")), terminal(THREAD)],
+      [terminal(ThreadId.make("x")), terminal(THREAD)],
       context,
     );
     expect(terminals.currentThread.map((row) => row.threadId)).toEqual([THREAD]);

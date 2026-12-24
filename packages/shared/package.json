@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./appIcon": "./src/appIcon.ts",
+    "./changelog": "./src/changelog.ts",
+    "./clock": "./src/clock.ts",
+    "./voiceReadback": "./src/voiceReadback.ts",
+    "./voiceLevel": "./src/voiceLevel.ts",
+    "./maintenance.result": "./src/maintenance.result.ts",
+    "./maintenance.stop": "./src/maintenance.stop.ts",
     "./mobileOptionalAssets.policy": "./src/mobileOptionalAssets.policy.ts",
     "./mobileOptionalArtifact": "./src/mobileOptionalArtifact.ts",
     "./artifactSignature": "./src/artifactSignature.ts",
@@ -18,6 +25,10 @@
     "./queueDecision": {
       "types": "./src/queueDecision.ts",
       "import": "./src/queueDecision.ts"
+    },
+    "./grokHome": {
+      "types": "./src/grokHome.ts",
+      "import": "./src/grokHome.ts"
     },
     "./backendOwnership.paths": {
       "types": "./src/backendOwnership.paths.ts",
@@ -34,6 +45,10 @@
     "./machineIdentity": {
       "types": "./src/machineIdentity.ts",
       "import": "./src/machineIdentity.ts"
+    },
+    "./windowsSystemTool": {
+      "types": "./src/windowsSystemTool.ts",
+      "import": "./src/windowsSystemTool.ts"
     },
     "./processStartToken": {
       "types": "./src/processStartToken.ts",
@@ -295,6 +310,26 @@
       "types": "./src/String.ts",
       "import": "./src/String.ts"
     },
+    "./Uuid": {
+      "types": "./src/Uuid.ts",
+      "import": "./src/Uuid.ts"
+    },
+    "./envConfigProvider": {
+      "types": "./src/envConfigProvider.ts",
+      "import": "./src/envConfigProvider.ts"
+    },
+    "./callerInputParseOptions": {
+      "types": "./src/callerInputParseOptions.ts",
+      "import": "./src/callerInputParseOptions.ts"
+    },
+    "./rpcRequestIds": {
+      "types": "./src/rpcRequestIds.ts",
+      "import": "./src/rpcRequestIds.ts"
+    },
+    "./windowsShellCommand": {
+      "types": "./src/windowsShellCommand.ts",
+      "import": "./src/windowsShellCommand.ts"
+    },
     "./historySwipe": {
       "types": "./src/historySwipe.ts",
       "import": "./src/historySwipe.ts"
@@ -307,6 +342,22 @@
       "types": "./src/terminalCommand.ts",
       "import": "./src/terminalCommand.ts"
     },
+    "./terminalCommandHistory": {
+      "types": "./src/terminalCommandHistory.ts",
+      "import": "./src/terminalCommandHistory.ts"
+    },
+    "./terminalCommandRedaction": {
+      "types": "./src/terminalCommandRedaction.ts",
+      "import": "./src/terminalCommandRedaction.ts"
+    },
+    "./terminalShellMarks": {
+      "types": "./src/terminalShellMarks.ts",
+      "import": "./src/terminalShellMarks.ts"
+    },
+    "./secretPatterns": {
+      "types": "./src/secretPatterns.ts",
+      "import": "./src/secretPatterns.ts"
+    },
     "./history": {
       "types": "./src/history.ts",
       "import": "./src/history.ts"
@@ -314,6 +365,18 @@
     "./approvals": {
       "types": "./src/approvals.ts",
       "import": "./src/approvals.ts"
+    },
+    "./providerModes": {
+      "types": "./src/providerModes.ts",
+      "import": "./src/providerModes.ts"
+    },
+    "./providerModes.legacy": {
+      "types": "./src/providerModes.legacy.ts",
+      "import": "./src/providerModes.legacy.ts"
+    },
+    "./threadAccess": {
+      "types": "./src/threadAccess.ts",
+      "import": "./src/threadAccess.ts"
     },
     "./toolActivity": {
       "types": "./src/toolActivity.ts",
@@ -338,6 +401,18 @@
     "./platform": {
       "types": "./src/platform.ts",
       "import": "./src/platform.ts"
+    },
+    "./keybindings/defaults": {
+      "types": "./src/keybindings.defaults.ts",
+      "import": "./src/keybindings.defaults.ts"
+    },
+    "./keybindings/commands": {
+      "types": "./src/keybindings.commands.ts",
+      "import": "./src/keybindings.commands.ts"
+    },
+    "./keybindings": {
+      "types": "./src/keybindings.ts",
+      "import": "./src/keybindings.ts"
     },
     "./remoteAgentArtifact": {
       "types": "./src/remoteAgentArtifact.ts",
@@ -399,9 +474,29 @@
       "types": "./src/cua-driver/policy.ts",
       "import": "./src/cua-driver/policy.ts"
     },
+    "./cua-driver/policyProfile": {
+      "types": "./src/cua-driver/policyProfile.ts",
+      "import": "./src/cua-driver/policyProfile.ts"
+    },
+    "./cua-driver/policyProbe": {
+      "types": "./src/cua-driver/policyProbe.ts",
+      "import": "./src/cua-driver/policyProbe.ts"
+    },
+    "./cua-driver/runtimeProfile": {
+      "types": "./src/cua-driver/runtimeProfile.ts",
+      "import": "./src/cua-driver/runtimeProfile.ts"
+    },
+    "./cua-driver/recoveryProtocol": {
+      "types": "./src/cua-driver/recoveryProtocol.ts",
+      "import": "./src/cua-driver/recoveryProtocol.ts"
+    },
     "./cua-driver/cursorTheme": {
       "types": "./src/cua-driver/cursorTheme.ts",
       "import": "./src/cua-driver/cursorTheme.ts"
+    },
+    "./cua-driver/settingsDecision": {
+      "types": "./src/cua-driver/settingsDecision.ts",
+      "import": "./src/cua-driver/settingsDecision.ts"
     },
     "./computer-use/protocol.codec": {
       "types": "./src/computer-use/protocol.codec.ts",

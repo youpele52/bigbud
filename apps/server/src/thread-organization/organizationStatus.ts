@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrganizationLimitReason } from "./organizationLifecycle.ts";
 
 export type OrganizationStatus = {

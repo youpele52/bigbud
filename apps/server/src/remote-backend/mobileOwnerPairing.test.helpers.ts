@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HttpRouter from "effect/unstable/http/HttpRouter";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { generateKeyPairSync } from "node:crypto";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts/settings";
 import { ServerConfig } from "../startup/config.ts";

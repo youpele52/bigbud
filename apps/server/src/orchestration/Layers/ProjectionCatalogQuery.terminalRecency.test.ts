@@ -1,7 +1,7 @@
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -11,7 +11,7 @@ import { threadSummarySortKey } from "./ProjectionCatalogQuery.threadPages.ts";
 const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
-const projectId = ProjectId.makeUnsafe("recency-project");
+const projectId = ProjectId.make("recency-project");
 
 const insertThread = (id: string, createdAt: string, terminalAt: string | null) =>
   Effect.gen(function* () {

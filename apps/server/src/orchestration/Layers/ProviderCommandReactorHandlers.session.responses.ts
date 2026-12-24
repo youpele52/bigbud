@@ -1,3 +1,4 @@
+import { respondToAgentMode } from "./ProviderRuntimeIngestion.processor.modes.ts";
 import { ThreadId, type TurnId } from "@bigbud/contracts/core/baseSchemas";
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
 import type { OrchestrationThread } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
@@ -59,6 +60,7 @@ export const makeProcessSessionResponseHandlers = ({
     if (!thread) {
       return;
     }
+    if (yield* respondToAgentMode(orchestrationEngine, thread, event)) return;
     const hasSession = thread.session && thread.session.status !== "stopped";
     if (!hasSession) {
       return yield* appendProviderFailureActivity({

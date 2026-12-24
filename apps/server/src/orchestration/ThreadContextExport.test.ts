@@ -24,7 +24,7 @@ async function getTestConfig() {
 describe("ThreadContextExport", () => {
   it("exports a thread to a deterministic markdown file", async () => {
     const config = await getTestConfig();
-    const threadId = ThreadId.makeUnsafe("thread-export-test");
+    const threadId = ThreadId.make("thread-export-test");
     const snapshot = {
       threads: [
         {
@@ -66,7 +66,7 @@ describe("ThreadContextExport", () => {
 
   it("throws when the thread is not found in the snapshot", async () => {
     const config = await getTestConfig();
-    const threadId = ThreadId.makeUnsafe("thread-missing");
+    const threadId = ThreadId.make("thread-missing");
     await expect(
       exportThreadContext({
         threadId,

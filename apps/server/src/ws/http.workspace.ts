@@ -1,6 +1,5 @@
-import Mime from "@effect/platform-node/Mime";
 import { Effect, FileSystem, Option, Path } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { ServerConfig } from "../startup/config";
 import { isLocalExecutionTarget } from "../executionTargets.ts";
@@ -17,6 +16,7 @@ import { WorkspacePaths } from "../workspace/Services/WorkspacePaths.ts";
 import { serveLocalFile } from "./http.fileResponse.ts";
 import { permitsWorkspacePreview } from "./workspacePreviewGrant.ts";
 import { serveRemoteWorkspaceFile } from "./http.workspace.remote.ts";
+import { contentTypeForPath } from "./http.contentType.ts";
 
 const WORKSPACE_FILE_PREVIEW_CACHE_CONTROL = "no-store";
 
@@ -177,7 +177,7 @@ export const workspaceFilePreviewRouteLayer = HttpRouter.add(
         executionTargetId,
         cwd: projectCwd,
         relativePath,
-        contentType: Mime.getType(relativePath) ?? "application/octet-stream",
+        contentType: contentTypeForPath(relativePath),
         cacheControl: WORKSPACE_FILE_PREVIEW_CACHE_CONTROL,
       });
     }
@@ -201,7 +201,7 @@ export const workspaceFilePreviewRouteLayer = HttpRouter.add(
       fileSize: Number(fileInfo.size),
       headers: {
         "Cache-Control": WORKSPACE_FILE_PREVIEW_CACHE_CONTROL,
-        "Content-Type": Mime.getType(resolvedPath.absolutePath) ?? "application/octet-stream",
+        "Content-Type": contentTypeForPath(resolvedPath.absolutePath),
       },
     });
   }),
@@ -340,7 +340,7 @@ export const staticAndDevRouteLayer = HttpRouter.add(
       });
     }
 
-    const contentType = Mime.getType(filePath) ?? "application/octet-stream";
+    const contentType = contentTypeForPath(filePath);
     const data = yield* fileSystem
       .readFile(filePath)
       .pipe(Effect.catch(() => Effect.succeed(null)));

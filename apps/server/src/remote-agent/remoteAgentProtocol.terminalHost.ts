@@ -1,5 +1,7 @@
 /** Build A X2 terminal-host retirement verbs (protocol 1.10, `terminal.host-retirement`). */
 export const TERMINAL_HOST_RETIREMENT_CAPABILITY = "terminal.host-retirement";
+/** The host can replace its own program and keep its terminals (epoch and PID stay). */
+export const TERMINAL_HOST_UPGRADE_CAPABILITY = "supervisor.in-place-upgrade";
 export const TERMINAL_HOST_MAX_PANES = 64;
 
 export type TerminalHostPaneKind = "local" | "managed-ssh";
@@ -50,6 +52,19 @@ export interface TerminalHostRetireSshSpawnResponse {
   readonly errorMessage: string;
 }
 
+export interface SupervisorUpgradeRequest {
+  readonly requestId: string;
+  readonly expectedEpoch: string;
+  readonly binaryPath: string;
+  readonly expectedBuildDigest: string;
+}
+
+/** Sent only when the host did not change; success closes the connection instead. */
+export interface SupervisorUpgradeRefusal {
+  readonly requestId: string;
+  readonly reason: string;
+}
+
 export type RemoteAgentTerminalHostFrame =
   | {
       readonly type: "terminalHostInventoryRequest";
@@ -66,4 +81,12 @@ export type RemoteAgentTerminalHostFrame =
   | {
       readonly type: "terminalHostRetireSshSpawnResponse";
       readonly value: TerminalHostRetireSshSpawnResponse;
+    }
+  | {
+      readonly type: "supervisorUpgradeRequest";
+      readonly value: SupervisorUpgradeRequest;
+    }
+  | {
+      readonly type: "supervisorUpgradeRefusal";
+      readonly value: SupervisorUpgradeRefusal;
     };

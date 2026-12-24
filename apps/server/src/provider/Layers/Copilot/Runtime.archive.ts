@@ -24,8 +24,8 @@ function octal(header: Buffer, offset: number, length: number): number {
 }
 
 /**
- * Extracts only the four audited npm members, streaming the executable. No general tar features:
- * paths, links, devices, extensions, duplicate members, and oversized output are rejected.
+ * Extracts only the release's audited npm members, streaming the executable. No general tar
+ * features: paths, links, devices, extensions, duplicate members, and oversized output are rejected.
  * Call only after verifying the entire compressed archive against the pinned digest.
  */
 export async function extractCopilotRuntime(input: {
@@ -33,12 +33,7 @@ export async function extractCopilotRuntime(input: {
   readonly destination: string;
   readonly release: CopilotRuntimeRelease;
 }): Promise<void> {
-  const allowed = new Set([
-    `package/${input.release.binaryName}`,
-    "package/package.json",
-    "package/LICENSE.md",
-    "package/README.md",
-  ]);
+  const allowed = new Set(input.release.memberNames);
   const seen = new Set<string>();
   await runtimeDirectory(Path.join(input.destination, "package"), true);
   const source = createReadStream(input.archive);
@@ -96,12 +91,15 @@ export async function extractCopilotRuntime(input: {
           );
           const name = text(header, 0, 100);
           const kind = header[156];
+          if (!allowed.has(name)) {
+            // The archive already matched the pinned digest; the name only aids diagnosis.
+            throw new Error(`Unexpected Copilot archive member ${JSON.stringify(name)}.`);
+          }
           if (
             checksum !== octal(header, 148, 8) ||
             text(header, 257, 5) !== "ustar" ||
             text(header, 345, 155) !== "" ||
             (kind !== 0 && kind !== 48) ||
-            !allowed.has(name) ||
             seen.has(name)
           ) {
             throw new Error("Unsafe or unsupported Copilot archive member.");

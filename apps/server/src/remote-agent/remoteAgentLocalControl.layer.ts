@@ -30,7 +30,7 @@ export const makeLiveRemoteAgentControlHandler = (
     const operations = yield* Effect.serviceOption(RemoteAgentInstallOperationsService);
     const projects = yield* Effect.serviceOption(ProjectionProjectRepository);
     if (Option.isNone(operations) || Option.isNone(projects)) return null;
-    const services = yield* Effect.services();
+    const services = yield* Effect.context();
     // Agent tools never remove; only the owner's CLI socket gets the removal effect.
     const remove = options.savedTargetsOnly ? undefined : yield* makeLiveRemoteAgentRemoval;
     const listSavedTargets = () =>

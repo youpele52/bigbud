@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { assertSavedWorktreeIdentity } from "../../git/Layers/WorktreeSavedIdentity.ts";
 import { toValidationError } from "./ProviderServiceHelpers.ts";
 

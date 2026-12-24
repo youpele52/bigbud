@@ -1,4 +1,4 @@
-import { Option, ServiceMap } from "effect";
+import { Option, Context } from "effect";
 import type { Effect } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
@@ -13,6 +13,8 @@ export interface ProjectionBaseline {
   readonly baselineId: number;
   readonly sequence: number;
   readonly formatVersion: number;
+  /** `PROJECTION_REPLAY_VERSION` at capture; `null` for baselines older than the column. */
+  readonly replayVersion: number | null;
   readonly payloadHash: string;
   readonly verificationStatus: ProjectionBaselineStatus;
   readonly verificationDetail: string | null;
@@ -65,6 +67,7 @@ export interface ProjectionBaselineRepositoryShape {
     baselineId: number,
     sequence: number,
     verifiedAt: string,
+    detail?: string,
   ) => Effect.Effect<void, ProjectionRepositoryError>;
   readonly markRejected: (
     baselineId: number,
@@ -72,7 +75,7 @@ export interface ProjectionBaselineRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionBaselineRepository extends ServiceMap.Service<
+export class ProjectionBaselineRepository extends Context.Service<
   ProjectionBaselineRepository,
   ProjectionBaselineRepositoryShape
 >()("bigbud/persistence/Services/ProjectionBaselineRepository") {}

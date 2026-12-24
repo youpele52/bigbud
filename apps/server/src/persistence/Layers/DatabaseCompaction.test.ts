@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { assert, describe, it } from "@effect/vitest";
 import type { EventLogMaintenanceProgress } from "@bigbud/contracts/server/eventLogMaintenance.ts";
 import { Effect, Exit } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeDatabaseCompaction } from "./DatabaseCompaction.ts";
 import { compactionMarkerPath } from "./DatabaseCompaction.marker.ts";

@@ -1,3 +1,4 @@
+import { attachMaintenance } from "./maintenance.child";
 import type { BackendManagerDeps } from "./backendManager.types";
 import {
   ensureDesktopMobileGateway,
@@ -10,11 +11,7 @@ import { attachOwnershipHandoff, isOwnershipHandedOff } from "./ownershipHandoff
 import { recordOwnershipLaunch, getOwnershipLaunch } from "./ownershipRecovery.launch";
 import { recordOwnershipRecovery } from "./backendStartupState";
 import { app } from "electron";
-import {
-  captureBackendOutput,
-  writeBackendLifecycleEvent,
-  writeBackendSessionBoundary,
-} from "../logging/logging";
+import { captureBackendOutput } from "../logging/logging";
 import {
   resolveBackendCwd,
   resolveBackendEntry,
@@ -22,10 +19,10 @@ import {
   resolveBackendNodeExecutable,
   resolvePackagedBundledAgentsDir,
   resolvePackagedBundledSkillsDir,
-  resolvePackagedOpencodeBinaryDir,
   resolvePackagedWorkspaceAgentBinary,
   resolvePackagedSshOwnerBinary,
   resolvePackagedDesktopSupervisorBinary,
+  resolvePackagedProviderSandboxBinary,
 } from "../env/pathResolver";
 import { readPersistedBackendObservabilitySettings } from "../logging/logging";
 import { killBackendProcess } from "./backendProcess";
@@ -50,7 +47,10 @@ import {
 } from "../system-monitor/agentBridge";
 import { resolveBackendStartWhenAllowed } from "./backendStartGuard";
 import { attachBackendChildLifecycle } from "./backendManager.child";
+import { attachCleanupChannelToBackend } from "./backendCleanupChannel.child";
+import * as CuaRecovery from "./backendManager.cuaRecovery";
 import { captureBackendStderr, logBackendOutputPipeErrors } from "./backendManager.output";
+import { createBackendManagerLoggers } from "./backendManager.logs";
 import {
   buildBackendBootstrapEnvelope,
   consumeBackendStartReason,
@@ -85,14 +85,8 @@ export function initBackendManager(deps: BackendManagerDeps): void {
   restartAttempt = 0;
   restartTimer = null;
 }
-function logBackendBoundary(phase: "START" | "END", details: string): void {
-  if (!_deps) return;
-  writeBackendSessionBoundary(phase, details, _deps.getBackendLogSink(), _deps.runId);
-}
-function logBackendLifecycle(event: string, details: string): void {
-  if (!_deps) return;
-  writeBackendLifecycleEvent(event, details, _deps.getBackendLogSink(), _deps.runId);
-}
+const { logBoundary: logBackendBoundary, logLifecycle: logBackendLifecycle } =
+  createBackendManagerLoggers(() => _deps);
 export function setBackendConnectionInfo(opts: {
   port: number;
   authToken: string;
@@ -182,7 +176,6 @@ export async function startBackend(): Promise<void> {
   }
   const backendLogSink = _deps.getBackendLogSink();
   const captureBackendLogs = backendLogSink !== null;
-  const packagedOpencodeBinDir = resolvePackagedOpencodeBinaryDir();
   const packagedBundledSkillsDir = resolvePackagedBundledSkillsDir();
   const packagedBundledAgentsDir = resolvePackagedBundledAgentsDir();
   const packagedWorkspaceAgentBinary = resolvePackagedWorkspaceAgentBinary();
@@ -205,11 +198,11 @@ export async function startBackend(): Promise<void> {
           packagedDesktopSupervisorBinary ??
           (!app.isPackaged ? `${_deps.rootDir}/target/debug/bigbud-desktop-supervisor` : null),
         env: buildBackendChildEnvironment({
-          packagedOpencodeBinDir,
           packagedBundledSkillsDir,
           packagedBundledAgentsDir,
           packagedWorkspaceAgentBinary,
           packagedSshOwnerBinary: resolvePackagedSshOwnerBinary(),
+          packagedProviderSandboxBinary: resolvePackagedProviderSandboxBinary(),
           packagedDesktopSupervisorBinary,
           computerUseRuntimeEnv,
           backendNodeExecutable,
@@ -217,9 +210,10 @@ export async function startBackend(): Promise<void> {
           backendMaxOldSpaceMb: _deps.backendMaxOldSpaceMb,
         }),
       }),
-      stdio: captureBackendLogs
-        ? ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"]
-        : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"],
+      stdio: CuaRecovery.backendStdio(
+        captureBackendLogs,
+        CuaRecovery.wantsCuaRecoveryChannel(computerUseRuntimeEnv),
+      ),
     });
   } catch (error) {
     clearTransferGrantKey();
@@ -240,6 +234,9 @@ export async function startBackend(): Promise<void> {
     "child_spawned",
     `generation=${startupGeneration} pid=${child.pid ?? "unknown"} launcher=${backendLauncherPath} entry=${backendEntry}`,
   );
+  attachCleanupChannelToBackend(child);
+  const cuaRecoveryFd = CuaRecovery.attachCuaRecoveryChannelToBackend(child);
+  const cleanupStream = (child.stdio as ReadonlyArray<unknown>)[8];
   logBackendOutputPipeErrors(child, startupGeneration, logBackendLifecycle, swallowPipeError);
   const statusStream = child.stdio[4];
   if (statusStream && "on" in statusStream) {
@@ -287,6 +284,8 @@ export async function startBackend(): Promise<void> {
         otlpMetricsUrl: backendObservabilitySettings.otlpMetricsUrl,
         startReason: consumeBackendStartReason(),
         lifecycleHintFd: hintStream ? BACKEND_LIFECYCLE_HINT_STDIO_INDEX : null,
+        cleanupFd: cleanupStream ? 8 : null,
+        cuaRecoveryFd,
         ownershipHandoff: process.platform === "darwin" || process.platform === "linux",
       }),
     );
@@ -305,6 +304,7 @@ export async function startBackend(): Promise<void> {
     return;
   }
   backendProcess = child;
+  attachMaintenance(child);
   attachOwnershipHandoff(
     child,
     getOwnershipLaunch()!.stateDir,

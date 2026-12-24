@@ -6,7 +6,7 @@ import {
   TurnId,
 } from "@bigbud/contracts/core/baseSchemas.ts";
 import { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
@@ -45,7 +45,7 @@ export interface ProjectionPendingUserInputRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionPendingUserInputRepository extends ServiceMap.Service<
+export class ProjectionPendingUserInputRepository extends Context.Service<
   ProjectionPendingUserInputRepository,
   ProjectionPendingUserInputRepositoryShape
 >()(

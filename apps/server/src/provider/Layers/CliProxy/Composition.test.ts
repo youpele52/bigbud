@@ -19,7 +19,7 @@ it.effect("excludes every CLIProxy service when the composition is disabled", ()
       Effect.serviceOption(CliProxyAdapter),
       Effect.serviceOption(CliProxyLifecycle),
       Effect.serviceOption(CliProxyProvider),
-      OptionalProviderRegistrations.asEffect(),
+      OptionalProviderRegistrations,
     ]).pipe(Effect.provide(services));
 
     assert.equal(Option.isNone(adapter), true);

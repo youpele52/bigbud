@@ -177,8 +177,8 @@ it.each([true, false])(
       await waitForWorkspace(EXTERNAL_KEY);
       await page.getByRole("button", { name: "Recent files" }).click();
       const folders = page.getByRole("menuitemradio");
-      await expect.element(folders.nth(0)).toHaveTextContent(EXTERNAL_ROOT);
-      await expect.element(folders.nth(1)).toHaveTextContent(PROJECT_ROOT);
+      await expect.element(folders.nth(0)).toMatchTextContent(EXTERNAL_ROOT);
+      await expect.element(folders.nth(1)).toMatchTextContent(PROJECT_ROOT);
       await folders.nth(1).click();
       await waitForWorkspace(PROJECT_KEY);
       await vi.waitFor(() =>

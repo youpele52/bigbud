@@ -65,7 +65,7 @@ describe("OrchestrationEngine", () => {
       ],
       threads: [
         {
-          id: ThreadId.makeUnsafe("thread-bootstrap"),
+          id: ThreadId.make("thread-bootstrap"),
           projectId: asProjectId("project-bootstrap"),
           title: "Bootstrap Thread",
           elevatorSummary: "Bootstrap Thread",

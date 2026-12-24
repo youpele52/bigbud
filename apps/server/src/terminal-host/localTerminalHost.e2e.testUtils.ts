@@ -57,11 +57,11 @@ const noFallback: PtyAdapterShape = {
 };
 
 /** A quit decision as the desktop sends it; `none` is a backend stop without a hint. */
-export const quitIntent = (kind: "none" | "quit") =>
+export const quitIntent = (kind: "none" | "quit" | "update") =>
   Effect.succeed(
     kind === "none"
       ? Option.none()
-      : Option.some({ sequence: 1, reason: "quit" as const, occurredAt: Date.now() }),
+      : Option.some({ sequence: 1, reason: kind, occurredAt: Date.now() }),
   );
 
 export interface HostE2eWorld {

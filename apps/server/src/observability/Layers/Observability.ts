@@ -1,5 +1,5 @@
 import { Effect, Layer, Metric, References, Tracer } from "effect";
-import { OtlpMetrics, OtlpSerialization, OtlpTracer } from "effect/unstable/observability";
+import { OtlpExporter, OtlpMetrics, OtlpSerialization, OtlpTracer } from "effect/observability";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { ServerLoggerLive } from "../../startup/serverLogger.ts";
@@ -53,7 +53,7 @@ export const ObservabilityLive = Layer.unwrap(
             ? { expiresAtMs: Date.now() + config.traceDiagnosticTtlMs }
             : {}),
         };
-        const services = yield* Effect.services();
+        const services = yield* Effect.context();
         const onTraceDecision = (decision: "retained" | "dropped") => {
           try {
             const metric =
@@ -93,7 +93,9 @@ export const ObservabilityLive = Layer.unwrap(
           }),
         );
       }),
-    ).pipe(Layer.provideMerge(otlpSerializationLayer));
+      // Effect 4.2 exporters register with a shared Flusher; it is one module-level layer, so
+      // the tracer and metrics exporters share a registry within a build.
+    ).pipe(Layer.provideMerge(otlpSerializationLayer), Layer.provide(OtlpExporter.layerFlusher));
 
     const metricsLayer =
       config.otlpMetricsUrl === undefined

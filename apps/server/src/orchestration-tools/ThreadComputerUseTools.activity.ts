@@ -21,12 +21,12 @@ export const appendComputerUseActivity = (input: {
   input.orchestrationEngine
     .dispatch({
       type: "thread.activity.append",
-      commandId: CommandId.makeUnsafe(
+      commandId: CommandId.make(
         `computer-use:${input.operationId}:${input.kind === "tool.started" ? "started" : "terminal"}`,
       ),
       threadId: input.threadId,
       activity: {
-        id: EventId.makeUnsafe(crypto.randomUUID()),
+        id: EventId.make(crypto.randomUUID()),
         tone: "tool",
         kind: input.kind,
         summary: input.summary,

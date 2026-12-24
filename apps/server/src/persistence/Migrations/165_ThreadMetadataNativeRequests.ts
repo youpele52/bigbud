@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** A request exists before dispatch. The separate receipts row binds the real provider turn
  * only after acknowledgment; no placeholder turn ID can authorize tools or termination.

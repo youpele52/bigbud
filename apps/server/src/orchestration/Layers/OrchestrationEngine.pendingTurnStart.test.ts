@@ -15,9 +15,9 @@ const createdAt = "2026-08-01T00:00:00.000Z";
 function send(threadId: ThreadId, id: string): OrchestrationCommand {
   return {
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe(`cmd-send-${id}`),
+    commandId: CommandId.make(`cmd-send-${id}`),
     threadId,
-    message: { messageId: MessageId.makeUnsafe(id), role: "user", text: id, attachments: [] },
+    message: { messageId: MessageId.make(id), role: "user", text: id, attachments: [] },
     runtimeMode: "full-access",
     interactionMode: "default",
     createdAt,
@@ -27,7 +27,7 @@ function send(threadId: ThreadId, id: string): OrchestrationCommand {
 function sessionReady(threadId: ThreadId): OrchestrationCommand {
   return {
     type: "thread.session.set",
-    commandId: CommandId.makeUnsafe(`cmd-ready-${threadId}`),
+    commandId: CommandId.make(`cmd-ready-${threadId}`),
     threadId,
     session: {
       threadId,
@@ -45,8 +45,8 @@ function sessionReady(threadId: ThreadId): OrchestrationCommand {
 describe("OrchestrationEngine pending turn start", () => {
   it("holds the queue durably, then settles an orphaned start once after restart", () =>
     withDatabase("bigbud-pending-start-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-pending-start");
-      const threadId = ThreadId.makeUnsafe("thread-pending-start");
+      const projectId = ProjectId.make("project-pending-start");
+      const threadId = ThreadId.make("thread-pending-start");
       // No provider reactor runs here, so a requested turn never binds: exactly the
       // state a server restart leaves behind mid-start.
       const first = createRuntime(dbPath);

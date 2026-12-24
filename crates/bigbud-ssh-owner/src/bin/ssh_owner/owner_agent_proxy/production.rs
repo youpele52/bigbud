@@ -63,6 +63,21 @@ impl ServiceRecipe {
         })
     }
 
+    pub(crate) fn terminal_helper(
+        runtime: &crate::v1::AgentRuntime,
+        ensure_running: bool,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            recipe: installed::Recipe::terminal_helper(runtime, ensure_running)?,
+        })
+    }
+
+    pub(crate) fn scoped(runtime: &crate::v1::AgentRuntime, registry: &str) -> io::Result<Self> {
+        Ok(Self {
+            recipe: installed::Recipe::scoped(runtime, registry)?,
+        })
+    }
+
     pub(crate) fn command(&self) -> &str {
         self.recipe.command()
     }

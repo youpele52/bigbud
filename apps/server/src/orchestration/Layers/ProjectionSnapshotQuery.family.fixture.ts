@@ -5,7 +5,7 @@ import {
 } from "@bigbud/contracts";
 import type { ThreadSummary } from "@bigbud/contracts/orchestration/orchestration.catalog.ts";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ProjectionThreadSessionRepository } from "../../persistence/Services/ProjectionThreadSessions.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -52,7 +52,7 @@ export function readRetainedFamilySqlSnapshots(): Promise<
         const catalog = yield* ProjectionCatalogQuery;
         const sessions = yield* ProjectionThreadSessionRepository;
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("retained-family-sql");
+        const threadId = ThreadId.make("retained-family-sql");
         const now = "2026-10-21T00:00:00.000Z";
         yield* events.append(
           makeEvent({
@@ -97,7 +97,7 @@ export function readRetainedFamilySqlSnapshots(): Promise<
         // Pinned so the thread is also in the sidebar catalog (its recents cover only Chats).
         // The sidebar's recents cover only the built-in Chats project, so a Chats thread mirrors
         // every session update for the sidebar read; the project page reads the thread above.
-        const chatThreadId = ThreadId.makeUnsafe("retained-family-chat");
+        const chatThreadId = ThreadId.make("retained-family-chat");
         yield* events.append(
           makeEvent({
             sequence: 3,

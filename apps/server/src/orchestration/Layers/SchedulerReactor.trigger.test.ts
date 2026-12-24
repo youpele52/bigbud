@@ -63,7 +63,7 @@ describe("SchedulerReactor triggerNow", () => {
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
 
     const result = await runtime.runPromise(
-      reactor.triggerNow(AutomationId.makeUnsafe("missing-trigger")),
+      reactor.triggerNow(AutomationId.make("missing-trigger")),
     );
 
     expect(result.status).toBe("not_found");
@@ -73,13 +73,13 @@ describe("SchedulerReactor triggerNow", () => {
     runtime = ManagedRuntime.make(makeTriggerTestLayer(() => Effect.succeed({ sequence: 1 })));
     const repository = await runtime.runPromise(Effect.service(AutomationScheduleRepository));
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
-    const automationId = AutomationId.makeUnsafe("auto-trigger-paused");
+    const automationId = AutomationId.make("auto-trigger-paused");
 
     await runtime.runPromise(
       repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-trigger-paused"),
-        targetThreadId: ThreadId.makeUnsafe("thread-trigger-paused"),
+        projectId: ProjectId.make("project-trigger-paused"),
+        targetThreadId: ThreadId.make("thread-trigger-paused"),
         title: "Paused",
         prompt: "Run manually while paused",
         scheduleKind: "custom",
@@ -112,13 +112,13 @@ describe("SchedulerReactor triggerNow", () => {
     runtime = ManagedRuntime.make(makeTriggerTestLayer(() => Effect.succeed({ sequence: 1 })));
     const repository = await runtime.runPromise(Effect.service(AutomationScheduleRepository));
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
-    const automationId = AutomationId.makeUnsafe("auto-trigger-completed");
+    const automationId = AutomationId.make("auto-trigger-completed");
 
     await runtime.runPromise(
       repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-trigger-completed"),
-        targetThreadId: ThreadId.makeUnsafe("thread-trigger-completed"),
+        projectId: ProjectId.make("project-trigger-completed"),
+        targetThreadId: ThreadId.make("thread-trigger-completed"),
         title: "Completed",
         prompt: "Already finished",
         scheduleKind: "once",
@@ -146,13 +146,13 @@ describe("SchedulerReactor triggerNow", () => {
     runtime = ManagedRuntime.make(makeTriggerTestLayer(() => Effect.succeed({ sequence: 1 })));
     const repository = await runtime.runPromise(Effect.service(AutomationScheduleRepository));
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
-    const automationId = AutomationId.makeUnsafe("auto-trigger-success");
+    const automationId = AutomationId.make("auto-trigger-success");
 
     await runtime.runPromise(
       repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-trigger-success"),
-        targetThreadId: ThreadId.makeUnsafe("thread-trigger-success"),
+        projectId: ProjectId.make("project-trigger-success"),
+        targetThreadId: ThreadId.make("thread-trigger-success"),
         title: "Manual",
         prompt: "Run manually",
         scheduleKind: "custom",
@@ -194,13 +194,13 @@ describe("SchedulerReactor triggerNow", () => {
     );
     const repository = await runtime.runPromise(Effect.service(AutomationScheduleRepository));
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
-    const automationId = AutomationId.makeUnsafe("auto-trigger-failed");
+    const automationId = AutomationId.make("auto-trigger-failed");
 
     await runtime.runPromise(
       repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-trigger-failed"),
-        targetThreadId: ThreadId.makeUnsafe("thread-trigger-failed"),
+        projectId: ProjectId.make("project-trigger-failed"),
+        targetThreadId: ThreadId.make("thread-trigger-failed"),
         title: "Manual fail",
         prompt: "Should fail",
         scheduleKind: "custom",

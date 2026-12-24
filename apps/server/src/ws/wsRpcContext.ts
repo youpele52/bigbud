@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Option, Layer } from "effect";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { GitCommandError } from "@bigbud/contracts";
 import { ServerThreadRetentionError } from "@bigbud/contracts/server/threadRetention.ts";
 
@@ -293,6 +293,8 @@ export const makeWsRpcContext = (
           kanbanDir: config.kanbanDir,
         },
         keybindingsConfigPath: config.keybindingsConfigPath,
+        keybindingsRevision: 0,
+        keybindingsEditable: true,
         keybindings: keybindingsConfig.keybindings,
         issues: keybindingsConfig.issues,
         providers,
@@ -343,6 +345,7 @@ export const makeWsRpcContext = (
       normalizeDispatchCommand: (command: Parameters<typeof normalizeDispatchCommand>[0]) =>
         normalizeDispatchCommand(command).pipe(
           Effect.provideService(OrchestrationEngineService, orchestrationEngine),
+          Effect.provideService(ProviderRegistry, providerRegistry),
         ),
       open,
       orchestrationEngine,

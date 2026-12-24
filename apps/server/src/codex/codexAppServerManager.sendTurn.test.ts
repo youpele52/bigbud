@@ -9,6 +9,7 @@ import { asThreadId, createSendTurnHarness } from "./codexAppServerManager.test.
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("sendTurn", () => {

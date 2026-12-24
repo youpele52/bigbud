@@ -36,8 +36,8 @@ for (const kind of ["truncated", "totalBytes", "length"] as const)
         await expect(
           prepareV2RemoteMedia(
             {
-              threadId: ThreadId.makeUnsafe("remote-incomplete"),
-              requestMessageId: MessageId.makeUnsafe(`incomplete-${kind}`),
+              threadId: ThreadId.make("remote-incomplete"),
+              requestMessageId: MessageId.make(`incomplete-${kind}`),
               input: "read snapshot",
               attachments: [
                 {

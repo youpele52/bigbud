@@ -1,5 +1,146 @@
 use super::*;
 
+#[cfg(unix)]
+#[path = "upgrade.rs"]
+pub(super) mod upgrade;
+
+impl AgentSession {
+    /// Enables terminal lifecycle for a supervisor (`--supervisor`): screens, spools under
+    /// `state_root`, policy and notices. `local_desktop_host` adds `terminal.local-launch`.
+    pub fn enable_terminal_lifecycle(
+        &mut self,
+        state_root: &std::path::Path,
+        local_desktop_host: bool,
+    ) {
+        let _host = self.enable_terminal_host(
+            Some(state_root),
+            HostOptions {
+                local_desktop_host,
+                ..HostOptions::default()
+            },
+        );
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn epoch(&self) -> &str {
+        &self.agent_epoch
+    }
+
+    /// Only live screen retention: no disk spools or workspace agent journal on Windows.
+    #[cfg(windows)]
+    pub(crate) fn enable_windows_terminal(&mut self) {
+        self.enable_terminal_host(
+            None,
+            HostOptions {
+                local_desktop_host: true,
+                ..HostOptions::default()
+            },
+        );
+    }
+
+    /// Configure a fresh Unix supervisor before handing it to run_supervisor_with.
+    #[cfg(unix)]
+    pub fn enable_terminal_helper(&mut self, root: &std::path::Path) {
+        self.enable_terminal_host(
+            Some(root),
+            HostOptions {
+                terminal_helper: true,
+                ..HostOptions::default()
+            },
+        );
+    }
+
+    pub(super) fn is_terminal_helper(&self) -> bool {
+        self.terminal_host
+            .as_ref()
+            .is_some_and(|host| host.terminal_helper())
+    }
+}
+
+pub(super) fn helper_handle(root: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::new()
+        .chain_update(b"terminal-helper-v1\0")
+        .chain_update(root.as_bytes())
+        .finalize();
+    let hex = format!("{digest:x}");
+    format!("terminal-root-{hex:.32}")
+}
+
+pub(super) fn helper_create_allowed(request: &v1::PtyCreateRequest) -> bool {
+    request.lifecycle_managed
+        && (1..=256).contains(&request.pty_id.len())
+        && request
+            .pty_id
+            .bytes()
+            .all(|byte| (b' '..=b'~').contains(&byte))
+        && request.request_digest.len() == 32
+        && !request.local_launch
+        && request.agent_hooks.is_none()
+        && request.shell_integration.is_none()
+        && request.evict_pty_id.is_empty()
+        && !request.spool
+}
+
+impl HostLifecycle {
+    #[cfg(any(windows, test))]
+    pub(crate) fn windows_allows(frame: &v1::Frame, initial: bool) -> bool {
+        use v1::frame::Payload::*;
+        if initial {
+            return Self::helper_allows(frame, true);
+        }
+        match &frame.payload {
+            Some(PtyCreateRequest(request)) => {
+                request.local_launch
+                    && request.profile_launch
+                    && request.lifecycle_managed
+                    && !request.spool
+                    && request.agent_hooks.is_none()
+                    && request.shell_integration.is_none()
+                    && !request.pty_id.is_empty()
+                    && request.pty_id.len() <= 256
+                    && request.pty_id.bytes().all(|b| (b' '..=b'~').contains(&b))
+                    && request.request_digest.len() == 32
+            }
+            Some(
+                HostPolicyUpdateRequest(_)
+                | PtyCloseAllRequest(_)
+                | TerminalHostInventoryRequest(_)
+                | TerminalHostRetireSshSpawnRequest(_)
+                | SupervisorShutdownRequest(_),
+            ) => true,
+            _ => Self::helper_allows(frame, false),
+        }
+    }
+
+    pub(crate) fn helper_allows(frame: &v1::Frame, initial: bool) -> bool {
+        use v1::frame::Payload::*;
+        if initial {
+            return matches!(frame.payload, Some(ClientHello(_)));
+        }
+        match &frame.payload {
+            Some(PtyCreateRequest(request)) => helper_create_allowed(request),
+            Some(
+                WorkspaceOpenRequest(_)
+                | PtyAttachRequest(_)
+                | PtyDetachRequest(_)
+                | PtyInput(_)
+                | PtyInputReconcileRequest(_)
+                | PtyOutputAck(_)
+                | PtyResizeRequest(_)
+                | PtySignalRequest(_)
+                | PtyCloseRequest(_)
+                | PtyListRequest(_)
+                | PtyScreenSnapshotRequest(_)
+                | PtyViewStateRequest(_)
+                | PtyKeepOpenRequest(_)
+                | HostNoticeReplayRequest(_),
+            ) => true,
+            _ => false,
+        }
+    }
+}
+
 pub(super) const HOST_RETIREMENT_CAPABILITY: &str = "terminal.host-retirement";
 const MAX_PANES: usize = 64;
 const MAX_IDENTITY: usize = 256;
@@ -161,4 +302,57 @@ impl AgentSession {
             )),
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn windows_terminal_desktop_role_rejects_nonlocal_creates_and_general_commands() {
+    use v1::frame::Payload;
+    let allowed = |payload| {
+        HostLifecycle::windows_allows(
+            &v1::Frame {
+                payload: Some(payload),
+            },
+            false,
+        )
+    };
+    let local = v1::PtyCreateRequest {
+        pty_id: "windows-pane".into(),
+        request_digest: vec![0; 32],
+        local_launch: true,
+        profile_launch: true,
+        lifecycle_managed: true,
+        ..Default::default()
+    };
+    let create = |request: v1::PtyCreateRequest| allowed(Payload::PtyCreateRequest(request));
+    assert!(create(local.clone()));
+    assert!(!create(v1::PtyCreateRequest {
+        local_launch: false,
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        profile_launch: false,
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        agent_hooks: Some(Default::default()),
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        shell_integration: Some(Default::default()),
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        spool: true,
+        ..local
+    }));
+    assert!(!allowed(Payload::ProcessRequest(Default::default())));
+    assert!(!allowed(Payload::WriteFileRequest(Default::default())));
+    assert!(allowed(Payload::PtyInputReconcileRequest(
+        Default::default()
+    )));
+    assert!(allowed(Payload::PtyDetachRequest(Default::default())));
+    assert!(allowed(Payload::TerminalHostInventoryRequest(
+        Default::default()
+    )));
 }

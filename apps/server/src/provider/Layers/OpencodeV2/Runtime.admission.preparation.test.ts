@@ -34,7 +34,7 @@ it("completed native family preparation with a lost acknowledgement is retryable
 
 it("family preparation can retry the same reservation without admitting a duplicate", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("family-preparation-retry");
+    const threadId = ThreadId.make("family-preparation-retry");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -58,7 +58,7 @@ it("family preparation can retry the same reservation without admitting a duplic
       authorizeInput,
       fence: async () => {},
     };
-    const input = { threadId, requestMessageId: MessageId.makeUnsafe("prepare"), input: "hello" };
+    const input = { threadId, requestMessageId: MessageId.make("prepare"), input: "hello" };
     await expect(runtime.send(input)).rejects.toMatchObject({
       _tag: "V2PreparationFailed",
       detail:
@@ -79,7 +79,7 @@ it("family preparation can retry the same reservation without admitting a duplic
 
 it("prompt failure preserves only sanitized stage/status and never retries dispatch", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("prompt-diagnostic");
+    const threadId = ThreadId.make("prompt-diagnostic");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -95,7 +95,7 @@ it("prompt failure preserves only sanitized stage/status and never retries dispa
       .mockRejectedValueOnce(new V2HttpStatusError(503));
     const input = {
       threadId,
-      requestMessageId: MessageId.makeUnsafe("diagnostic"),
+      requestMessageId: MessageId.make("diagnostic"),
       input: "hello",
     };
     await expect(runtime.send(input)).rejects.toMatchObject({
@@ -113,7 +113,7 @@ it("prompt failure preserves only sanitized stage/status and never retries dispa
 
 it("instruction inventory failures are sanitized, reserved, and not unsafe replay", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("instruction-preparation-diagnostic");
+    const threadId = ThreadId.make("instruction-preparation-diagnostic");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -127,7 +127,7 @@ it("instruction inventory failures are sanitized, reserved, and not unsafe repla
     vi.spyOn(http.client.session.instructions.entry, "list").mockRejectedValueOnce(
       new Error("secret native content"),
     );
-    const input = { threadId, requestMessageId: MessageId.makeUnsafe("inventory"), input: "hello" };
+    const input = { threadId, requestMessageId: MessageId.make("inventory"), input: "hello" };
     const error = await runtime.send(input).catch((error: unknown) => error);
     // Only the redacted failure kind and error class surface; native error text never does.
     expect(error).toMatchObject({

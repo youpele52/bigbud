@@ -1,5 +1,5 @@
 import type { ProviderKind } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { ProviderAdapterError } from "./Errors.ts";
 import type { ProviderAdapterShape } from "./Services/ProviderAdapter.ts";
@@ -37,7 +37,7 @@ export interface OptionalProviderRegistration {
   readonly capabilities: ProviderCapabilities;
 }
 
-export class OptionalProviderRegistrations extends ServiceMap.Service<
+export class OptionalProviderRegistrations extends Context.Service<
   OptionalProviderRegistrations,
   ReadonlyArray<OptionalProviderRegistration>
 >()("bigbud/provider/OptionalProviderRegistrations") {}

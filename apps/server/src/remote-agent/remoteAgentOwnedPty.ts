@@ -21,11 +21,8 @@ import { pinRemoteAgentBuild } from "./remoteAgentInstall.registry.transitions.t
 import { remoteAgentBuildId } from "./remoteAgentRuntime.ts";
 import { currentRemoteAgentController } from "./remoteAgentController.ts";
 import { makeRemotePtyRestartBarrier } from "./remoteAgentOwnedPty.restart.ts";
-import {
-  remoteAgentTerminalLaunch,
-  type RemoteAgentCommandLaunch,
-} from "./remoteAgentTerminalLaunch.ts";
-import type { RemoteAgentConnection } from "./remoteAgentConnection.ts";
+import { remoteAgentTerminalLaunch } from "./remoteAgentTerminalLaunch.ts";
+import { bindPtyDurability } from "./remoteAgentOwnedPty.durability.ts";
 import { RemoteAgentColdAttach, RemoteAgentOwnedInput } from "./remoteAgentOwnedPty.input.ts";
 import { REMOTE_PTY_INPUT_RECONCILE } from "./remoteAgentPtyClient.reconcile.ts";
 import {
@@ -34,41 +31,19 @@ import {
   remoteAgentPtyHostFeatures,
   type RemoteAgentPtyHostFeatures,
 } from "./remoteAgentOwnedPty.host.ts";
-import type { ShellHostScope } from "@bigbud/contracts/workspace/terminalShell.ts";
 import {
   remoteAgentPtyCreateLifecycleFields,
   remoteAgentPtyWorkspaceHandle,
-  type RemoteAgentPtyCreateDefaults,
 } from "./remoteAgentPtyClient.lifecycle.ts";
 
-export interface OwnedRemoteAgentPtyOptions {
-  /** Local supervisor callers share durable ownership without resolving an SSH control endpoint. */
-  readonly openControl?: (target: string) => Promise<Pick<RemoteAgentControl, "registry">>;
-  readonly resolveShellHost?: (target: string) => ShellHostScope;
-  /**
-   * Protocol 1.9 create defaults (`lifecycle_managed`, `activity_source`, `local_launch`, ...).
-   * `PtySpawnInput.hostLifecycle` overrides them per spawn; each is sent only when advertised.
-   */
-  readonly hostLifecycle?: RemoteAgentPtyCreateDefaults;
-  /** The full spawn environment, used only when the create carries `local_launch` (S6). */
-  readonly localLaunchEnvironment?: (
-    input: PtySpawnInput,
-  ) => ReadonlyArray<{ readonly name: string; readonly value: string }>;
-  /** A profile-less command for a `local_launch` create (Direct SSH in the local host, M7). */
-  readonly commandLaunch?: (input: PtySpawnInput) => RemoteAgentCommandLaunch | undefined;
-  /** Remote-agent PTYs expose their host's policy, close-all and events (never the local host). */
-  readonly remoteHostControls?: boolean;
-  /** Protocol 1.10 X2 inventory identity for this pane. */
-  readonly paneIdentity?: (input: PtySpawnInput) => {
-    readonly threadId: string;
-    readonly paneId: string;
-    readonly kind: "local" | "managed-ssh";
-  };
-}
+import type { OwnedRemoteAgentPtyOptions } from "./remoteAgentOwnedPty.options.ts";
+export type { OwnedRemoteAgentPtyOptions } from "./remoteAgentOwnedPty.options.ts";
+import { isHelperOwner, verifiedHelperPid } from "../terminal-host/terminalHelper.identity.ts";
+import { terminalHelperHandle } from "../terminal-host/terminalHelper.protocol.ts";
 
 /** Application terminal identity is resolved durably BEFORE generating a PTY ID or opening a workspace. */
 export function makeOwnedRemoteAgentPty(
-  pool: RemoteAgentConnectionPool,
+  pool: Pick<RemoteAgentConnectionPool, "getBound" | "onRuntimeRestart">,
   storeFor: () => RemoteAgentOwnerStore = remoteAgentOwners,
   resolveBinding = remoteAgentAdmission.resolveBinding,
   options: OwnedRemoteAgentPtyOptions = {},
@@ -84,6 +59,13 @@ export function makeOwnedRemoteAgentPty(
     const observe = <T>(operation: Promise<T>): Promise<T> =>
       cold ? cold.observe(operation) : operation;
     const retainedOwner = await observe(store.get(key));
+    const helper = options.terminalHelper;
+    if (
+      retainedOwner &&
+      retainedOwner.state !== "terminal" &&
+      isHelperOwner(retainedOwner) !== Boolean(helper)
+    )
+      throw new Error("This terminal has a different runtime. No replacement was launched.");
     if (retainedOwner && retainedOwner.state !== "terminal")
       cold ??= new RemoteAgentColdAttach(input.recoverySignal);
     if (
@@ -101,37 +83,38 @@ export function makeOwnedRemoteAgentPty(
     const launch = remoteAgentOwnedPtyLaunch(input, owner, options.resolveShellHost);
     const { digest } = launch;
     if (!owner || owner.state === "terminal") {
-      const binding = owner
-        ? { runtime: owner.runtime, expectedEpoch: owner.epoch }
-        : await resolveBinding(input.executionTargetId);
+      const binding =
+        owner && !helper && !isHelperOwner(owner)
+          ? { runtime: owner.runtime, expectedEpoch: owner.epoch }
+          : await resolveBinding(input.executionTargetId);
       if (!binding) throw new Error("Connect a new remote session before opening a terminal.");
       const resourceId = randomUUID();
       const reservationId = randomUUID();
-      owner = await store.reserve(
-        {
-          ownerKey: key,
-          controllerId: controller.id,
-          controllerPid: controller.pid,
-          controllerStartedAt: controller.startedAt,
-          reservationId,
-          target: input.executionTargetId,
-          runtime: binding.runtime,
-          epoch: binding.expectedEpoch,
-          connectionId:
-            "connectionId" in binding && binding.connectionId
-              ? binding.connectionId
-              : binding.runtime.generation,
-          resourceId,
-          digest,
-          terminalCwd: input.remoteCwd,
-          ...(launch.shellLaunch ? { shellLaunch: launch.shellLaunch } : {}),
-          state: "prepared",
-          outputSequence: 0,
-          nextInputSequence: 1,
-          inputAcknowledged: 0,
-        },
-        true,
-      );
+      const reservation: RemoteAgentOwner = {
+        ownerKey: key,
+        controllerId: controller.id,
+        controllerPid: controller.pid,
+        controllerStartedAt: controller.startedAt,
+        reservationId,
+        target: input.executionTargetId,
+        runtime: binding.runtime,
+        epoch: binding.expectedEpoch,
+        connectionId:
+          "connectionId" in binding && binding.connectionId
+            ? binding.connectionId
+            : binding.runtime.generation,
+        resourceId,
+        digest,
+        terminalCwd: input.remoteCwd,
+        ...(launch.shellLaunch ? { shellLaunch: launch.shellLaunch } : {}),
+        state: "prepared",
+        outputSequence: 0,
+        nextInputSequence: 1,
+        inputAcknowledged: 0,
+      };
+      owner = helper
+        ? await store.reserve(reservation, true, input.executionTargetId, owner)
+        : await store.reserve(reservation, true);
       created = owner.reservationId === reservationId;
     }
     if (!created && owner.state === "prepared" && owner.reservationId)
@@ -139,7 +122,11 @@ export function makeOwnedRemoteAgentPty(
         "PTY_IN_PROGRESS",
         "Another request is preparing this remote terminal; no duplicate dispatch was attempted.",
       );
-    if (owner.target !== input.executionTargetId || owner.digest !== digest)
+    if (
+      isHelperOwner(owner) !== Boolean(helper) ||
+      owner.target !== input.executionTargetId ||
+      owner.digest !== digest
+    )
       throw new Error(
         "Existing terminal belongs to a different workspace; its outcome must be resolved before replacement.",
       );
@@ -157,7 +144,7 @@ export function makeOwnedRemoteAgentPty(
       connection = await observe(
         pool.getBound(owner.target, binding, [
           "terminal.pty",
-          "workspace.files",
+          helper ? "terminal.workspace-bind" : "workspace.files",
           ...(created && owner.shellLaunch ? ["terminal.shell-profiles"] : []),
         ]),
       );
@@ -176,7 +163,11 @@ export function makeOwnedRemoteAgentPty(
         ? await observe(RemoteAgentOwnedInput.claim(store, owner))
         : undefined;
     if (ownedInput) owner = ownedInput.snapshot();
-    const reconnect = () => pool.getBound(ownerTarget, binding, ["terminal.pty"]);
+    let retained = owner;
+    const reconnect = (signal: AbortSignal) =>
+      helper
+        ? helper.reconnect(retained, signal)
+        : pool.getBound(ownerTarget, binding, ["terminal.pty"]);
     const buildId = remoteAgentBuildId(owner.runtime);
     const pinOwner = `${key}:${owner.resourceId}`;
     const update = (transition: (current: RemoteAgentOwner) => RemoteAgentOwner) =>
@@ -200,6 +191,8 @@ export function makeOwnedRemoteAgentPty(
       await observe(
         control.registry.update((state) => pinRemoteAgentBuild(state, pinOwner, buildId)),
       );
+      if (helper?.signal.aborted && created) await releaseDefinitiveFailure();
+      helper?.signal.throwIfAborted();
       cold?.signal.throwIfAborted();
       if (!created || owner.state !== "prepared") {
         process = new RemoteAgentPtyProcess(connection, owner.resourceId, reconnect);
@@ -210,7 +203,14 @@ export function makeOwnedRemoteAgentPty(
           owner.inputResolved ?? owner.inputAcknowledged,
         );
         try {
-          await observe(process.attach(owner.outputSequence, cold?.signal));
+          const identity = helper
+            ? { strictPid: await observe(verifiedHelperPid(connection, owner)) }
+            : undefined;
+          await observe(
+            identity
+              ? process.attach(owner.outputSequence, cold?.signal, identity)
+              : process.attach(owner.outputSequence, cold?.signal),
+          );
         } catch (cause) {
           // Retire only this provisional observer. Durable ownership and the child survive.
           process.detach();
@@ -218,11 +218,15 @@ export function makeOwnedRemoteAgentPty(
         }
       } else {
         // Resolved before dispatch can begin, so an unusable environment never strands an owner.
-        const lifecycle = remoteAgentPtyCreateLifecycleFields(connection, {
-          ...options.hostLifecycle,
-          ...input.hostLifecycle,
-          agentHookFiles: input.agentHookFiles,
-        });
+        const lifecycle: import("./remoteAgentProtocol.ptyLifecycle.ts").RemoteAgentPtyCreateLifecycleFields =
+          helper
+            ? { lifecycleManaged: true, screenScrollbackRows: 1000 }
+            : remoteAgentPtyCreateLifecycleFields(connection, {
+                ...options.hostLifecycle,
+                ...input.hostLifecycle,
+                agentHookFiles: input.agentHookFiles,
+                shellIntegrationFiles: input.shellIntegrationFiles,
+              });
         const localEnvironment =
           lifecycle.localLaunch && options.localLaunchEnvironment
             ? options.localLaunchEnvironment(input)
@@ -233,20 +237,27 @@ export function makeOwnedRemoteAgentPty(
           state: "may-have-been-sent",
           hostFeatures: features,
         }));
-        const workspaceHandle = remoteAgentPtyWorkspaceHandle(connection, {
-          target: owner.target,
-          cwd: input.remoteCwd,
-          resourceId: owner.resourceId,
-        });
+        const workspaceHandle = helper
+          ? terminalHelperHandle(input.remoteCwd)
+          : remoteAgentPtyWorkspaceHandle(connection, {
+              target: owner.target,
+              cwd: input.remoteCwd,
+              resourceId: owner.resourceId,
+            });
         try {
           await new RemoteAgentWorkspaceClient(connection).openWorkspace(
             workspaceHandle,
             input.remoteCwd,
           );
         } catch (cause) {
-          if (cause instanceof RemoteAgentWorkspaceError) await releaseDefinitiveFailure();
+          if (helper || cause instanceof RemoteAgentWorkspaceError)
+            await releaseDefinitiveFailure();
           else await markUnknownFailure();
           throw cause;
+        }
+        if (helper?.signal.aborted) {
+          await releaseDefinitiveFailure();
+          helper.signal.throwIfAborted();
         }
         process = await new RemoteAgentPtyClient(connection, reconnect).create({
           ptyId: owner.resourceId,
@@ -263,6 +274,7 @@ export function makeOwnedRemoteAgentPty(
           rows: input.rows,
           lifecycle,
           ...(options.paneIdentity ? { paneIdentity: options.paneIdentity(input) } : {}),
+          ...(helper ? { strictAttach: true } : {}),
           onRejected: releaseDefinitiveFailure,
         });
       }
@@ -274,33 +286,13 @@ export function makeOwnedRemoteAgentPty(
       }
       throw cause;
     }
-    process.setDurability({
-      allocated: (sequence, bytes) =>
-        ownedInput
-          ? ownedInput.allocated(sequence, bytes)
-          : update((current) => ({ ...current, nextInputSequence: sequence + 1 })).then(
-              () => undefined,
-            ),
-      acknowledged: (sequence) =>
-        ownedInput
-          ? ownedInput.acknowledged(sequence)
-          : update((current) => ({
-              ...current,
-              inputAcknowledged: Math.max(current.inputAcknowledged, sequence),
-            })).then(() => undefined),
-      output: (sequence) =>
-        update((current) => ({
-          ...current,
-          outputSequence: Math.max(sequence, current.outputSequence),
-        })).then(() => undefined),
-      ...(ownedInput
-        ? {
-            reconcile: (connection: RemoteAgentConnection, signal: AbortSignal) =>
-              ownedInput.reconcile(connection, signal),
-          }
-        : {}),
-    });
+    bindPtyDurability(process, ownedInput, update);
     try {
+      if (helper && owner.helperPid === undefined) {
+        retained = await observe(update((current) => ({ ...current, helperPid: process.pid })));
+        if (retained.resourceId !== resourceId || retained.helperPid !== process.pid)
+          throw new Error("Terminal helper reservation changed.");
+      }
       await observe(process.reconcileInput(cold?.signal));
       cold?.signal.throwIfAborted();
     } catch (cause) {
@@ -325,8 +317,7 @@ export function makeOwnedRemoteAgentPty(
             "Remote terminal owner changed before durable termination; replacement is unsafe.",
           );
         }
-        // An interruption is not a terminal receipt. Retain the build pin with
-        // outcome-unknown ownership so both managed and external recovery stay safe.
+        // An interruption is not a terminal receipt: retain the build pin.
         if (process.interruptionReason) return;
         return control.registry.update((state) => ({
           ...state,
@@ -376,7 +367,7 @@ export function makeOwnedRemoteAgentPty(
           : undefined;
       },
       // Host capabilities only for what this PTY's create asked for (never the connection's).
-      ...remoteAgentOwnedPtyHostControls(process, features, options.remoteHostControls),
+      ...remoteAgentOwnedPtyHostControls(process, features, options.remoteHostControls, owner),
       write: (data) => process.write(data),
       resize: (cols, rows) => process.resize(cols, rows),
       kill: (signal) => process.kill(signal),

@@ -1,3 +1,5 @@
+import { constants } from "node:fs";
+import { open, realpath } from "node:fs/promises";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import * as Semaphore from "effect/Semaphore";
 
@@ -47,6 +49,43 @@ export function resolveMemoryDocumentPath(input: {
   return input.path.join(input.stateDir, "memory", input.scope, memoryFileName(input.scope));
 }
 
+// Only the qualified Darwin broker requests this strict path. Optional absence is
+// distinct from unreadable, malformed, redirected or oversized project guidance.
+async function readGuidance(stateDir: string, relative: string) {
+  if (process.platform !== "darwin") throw new Error("Unqualified policy owner");
+  const root = await realpath(stateDir);
+  const noFollowAny = 0x20000000; // Darwin O_NOFOLLOW_ANY, including ancestor components
+  const file = await open(
+    `${root}/${relative}`,
+    constants.O_RDONLY | constants.O_NONBLOCK | noFollowAny,
+  ).catch((cause: NodeJS.ErrnoException) => {
+    if (cause.code === "ENOENT") return null;
+    throw cause;
+  });
+  if (!file) return { content: "", updatedAt: new Date(0).toISOString() };
+  try {
+    const before = await file.stat();
+    if (!before.isFile() || before.nlink !== 1 || before.size > 48000)
+      throw new Error("Invalid project guidance");
+    const bytes = Buffer.alloc(before.size + 1);
+    const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
+    const after = await file.stat();
+    if (
+      bytesRead !== before.size ||
+      after.size !== before.size ||
+      after.ctimeMs !== before.ctimeMs ||
+      after.nlink !== 1
+    )
+      throw new Error("Unstable project guidance");
+    return {
+      content: new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, bytesRead)),
+      updatedAt: after.mtime.toISOString(),
+    };
+  } finally {
+    await file.close();
+  }
+}
+
 const makeMemoryStore = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -61,6 +100,15 @@ const makeMemoryStore = Effect.gen(function* () {
     const documentPath = resolvePath(input.scope, input.projectId);
     if (!documentPath) {
       return yield* new MemoryStoreError({ operation: "read.projectScopeRequiresProjectId" });
+    }
+    if (input.requireReadable) {
+      if (input.scope !== "project")
+        return yield* new MemoryStoreError({ operation: "read.expectedProject" });
+      const document = yield* Effect.tryPromise({
+        try: () => readGuidance(config.stateDir, path.relative(config.stateDir, documentPath)),
+        catch: () => new MemoryStoreError({ operation: "read.projectGuidance" }),
+      });
+      return { scope: input.scope, projectId: input.projectId, ...document };
     }
     const content = yield* fs.readFileString(documentPath).pipe(Effect.orElseSucceed(() => ""));
     const stat = yield* fs.stat(documentPath).pipe(Effect.orElseSucceed(() => null));

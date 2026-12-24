@@ -1,3 +1,4 @@
+import { peerObservationIds, peerObservationPrefix } from "./PeerObservation.logic.ts";
 /**
  * Decider cases for thread turn, session, message, and activity commands.
  */
@@ -42,6 +43,9 @@ export type ThreadTurnCommand = Exclude<
       | "thread.meta.update"
       | "thread.runtime-mode.set"
       | "thread.interaction-mode.set"
+      | "thread.provider-modes.set"
+      | "thread.provider-modes.confirm"
+      | "thread.access.follow-parent"
       | "thread.turn.settle"
       | "thread.task.upsert"
       | "thread.task.remove"
@@ -234,6 +238,12 @@ export const decideThreadTurnCommand = Effect.fn("decideThreadTurnCommand")(func
         threadId: command.threadId,
       });
       yield* requireThreadReadyForMutation({ thread, command });
+      if (command.commandId.startsWith(peerObservationPrefix)) {
+        if (!thread.pendingTurnStart || command.turnId != null || thread.session?.activeTurnId)
+          return [];
+        const ids = peerObservationIds(thread.id, thread.pendingTurnStart);
+        if (command.commandId !== ids.commandId || command.messageId !== ids.messageId) return [];
+      }
       return buildAssistantMessageEvent({
         command,
         text: command.text ?? "",

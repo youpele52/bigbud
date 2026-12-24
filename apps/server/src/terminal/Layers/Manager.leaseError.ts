@@ -56,7 +56,10 @@ function classifyStructuredCause(cause: unknown): {
 
     const record = current as Record<string, unknown>;
     if (record._tag === "LockTimeoutError") return { reason: "databaseBusy", messages };
-    if (record._tag === "ConstraintError") return { reason: "conflict", messages };
+    // Effect 4.2 reports UNIQUE failures as UniqueViolation and other constraints as ConstraintError.
+    if (record._tag === "ConstraintError" || record._tag === "UniqueViolation") {
+      return { reason: "conflict", messages };
+    }
 
     if (typeof record.code === "string") {
       const reason = classifyStringCode(record.code);

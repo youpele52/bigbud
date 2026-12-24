@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrganizationPolicy, OrganizationRow } from "./organizationProtocol.ts";
 
 export interface OrganizationOwner {

@@ -30,7 +30,7 @@ describe("isValidWorkspaceRelativePath", () => {
 
 describe("workspace-scoped turn checkpoint refs", () => {
   it("keeps turn and baseline refs separate for each checkout without exposing paths", () => {
-    const threadId = ThreadId.makeUnsafe("checkpoint-thread");
+    const threadId = ThreadId.make("checkpoint-thread");
     const main = workspaceCheckpointBaselineRef(threadId, "/repo/main");
     const feature = workspaceCheckpointBaselineRef(threadId, "/repo/feature");
     const featureTurn = workspaceCheckpointRefForThreadTurn(threadId, "/repo/feature", 3);

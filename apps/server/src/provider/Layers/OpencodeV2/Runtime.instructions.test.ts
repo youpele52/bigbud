@@ -6,7 +6,7 @@ import { v2InstructionEntries, v2InstructionRevision } from "./Runtime.instructi
 it("refreshes only owned instructions for new turns, fingerprints revisions, and preserves replay context and user keys", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("instruction-thread");
+    const threadId = ThreadId.make("instruction-thread");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -27,7 +27,7 @@ it("refreshes only owned instructions for new turns, fingerprints revisions, and
     const original = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("instruction-original"),
+      requestMessageId: MessageId.make("instruction-original"),
       input: "first",
     };
     const first = await runtime.send(original);
@@ -54,7 +54,7 @@ it("refreshes only owned instructions for new turns, fingerprints revisions, and
     await runtime.send({
       ...original,
       input: "second",
-      requestMessageId: MessageId.makeUnsafe("instruction-next"),
+      requestMessageId: MessageId.make("instruction-next"),
     });
     await expect.poll(() => owner.terminalDelivered).toBe(true);
     expect(http.instructions.get(owner.native.id)).toContainEqual(userEntry);
@@ -72,7 +72,7 @@ it("refreshes only owned instructions for new turns, fingerprints revisions, and
 it("failed instruction mutation retains durable uncertainty and never dispatches or retries its prompt", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("instruction-failed");
+    const threadId = ThreadId.make("instruction-failed");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -91,7 +91,7 @@ it("failed instruction mutation retains durable uncertainty and never dispatches
       threadId,
       modelSelection,
       input: "bounded",
-      requestMessageId: MessageId.makeUnsafe("instruction-uncertain"),
+      requestMessageId: MessageId.make("instruction-uncertain"),
     };
     await expect(runtime.send(input)).rejects.toThrow();
     await expect(runtime.send(input)).rejects.toThrow("quarantined");
@@ -111,7 +111,7 @@ for (const disableAt of ["instruction-read", "instruction-put"] as const) {
           if (!enabled) throw new Error("disabled");
         },
       });
-      const threadId = ThreadId.makeUnsafe(`instruction-disable-${disableAt}`);
+      const threadId = ThreadId.make(`instruction-disable-${disableAt}`);
       const modelSelection = {
         provider: "opencodeV2" as const,
         subProviderID: "synthetic-provider",
@@ -142,7 +142,7 @@ for (const disableAt of ["instruction-read", "instruction-put"] as const) {
         threadId,
         modelSelection,
         input: "new",
-        requestMessageId: MessageId.makeUnsafe(`disable-${disableAt}`),
+        requestMessageId: MessageId.make(`disable-${disableAt}`),
       };
       await expect(runtime.send(input)).rejects.toThrow();
       expect(runtime.get(threadId).row?.state).toBe("reserved");

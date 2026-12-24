@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -13,7 +13,7 @@ it.effect("upgrades old lowered checkpoints and retirement arrays without enabli
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* runMigrations({ toMigrationInclusive: 133 });
-    const threadId = ThreadId.makeUnsafe("old-codex-state");
+    const threadId = ThreadId.make("old-codex-state");
     yield* insertProjectionThreadParent({ sql, threadId });
     const counter = (value: number) =>
       canonicalUsage({

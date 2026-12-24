@@ -15,12 +15,12 @@ import {
   type MobileRecoveryFrame,
   type MobileRecoverySubscriptionInput,
 } from "@bigbud/contracts/server/mobile.recovery";
-import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { Data, Effect, Exit, ManagedRuntime, Scope, Stream } from "effect";
-import { RpcClient } from "effect/unstable/rpc";
 
 import {
   createMobileRpcProtocolLayer,
+  makeMobileRpcProtocolClient,
+  type MobileRpcProtocolClient,
   type MobileWsProtocolLifecycleHandlers,
 } from "./mobileRpc.protocol";
 import {
@@ -36,9 +36,6 @@ import {
 } from "./mobileRpc.requests";
 import { SelfHealingStream } from "./selfHealingStream";
 
-const makeMobileRpcProtocolClient = RpcClient.make(MobileWsRpcGroup);
-type MobileRpcProtocolClient =
-  typeof makeMobileRpcProtocolClient extends Effect.Effect<infer Client, any, any> ? Client : never;
 const MOBILE_SNAPSHOT_TIMEOUT_MS = 45_000;
 const MOBILE_THREAD_TIMEOUT_MS = 45_000;
 const CLIENT_DISPOSED_MESSAGE = "Mobile RPC client is disposed.";

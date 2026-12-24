@@ -56,7 +56,7 @@ impl AgentSession {
         if session.request_digest != request.create_digest {
             return Err("PTY_INPUT_IDENTITY_CONFLICT");
         }
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             let digest = request
                 .payload_digest
@@ -84,7 +84,7 @@ impl AgentSession {
             };
             Ok((outcome, count as u64, receipt.writer_usable))
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         Err("PTY_INPUT_UNSUPPORTED")
     }
 }

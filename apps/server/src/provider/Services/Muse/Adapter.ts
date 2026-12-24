@@ -8,7 +8,7 @@
  *
  * @module MuseAdapter
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { ProviderAdapterError } from "../../Errors.ts";
 import type { ProviderAdapterShape } from "../ProviderAdapter.ts";
@@ -17,6 +17,6 @@ export interface MuseAdapterShape extends ProviderAdapterShape<ProviderAdapterEr
   readonly provider: "muse";
 }
 
-export class MuseAdapter extends ServiceMap.Service<MuseAdapter, MuseAdapterShape>()(
+export class MuseAdapter extends Context.Service<MuseAdapter, MuseAdapterShape>()(
   "bigbud/provider/Services/MuseAdapter",
 ) {}

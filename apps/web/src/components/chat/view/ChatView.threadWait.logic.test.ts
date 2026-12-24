@@ -17,9 +17,9 @@ const makeThread = (input?: {
     completedAt: string | null;
   } | null;
 }) => ({
-  id: input?.id ?? ThreadId.makeUnsafe("thread-1"),
+  id: input?.id ?? ThreadId.make("thread-1"),
   codexThreadId: null,
-  projectId: ProjectId.makeUnsafe("project-1"),
+  projectId: ProjectId.make("project-1"),
   title: "Thread",
   modelSelection: { provider: "codex" as const, model: "gpt-5.4" },
   runtimeMode: "full-access" as const,
@@ -56,14 +56,14 @@ afterEach(() => {
 
 describe("waitForStartedServerThread", () => {
   it("resolves immediately when the thread is already started", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-started");
+    const threadId = ThreadId.make("thread-started");
     useStore.setState((state) => ({
       ...state,
       threads: [
         makeThread({
           id: threadId,
           latestTurn: {
-            turnId: TurnId.makeUnsafe("turn-started"),
+            turnId: TurnId.make("turn-started"),
             state: "running",
             requestedAt: "2026-03-29T00:00:01.000Z",
             startedAt: "2026-03-29T00:00:01.000Z",
@@ -77,7 +77,7 @@ describe("waitForStartedServerThread", () => {
   });
 
   it("waits for the thread to start via subscription updates", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-wait");
+    const threadId = ThreadId.make("thread-wait");
     useStore.setState((state) => ({
       ...state,
       threads: [makeThread({ id: threadId })],
@@ -91,7 +91,7 @@ describe("waitForStartedServerThread", () => {
         makeThread({
           id: threadId,
           latestTurn: {
-            turnId: TurnId.makeUnsafe("turn-started"),
+            turnId: TurnId.make("turn-started"),
             state: "running",
             requestedAt: "2026-03-29T00:00:01.000Z",
             startedAt: "2026-03-29T00:00:01.000Z",
@@ -105,7 +105,7 @@ describe("waitForStartedServerThread", () => {
   });
 
   it("handles the thread starting between the initial read and subscription setup", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-race");
+    const threadId = ThreadId.make("thread-race");
     useStore.setState((state) => ({
       ...state,
       threads: [makeThread({ id: threadId })],
@@ -122,7 +122,7 @@ describe("waitForStartedServerThread", () => {
             makeThread({
               id: threadId,
               latestTurn: {
-                turnId: TurnId.makeUnsafe("turn-race"),
+                turnId: TurnId.make("turn-race"),
                 state: "running",
                 requestedAt: "2026-03-29T00:00:01.000Z",
                 startedAt: "2026-03-29T00:00:01.000Z",
@@ -141,7 +141,7 @@ describe("waitForStartedServerThread", () => {
   it("returns false after the timeout when the thread never starts", async () => {
     vi.useFakeTimers();
 
-    const threadId = ThreadId.makeUnsafe("thread-timeout");
+    const threadId = ThreadId.make("thread-timeout");
     useStore.setState((state) => ({
       ...state,
       threads: [makeThread({ id: threadId })],
@@ -156,13 +156,13 @@ describe("waitForStartedServerThread", () => {
 
 describe("waitForThreadDeletionToSettle", () => {
   it("resolves deleted when the thread is already gone", async () => {
-    await expect(
-      waitForThreadDeletionToSettle(ThreadId.makeUnsafe("missing-thread")),
-    ).resolves.toBe("deleted");
+    await expect(waitForThreadDeletionToSettle(ThreadId.make("missing-thread"))).resolves.toBe(
+      "deleted",
+    );
   });
 
   it("resolves aborted after deletingAt clears", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-abort");
+    const threadId = ThreadId.make("thread-abort");
     useStore.setState((state) => ({
       ...state,
       threads: [{ ...makeThread({ id: threadId }), deletingAt: "2026-03-29T00:00:01.000Z" }],

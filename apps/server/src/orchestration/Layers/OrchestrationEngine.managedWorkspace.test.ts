@@ -10,7 +10,7 @@ import {
 } from "@bigbud/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { asProjectId, createOrchestrationSystem, now } from "./OrchestrationEngine.test.helpers.ts";
 
 type WithoutCommandId<T> = T extends unknown ? Omit<T, "commandId"> : never;
@@ -29,12 +29,12 @@ async function fixture() {
     system.run(
       system.engine.dispatch({
         ...command,
-        commandId: CommandId.makeUnsafe(`managed-${++id}`),
+        commandId: CommandId.make(`managed-${++id}`),
       } as OrchestrationCommand),
     );
   const create = {
     type: "project.create" as const,
-    commandId: CommandId.makeUnsafe("managed-create"),
+    commandId: CommandId.make("managed-create"),
     projectId,
     title: "Name only",
     workspaceRoot: null,
@@ -48,7 +48,7 @@ async function fixture() {
     system.run(
       system.engine.dispatch({
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe(`attach-${++id}`),
+        commandId: CommandId.make(`attach-${++id}`),
         projectId,
         title: "Edited",
         providerRuntimeExecutionTargetId: "local",
@@ -165,7 +165,7 @@ describe("managed project workspaces", () => {
   });
   it("transfers to an empty folder, retaining recovery data and project/thread identities", async () => {
     const f = await fixture();
-    const threadId = ThreadId.makeUnsafe("preserved-thread");
+    const threadId = ThreadId.make("preserved-thread");
     await f.dispatch({
       type: "thread.create",
       threadId,
@@ -220,7 +220,7 @@ describe("managed project workspaces", () => {
     "blocks %s tasks and retains folder and data",
     async (status) => {
       const f = await fixture();
-      const threadId = ThreadId.makeUnsafe("task-owner");
+      const threadId = ThreadId.make("task-owner");
       const createdAt = now();
       await f.dispatch({
         type: "thread.create",
@@ -239,7 +239,7 @@ describe("managed project workspaces", () => {
         threadId,
         createdAt,
         task: {
-          id: RuntimeTaskId.makeUnsafe("busy-task"),
+          id: RuntimeTaskId.make("busy-task"),
           subject: "Background work",
           status,
           source: "background",
@@ -256,7 +256,7 @@ describe("managed project workspaces", () => {
   );
   it("blocks archived thread worktrees before transferring files", async () => {
     const f = await fixture();
-    const threadId = ThreadId.makeUnsafe("archived-worktree");
+    const threadId = ThreadId.make("archived-worktree");
     await f.dispatch({
       type: "thread.create",
       threadId,
@@ -293,7 +293,7 @@ describe("managed project workspaces", () => {
     "refuses persisted %s ownership before transfer and preserves rename",
     async (provider) => {
       const f = await fixture();
-      const threadId = ThreadId.makeUnsafe("native-owner");
+      const threadId = ThreadId.make("native-owner");
       await f.dispatch({
         type: "thread.create",
         threadId,

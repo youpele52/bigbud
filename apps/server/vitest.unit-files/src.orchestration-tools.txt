@@ -25,9 +25,7 @@ src/orchestration-tools/codexThreadDynamicTools.modelChoice.test.ts
 src/orchestration-tools/codexThreadDynamicTools.test.ts
 src/orchestration-tools/copilotThreadOrchestrationTools.modelChoice.test.ts
 src/orchestration-tools/copilotThreadOrchestrationTools.test.ts
-src/orchestration-tools/opencodeThreadOrchestrationTools.test.ts
 src/orchestration-tools/orchestrationComputerUseTool.shared.test.ts
-src/orchestration-tools/orchestrationMcpBridge.allowedTools.test.ts
 src/orchestration-tools/orchestrationMcpBridge.session.test.ts
 src/orchestration-tools/threadRenameTool.adapters.test.ts
 src/orchestration-tools/threadToolInvocationFlights.test.ts

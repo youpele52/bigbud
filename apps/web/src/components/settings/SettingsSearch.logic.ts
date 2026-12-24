@@ -12,10 +12,24 @@ export function matchesSettingsSearchTerms(query: string, terms: ReadonlyArray<s
   return normalizedQuery.split(/\s+/).every((term) => searchableText.includes(term));
 }
 
-export function getSettingsSearchResults(query: string) {
+export function getSettingsSearchResults(
+  query: string,
+  includeDesktopOnly = false,
+  includeMaintenance = includeDesktopOnly,
+  includeFloatingAssistant = includeDesktopOnly,
+  includeCaller = includeFloatingAssistant,
+) {
   if (!normalizeSettingsSearchQuery(query)) return [];
 
-  return SETTINGS_SEARCH_ITEMS.filter((item) =>
-    matchesSettingsSearchTerms(query, [item.label, item.section]),
+  const capabilities = {
+    maintenance: includeMaintenance,
+    floatingAssistant: includeFloatingAssistant,
+    caller: includeCaller,
+  };
+  return SETTINGS_SEARCH_ITEMS.filter(
+    (item) =>
+      (!item.desktopOnly ||
+        (item.desktopCapability ? capabilities[item.desktopCapability] : includeDesktopOnly)) &&
+      matchesSettingsSearchTerms(query, [item.label, item.section, ...(item.keywords ?? [])]),
   );
 }

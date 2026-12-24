@@ -6,6 +6,7 @@ import {
 } from "@bigbud/contracts";
 import {
   isClaudeUltrathinkPrompt,
+  normalizeAntigravityModelOptionsWithCapabilities,
   getRawProviderEffort,
   normalizeClaudeModelOptionsWithCapabilities,
   normalizeCopilotModelOptionsWithCapabilities,
@@ -13,6 +14,7 @@ import {
   normalizeCursorModelOptionsWithCapabilities,
   normalizeDevinModelOptionsWithCapabilities,
   normalizeOpencodeModelOptionsWithCapabilities,
+  normalizeOhMyPiModelOptionsWithCapabilities,
   normalizePiModelOptionsWithCapabilities,
   resolveEffort,
 } from "@bigbud/shared/model";
@@ -78,10 +80,17 @@ function normalizeProviderOptions(
       return normalizeCursorModelOptionsWithCapabilities(caps, input.modelOptions?.cursor);
     case "devin":
       return normalizeDevinModelOptionsWithCapabilities(caps, input.modelOptions?.devin);
+    case "antigravity":
+      return normalizeAntigravityModelOptionsWithCapabilities(
+        caps,
+        input.modelOptions?.antigravity,
+      );
     case "opencode":
       return normalizeOpencodeModelOptionsWithCapabilities(caps, input.modelOptions?.opencode);
     case "pi":
       return normalizePiModelOptionsWithCapabilities(caps, input.modelOptions?.pi);
+    case "ohMyPi":
+      return normalizeOhMyPiModelOptionsWithCapabilities(caps, input.modelOptions?.ohMyPi);
     case "cliProxy":
       return input.modelOptions?.cliProxy;
     case "copilot":

@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 /** Optional owner for direct SSH workspace indexes. Failures must not trigger a legacy scan. */
 export interface WorkspaceIndexReadOwnerShape {
@@ -11,7 +11,7 @@ export interface WorkspaceIndexReadOwnerShape {
   }>;
 }
 
-export class WorkspaceIndexReadOwner extends ServiceMap.Service<
+export class WorkspaceIndexReadOwner extends Context.Service<
   WorkspaceIndexReadOwner,
   WorkspaceIndexReadOwnerShape
 >()("t3/workspace/Services/WorkspaceIndexReadOwner") {}

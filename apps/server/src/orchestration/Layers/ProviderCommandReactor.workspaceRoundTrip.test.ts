@@ -81,7 +81,7 @@ describe("ProviderCommandReactor verified workspace round trip", () => {
       );
     const [workspaceA, workspaceB] = await inventory();
     if (!workspaceA || !workspaceB) throw new Error("Both worktree fixtures are required");
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const dispatch = async (input: {
       readonly text: string;
       readonly workspace?: NextTurnWorkspace;
@@ -90,10 +90,10 @@ describe("ProviderCommandReactor verified workspace round trip", () => {
       const createdAt = new Date(Date.UTC(2026, 11, 8, 12, 0, input.index)).toISOString();
       const command = {
         type: "thread.turn.start" as const,
-        commandId: CommandId.makeUnsafe(`workspace-roundtrip-${input.index}`),
+        commandId: CommandId.make(`workspace-roundtrip-${input.index}`),
         threadId,
         message: {
-          messageId: MessageId.makeUnsafe(`workspace-message-${input.index}`),
+          messageId: MessageId.make(`workspace-message-${input.index}`),
           role: "user" as const,
           text: input.text,
           attachments: [],
@@ -128,11 +128,11 @@ describe("ProviderCommandReactor verified workspace round trip", () => {
         await Effect.runPromise(
           harness.engine.dispatch({
             type: "thread.message.assistant.complete",
-            commandId: CommandId.makeUnsafe(`workspace-roundtrip-answer-${input.index}`),
+            commandId: CommandId.make(`workspace-roundtrip-answer-${input.index}`),
             threadId,
-            messageId: MessageId.makeUnsafe(`workspace-answer-${input.index}`),
+            messageId: MessageId.make(`workspace-answer-${input.index}`),
             text: `recorded answer ${input.index}`,
-            turnId: TurnId.makeUnsafe(turnId),
+            turnId: TurnId.make(turnId),
             createdAt,
           }),
         );
@@ -149,9 +149,9 @@ describe("ProviderCommandReactor verified workspace round trip", () => {
         await Effect.runPromise(
           harness.engine.dispatch({
             type: "thread.turn.settle",
-            commandId: CommandId.makeUnsafe(`workspace-roundtrip-settle-turn-${input.index}`),
+            commandId: CommandId.make(`workspace-roundtrip-settle-turn-${input.index}`),
             threadId,
-            turnId: TurnId.makeUnsafe(latestThread.latestTurn.turnId),
+            turnId: TurnId.make(latestThread.latestTurn.turnId),
             sessionEpoch: latestThread.session?.sessionEpoch ?? 0,
             outcome: "completed",
             completedAt: createdAt,

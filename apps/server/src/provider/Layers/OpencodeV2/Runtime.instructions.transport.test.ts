@@ -16,7 +16,7 @@ import type { InstructionEntryInfo } from "@opencode/client";
 it("prepares borrowed-session instructions through the installed client without dispatching a prompt", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("instruction-transport");
+    const threadId = ThreadId.make("instruction-transport");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -87,7 +87,7 @@ it("prepares borrowed-session instructions through the installed client without 
               owner,
               {
                 threadId,
-                requestMessageId: MessageId.makeUnsafe("preparation-only"),
+                requestMessageId: MessageId.make("preparation-only"),
                 input: "not dispatched",
               },
               runtime.mutations,

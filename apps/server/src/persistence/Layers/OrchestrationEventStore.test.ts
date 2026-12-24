@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Schema, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { PersistenceDecodeError } from "../Errors.ts";
 import { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
@@ -34,16 +34,16 @@ layer("OrchestrationEventStore", (it) => {
       for (const index of [1, 2, 3]) {
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe(`evt-replay-range-${index}`),
+          eventId: EventId.make(`evt-replay-range-${index}`),
           aggregateKind: "project",
-          aggregateId: ProjectId.makeUnsafe(`project-replay-range-${index}`),
+          aggregateId: ProjectId.make(`project-replay-range-${index}`),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe(`cmd-replay-range-${index}`),
+          commandId: CommandId.make(`cmd-replay-range-${index}`),
           causationEventId: null,
           correlationId: null,
           metadata: {},
           payload: {
-            projectId: ProjectId.makeUnsafe(`project-replay-range-${index}`),
+            projectId: ProjectId.make(`project-replay-range-${index}`),
             title: `Project ${index}`,
             workspaceRoot: null,
             defaultModelSelection: null,
@@ -83,18 +83,18 @@ layer("OrchestrationEventStore", (it) => {
 
       const appended = yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-store-roundtrip"),
+        eventId: EventId.make("evt-store-roundtrip"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-roundtrip"),
+        aggregateId: ProjectId.make("project-roundtrip"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-store-roundtrip"),
+        commandId: CommandId.make("cmd-store-roundtrip"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-store-roundtrip"),
+        correlationId: CommandId.make("cmd-store-roundtrip"),
         metadata: {
           adapterKey: "codex",
         },
         payload: {
-          projectId: ProjectId.makeUnsafe("project-roundtrip"),
+          projectId: ProjectId.make("project-roundtrip"),
           title: "Roundtrip Project",
           workspaceRoot: "/tmp/project-roundtrip",
           defaultModelSelection: null,
@@ -140,15 +140,15 @@ layer("OrchestrationEventStore", (it) => {
         WHERE singleton_id = 1
       `;
       const now = new Date().toISOString();
-      const projectId = ProjectId.makeUnsafe("project-compaction");
+      const projectId = ProjectId.make("project-compaction");
       for (const index of [1, 2]) {
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe(`evt-compaction-${index}`),
+          eventId: EventId.make(`evt-compaction-${index}`),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe(`cmd-compaction-${index}`),
+          commandId: CommandId.make(`cmd-compaction-${index}`),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -184,11 +184,11 @@ layer("OrchestrationEventStore", (it) => {
 
       yield* eventStore.append({
         type: "project.deleted",
-        eventId: EventId.makeUnsafe("evt-compaction-3"),
+        eventId: EventId.make("evt-compaction-3"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-compaction-3"),
+        commandId: CommandId.make("cmd-compaction-3"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -207,11 +207,11 @@ layer("OrchestrationEventStore", (it) => {
       const duplicate = yield* Effect.exit(
         eventStore.append({
           type: "project.deleted",
-          eventId: EventId.makeUnsafe("evt-compaction-3"),
+          eventId: EventId.make("evt-compaction-3"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-compaction-duplicate"),
+          commandId: CommandId.make("cmd-compaction-duplicate"),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -235,9 +235,9 @@ layer("OrchestrationEventStore", (it) => {
           occurred_at, command_id, causation_event_id, correlation_id, actor_kind,
           payload_json, metadata_json
         ) VALUES (
-          ${EventId.makeUnsafe("evt-store-removed-provider")}, ${"project"},
-          ${ProjectId.makeUnsafe("project-removed-provider")}, ${0}, ${"project.created"},
-          ${now}, ${CommandId.makeUnsafe("cmd-store-removed-provider")}, ${null}, ${null}, ${"server"},
+          ${EventId.make("evt-store-removed-provider")}, ${"project"},
+          ${ProjectId.make("project-removed-provider")}, ${0}, ${"project.created"},
+          ${now}, ${CommandId.make("cmd-store-removed-provider")}, ${null}, ${null}, ${"server"},
           ${JSON.stringify({
             projectId: "project-removed-provider",
             title: "Legacy Project",
@@ -274,9 +274,9 @@ layer("OrchestrationEventStore", (it) => {
           occurred_at, command_id, causation_event_id, correlation_id, actor_kind,
           payload_json, metadata_json
         ) VALUES (
-          ${EventId.makeUnsafe("evt-store-malformed-removed-provider")}, ${"project"},
-          ${ProjectId.makeUnsafe("project-malformed-removed-provider")}, ${0}, ${"project.created"},
-          ${now}, ${CommandId.makeUnsafe("cmd-store-malformed-removed-provider")}, ${null}, ${null}, ${"server"},
+          ${EventId.make("evt-store-malformed-removed-provider")}, ${"project"},
+          ${ProjectId.make("project-malformed-removed-provider")}, ${0}, ${"project.created"},
+          ${now}, ${CommandId.make("cmd-store-malformed-removed-provider")}, ${null}, ${null}, ${"server"},
           ${JSON.stringify({
             projectId: "project-malformed-removed-provider",
             title: 42,
@@ -316,13 +316,13 @@ layer("OrchestrationEventStore", (it) => {
           metadata_json
         )
         VALUES (
-          ${EventId.makeUnsafe("evt-store-invalid-json")},
+          ${EventId.make("evt-store-invalid-json")},
           ${"project"},
-          ${ProjectId.makeUnsafe("project-invalid-json")},
+          ${ProjectId.make("project-invalid-json")},
           ${0},
           ${"project.created"},
           ${now},
-          ${CommandId.makeUnsafe("cmd-store-invalid-json")},
+          ${CommandId.make("cmd-store-invalid-json")},
           ${null},
           ${null},
           ${"server"},

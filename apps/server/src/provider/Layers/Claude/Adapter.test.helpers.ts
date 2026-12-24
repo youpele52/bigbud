@@ -17,6 +17,7 @@ export function makeHarness(config?: {
   readonly serverSettings?: Parameters<typeof ServerSettingsService.layerTest>[0];
   /** A resolved alternate harness (as CLIProxy uses) disables provider subagents. */
   readonly resolveHarness?: ClaudeAdapterLiveOptions["resolveHarness"];
+  readonly probeMcpDelivery?: ClaudeAdapterLiveOptions["probeMcpDelivery"];
 }) {
   const query = new FakeClaudeQuery();
   let createInput:
@@ -31,6 +32,7 @@ export function makeHarness(config?: {
       config?.remoteWorkspaceReadinessProbe ??
       (async () => ({ os: "linux", architecture: "x86_64" })),
     ...(config?.resolveHarness ? { resolveHarness: config.resolveHarness } : {}),
+    ...(config?.probeMcpDelivery ? { probeMcpDelivery: config.probeMcpDelivery } : {}),
     createQuery: (input) => {
       createInput = input;
       return query;
@@ -122,5 +124,5 @@ export async function readFirstPromptMessage(
   return next.value;
 }
 
-export const THREAD_ID = ThreadId.makeUnsafe("thread-claude-1");
-export const RESUME_THREAD_ID = ThreadId.makeUnsafe("thread-claude-resume");
+export const THREAD_ID = ThreadId.make("thread-claude-1");
+export const RESUME_THREAD_ID = ThreadId.make("thread-claude-resume");

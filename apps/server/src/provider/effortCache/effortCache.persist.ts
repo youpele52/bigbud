@@ -123,7 +123,7 @@ export const persistEffortCapabilityCache = Effect.fn("persistEffortCapabilityCa
     const key = generationKey(input.stateDir, input.scopeKey);
     if (writeGenerations.get(key) !== input.generation) return;
     const paths = cacheFilePaths(input.path, input.stateDir);
-    const runPromise = Effect.runPromiseWith(yield* Effect.services());
+    const runPromise = Effect.runPromiseWith(yield* Effect.context());
     yield* Effect.tryPromise({
       try: () =>
         enqueueWrite(input.stateDir, async () => {

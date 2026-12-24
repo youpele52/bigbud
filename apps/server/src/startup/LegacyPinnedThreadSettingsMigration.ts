@@ -36,7 +36,7 @@ export const runLegacyPinnedThreadSettingsMigration = Effect.fn(
     Effect.gen(function* () {
       const thread = Option.isSome(operationalQuery)
         ? Option.getOrUndefined(
-            yield* operationalQuery.value.getThreadOperationalState(ThreadId.makeUnsafe(threadId)),
+            yield* operationalQuery.value.getThreadOperationalState(ThreadId.make(threadId)),
           )?.threads[0]
         : (yield* orchestrationEngine.getReadModel()).threads.find(
             (candidate) => candidate.id === threadId,
@@ -51,8 +51,8 @@ export const runLegacyPinnedThreadSettingsMigration = Effect.fn(
     (threadId, index) =>
       orchestrationEngine.dispatch({
         type: "thread.pin.migrate",
-        commandId: CommandId.makeUnsafe(`server:legacy-pins-v1:${threadId}`),
-        threadId: ThreadId.makeUnsafe(threadId),
+        commandId: CommandId.make(`server:legacy-pins-v1:${threadId}`),
+        threadId: ThreadId.make(threadId),
         pinnedAt: new Date(baseTimestamp + index).toISOString(),
       }),
     { concurrency: 1, discard: true },
@@ -63,7 +63,7 @@ export const runLegacyPinnedThreadSettingsMigration = Effect.fn(
     (threadId) =>
       Option.isSome(operationalQuery)
         ? operationalQuery.value
-            .getThreadOperationalState(ThreadId.makeUnsafe(threadId))
+            .getThreadOperationalState(ThreadId.make(threadId))
             .pipe(
               Effect.map(
                 (model) => (Option.getOrUndefined(model)?.threads[0]?.pinnedAt ?? null) !== null,

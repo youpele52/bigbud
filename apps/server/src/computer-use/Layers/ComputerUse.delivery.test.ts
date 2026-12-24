@@ -1,6 +1,6 @@
 import { ThreadId } from "@bigbud/contracts";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it, vi } from "vitest";
 
 import { BrowserManager, type BrowserManagerShape } from "../../browser/Services/BrowserManager.ts";
@@ -12,7 +12,7 @@ import { CuaDriver, type CuaDriverShape } from "../Services/CuaDriver.ts";
 import { ComputerUseLive } from "./ComputerUse.ts";
 
 it("honors live settings and retains background targets across service calls", async () => {
-  const threadId = ThreadId.makeUnsafe("delivery-setting-thread");
+  const threadId = ThreadId.make("delivery-setting-thread");
   let userChangedFocus = false;
   const callTool = vi.fn((name: string, _args: Record<string, unknown>) =>
     Effect.succeed({

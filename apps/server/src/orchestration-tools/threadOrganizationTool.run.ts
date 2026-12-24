@@ -35,7 +35,7 @@ export function runThreadOrganizationTool(input: {
     threadId: input.threadId,
     invocationId: input.invocationId,
     ...(decoded.targetThreadId !== undefined
-      ? { targetThreadId: ThreadId.makeUnsafe(decoded.targetThreadId.trim()) }
+      ? { targetThreadId: ThreadId.make(decoded.targetThreadId.trim()) }
       : {}),
   };
   return Effect.runPromise(

@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -92,7 +92,7 @@ layer("ProjectionCatalogQuery organization pages", (it) => {
       assert.equal(counted.totalCount, 3);
       assert.deepEqual(first.nextCursor, {
         updatedAt: "2026-01-03",
-        threadId: ThreadId.makeUnsafe("later-a"),
+        threadId: ThreadId.make("later-a"),
         sortKey: "2026-01-03",
         sortOrder: "updated_at",
       });

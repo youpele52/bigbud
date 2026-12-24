@@ -4,8 +4,9 @@ import serverPackageJson from "../../../apps/server/package.json" with { type: "
 import { delimiter } from "node:path";
 
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 import { resolveDesktopReleaseIdentity } from "@bigbud/shared/desktopReleaseIdentity";
+import { toShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 import {
   BuildScriptError,
@@ -25,7 +26,6 @@ import {
   pruneNonRuntimeTypeArtifacts,
   pruneSourceMaps,
   resolveElectronBuilderBinary,
-  stagePackagedOpencodeWindowsBinary,
 } from "./build.runtime.ts";
 import { stageBundledSkills } from "./bundledSkills.ts";
 import {
@@ -186,14 +186,6 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
   yield* pruneSourceMaps(path.join(stageAppDir, "apps/desktop/dist-electron"), "desktop bundle");
   yield* pruneSourceMaps(path.join(stageServerDir, "dist"), "server bundle");
 
-  if (isWindowsBuildPlatform(options.platform)) {
-    yield* stagePackagedOpencodeWindowsBinary({
-      stageRoot,
-      stageServerDir,
-      arch: options.arch,
-      verbose: options.verbose,
-    });
-  }
   yield* stagePackagedCuaDriverRuntime({
     stageRoot,
     stageServerDir,
@@ -339,19 +331,24 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
   yield* Effect.log(
     `[desktop-artifact] Building ${options.platform}/${options.target} (arch=${options.arch}, version=${appVersion}) using ${electronBuilderResult.binary}...`,
   );
-  const electronBuilderCommand = electronBuilderResult.fallback
-    ? ChildProcess.make({
-        cwd: stageAppDir,
-        env: buildEnv,
-        ...commandOutputOptions(options.verbose),
-        shell: shellOptionForPlatform(options.platform),
-      })`bunx ${electronBuilderResult.packageSpecifier} ${platformConfig.cliFlag} --${options.arch} --publish never`
-    : ChildProcess.make({
-        cwd: stageAppDir,
-        env: buildEnv,
-        ...commandOutputOptions(options.verbose),
-        shell: shellOptionForPlatform(options.platform),
-      })`${electronBuilderResult.binary} ${platformConfig.cliFlag} --${options.arch} --publish never`;
+  // Effect 4.2 rejects shell + args, so Windows gets one escaped cmd.exe command line.
+  const builderLaunch = toShellSafeCommand(
+    electronBuilderResult.binary,
+    [
+      ...(electronBuilderResult.fallback ? [electronBuilderResult.packageSpecifier] : []),
+      platformConfig.cliFlag,
+      `--${options.arch}`,
+      "--publish",
+      "never",
+    ],
+    shellOptionForPlatform(options.platform),
+  );
+  const electronBuilderCommand = ChildProcess.make(builderLaunch.command, builderLaunch.args, {
+    cwd: stageAppDir,
+    env: buildEnv,
+    ...commandOutputOptions(options.verbose),
+    shell: builderLaunch.shell,
+  });
   // Never rebuild/resubmit a signed app after an accepted or ambiguous submission.
   // The hook retries transient ticket operations against the same signed artifact.
   const maxAttempts =

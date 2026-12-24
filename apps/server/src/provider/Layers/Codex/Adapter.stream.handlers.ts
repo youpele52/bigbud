@@ -4,6 +4,7 @@
  *
  * @module CodexAdapter.stream.handlers
  */
+import type { TestSessionLookup } from "./Adapter.stream.testSummary.ts";
 import { type ProviderEvent, type ProviderRuntimeEvent, ThreadId } from "@bigbud/contracts";
 
 import { mapItemLifecycle, runtimeEventBase } from "./Adapter.stream.base.ts";
@@ -73,6 +74,7 @@ import {
 export function mapToRuntimeEvents(
   event: ProviderEvent,
   canonicalThreadId: ThreadId,
+  lookup?: TestSessionLookup,
 ): ReadonlyArray<ProviderRuntimeEvent> {
   if (event.method === CODEX_COMPACTION_COMPLETED)
     return [
@@ -161,7 +163,8 @@ export function mapToRuntimeEvents(
   if (event.method === "turn/diff/updated") return handleTurnDiffUpdated(event, canonicalThreadId);
 
   if (event.method === "item/started") return handleItemStarted(event, canonicalThreadId);
-  if (event.method === "item/completed") return handleItemCompleted(event, canonicalThreadId);
+  if (event.method === "item/completed")
+    return handleItemCompleted(event, canonicalThreadId, lookup);
   if (
     event.method === "item/reasoning/summaryPartAdded" ||
     event.method === "item/commandExecution/terminalInteraction" ||

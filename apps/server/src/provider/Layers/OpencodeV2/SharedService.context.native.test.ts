@@ -95,7 +95,7 @@ it.skipIf(!binary || !version)(
           },
         }),
       );
-      const threadId = ThreadId.makeUnsafe("shared-native-context");
+      const threadId = ThreadId.make("shared-native-context");
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
@@ -116,7 +116,7 @@ it.skipIf(!binary || !version)(
             yield* adapter.sendTurn({
               threadId,
               input: text,
-              requestMessageId: MessageId.makeUnsafe("native-context-comparison"),
+              requestMessageId: MessageId.make("native-context-comparison"),
             });
             yield* Effect.promise(() =>
               expect

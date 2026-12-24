@@ -19,7 +19,7 @@ export function useSidebarProjectDeleteActions({
 }: Pick<SidebarProjectActionsInput, "projects" | "threadIdsByProjectId" | "appSettings">) {
   const routeThreadId = useParams({
     strict: false,
-    select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
+    select: (params) => (params.threadId ? ThreadId.make(params.threadId) : null),
   });
   const navigate = useNavigate();
   const [pendingProjectDeleteConfirmation, setPendingProjectDeleteConfirmation] = useState<{

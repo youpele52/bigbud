@@ -1,3 +1,5 @@
+import type { TimestampFormat } from "@bigbud/contracts/core/settings.ts";
+import { deviceTimeZone, formatClock } from "@bigbud/shared/clock";
 import type {
   AutomationSchedule,
   RuntimeMode,
@@ -27,7 +29,7 @@ export interface AutomationSkillRequest {
 }
 
 export function getDeviceTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return deviceTimeZone() || "UTC";
 }
 
 export function formatAutomationContextDateTime(date: Date, timeZone: string): string {
@@ -199,15 +201,15 @@ export function resolveAutomationStatus(
   return "Active";
 }
 
-export function formatAutomationDateTime(value: string | null): string {
+export function formatAutomationDateTime(
+  value: string | null,
+  timestampFormat: TimestampFormat,
+): string {
   if (!value) {
     return "Never";
   }
 
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return formatClock(value, timestampFormat, "short-date-time");
 }
 
 export function formatAutomationListTimeLabel(
@@ -215,6 +217,7 @@ export function formatAutomationListTimeLabel(
     AutomationSchedule,
     "completedAt" | "nextRunAt" | "pausedAt" | "scheduleKind" | "scheduleLabel"
   >,
+  timestampFormat: TimestampFormat = "locale",
 ): string {
   const hasUpcomingRun =
     automation.nextRunAt !== null &&
@@ -222,7 +225,7 @@ export function formatAutomationListTimeLabel(
     automation.pausedAt === null;
 
   if (hasUpcomingRun) {
-    return formatAutomationDateTime(automation.nextRunAt);
+    return formatAutomationDateTime(automation.nextRunAt, timestampFormat);
   }
 
   if (automation.scheduleKind === "once") {

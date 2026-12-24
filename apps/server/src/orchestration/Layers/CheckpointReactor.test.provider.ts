@@ -51,7 +51,7 @@ export function createProviderServiceHarness(
             provider: providerName,
             status: "ready",
             runtimeMode: "full-access",
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             cwd: liveSessionCwd,
             createdAt: now,
             updatedAt: now,

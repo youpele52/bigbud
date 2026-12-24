@@ -316,7 +316,7 @@ export const handleTurnEnd = Effect.fn("handleTurnEnd")(function* (deps: {
 
   const sessionStateChangedEvent = {
     ...eventBase({
-      eventId: EventId.makeUnsafe(randomUUID()),
+      eventId: EventId.make(randomUUID()),
       createdAt: deps.stamp.createdAt,
       threadId: deps.session.threadId,
       sessionEpoch: deps.session.sessionEpoch,

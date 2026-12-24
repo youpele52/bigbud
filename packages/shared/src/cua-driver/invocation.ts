@@ -4,6 +4,7 @@ import type { CuaDriverKnownVersion } from "./release";
 const PID_FILE_HONOURED: Readonly<Record<CuaDriverKnownVersion, boolean>> = {
   "0.9.1": false,
   "0.38.0": true,
+  "0.76.3": true,
 };
 
 function requireHostBundleId(hostBundleId: string): string {
@@ -14,10 +15,19 @@ function requireHostBundleId(hostBundleId: string): string {
   return value;
 }
 
+/** An empty endpoint would let the Driver fall back to its shared default socket. */
+function requireEndpoint(socketPath: string): string {
+  if (!socketPath.trim()) {
+    throw new Error("Embedded cua-driver invocation requires a private endpoint.");
+  }
+  return socketPath;
+}
+
 export function cuaDriverEmbeddedEnvironment(
   socketPath: string,
   hostBundleId: string,
 ): Record<string, string> {
+  requireEndpoint(socketPath);
   return {
     CUA_DRIVER_EMBEDDED: "1",
     CUA_DRIVER_HOST_BUNDLE_ID: requireHostBundleId(hostBundleId),
@@ -37,7 +47,7 @@ export function cuaDriverMcpArguments(
     "mcp",
     "--embedded",
     "--socket",
-    socketPath,
+    requireEndpoint(socketPath),
     "--host-bundle-id",
     requireHostBundleId(hostBundleId),
   ];
@@ -53,6 +63,13 @@ export function cuaDriverMcpArguments(
  *   (`pid_file.unwrap_or_else(serve::default_pid_file_path)`), written after bind and
  *   removed on shutdown (`serve.rs:969-976,1405-1408`). It does not take part in
  *   socket or lock handling (`serve.rs:2246-2257` reads it only for a log hint).
+ * - 0.76.3 (tag `c41cbc0c`) honours it on any socket: `cli.rs:930,961` parse it for
+ *   `serve` and `status`, `serve.rs:351-372` (`PidFile::At`), written after bind
+ *   (`serve.rs:1151-1157`) and removed only while it still names this process
+ *   (`serve.rs:565-570,1625`). Static source evidence; native write/removal is
+ *   confirmed in qualification. `--embedded` and `--host-bundle-id` are still
+ *   consumed before dispatch and exported to the environment (`cli.rs:827-835`),
+ *   so the embedded argv below is unchanged for the candidate.
  * - 0.9.1 parses the flag as a value flag (`cli.rs:181`) but `Command::Serve` has no
  *   `pid_file` field (`cli.rs:45-57,605-610`) and always uses
  *   `serve::default_pid_file_path()` (`main.rs:340,453,644,660`), so passing it would
@@ -78,7 +95,7 @@ export function cuaDriverServeArguments(
     "serve",
     "--embedded",
     "--socket",
-    socketPath,
+    requireEndpoint(socketPath),
     "--host-bundle-id",
     requireHostBundleId(hostBundleId),
     ...(options.pidFile ? ["--pid-file", options.pidFile] : []),

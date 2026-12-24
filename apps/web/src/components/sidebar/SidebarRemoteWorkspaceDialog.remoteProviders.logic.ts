@@ -21,6 +21,7 @@ export interface RemoteHostProviderRow {
 const LABEL: Record<RemoteHostProviderAvailability["provider"], string> = {
   codex: "Codex",
   pi: "Pi",
+  ohMyPi: "oh-my-pi",
 };
 
 export const REMOTE_HOST_PROVIDERS_UNSUPPORTED =

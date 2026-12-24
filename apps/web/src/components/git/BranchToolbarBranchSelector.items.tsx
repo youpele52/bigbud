@@ -32,7 +32,7 @@ export function BranchToolbarBranchSelectorItems(props: {
           onClick={props.onCheckoutPullRequest}
         >
           <div className="flex min-w-0 flex-col items-start py-1">
-            <span className="truncate font-medium">Checkout Pull Request</span>
+            <span className="truncate font-medium">Checkout pull request</span>
             <span className="truncate text-xs text-muted-foreground">{props.prReference}</span>
           </div>
         </MenuItem>

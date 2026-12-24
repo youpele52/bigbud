@@ -23,11 +23,13 @@ export function SidebarRemoteAgentInstallDialog({
   const [isInstalling, setIsInstalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stagedMessage, setStagedMessage] = useState<string | null>(null);
+  const [operationId, setOperationId] = useState<string>();
   const [manualOpen, setManualOpen] = useState(false);
 
   useEffect(() => {
     setError(null);
     setStagedMessage(null);
+    setOperationId(undefined);
     setManualOpen(false);
   }, [request]);
 
@@ -43,7 +45,11 @@ export function SidebarRemoteAgentInstallDialog({
     try {
       if (stagedMessage) {
         // Older builds are retired once the staged build is active (deferred for live work).
-        const connected = await connectFreshRemoteAgent(api, request.executionTargetId);
+        const connected = await connectFreshRemoteAgent(
+          api,
+          request.executionTargetId,
+          operationId,
+        );
         const connectedMessage =
           remoteAgentConnectionWarning(connected) ??
           `Connected to remote agent ${connected.currentVersion}. Backup version: ${connected.fallbackVersion ?? "none"}.`;
@@ -57,6 +63,7 @@ export function SidebarRemoteAgentInstallDialog({
       const result = await api.server.installRemoteAgent({
         executionTargetId: request.executionTargetId,
       });
+      setOperationId(result.stagedOperationId);
       setStagedMessage(result.message);
     } catch (cause) {
       setError(

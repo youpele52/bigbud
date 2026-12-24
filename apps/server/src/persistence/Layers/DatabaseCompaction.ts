@@ -25,7 +25,7 @@ import type {
 import { ServerDatabaseCompactionError } from "@bigbud/contracts/server/databaseCompaction.ts";
 import type { EventLogMaintenanceProgress } from "@bigbud/contracts/server/eventLogMaintenance.ts";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { withBackgroundSqlActivity } from "../backgroundSqlActivity.ts";

@@ -7,8 +7,8 @@ import { makeHandleStdoutEvent } from "./Adapter.stream.ts";
 import type { ActivePiSession, PiSyntheticEventFn } from "./Adapter.types.ts";
 import { asEventId, createProviderServiceHarness } from "./Adapter.stream.test.helpers.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-pi-lifecycle-contract");
-const TURN_ID = TurnId.makeUnsafe("turn-pi-lifecycle-contract");
+const THREAD_ID = ThreadId.make("thread-pi-lifecycle-contract");
+const TURN_ID = TurnId.make("turn-pi-lifecycle-contract");
 
 const handledPrompt = async () => ({
   type: "response",
@@ -144,8 +144,8 @@ describe("Pi adapter lifecycle contract", () => {
         await Effect.runPromise(
           handleStdoutEvent(session, { type: "turn_end", message: { stopReason: "stop" } }),
         );
-        session.queuedTurnIds.push(TurnId.makeUnsafe("queued"));
-        session.pendingPromptTurnIds = new Set([TurnId.makeUnsafe("queued")]);
+        session.queuedTurnIds.push(TurnId.make("queued"));
+        session.pendingPromptTurnIds = new Set([TurnId.make("queued")]);
         await Effect.runPromise(
           handleStdoutEvent(session, {
             type: "queue_update",

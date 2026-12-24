@@ -9,6 +9,8 @@ import { assertPrivateOwnership, type PrivatePathKind } from "./privatePermissio
 const MAX_IDENTITY_BYTES = 16 * 1024;
 export const AUTHORITY_FILENAME = "remote-authority.json";
 
+type IdentityFile = typeof AUTHORITY_FILENAME | "desktop-mobile.pin" | "desktop-mobile.json";
+
 const UNSAFE_STATE =
   "Remote backend state must use owned private directories and an unlinked private identity file.";
 
@@ -40,8 +42,11 @@ export async function ensurePrivateRemoteStateRoot(stateDir: string) {
   return stat;
 }
 
-export async function readPrivateAuthority(stateDir: string): Promise<string | undefined> {
-  const path = join(stateDir, AUTHORITY_FILENAME);
+export async function readPrivateAuthority(
+  stateDir: string,
+  filename: IdentityFile = AUTHORITY_FILENAME,
+): Promise<string | undefined> {
+  const path = join(stateDir, filename);
   const handle = await fs
     .open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     .catch((cause) => {
@@ -92,9 +97,10 @@ export async function publishPrivateAuthority(
   stateDir: string,
   contents: string,
   assertHeld: () => Promise<void>,
+  filename: IdentityFile = AUTHORITY_FILENAME,
 ) {
   const temporary = join(stateDir, `.remote-authority-${randomBytes(16).toString("hex")}.tmp`);
-  const finalPath = join(stateDir, AUTHORITY_FILENAME);
+  const finalPath = join(stateDir, filename);
   let temporaryExists = false;
   try {
     const handle = await fs.open(temporary, "wx", 0o600);

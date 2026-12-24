@@ -37,8 +37,8 @@ vi.mock("./wsHandoffDocument.ts", () => ({
 
 import { makeServerHandoffJobs } from "./wsHandoffJobs.ts";
 
-function makeSnapshot(threadId = ThreadId.makeUnsafe("thread-1")) {
-  const projectId = ProjectId.makeUnsafe("project-1");
+function makeSnapshot(threadId = ThreadId.make("thread-1")) {
+  const projectId = ProjectId.make("project-1");
   return {
     projects: [{ id: projectId, workspaceRoot: "/tmp/project" }],
     threads: [{ id: threadId, title: "Thread title", projectId }],
@@ -125,7 +125,7 @@ describe("makeServerHandoffJobs", () => {
     const jobs = await createJobs();
     const started = await Effect.runPromise(
       jobs.startJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         focus: "Continue the migration",
       }),
     );
@@ -156,12 +156,12 @@ describe("makeServerHandoffJobs", () => {
     const jobs = await createJobs();
     const firstJob = await Effect.runPromise(
       jobs.startJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
     const secondJob = await Effect.runPromise(
       jobs.startJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
 
@@ -187,7 +187,7 @@ describe("makeServerHandoffJobs", () => {
     const jobs = await createJobs();
     const started = await Effect.runPromise(
       jobs.startJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
     const failed = await waitForTerminalJobState(jobs, started.jobId);

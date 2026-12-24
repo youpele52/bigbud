@@ -2,7 +2,7 @@ import { CommandId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import { insertProjectionThreadParent } from "../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -18,7 +18,7 @@ it.effect("prepared acceptance is independent of key order and fences an obsolet
   Effect.gen(function* () {
     yield* runMigrations();
     const sql = yield* SqlClient.SqlClient;
-    const threadId = ThreadId.makeUnsafe("acceptance-thread");
+    const threadId = ThreadId.make("acceptance-thread");
     const at = "2026-10-01T00:00:00.000Z";
     yield* insertProjectionThreadParent({ sql, threadId, createdAt: at });
     yield* sql`INSERT INTO projection_pending_approvals (request_id, thread_id, turn_id, status, created_at, resolved_at)
@@ -81,7 +81,7 @@ it.effect("prepared acceptance is independent of key order and fences an obsolet
     ) as ThreadOrganizationNativeOperation;
     const command = {
       type: "thread.organization.react" as const,
-      commandId: CommandId.makeUnsafe(operation.operationId),
+      commandId: CommandId.make(operation.operationId),
       threadId,
       state: "needs-you" as const,
       createdAt: new Date(operation.createdAtMs).toISOString(),

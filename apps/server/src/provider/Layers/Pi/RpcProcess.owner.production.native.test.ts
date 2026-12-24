@@ -29,7 +29,7 @@ const enabled =
 
 const codexRuntime = (target: LiveTarget): CodexOwnerRuntime => ({
   provider: "codex",
-  threadId: ThreadId.makeUnsafe("thread-codex"),
+  threadId: ThreadId.make("thread-codex"),
   sessionEpoch: 1,
   executionTargetId: target.descriptor.targetId,
   cwd: target.cwd,

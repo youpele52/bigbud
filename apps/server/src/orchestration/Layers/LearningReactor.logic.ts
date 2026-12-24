@@ -43,8 +43,9 @@ export function resolveLearningModelSelection(input: {
       return { provider: "copilot", model: input.model };
     case "opencode":
       return { provider: "opencode", model: input.model };
+    case "ohMyPi":
     case "pi":
-      return { provider: "pi", model: input.model };
+      return { provider: input.provider, model: input.model };
     case "cursor":
       return { provider: "cursor", model: input.model };
     case "devin":
@@ -53,5 +54,7 @@ export function resolveLearningModelSelection(input: {
       return { provider: "cliProxy", model: input.model };
     case "muse":
       return { provider: "muse", model: input.model };
+    case "antigravity":
+      return { provider: "antigravity", model: input.model };
   }
 }

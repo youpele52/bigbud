@@ -17,6 +17,9 @@ describe("BigbudLoader", () => {
     expect(markup).not.toContain("radial-gradient");
     expect(markup).not.toContain("linear-gradient");
     expect(markup).toContain("animate-pulse-slow");
+    expect(markup).toContain("<svg");
+    expect(markup).toContain('fill="currentColor"');
+    expect(markup).not.toContain("<img");
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).not.toContain("bigbud-logo-title");
     expect(markup).toContain("Loading git state...");

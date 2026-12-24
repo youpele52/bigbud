@@ -41,6 +41,8 @@ message PtyCreateRequest {
   string pane_kind = 20;
   // Requires terminal.agent-status v1. Absent keeps today's uninstrumented PTY.
   TerminalAgentHooks agent_hooks = 30;
+  // Requires terminal.shell-integration v1. Markers only; ignored when agent_hooks is set.
+  TerminalShellIntegration shell_integration = 31;
 }
 
 message PtyCreateResponse {

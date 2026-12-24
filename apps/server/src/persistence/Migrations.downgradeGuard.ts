@@ -9,11 +9,11 @@
  */
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { readLatestAppliedMigrationId } from "./MigrationProgress.ts";
 
-export class DatabaseSchemaNewerThanRuntimeError extends Schema.TaggedErrorClass<DatabaseSchemaNewerThanRuntimeError>()(
+export class DatabaseSchemaNewerThanRuntimeError extends Schema.TaggedError<DatabaseSchemaNewerThanRuntimeError>()(
   "DatabaseSchemaNewerThanRuntimeError",
   {
     appliedMigrationId: Schema.Number,

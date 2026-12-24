@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { ApprovalExecutionIntent } from "./approvalIntent";
 
 import { NonNegativeInt } from "../core/baseSchemas";
@@ -160,7 +160,22 @@ export const TurnDiffUpdatedPayload = Schema.Struct({
 });
 export type TurnDiffUpdatedPayload = typeof TurnDiffUpdatedPayload.Type;
 
+export const CommandTestSummary = Schema.Struct({
+  /** Link only a file already named in the command, and only in its original workspace. */
+  failureLocation: Schema.optional(
+    Schema.Struct({
+      line: Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(10_000_000)),
+      binding: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+    }),
+  ),
+  passed: NonNegativeInt,
+  failed: NonNegativeInt,
+  skipped: NonNegativeInt,
+});
+export type CommandTestSummary = typeof CommandTestSummary.Type;
+
 export const ItemLifecyclePayload = Schema.Struct({
+  testSummary: Schema.optional(CommandTestSummary),
   itemType: CanonicalItemType,
   status: Schema.optional(RuntimeItemStatus),
   title: Schema.optional(TrimmedNonEmptyStringSchema),
@@ -209,7 +224,7 @@ export const UserInputQuestion = Schema.Struct({
   question: TrimmedNonEmptyStringSchema,
   options: Schema.Array(UserInputQuestionOption),
   multiSelect: Schema.optional(Schema.Boolean).pipe(
-    Schema.withConstructorDefault(() => Option.some(false)),
+    Schema.withConstructorDefault(Effect.succeed(false)),
   ),
 });
 export type UserInputQuestion = typeof UserInputQuestion.Type;

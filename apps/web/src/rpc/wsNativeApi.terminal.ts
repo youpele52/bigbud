@@ -47,5 +47,9 @@ export function createNativeTerminalApi(terminal: TerminalRpcClient): NativeApi[
     keepOpen: (input) => terminal.keepOpen(input),
     retrySetup: (input) => terminal.retrySetup(input),
     closeDrainingHosts: () => terminal.closeDrainingHosts(),
+    commandHistoryList: (input) => terminal.commandHistoryList(input),
+    commandHistoryRecord: (input) => terminal.commandHistoryRecord(input),
+    commandHistoryClear: () => terminal.commandHistoryClear(),
+    commandSuggestionAi: (input, options) => terminal.commandSuggestionAi(input, options),
   };
 }

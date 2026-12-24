@@ -98,10 +98,10 @@ describe("a pick while another blocker holds the queue (L7)", () => {
     const idle = { ...picked, threads: [{ ...picked.threads[0]!, session: null }] };
     const flush: OrchestrationCommand = {
       type: "thread.queued-prompt.flush",
-      commandId: CommandId.makeUnsafe("cmd-flush-after-pick"),
+      commandId: CommandId.make("cmd-flush-after-pick"),
       threadId: idle.threads[0]!.id,
       messageIds: [heldMessageId],
-      messageId: MessageId.makeUnsafe("flush-message"),
+      messageId: MessageId.make("flush-message"),
       createdAt: "2026-10-15T10:00:06.000Z",
     };
     const events = await decide(idle, flush);

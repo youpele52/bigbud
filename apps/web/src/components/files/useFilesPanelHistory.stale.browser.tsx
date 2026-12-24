@@ -10,6 +10,7 @@ import {
   FilePreviewHistoryWorkspace,
   FilePreviewRecentFolderWorkspace,
 } from "./FilePreviewHistoryButton";
+import { FilePreviewHeader } from "./FilePreviewHeader";
 import { useFilesPanelHistory } from "./useFilesPanelHistory";
 import type { DirectoryState } from "./FilesPanel.shared";
 
@@ -341,6 +342,53 @@ it("restores a valid extensionless file after confirming its directory entry kin
   try {
     await vi.waitFor(() => expect(useFilesPanelStore.getState().previewPath).toBe("LICENSE"));
     expect(useFilesPanelStore.getState().directoryNavigationRequest).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("keeps the tree open after Close file, even across a pending restore and root refresh", async () => {
+  const path = "AGENTS.md";
+  const result = { entries: [{ path, kind: "file" }] };
+  let finishLookup!: (value: typeof result) => void;
+  const pending = new Promise<typeof result>((resolve) => {
+    finishLookup = resolve;
+  });
+  mocks.listDirectory.mockReset().mockResolvedValue(result).mockReturnValueOnce(pending);
+  setCurrentHistory(path);
+  const store = useFilesPanelStore.getState();
+  const view = await render(<HistoryRestoreOnLoadHarness rootDirectoryState={undefined} />);
+  try {
+    await vi.waitFor(() => expect(mocks.listDirectory).toHaveBeenCalledOnce());
+    store.openPreview({ path, position: null, scrollTop: null });
+    await view.rerender(
+      <>
+        <HistoryRestoreOnLoadHarness rootDirectoryState={undefined} />
+        <FilePreviewHeader
+          breadcrumb={[{ id: path, label: path }]}
+          absolutePath={`/workspace/${path}`}
+          canNavigateBack={false}
+          canNavigateForward={false}
+          onNavigateBack={vi.fn()}
+          onNavigateForward={vi.fn()}
+          onClose={store.closePreview}
+        />
+      </>,
+    );
+    await page.getByRole("button", { name: "Close file", exact: true }).click();
+    finishLookup(result);
+    await view.rerender(
+      <HistoryRestoreOnLoadHarness
+        rootDirectoryState={{ entries: [], loading: false, error: null }}
+      />,
+    );
+    expect(useFilesPanelStore.getState().previewPath).toBeNull();
+    expect(mocks.listDirectory).toHaveBeenCalledOnce();
+    expect(recentFilePaths(useFilesPanelStore.getState().histories[WORKSPACE.key]!)).toEqual([
+      path,
+    ]);
+    store.openPreview({ path, position: null, scrollTop: null });
+    expect(useFilesPanelStore.getState().previewPath).toBe(path);
   } finally {
     await view.unmount();
   }

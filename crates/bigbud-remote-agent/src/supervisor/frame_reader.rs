@@ -1,5 +1,7 @@
+use super::Stream;
 use bigbud_protocol::{DEFAULT_MAX_FRAME_BYTES, decode_frame, v1};
 use std::io::{self, Read};
+#[cfg(all(test, unix))]
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -41,15 +43,15 @@ impl Drop for HandshakePermit {
     }
 }
 pub(super) struct FrameReader {
-    stream: UnixStream,
+    stream: Stream,
     hello_deadline: Instant,
     timeout: Duration,
 }
 impl FrameReader {
-    pub fn new(stream: UnixStream) -> Self {
+    pub fn new(stream: Stream) -> Self {
         Self::with_timeout(stream, Duration::from_secs(5))
     }
-    pub(super) fn with_timeout(stream: UnixStream, timeout: Duration) -> Self {
+    pub(super) fn with_timeout(stream: Stream, timeout: Duration) -> Self {
         Self {
             stream,
             hello_deadline: Instant::now() + timeout,
@@ -127,6 +129,6 @@ impl FrameReader {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "frame_reader.tests.rs"]
 mod tests;

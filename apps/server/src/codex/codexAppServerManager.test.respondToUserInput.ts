@@ -6,6 +6,7 @@ import { asThreadId, createPendingUserInputHarness } from "./codexAppServerManag
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("respondToUserInput", () => {
@@ -15,7 +16,7 @@ describe("respondToUserInput", () => {
 
     await manager.respondToUserInput(
       asThreadId("thread_1"),
-      ApprovalRequestId.makeUnsafe("req-user-input-1"),
+      ApprovalRequestId.make("req-user-input-1"),
       {
         scope: "All request methods",
         compat: "Keep current envelope",
@@ -59,7 +60,7 @@ describe("respondToUserInput", () => {
 
     await manager.respondToUserInput(
       asThreadId("thread_1"),
-      ApprovalRequestId.makeUnsafe("req-user-input-1"),
+      ApprovalRequestId.make("req-user-input-1"),
       {
         scope: [],
       },

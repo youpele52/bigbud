@@ -12,10 +12,10 @@ import {
   pushClientAnswer,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const callerId = ThreadId.makeUnsafe("caller");
-const targetId = ThreadId.makeUnsafe("target");
-const projectId = ProjectId.makeUnsafe("project");
-const otherProject = ProjectId.makeUnsafe("other-project");
+const callerId = ThreadId.make("caller");
+const targetId = ThreadId.make("target");
+const projectId = ProjectId.make("project");
+const otherProject = ProjectId.make("other-project");
 
 function harness(
   options: {
@@ -181,7 +181,7 @@ it.each([
   { title: "x".repeat(201) },
   { targetThreadId: " " as ThreadId },
   { invocationId: "only-one" },
-  { sourceMessageId: MessageId.makeUnsafe("only-one") },
+  { sourceMessageId: MessageId.make("only-one") },
 ])("rejects malformed rename inputs: %j", async (args) => {
   const denied = harness();
   await expect(denied.rename(args)).rejects.toThrow();
@@ -195,7 +195,7 @@ it("uses stable caller/source/invocation identity, without treating equal titles
     if (isThreadCoordinationRefusal(result)) throw new Error("same-project rename was refused");
     return result;
   };
-  const args = { invocationId: "tool-call", sourceMessageId: MessageId.makeUnsafe("user-message") };
+  const args = { invocationId: "tool-call", sourceMessageId: MessageId.make("user-message") };
   const first = await rename(args);
   const retry = await rename(args);
   expect(retry.commandId).toBe(first.commandId);

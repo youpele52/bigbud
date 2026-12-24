@@ -1,6 +1,6 @@
 # Validation status
 
-**Reviewed:** 22 October, 2026 against the current working tree, including concurrent uncommitted work.
+**Index updated:** 14 December 2026. The original source audit and test counts below are from 22 October 2026. Later records have their own scope and dates; this index does not claim a fresh test run.
 
 This directory holds useful verification evidence and outstanding qualification gates, not a second implementation backlog. A feature being implemented does not establish that every provider, platform, packaged build or failure scenario is qualified. Dated command results apply only to the source snapshots named in their records.
 
@@ -13,13 +13,22 @@ Keep standalone HTML mockups, interactive demos, and visual design experiments i
 - Link to related plans in [docs/plans/](../plans/) when useful.
 - Do not include credentials or private user data.
 
+## Evidence added after the October audit
+
+- **Mobile and remote:** Start with the [mobile ledger](2026-11-14-mobile-full-plan-ledger.md). The [phone retest](2026-11-13-mobile-phone-retest.md) is a procedure, not proof of cellular access. The [Linux agent handoff](2026-11-16-native-linux-agent-handoff.md) and [remote backend handoff](remote-backend-release-handoff.md) distinguish isolated ARM64 runs from deployment and release checks.
+- **Muse Code:** See [live provider evidence](muse-provider-qualification-2026-10-29.md), [error handling](2026-10-29-muse-error-handling.md) and the [Windows/Linux test kit](muse-windows-linux-qualification-kit.md). The [current platform flags](../../apps/server/src/provider/Layers/Muse/Provider.discovery.ts) enable all three platforms. The [implementation plan](../plans/2026-10-13-meta-muse-code-provider-plan.md) distinguishes macOS live evidence from Windows/Linux desk review.
+- **Removals:** [Marketplace](2026-10-29-marketplace-removal.md) and [KiloCode](kilocode-removal-2026-10-29.md) record the scope of each removal. Kilo gateway model data does not imply a selectable KiloCode harness.
+- **Desktop voice:** The [dictation report](../reports/2026-12-14-bigbud-voice-decisions.md) and [keybindings report](../reports/2026-12-14-unified-keybindings-and-hold-to-talk.md) document focused checks and outstanding device tests, not blanket platform qualification.
+
 ## Implemented features and remaining checks
+
+The following table describes the October audit. For current dependency versions, use the [server manifest](../../apps/server/package.json).
 
 | Area                            | Current source/test evidence                                                                                                                                                                                                  | What is still open; retained record                                                                                                                                                                                                                                                |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Direct resource cleanup         | Server composes `DirectResourceCleanupRecoveryLive`; coordinator/repository and native Unix/Windows cleanup implementations and tests exist. Native cleanup jobs are defined in `.github/workflows/ci.yml` and `release.yml`. | The old feasibility checklist is redundant with executable tests and CI. This review did not execute the native platform matrix or certify its results.                                                                                                                            |
 | Mobile recovery                 | `wsMobileRecovery.ts`, projection/publication queries and regression tests implement bounded capture/replay, overflow and deadline handling. Focused recovery tests passed in this review.                                    | Keep the [correctness and performance evidence](2026-09-10-mobile-recovery-correctness-evidence.md): it contains scoped synthetic SQL/memory measurements, not a production SLO or proof that every later mobile review issue is resolved.                                         |
-| Claude SDK and subagent display | SDK remains pinned to 0.3.301. Claude subagent mapping/Stop/caps, shared provider conformance and prompt-suggestion pipeline exist; selected regressions passed.                                                              | Keep the [implementation ledger](claude-sdk-subagent-display-2026-10-16.md). Subagent transcript and Claude-native rewind/fork were deferred in the [plan](../plans/2026-10-16-claude-agent-sdk-and-subagent-display-plan.md). OpenCode family qualification is separate.          |
+| Claude SDK and subagent display | The audit used SDK 0.3.301; the December server manifest pins 0.3.310. Claude subagent mapping/Stop/caps, shared provider conformance and prompt-suggestion pipeline exist; selected regressions passed.                      | Keep the [implementation ledger](claude-sdk-subagent-display-2026-10-16.md). Subagent transcript and Claude-native rewind/fork were deferred in the [plan](../plans/2026-10-16-claude-agent-sdk-and-subagent-display-plan.md). OpenCode family qualification is separate.          |
 | Delegated provider/model choice | Create/list tools, persisted decisions, hold/expiry handling and web picker exist; selected create-flow tests passed.                                                                                                         | Keep the [model-choice ledger](create-thread-model-choice-2026-10-15.md). Mobile pick-command/picker support remains absent; OpenCode bootstrap remains ABI-1 without model choice/list tools. See the [plan](../plans/2026-10-15-create-thread-model-choice-plan.md).             |
 | Dead-thread recovery            | Generic recovery/fork modules and V2 dead-backend retirement guards exist; selected guard tests passed.                                                                                                                       | Keep the [recovery ledger](dead-thread-recovery-2026-10-15.md). User upgrade check AC1.8 and the ledger's final integrated gate are not demonstrated as completed. New sleep/wake recovery work is concurrent and is not certified here.                                           |
 | Effect RPC ownership repair     | The pinned Effect patch remains in `package.json`; exported-runtime ownership regression passes. The config-sync predicate uses `Schema.is(RpcClientError)`.                                                                  | Keep the [repair and maintenance record](effect-rpc-ownership-repair.md). Do not remove the patch without upstream-equivalence tests. Historical packaged smoke is bounded evidence; its incomplete checks and longer-duration limits are not retroactively closed by this review. |
@@ -56,7 +65,7 @@ The release qualification registry is still empty (`NativeCompatibility.qualific
 | [Cross-platform recovery](opencode-v2-cross-platform-recovery-2026-10-14.md)                     | Publication/recovery source exists; preserve actual attempt history and unexecuted Windows/Linux/reboot checks. Settlement fixes do not supply missing platform evidence.                                                                                                                                  |
 | [Reboot recovery](opencode-v2-reboot-recovery-2026-10-14.md)                                     | Historical one-machine backup/uncertain-outcome provenance, not a fresh operational instruction to reuse old PIDs/paths or resend a command. Restricted current procedure is installation revalidation above.                                                                                              |
 
-**Still not complete:** native qualification and live foreground acceptance; exact native-family promotion; Windows/Linux execution qualification; delegated-model ABI-2/mobile support; and the separately planned native terminal-owner/exact-checkpoint and Meta Muse work. These items are not removed merely because neighboring code exists.
+**Later decision:** The [final ledger](opencode-v2-gap-closure-final-2026-10-15.md#status) closed the macOS ARM64 shared-service scope on 28 November without running the native release job. That decision is not a passing CI result and does not qualify Windows, Linux or native-family execution. For current behaviour see the [provider report](../reports/providers-opencode-v2.md). For terminal recovery see the [bounded ANSI recovery report](../reports/terminal-recovery-2026-11-01.md), not the earlier exact-checkpoint proposal.
 
 ## Retired records
 
@@ -76,6 +85,8 @@ Completed housekeeping and superseded debugging/checkpoint records are removed r
 | `opencode-v2-thread-tools-artifact-2026-10-13.md`        | Superseded four-tool foundation. Directory resolver correction, artifact hash rules, executable hashes and synthetic-versus-canonical proof limits preserved in [production evidence](opencode-v2-thread-tools-production-2026-10-13.md#consolidated-artifact-foundation-evidence).                                                          |
 
 ## Review checks
+
+These results belong to the 22 October audit only.
 
 This was a documentation/source audit, not a live provider or release qualification run. No provider service, user profile, billed model call, native qualification, commit or push was initiated.
 

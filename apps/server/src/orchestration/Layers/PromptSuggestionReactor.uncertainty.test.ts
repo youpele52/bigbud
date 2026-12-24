@@ -20,8 +20,8 @@ it.each(["uncertain", "timeout"])(
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const threadId = ThreadId.makeUnsafe("suggestion-uncertain"),
-            turnId = TurnId.makeUnsafe("turn-2");
+          const threadId = ThreadId.make("suggestion-uncertain"),
+            turnId = TurnId.make("turn-2");
           let thread = {
             id: threadId,
             interactionMode: "default",
@@ -34,7 +34,7 @@ it.each(["uncertain", "timeout"])(
             queuedPrompts: [],
             activities: [],
             messages: ["user", "assistant", "user", "assistant"].map((role, index) => ({
-              id: MessageId.makeUnsafe(`m${index}`),
+              id: MessageId.make(`m${index}`),
               role,
               text: "Build and test native routing",
               streaming: false,
@@ -67,7 +67,6 @@ it.each(["uncertain", "timeout"])(
             cursor: {} as never,
             opencodeV2: { generatePromptSuggestion: generate } as never,
             serverSettingsService: { getSettings: Effect.succeed(settings) } as never,
-            opencodeServerManager: {} as never,
           });
           const start = () =>
             startPromptSuggestionReactor({

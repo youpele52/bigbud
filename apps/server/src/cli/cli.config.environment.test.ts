@@ -4,7 +4,7 @@ import { EnvServerConfig } from "./cli.config.environment";
 
 it.effect("ignores legacy environment configuration", () =>
   Effect.gen(function* () {
-    const config = yield* EnvServerConfig.asEffect().pipe(
+    const config = yield* EnvServerConfig.pipe(
       Effect.provide(
         ConfigProvider.layer(
           ConfigProvider.fromEnv({ env: { T3CODE_PORT: "4001", T3CODE_LOG_LEVEL: "Warn" } }),

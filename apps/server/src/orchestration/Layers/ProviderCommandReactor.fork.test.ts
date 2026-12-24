@@ -102,7 +102,7 @@ describe("ProviderCommandReactor automatic fork fallback", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-delete-fork"),
+        commandId: CommandId.make("cmd-delete-fork"),
         threadId: deleted.id,
       }),
     );
@@ -135,16 +135,16 @@ describe("ProviderCommandReactor automatic fork fallback", () => {
   it("is idempotent for redelivered and concurrent fork commands of one failure", async () => {
     const harness = await createHarness({ sessionRecovery: "resume-restart" });
     await completeFirstTurn(harness);
-    const failureEventId = EventId.makeUnsafe("turn-start-failed:manual-test");
+    const failureEventId = EventId.make("turn-start-failed:manual-test");
     // A redelivery repeats the identical command, so the payload (and digest) matches.
     const createdAt = new Date().toISOString();
     const fork = (commandId: string, threadId: string) =>
       Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.fork",
-          commandId: CommandId.makeUnsafe(commandId),
+          commandId: CommandId.make(commandId),
           sourceThreadId: THREAD,
-          threadId: ThreadId.makeUnsafe(threadId),
+          threadId: ThreadId.make(threadId),
           reason: "manual",
           failureEventId,
           createdAt,

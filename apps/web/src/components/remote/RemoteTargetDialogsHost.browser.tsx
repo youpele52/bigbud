@@ -36,7 +36,7 @@ import { RemoteTargetDialogsHost } from "./RemoteTargetDialogsHost";
 
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
 const project = {
-  id: ProjectId.makeUnsafe("project-dialogs-host"),
+  id: ProjectId.make("project-dialogs-host"),
   name: "Remote box",
   cwd: "/srv/app",
   workspaceExecutionTargetId: SSH,
@@ -102,7 +102,7 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Sign in to Remote box" }))
       .toBeVisible();
-    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("root@ice-2-kg");
+    await expect.element(page.getByTestId("ssh-target-line")).toMatchTextContent("root@ice-2-kg");
     await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
     await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
     await expect

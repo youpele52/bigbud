@@ -31,6 +31,12 @@ describe("recipes_cover_selectable_kinds", () => {
     expect(resolveProviderRecipe("opencode")).toBeUndefined();
     expect(resolveProviderRecipe("toString")).toBeUndefined();
   });
+
+  it("provisions only the active OpenCode client package", () => {
+    expect(PROVIDER_RECIPES.opencodeV2.components[0]).toMatchObject({
+      packages: ["@opencode/client"],
+    });
+  });
 });
 
 describe("recipe shape validation", () => {
@@ -82,7 +88,7 @@ describe("recipe functions", () => {
   it("resolves Copilot pins from the audited release table", () => {
     const pin = resolveCopilotCliPin({ os: "linux", arch: "arm64", libc: "glibc" });
     expect(pin?.url).toBe(
-      "https://registry.npmjs.org/@github/copilot-linux-arm64/-/copilot-linux-arm64-1.0.105.tgz",
+      "https://registry.npmjs.org/@github/copilot-linux-arm64/-/copilot-linux-arm64-1.0.129.tgz",
     );
     expect(pin?.integrity).toMatch(/^sha512-/);
     expect(resolveCopilotCliPin({ os: "linux", arch: "arm64", libc: "musl" })?.url).toContain(

@@ -11,20 +11,20 @@ import { describe, expect, it, vi } from "vitest";
 
 import { makeDispatchBootstrapThreadCommand } from "./wsBootstrap.ts";
 
-const parentCommandId = CommandId.makeUnsafe("cmd-bootstrap-physical-recovery");
-const threadId = ThreadId.makeUnsafe("thread-bootstrap-physical-recovery");
-const projectId = ProjectId.makeUnsafe("project-bootstrap-physical-recovery");
+const parentCommandId = CommandId.make("cmd-bootstrap-physical-recovery");
+const threadId = ThreadId.make("thread-bootstrap-physical-recovery");
+const projectId = ProjectId.make("project-bootstrap-physical-recovery");
 const branch = "bigbud/bootstrap-physical-recovery";
 const worktreePath = "/repo/worktrees/bootstrap-physical-recovery";
 
-const childCommandId = (tag: string) => CommandId.makeUnsafe(`server:${parentCommandId}:${tag}`);
+const childCommandId = (tag: string) => CommandId.make(`server:${parentCommandId}:${tag}`);
 
 const command = {
   type: "thread.turn.start" as const,
   commandId: parentCommandId,
   threadId,
   message: {
-    messageId: MessageId.makeUnsafe("msg-bootstrap-physical-recovery"),
+    messageId: MessageId.make("msg-bootstrap-physical-recovery"),
     role: "user" as const,
     text: "resume",
     attachments: [],
@@ -131,7 +131,7 @@ describe("dispatchBootstrapThreadCommand recovery", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       (_id, effect) => effect,
     );
 
@@ -157,7 +157,7 @@ describe("dispatchBootstrapThreadCommand recovery", () => {
                   commandId,
                   status: "accepted" as const,
                   aggregateKind: "thread" as const,
-                  aggregateId: ThreadId.makeUnsafe("another-thread"),
+                  aggregateId: ThreadId.make("another-thread"),
                   resultSequence: 1,
                   acceptedAt: "2026-08-27T00:00:00.000Z",
                   serverEpoch: "test",
@@ -179,7 +179,7 @@ describe("dispatchBootstrapThreadCommand recovery", () => {
       { runForThread: () => Effect.die("must not run") },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       (_id, effect) => effect,
     );
 

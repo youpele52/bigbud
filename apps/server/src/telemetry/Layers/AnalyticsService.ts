@@ -8,7 +8,7 @@
  */
 
 import { Config, DateTime, Effect, Layer, Ref } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/unstable/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { AnalyticsService, type AnalyticsServiceShape } from "../Services/AnalyticsService.ts";
@@ -22,22 +22,22 @@ interface BufferedAnalyticsEvent {
 }
 
 const TelemetryEnvConfig = Config.all({
-  posthogKey: Config.string("BIGBUD_POSTHOG_KEY").pipe(
+  posthogKey: Config.String("BIGBUD_POSTHOG_KEY").pipe(
     Config.withDefault(""),
     Config.map((key) => key.trim()),
   ),
-  posthogHost: Config.string("BIGBUD_POSTHOG_HOST").pipe(
+  posthogHost: Config.String("BIGBUD_POSTHOG_HOST").pipe(
     Config.withDefault("https://us.i.posthog.com"),
   ),
-  enabled: Config.boolean("BIGBUD_TELEMETRY_ENABLED").pipe(Config.withDefault(false)),
-  flushBatchSize: Config.number("BIGBUD_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
-  maxBufferedEvents: Config.number("BIGBUD_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
+  enabled: Config.Boolean("BIGBUD_TELEMETRY_ENABLED").pipe(Config.withDefault(false)),
+  flushBatchSize: Config.Number("BIGBUD_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
+  maxBufferedEvents: Config.Number("BIGBUD_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
   ),
 });
 
 const makeAnalyticsService = Effect.gen(function* () {
-  const telemetryConfig = yield* TelemetryEnvConfig.asEffect();
+  const telemetryConfig = yield* TelemetryEnvConfig;
   if (telemetryConfig.enabled && !telemetryConfig.posthogKey) {
     yield* Effect.logWarning(
       "Telemetry is enabled but no PostHog key is configured; telemetry is disabled",

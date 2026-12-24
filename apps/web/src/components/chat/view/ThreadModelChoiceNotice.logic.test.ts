@@ -119,7 +119,7 @@ describe("deriveModelChoiceNotice", () => {
       deriveModelChoiceNotice(resolved({ requested: null, reason: "invalid-request" }), 0).title,
     ).toBe("Requested model unavailable (the request was invalid); used gpt-5");
     expect(deriveModelChoiceNotice(resolved({ requested: { provider: "cursor" } }), 0).title).toBe(
-      "Requested Cursor unavailable (provider is hidden); used gpt-5",
+      "Requested Grok Build unavailable (provider is hidden); used gpt-5",
     );
     expect(deriveModelChoiceNotice(resolved({ cancelled: true }), 0)).toMatchObject({
       kind: "cancelled",

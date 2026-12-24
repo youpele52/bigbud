@@ -20,7 +20,7 @@ import {
   registerProviderCommandReactorTestCleanup,
 } from "./ProviderCommandReactor.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 const text = "Please investigate reconnect failures after restarting the session.";
 const configuredHarness = () =>
@@ -33,7 +33,7 @@ const start = (harness: Harness, titleSeed?: string) =>
   Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe(`test:${crypto.randomUUID()}`),
+      commandId: CommandId.make(`test:${crypto.randomUUID()}`),
       threadId,
       message: {
         messageId: asMessageId(`user:${crypto.randomUUID()}`),
@@ -118,11 +118,11 @@ describe("ProviderCommandReactor title generation", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe("test:success-model"),
+        commandId: CommandId.make("test:success-model"),
         threadId,
         createdAt,
         activity: {
-          id: EventId.makeUnsafe("test:success-model"),
+          id: EventId.make("test:success-model"),
           kind: "text-generation.model-succeeded",
           tone: "info",
           summary: "Successful model",
@@ -164,7 +164,7 @@ describe("ProviderCommandReactor title generation", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("user:rename"),
+        commandId: CommandId.make("user:rename"),
         threadId,
         title: "Keep my title",
       }),
@@ -192,7 +192,7 @@ describe("ProviderCommandReactor title generation", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("agent:rename"),
+        commandId: CommandId.make("agent:rename"),
         threadId,
         title: "Summer sun",
       }),

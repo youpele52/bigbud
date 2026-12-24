@@ -52,7 +52,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
         yield* adapter.startSession(startInput);
         const input = {
           threadId,
-          requestMessageId: MessageId.makeUnsafe("late-refusal"),
+          requestMessageId: MessageId.make("late-refusal"),
           input: "work",
         };
         const refusal = yield* Effect.flip(adapter.sendTurn(input));
@@ -64,11 +64,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
         const reserved = (yield* journal.listBound(threadId, 10))[0];
         expect(reserved).toMatchObject({ state: "reserved", revision: 2 });
         expect(host.calls.filter((call) => call.method === "turn/start")).toHaveLength(0);
-        yield* adapter.respondToRequest(
-          threadId,
-          ApprovalRequestId.makeUnsafe("approval:0"),
-          "accept",
-        );
+        yield* adapter.respondToRequest(threadId, ApprovalRequestId.make("approval:0"), "accept");
         yield* adapter.sendTurn(input);
         expect(host.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
         expect((yield* journal.listBound(threadId, 10))[0]).toMatchObject({
@@ -98,7 +94,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
             .sendTurn({
               threadId,
               input: "work",
-              requestMessageId: MessageId.makeUnsafe("request"),
+              requestMessageId: MessageId.make("request"),
             })
             .pipe(Effect.result);
           const row = (yield* journal.listBound(threadId, 100))[0]!;
@@ -160,7 +156,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
         const ack = yield* adapter.sendTurn({
           threadId,
           input: "work",
-          requestMessageId: MessageId.makeUnsafe("request"),
+          requestMessageId: MessageId.make("request"),
         });
         const rows = yield* journal.listBound(threadId, 100);
         expect(rows).toHaveLength(1);
@@ -203,7 +199,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
           adapter.sendTurn({
             threadId,
             input: "work",
-            requestMessageId: MessageId.makeUnsafe("request"),
+            requestMessageId: MessageId.make("request"),
           }),
         );
         const scan = yield* scanMuseJournal(journal, threadId);
@@ -246,7 +242,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
           adapter.sendTurn({
             threadId,
             input: "work",
-            requestMessageId: MessageId.makeUnsafe("request"),
+            requestMessageId: MessageId.make("request"),
           }),
         );
         const row = (yield* journal.listBound(threadId, 100))[0]!;
@@ -292,7 +288,7 @@ describe("Muse monotonic durable journal (real SQLite)", () => {
         });
         yield* adapter.startSession(startInput);
         const result = yield* adapter
-          .sendTurn({ threadId, input: "work", requestMessageId: MessageId.makeUnsafe("request") })
+          .sendTurn({ threadId, input: "work", requestMessageId: MessageId.make("request") })
           .pipe(Effect.result);
         expect(result._tag).toBe("Failure");
         if (result._tag === "Failure") {

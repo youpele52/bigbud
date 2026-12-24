@@ -20,7 +20,7 @@ it.effect("keeps the first ping of each connection in production traces", () =>
   Effect.gen(function* () {
     const handlers = makeServerWsRpcHandlers({} as WsRpcContext);
     const pingSpan = (clientId: number) =>
-      handlers[WS_METHODS.serverPing]({}, { clientId }).pipe(
+      handlers[WS_METHODS.serverPing]({}, { client: { id: clientId } }).pipe(
         Effect.andThen(Effect.currentSpan),
         Effect.withSpan("ws.rpc.server.ping"),
       );

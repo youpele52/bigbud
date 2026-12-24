@@ -29,8 +29,8 @@ it("foregrounds the real queue reason and cancel control, then shows expiry and 
   );
   await expect
     .element(screen.getByRole("status"))
-    .toHaveTextContent("OpenCode setup queued — waiting for idle");
-  await expect.element(screen.getByRole("status")).toHaveTextContent(queued.message);
+    .toMatchTextContent("OpenCode setup queued — waiting for idle");
+  await expect.element(screen.getByRole("status")).toMatchTextContent(queued.message);
   await expect.element(screen.getByRole("button", { name: "Retry setup" })).toBeDisabled();
   await screen.getByRole("button", { name: "Cancel this setup request" }).click();
   expect(onCancel).toHaveBeenCalledOnce();
@@ -45,7 +45,7 @@ it("foregrounds the real queue reason and cancel control, then shows expiry and 
       onRetry={onRetry}
     />,
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Setup deadline expired");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Setup deadline expired");
   await expect
     .element(screen.getByRole("button", { name: "Cancel this setup request" }))
     .not.toBeInTheDocument();

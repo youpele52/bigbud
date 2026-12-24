@@ -91,7 +91,7 @@ function makeControlsHost() {
   };
 }
 
-const threadId = ThreadId.makeUnsafe("thread-muse-controls");
+const threadId = ThreadId.make("thread-muse-controls");
 
 describe("Muse Stop / queued reclaim", () => {
   it("reclaims the queued turn by exact ID without touching the running turn, then cancels running by exact ID", async () => {

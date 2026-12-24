@@ -1,3 +1,4 @@
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { THREAD_RETENTION_POLICY_LABELS } from "@bigbud/contracts/core/settings.threadRetention";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +9,8 @@ const mockSettings = vi.hoisted(() => ({
   confirmThreadArchive: false,
   confirmThreadDelete: true,
 }));
+
+vi.mock("~/hooks/useTimestampFormat", () => ({ useTimestampFormat: () => "24-hour" }));
 
 vi.mock("../../hooks/useSettings", () => ({
   useSettings: () => mockSettings,
@@ -178,6 +181,7 @@ describe("ThreadRetentionSettingsSection", () => {
 
     expect(markup).toContain("3");
     expect(markup).toContain("currently eligible across all projects by latest user message");
+    expect(markup).toContain(formatClock("2026-07-28T00:00:00.000Z", "24-hour", "date-time"));
     expect(markup).toContain("inclusive UTC cutoff 2026-07-28T00:00:00.000Z");
     expect(markup).toContain("Export or back up anything you need");
   });

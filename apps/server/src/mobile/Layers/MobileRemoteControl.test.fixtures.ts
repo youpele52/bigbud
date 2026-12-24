@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@bigbud/contracts/settings";
-import { Effect, Layer, PubSub, Ref, ServiceMap, Stream } from "effect";
+import { Effect, Layer, PubSub, Ref, Context, Stream } from "effect";
 
 import { buildTestServerConfig } from "../../server.test.app.config.ts";
 import { ServerConfig } from "../../startup/config.ts";
@@ -14,7 +14,7 @@ const settingsWith = (enabled: boolean): ServerSettings => ({
 });
 
 /** Test-only handle that flips mobile remote control, optionally announcing it. */
-export class MobileSetting extends ServiceMap.Service<
+export class MobileSetting extends Context.Service<
   MobileSetting,
   {
     readonly set: (

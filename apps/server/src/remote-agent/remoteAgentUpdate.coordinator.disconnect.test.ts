@@ -35,8 +35,7 @@ describe("remote agent update coordinator with a disconnected target", () => {
     coordinator.enqueue({ target: flagged, trigger: "slot-reclaimable" });
     await coordinator.drain();
 
-    expect(hasReusableCredentials).toHaveBeenCalledWith(connected);
-    expect(hasReusableCredentials).not.toHaveBeenCalledWith(flagged);
+    expect(hasReusableCredentials).not.toHaveBeenCalled();
     expect(openControl).not.toHaveBeenCalled();
     expect(logger).not.toHaveBeenCalled();
   });

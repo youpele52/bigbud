@@ -20,6 +20,12 @@ import {
 import { WireWriter } from "./remoteAgentProtocol.codec.wire.ts";
 import { encodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
 import { encodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
+import { encodeScopedCreateFrame } from "./remoteAgentProtocol.scopedCreate.ts";
+import { encodeScopedListFrame } from "./remoteAgentProtocol.scopedList.ts";
+import { encodeScopedMetadataFrame } from "./remoteAgentProtocol.scopedMetadata.ts";
+import { encodeScopedCopyFrame } from "./remoteAgentProtocol.scopedCopy.ts";
+import { encodeScopedPublicationFrame } from "./remoteAgentProtocol.scopedPublication.ts";
+import { encodeScopedReadFrame } from "./remoteAgentProtocol.scopedRead.ts";
 import { encodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
 import { encodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
@@ -190,6 +196,12 @@ export function encodeWorkspaceFrame(
     encodeWorkspaceWatchFrame(frame) ??
     encodePasteStagingFrame(frame) ??
     encodeSearchFrame(frame) ??
+    encodeScopedCreateFrame(frame) ??
+    encodeScopedListFrame(frame) ??
+    encodeScopedMetadataFrame(frame) ??
+    encodeScopedCopyFrame(frame) ??
+    encodeScopedPublicationFrame(frame) ??
+    encodeScopedReadFrame(frame) ??
     encodeWriteReceiptFrame(frame) ??
     encodeWritePatchFrame(frame) ??
     encodeEntryMutationFrame(frame);

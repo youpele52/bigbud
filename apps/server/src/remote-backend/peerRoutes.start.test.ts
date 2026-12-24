@@ -91,7 +91,7 @@ describe("worker peer child start", () => {
     const repeat = await fixture.post(PEER_ROUTE_PATHS.delegate, body, peerHeaders(grant));
     expect(repeat.json).toMatchObject({ childThreadId: "peer-thread-cut", replayed: true });
     const turnEvents = await fixture.system.run(
-      fixture.system.engine.readEventsByCommandId!(CommandId.makeUnsafe(`${commandId}:turn`)),
+      fixture.system.engine.readEventsByCommandId!(CommandId.make(`${commandId}:turn`)),
     );
     expect(turnEvents.filter((event) => event.type === "thread.turn-start-requested")).toHaveLength(
       1,
@@ -145,7 +145,7 @@ describe("worker peer child start", () => {
       delegateBody(4),
       peerHeaders(grant),
     );
-    const threadId = ThreadId.makeUnsafe(created.json.childThreadId);
+    const threadId = ThreadId.make(created.json.childThreadId);
     const child = await thread(threadId);
     const messageId = child!.messages.find((message) => message.role === "user")!.id;
     const at = new Date().toISOString();
@@ -154,21 +154,21 @@ describe("worker peer child start", () => {
     await run(
       dispatch({
         type: "thread.turn.start.failed",
-        commandId: CommandId.makeUnsafe("test-start-failed"),
+        commandId: CommandId.make("test-start-failed"),
         threadId,
         context: "provider-turn-start",
         detail: "model gpt-5-codex is not available",
-        messageId: MessageId.makeUnsafe(messageId),
+        messageId: MessageId.make(messageId),
         createdAt: at,
       }),
     );
     await run(
       dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe("test-start-failed-activity"),
+        commandId: CommandId.make("test-start-failed-activity"),
         threadId,
         activity: {
-          id: EventId.makeUnsafe("test-start-failed-activity"),
+          id: EventId.make("test-start-failed-activity"),
           tone: "error",
           kind: "provider.turn.start.failed",
           summary: "Provider turn start failed",
@@ -183,7 +183,7 @@ describe("worker peer child start", () => {
     await run(
       dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("test-session-stopped"),
+        commandId: CommandId.make("test-session-stopped"),
         threadId,
         session: {
           threadId,

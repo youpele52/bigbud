@@ -26,6 +26,19 @@ export function stopTrackedCuaDriverProcess(child: ChildProcess.ChildProcess): v
   killProcessTree(child);
 }
 
+/**
+ * Stop one owned child and resolve only after it has actually exited (SIGTERM,
+ * then SIGKILL after `forceKillDelayMs`), so callers can remove its private
+ * files without racing a still-running process.
+ */
+export function stopTrackedCuaDriverProcessAndWait(
+  child: ChildProcess.ChildProcess,
+  timeoutMs: number,
+  forceKillDelayMs = Math.max(1, Math.floor(timeoutMs / 2)),
+): Promise<void> {
+  return stopChildProcessTreeAndWait(child, expectedChildren, timeoutMs, forceKillDelayMs);
+}
+
 export function stopTrackedCuaDriverProcessesAndWait(timeoutMs = 5_000): Promise<void> {
   if (stopPromise) return stopPromise;
   const children = [...activeChildren];

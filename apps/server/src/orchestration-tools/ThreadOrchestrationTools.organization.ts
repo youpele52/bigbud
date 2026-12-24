@@ -81,7 +81,7 @@ const applyOrganizationCommand = Effect.fn("applyThreadOrganizationToolCommand")
   }
 
   const invocationId = input.invocationId?.trim();
-  const commandId = CommandId.makeUnsafe(
+  const commandId = CommandId.make(
     invocationId
       ? stableThreadToolId(
           "command",

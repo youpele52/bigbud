@@ -1,5 +1,5 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { ProjectionUsageContribution } from "../Services/ProjectionThreadActivities.ts";
 
 /** Canonical authority wins before sequence; corrections retain the original date. */

@@ -9,15 +9,14 @@ import {
   ApprovalRequestId,
   type DevinModelOptions,
   EventId,
-  type ProviderApprovalDecision,
   type ProviderInteractionMode,
   type ProviderSession,
-  type ProviderUserInputAnswers,
   RuntimeRequestId,
   type RuntimeMode,
   type ThreadId,
   TurnId,
 } from "@bigbud/contracts";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import {
   DateTime,
   Deferred,
@@ -34,8 +33,7 @@ import {
   Stream,
   SynchronizedRef,
 } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
-import type * as EffectAcpSchema from "effect-acp/schema";
+import { ChildProcessSpawner } from "effect/process";
 
 import { resolveAttachmentPath } from "../../../attachments/attachmentStore.ts";
 import { ServerConfig } from "../../../startup/config.ts";
@@ -48,6 +46,7 @@ import {
 } from "../../Errors.ts";
 import { acpPermissionOutcome, mapAcpToAdapterError } from "../../acp/AcpAdapterSupport.ts";
 import { type AcpSessionRuntimeShape } from "../../acp/AcpSessionRuntime.ts";
+import type { AcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import {
   makeAcpAssistantItemEvent,
   makeAcpContentDeltaEvent,
@@ -56,12 +55,17 @@ import {
   makeAcpRequestResolvedEvent,
   makeAcpToolCallEvent,
 } from "../../acp/AcpCoreRuntimeEvents.ts";
-import {
-  type AcpSessionMode,
-  type AcpSessionModeState,
-  parsePermissionRequest,
-} from "../../acp/AcpRuntimeModel.ts";
+import { parsePermissionRequest } from "../../acp/AcpRuntimeModel.ts";
+import { applyAcpSessionMode } from "../../acp/acpNativeModes.ts";
 import { makeAcpNativeLoggers } from "../../acp/AcpNativeLogging.ts";
+import { type PendingApproval, type PendingUserInput } from "../../acp/acpPendingRequests.ts";
+import {
+  ACP_APPROVAL_MODE_ALIASES,
+  ACP_IMPLEMENT_MODE_ALIASES,
+  ACP_PLAN_MODE_ALIASES,
+  findModeByAliases,
+  isPlanMode,
+} from "../../acp/acpSessionModes.ts";
 import { applyDevinAcpModelSelection, makeDevinAcpRuntime } from "../../acp/DevinAcpSupport.ts";
 import { DevinAdapter } from "../../Services/Devin/Adapter.ts";
 import { resolveDevinAcpBaseModelId } from "./Provider.ts";
@@ -72,9 +76,6 @@ import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-br
 
 export const PROVIDER = "devin" as const;
 export const DEVIN_RESUME_VERSION = 1 as const;
-export const ACP_PLAN_MODE_ALIASES = ["plan", "architect"];
-export const ACP_IMPLEMENT_MODE_ALIASES = ["code", "agent", "default", "chat", "implement"];
-export const ACP_APPROVAL_MODE_ALIASES = ["ask"];
 
 export interface DevinAdapterLiveOptions {
   readonly nativeEventLogPath?: string;
@@ -84,19 +85,11 @@ export interface DevinAdapterLiveOptions {
   readonly remoteWorkspaceReadinessProbe?: RemoteWorkspaceReadinessProbe;
 }
 
-export interface PendingApproval {
-  readonly decision: Deferred.Deferred<ProviderApprovalDecision>;
-  readonly kind: string | "unknown";
-}
-
-export interface PendingUserInput {
-  readonly answers: Deferred.Deferred<ProviderUserInputAnswers>;
-}
-
-export interface DevinSessionContext {
+export interface DevinSessionContext extends AcpTurnState {
   readonly threadId: ThreadId;
   readonly sessionEpoch: number;
   session: ProviderSession;
+  autoApprove?: boolean;
   readonly scope: Scope.Closeable;
   readonly acp: AcpSessionRuntimeShape;
   readonly orchestrationBridgeCleanup?: () => Promise<void>;
@@ -110,30 +103,8 @@ export interface DevinSessionContext {
 }
 
 export interface DevinEventStamp {
-  readonly eventId: ReturnType<typeof EventId.makeUnsafe>;
+  readonly eventId: ReturnType<typeof EventId.make>;
   readonly createdAt: string;
-}
-
-export function settlePendingApprovalsAsCancelled(
-  pendingApprovals: ReadonlyMap<ApprovalRequestId, PendingApproval>,
-): Effect.Effect<void> {
-  const pendingEntries = Array.from(pendingApprovals.values());
-  return Effect.forEach(
-    pendingEntries,
-    (pending) => Deferred.succeed(pending.decision, "cancel").pipe(Effect.ignore),
-    { discard: true },
-  );
-}
-
-export function settlePendingUserInputsAsEmptyAnswers(
-  pendingUserInputs: ReadonlyMap<ApprovalRequestId, PendingUserInput>,
-): Effect.Effect<void> {
-  const pendingEntries = Array.from(pendingUserInputs.values());
-  return Effect.forEach(
-    pendingEntries,
-    (pending) => Deferred.succeed(pending.answers, {}).pipe(Effect.ignore),
-    { discard: true },
-  );
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -147,78 +118,12 @@ export function parseDevinResume(raw: unknown): { sessionId: string } | undefine
   return { sessionId: raw.sessionId.trim() };
 }
 
-export function normalizeModeSearchText(mode: AcpSessionMode): string {
-  return [mode.id, mode.name, mode.description]
-    .filter((value): value is string => typeof value === "string" && value.length > 0)
-    .join(" ")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-export function findModeByAliases(
-  modes: ReadonlyArray<AcpSessionMode>,
-  aliases: ReadonlyArray<string>,
-): AcpSessionMode | undefined {
-  const normalizedAliases = aliases.map((alias) => alias.toLowerCase());
-  for (const alias of normalizedAliases) {
-    const exact = modes.find((mode) => {
-      const id = mode.id.toLowerCase();
-      const name = mode.name.toLowerCase();
-      return id === alias || name === alias;
-    });
-    if (exact) {
-      return exact;
-    }
-  }
-  for (const alias of normalizedAliases) {
-    const partial = modes.find((mode) => normalizeModeSearchText(mode).includes(alias));
-    if (partial) {
-      return partial;
-    }
-  }
-  return undefined;
-}
-
-export function isPlanMode(mode: AcpSessionMode): boolean {
-  return findModeByAliases([mode], ACP_PLAN_MODE_ALIASES) !== undefined;
-}
-
-export function resolveRequestedModeId(input: {
-  readonly interactionMode: ProviderInteractionMode | undefined;
-  readonly runtimeMode: RuntimeMode;
-  readonly modeState: AcpSessionModeState | undefined;
-}): string | undefined {
-  const modeState = input.modeState;
-  if (!modeState) {
-    return undefined;
-  }
-
-  if (input.interactionMode === "plan") {
-    return findModeByAliases(modeState.availableModes, ACP_PLAN_MODE_ALIASES)?.id;
-  }
-
-  if (input.runtimeMode === "approval-required") {
-    return (
-      findModeByAliases(modeState.availableModes, ACP_APPROVAL_MODE_ALIASES)?.id ??
-      findModeByAliases(modeState.availableModes, ACP_IMPLEMENT_MODE_ALIASES)?.id ??
-      modeState.availableModes.find((mode) => !isPlanMode(mode))?.id ??
-      modeState.currentModeId
-    );
-  }
-
-  return (
-    findModeByAliases(modeState.availableModes, ACP_IMPLEMENT_MODE_ALIASES)?.id ??
-    findModeByAliases(modeState.availableModes, ACP_APPROVAL_MODE_ALIASES)?.id ??
-    modeState.availableModes.find((mode) => !isPlanMode(mode))?.id ??
-    modeState.currentModeId
-  );
-}
-
 export function applyRequestedSessionConfiguration<E>(input: {
   readonly runtime: AcpSessionRuntimeShape;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode | undefined;
+  /** The thread's native selection; its Mode option wins over the legacy alias mapping. */
+  readonly providerModeSelection?: ProviderModeSelection | undefined;
   readonly modelSelection:
     | {
         readonly model: string;
@@ -244,42 +149,30 @@ export function applyRequestedSessionConfiguration<E>(input: {
       });
     }
 
-    const requestedModeId = resolveRequestedModeId({
-      interactionMode: input.interactionMode,
+    yield* applyAcpSessionMode({
+      runtime: input.runtime,
       runtimeMode: input.runtimeMode,
-      modeState: yield* input.runtime.getModeState,
+      interactionMode: input.interactionMode,
+      providerModeSelection: input.providerModeSelection,
+      mapError: (cause) => input.mapError({ cause, method: "session/set_mode" }),
     });
-    if (!requestedModeId) {
-      return;
-    }
-
-    yield* input.runtime.setMode(requestedModeId).pipe(
-      Effect.mapError((cause) =>
-        input.mapError({
-          cause,
-          method: "session/set_mode",
-        }),
-      ),
-    );
   });
 }
 
-export function selectAutoApprovedPermissionOption(
-  request: EffectAcpSchema.RequestPermissionRequest,
-): string | undefined {
-  const allowAlwaysOption = request.options.find((option) => option.kind === "allow_always");
-  if (typeof allowAlwaysOption?.optionId === "string" && allowAlwaysOption.optionId.trim()) {
-    return allowAlwaysOption.optionId.trim();
-  }
-
-  const allowOnceOption = request.options.find((option) => option.kind === "allow_once");
-  if (typeof allowOnceOption?.optionId === "string" && allowOnceOption.optionId.trim()) {
-    return allowOnceOption.optionId.trim();
-  }
-
-  return undefined;
-}
-
+export type { PendingApproval, PendingUserInput } from "../../acp/acpPendingRequests.ts";
+export {
+  settlePendingApprovalsAsCancelled,
+  settlePendingUserInputsAsEmptyAnswers,
+} from "../../acp/acpPendingRequests.ts";
+export { normalizeModeSearchText } from "../../acp/acpSessionModes.ts";
+export { selectAutoApprovedPermissionOption } from "../../acp/acpPermissionOptions.ts";
+export {
+  ACP_APPROVAL_MODE_ALIASES,
+  ACP_IMPLEMENT_MODE_ALIASES,
+  ACP_PLAN_MODE_ALIASES,
+  findModeByAliases,
+  isPlanMode,
+};
 export {
   nodePath,
   ApprovalRequestId,

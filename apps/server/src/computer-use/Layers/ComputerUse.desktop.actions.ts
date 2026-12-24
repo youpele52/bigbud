@@ -21,6 +21,7 @@ import {
   toDesktopTarget,
 } from "./ComputerUse.desktop.target.ts";
 import { captureWindow } from "./ComputerUse.desktop.observation.ts";
+import { foregroundDesktopSummary } from "./ComputerUse.desktop.foregroundSummary.ts";
 import {
   resolveDesktopTarget,
   backgroundUnavailable,
@@ -193,7 +194,7 @@ export const executeDesktopAction = (
                 ...(action.windowId === undefined ? {} : { windowId: action.windowId }),
               }
             : ((yield* currentDesktopWindow(driver)) ?? {});
-        const result = yield* callDesktopTool(driver, "get_accessibility_tree", {});
+        const result = yield* foregroundDesktopSummary(driver);
         return {
           surface: "desktop",
           action: action.action,

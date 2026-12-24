@@ -113,6 +113,15 @@ build-workspace-agent *args:
 build-desktop-supervisor *args:
     bun run build:desktop-supervisor "$@"
 
+build-maintenance *args:
+    bun run build:maintenance "$@"
+
+qualify-maintenance *args:
+    bun run qualify:maintenance "$@"
+
+verify-voice-matrix evidence:
+    bun run verify:voice-matrix "$1"
+
 smoke-desktop-supervisor *args:
     bun run smoke:desktop-supervisor "$@"
 
@@ -263,6 +272,9 @@ server-thread-tools-native-qualification-check *args:
 server-thread-tools-native-qualification-prepare *args:
     bun run --cwd apps/server thread-tools:native-qualification:prepare "$@"
 
+server-antigravity-qualify *args:
+    bun run --cwd apps/server antigravity:qualify "$@"
+
 server-start *args:
     bun run --cwd apps/server start "$@"
 
@@ -371,6 +383,10 @@ install-frozen *args:
 # Require at least one test path or selector.
 server-test-file +args:
     bun run --cwd apps/server vitest run "$@"
+
+# Downloads and executes the native Cua Driver; each run needs explicit approval.
+verify-cua-driver-contract +args:
+    bun run verify:cua-driver-contract "$@"
 
 # Shared presentation package
 ui-typecheck *args:

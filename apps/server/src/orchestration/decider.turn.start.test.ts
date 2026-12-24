@@ -19,9 +19,9 @@ describe("decider — turn start", () => {
         aggregateId: asProjectId("project-1"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create"),
+        commandId: CommandId.make("cmd-project-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create"),
+        correlationId: CommandId.make("cmd-project-create"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-1"),
@@ -39,15 +39,15 @@ describe("decider — turn start", () => {
         sequence: 2,
         eventId: asEventId("evt-thread-create"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         type: "thread.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-thread-create"),
+        commandId: CommandId.make("cmd-thread-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-thread-create"),
+        correlationId: CommandId.make("cmd-thread-create"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "Thread",
           modelSelection: {
@@ -68,8 +68,8 @@ describe("decider — turn start", () => {
       decideOrchestrationCommand({
         command: {
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("cmd-turn-start"),
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          commandId: CommandId.make("cmd-turn-start"),
+          threadId: ThreadId.make("thread-1"),
           message: {
             messageId: asMessageId("message-user-1"),
             role: "user",
@@ -103,7 +103,7 @@ describe("decider — turn start", () => {
       return;
     }
     expect(turnStartEvent.payload).toMatchObject({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       messageId: asMessageId("message-user-1"),
       modelSelection: {
         provider: "codex",
@@ -128,9 +128,9 @@ describe("decider — turn start", () => {
         aggregateId: asProjectId("project-reply"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create-reply"),
+        commandId: CommandId.make("cmd-project-create-reply"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create-reply"),
+        correlationId: CommandId.make("cmd-project-create-reply"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-reply"),
@@ -148,15 +148,15 @@ describe("decider — turn start", () => {
         sequence: 2,
         eventId: asEventId("evt-thread-create-reply"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-reply"),
+        aggregateId: ThreadId.make("thread-reply"),
         type: "thread.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-thread-create-reply"),
+        commandId: CommandId.make("cmd-thread-create-reply"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-thread-create-reply"),
+        correlationId: CommandId.make("cmd-thread-create-reply"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-reply"),
+          threadId: ThreadId.make("thread-reply"),
           projectId: asProjectId("project-reply"),
           title: "Thread",
           modelSelection: {
@@ -177,15 +177,15 @@ describe("decider — turn start", () => {
         sequence: 3,
         eventId: asEventId("evt-message-parent"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-reply"),
+        aggregateId: ThreadId.make("thread-reply"),
         type: "thread.message-sent",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-message-parent"),
+        commandId: CommandId.make("cmd-message-parent"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-message-parent"),
+        correlationId: CommandId.make("cmd-message-parent"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-reply"),
+          threadId: ThreadId.make("thread-reply"),
           messageId: asMessageId("message-parent"),
           role: "assistant",
           text: "Earlier answer",
@@ -201,8 +201,8 @@ describe("decider — turn start", () => {
       decideOrchestrationCommand({
         command: {
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("cmd-turn-start-reply"),
-          threadId: ThreadId.makeUnsafe("thread-reply"),
+          commandId: CommandId.make("cmd-turn-start-reply"),
+          threadId: ThreadId.make("thread-reply"),
           message: {
             messageId: asMessageId("message-user-reply"),
             role: "user",
@@ -242,9 +242,9 @@ describe("decider — turn start", () => {
         aggregateId: asProjectId("project-missing-reply"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create-missing-reply"),
+        commandId: CommandId.make("cmd-project-create-missing-reply"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create-missing-reply"),
+        correlationId: CommandId.make("cmd-project-create-missing-reply"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-missing-reply"),
@@ -262,15 +262,15 @@ describe("decider — turn start", () => {
         sequence: 2,
         eventId: asEventId("evt-thread-create-missing-reply"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-missing-reply"),
+        aggregateId: ThreadId.make("thread-missing-reply"),
         type: "thread.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-thread-create-missing-reply"),
+        commandId: CommandId.make("cmd-thread-create-missing-reply"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-thread-create-missing-reply"),
+        correlationId: CommandId.make("cmd-thread-create-missing-reply"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-missing-reply"),
+          threadId: ThreadId.make("thread-missing-reply"),
           projectId: asProjectId("project-missing-reply"),
           title: "Thread",
           modelSelection: {
@@ -292,8 +292,8 @@ describe("decider — turn start", () => {
         decideOrchestrationCommand({
           command: {
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("cmd-turn-start-missing-reply"),
-            threadId: ThreadId.makeUnsafe("thread-missing-reply"),
+            commandId: CommandId.make("cmd-turn-start-missing-reply"),
+            threadId: ThreadId.make("thread-missing-reply"),
             message: {
               messageId: asMessageId("message-user-missing-reply"),
               role: "user",

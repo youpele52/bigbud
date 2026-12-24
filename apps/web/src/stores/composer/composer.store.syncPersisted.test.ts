@@ -7,7 +7,7 @@ import { makeImage } from "./composer.store.test.utils";
 import { removeLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
 
 describe("composerDraftStore syncPersistedAttachments", () => {
-  const threadId = ThreadId.makeUnsafe("thread-sync-persisted");
+  const threadId = ThreadId.make("thread-sync-persisted");
 
   beforeEach(() => {
     removeLocalStorageItem(COMPOSER_DRAFT_STORAGE_KEY);

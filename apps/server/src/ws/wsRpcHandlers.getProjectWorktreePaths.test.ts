@@ -3,7 +3,7 @@ import { MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchem
 import { PROJECT_WORKTREE_PATHS_MAX } from "@bigbud/contracts/orchestration/orchestration.detail.paging.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQueryLive } from "../orchestration/Layers/ProjectionCatalogQuery.ts";
@@ -15,7 +15,7 @@ const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
 
-const projectId = ProjectId.makeUnsafe("worktree-project");
+const projectId = ProjectId.make("worktree-project");
 
 layer("getProjectWorktreePaths", (it) => {
   it.effect("returns the distinct worktrees of one project's non-deleted threads", () =>
@@ -52,7 +52,7 @@ layer("getProjectWorktreePaths", (it) => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const query = yield* ProjectionCatalogQuery;
-      const many = ProjectId.makeUnsafe("many-worktrees");
+      const many = ProjectId.make("many-worktrees");
       yield* sql`
         WITH RECURSIVE sequence(value) AS (
           SELECT 0 UNION ALL SELECT value + 1 FROM sequence
@@ -77,7 +77,7 @@ layer("getProjectWorktreePaths", (it) => {
 
 it.effect("routes the bounded detail paging RPCs and maps a missing message to an error", () =>
   Effect.gen(function* () {
-    const threadId = ThreadId.makeUnsafe("thread-rpc");
+    const threadId = ThreadId.make("thread-rpc");
     const context = {
       projectionCatalogQuery: {
         getProjectWorktreePaths: (input: { readonly projectId: ProjectId }) =>
@@ -98,7 +98,7 @@ it.effect("routes the bounded detail paging RPCs and maps a missing message to a
     const missing = yield* Effect.exit(
       handlers[ORCHESTRATION_WS_METHODS.getMessageTextChunk]({
         threadId,
-        messageId: MessageId.makeUnsafe("missing"),
+        messageId: MessageId.make("missing"),
         offset: 0,
       }),
     );

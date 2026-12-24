@@ -1,6 +1,6 @@
 import { Schema, SchemaTransformation } from "effect";
 import { ExecutionTargetId, ThreadId, TrimmedNonEmptyString } from "../core/baseSchemas";
-import { KeybindingRule, ResolvedKeybindingsConfig } from "./keybindings";
+import { ResolvedKeybindingsConfig } from "./keybindings";
 import { EditorId } from "../workspace/editor";
 import { TerminalApplicationId } from "../workspace/terminalApplication";
 import { ServerSettings } from "../core/settings";
@@ -45,6 +45,7 @@ export const ServerWorkspaceCapabilities = Schema.Struct({
       enabled: Schema.Boolean,
       /** `BIGBUD_TERMINAL_HOST` is set, so the Settings toggle does not decide. */
       controlledByEnvironment: Schema.optional(Schema.Boolean),
+      windowsPreview: Schema.optional(Schema.Boolean),
     }),
   ),
 });
@@ -55,6 +56,8 @@ export const ServerConfig = Schema.Struct({
   homeDir: Schema.optional(TrimmedNonEmptyString),
   storage: ServerStoragePaths,
   keybindingsConfigPath: TrimmedNonEmptyString,
+  keybindingsRevision: Schema.optional(Schema.Number),
+  keybindingsEditable: Schema.optional(Schema.Boolean),
   keybindings: ResolvedKeybindingsConfig,
   issues: ServerConfigIssues,
   providers: ServerProviders,
@@ -67,14 +70,7 @@ export const ServerConfig = Schema.Struct({
 });
 export type ServerConfig = typeof ServerConfig.Type;
 
-export const ServerUpsertKeybindingInput = KeybindingRule;
-export type ServerUpsertKeybindingInput = typeof ServerUpsertKeybindingInput.Type;
-
-export const ServerUpsertKeybindingResult = Schema.Struct({
-  keybindings: ResolvedKeybindingsConfig,
-  issues: ServerConfigIssues,
-});
-export type ServerUpsertKeybindingResult = typeof ServerUpsertKeybindingResult.Type;
+export * from "./server.keybindings";
 
 export const ServerReadDocumentUrlInput = Schema.Struct({
   url: TrimmedNonEmptyString,
@@ -89,11 +85,11 @@ export const ServerReadDocumentUrlResult = Schema.Struct({
 });
 export type ServerReadDocumentUrlResult = typeof ServerReadDocumentUrlResult.Type;
 
-export class ServerReadDocumentUrlError extends Schema.TaggedErrorClass<ServerReadDocumentUrlError>()(
+export class ServerReadDocumentUrlError extends Schema.TaggedError<ServerReadDocumentUrlError>()(
   "ServerReadDocumentUrlError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -108,11 +104,11 @@ export const ServerWriteHandoffDocumentResult = Schema.Struct({
 });
 export type ServerWriteHandoffDocumentResult = typeof ServerWriteHandoffDocumentResult.Type;
 
-export class ServerWriteHandoffDocumentError extends Schema.TaggedErrorClass<ServerWriteHandoffDocumentError>()(
+export class ServerWriteHandoffDocumentError extends Schema.TaggedError<ServerWriteHandoffDocumentError>()(
   "ServerWriteHandoffDocumentError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -126,11 +122,11 @@ export const ServerExportThreadContextResult = Schema.Struct({
 });
 export type ServerExportThreadContextResult = typeof ServerExportThreadContextResult.Type;
 
-export class ServerExportThreadContextError extends Schema.TaggedErrorClass<ServerExportThreadContextError>()(
+export class ServerExportThreadContextError extends Schema.TaggedError<ServerExportThreadContextError>()(
   "ServerExportThreadContextError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -166,11 +162,11 @@ export const ServerGetRemoteAgentUpdateStatusInput = Schema.Struct({
 export type ServerGetRemoteAgentUpdateStatusInput =
   typeof ServerGetRemoteAgentUpdateStatusInput.Type;
 
-export class ServerGetRemoteAgentUpdateStatusError extends Schema.TaggedErrorClass<ServerGetRemoteAgentUpdateStatusError>()(
+export class ServerGetRemoteAgentUpdateStatusError extends Schema.TaggedError<ServerGetRemoteAgentUpdateStatusError>()(
   "ServerGetRemoteAgentUpdateStatusError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -197,13 +193,13 @@ export const ServerVerifyExecutionTargetResult = Schema.Struct({
 });
 export type ServerVerifyExecutionTargetResult = typeof ServerVerifyExecutionTargetResult.Type;
 
-export class ServerVerifyExecutionTargetError extends Schema.TaggedErrorClass<ServerVerifyExecutionTargetError>()(
+export class ServerVerifyExecutionTargetError extends Schema.TaggedError<ServerVerifyExecutionTargetError>()(
   "ServerVerifyExecutionTargetError",
   {
     message: TrimmedNonEmptyString,
     /** SSH reason and specifics; `message` itself is value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -223,6 +219,7 @@ export const ServerConnectRemoteAgentResult = Schema.Struct({
 export type ServerConnectRemoteAgentResult = typeof ServerConnectRemoteAgentResult.Type;
 
 export const ServerInstallRemoteAgentResult = Schema.Struct({
+  stagedOperationId: Schema.optional(TrimmedNonEmptyString),
   executionTargetId: ExecutionTargetId,
   outcome: Schema.optional(
     Schema.Literals(["active", "staged", "deferred", "failed", "uncertain"]),
@@ -234,7 +231,7 @@ export const ServerInstallRemoteAgentResult = Schema.Struct({
 });
 export type ServerInstallRemoteAgentResult = typeof ServerInstallRemoteAgentResult.Type;
 
-export class ServerInstallRemoteAgentError extends Schema.TaggedErrorClass<ServerInstallRemoteAgentError>()(
+export class ServerInstallRemoteAgentError extends Schema.TaggedError<ServerInstallRemoteAgentError>()(
   "ServerInstallRemoteAgentError",
   {
     message: TrimmedNonEmptyString,
@@ -242,7 +239,7 @@ export class ServerInstallRemoteAgentError extends Schema.TaggedErrorClass<Serve
     failureCategory: Schema.optional(
       Schema.Literals(["authentication", "host-key", "network", "agent-unavailable"]),
     ),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -257,13 +254,13 @@ export const ServerUnlockSshKeyResult = Schema.Struct({
 });
 export type ServerUnlockSshKeyResult = typeof ServerUnlockSshKeyResult.Type;
 
-export class ServerUnlockSshKeyError extends Schema.TaggedErrorClass<ServerUnlockSshKeyError>()(
+export class ServerUnlockSshKeyError extends Schema.TaggedError<ServerUnlockSshKeyError>()(
   "ServerUnlockSshKeyError",
   {
     message: TrimmedNonEmptyString,
     /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -278,13 +275,13 @@ export const ServerUnlockSshPasswordResult = Schema.Struct({
 });
 export type ServerUnlockSshPasswordResult = typeof ServerUnlockSshPasswordResult.Type;
 
-export class ServerUnlockSshPasswordError extends Schema.TaggedErrorClass<ServerUnlockSshPasswordError>()(
+export class ServerUnlockSshPasswordError extends Schema.TaggedError<ServerUnlockSshPasswordError>()(
   "ServerUnlockSshPasswordError",
   {
     message: TrimmedNonEmptyString,
     /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -297,6 +294,8 @@ export const ServerConfigUpdatedPayload = Schema.Struct({
 export type ServerConfigUpdatedPayload = typeof ServerConfigUpdatedPayload.Type;
 
 export const ServerConfigKeybindingsUpdatedPayload = Schema.Struct({
+  keybindings: Schema.optional(ResolvedKeybindingsConfig),
+  keybindingsRevision: Schema.optional(Schema.Number),
   issues: ServerConfigIssues,
 });
 export type ServerConfigKeybindingsUpdatedPayload =
@@ -378,7 +377,7 @@ export const ServerProviderUpdatedPayload = Schema.Struct({
 });
 export type ServerProviderUpdatedPayload = typeof ServerProviderUpdatedPayload.Type;
 
-export class ServerCliProxyActivationError extends Schema.TaggedErrorClass<ServerCliProxyActivationError>()(
+export class ServerCliProxyActivationError extends Schema.TaggedError<ServerCliProxyActivationError>()(
   "ServerCliProxyActivationError",
   {
     diagnostic: CliProxyDiagnostic,

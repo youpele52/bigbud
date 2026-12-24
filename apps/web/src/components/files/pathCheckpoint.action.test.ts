@@ -9,9 +9,9 @@ describe("path checkpoint context-menu action", () => {
     const confirm = vi.fn();
     await dispatchPathCheckpointAction({
       operation: "capture",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       path: "src/file.ts",
-      commandId: CommandId.makeUnsafe("command-1"),
+      commandId: CommandId.make("command-1"),
       api: { dialogs: { confirm }, orchestration: { dispatchCommand } },
     });
     expect(confirm).not.toHaveBeenCalled();
@@ -25,9 +25,9 @@ describe("path checkpoint context-menu action", () => {
     const confirm = vi.fn().mockResolvedValue(false);
     await dispatchPathCheckpointAction({
       operation: "restore",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       path: "src/file.ts",
-      commandId: CommandId.makeUnsafe("command-1"),
+      commandId: CommandId.make("command-1"),
       api: { dialogs: { confirm }, orchestration: { dispatchCommand } },
     });
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("cannot be undone"));

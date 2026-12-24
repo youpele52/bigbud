@@ -4,6 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 import { useMobileSessionState } from "../context/MobileSessionContext";
+import { useMobileServerConfig } from "./useMobileServerConfig";
+import { newThreadProviderModes } from "@bigbud/shared/providerModes";
 import {
   createMobileDraftThread,
   makeMobileComposerDraftIdentity,
@@ -13,10 +15,15 @@ import {
 export function useMobileNewThread() {
   const navigate = useNavigate();
   const { session } = useMobileSessionState();
+  const { serverConfig } = useMobileServerConfig(session);
 
   const startNewThread = useCallback(
     (projectId: ProjectId, modelSelection: ModelSelection | null = null) => {
-      const draft = createMobileDraftThread(projectId, modelSelection);
+      // New threads start at the saved default access (or the provider's own override).
+      const modes = serverConfig
+        ? newThreadProviderModes(modelSelection?.provider, serverConfig)
+        : undefined;
+      const draft = createMobileDraftThread(projectId, modelSelection, modes);
       if (session) {
         setMobileDraftThread(
           makeMobileComposerDraftIdentity({
@@ -33,7 +40,7 @@ export function useMobileNewThread() {
         params: { threadId: draft.threadId },
       });
     },
-    [navigate, session],
+    [navigate, serverConfig, session],
   );
 
   const startNewChat = useCallback(

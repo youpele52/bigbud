@@ -5,12 +5,11 @@ import {
   type ServerSettings as ContractServerSettings,
 } from "@bigbud/contracts";
 import * as PlatformError from "effect/PlatformError";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { deepMerge } from "@bigbud/shared/Struct";
 
 import { Effect, FileSystem, Layer, Path, PubSub, Ref, Schema, Sink, Stream } from "effect";
 
-import { OpencodeServerManager } from "../Services/Opencode/ServerManager";
 import { PiProvider } from "../Services/Pi/Provider";
 import type { ServerSettingsShape } from "../../ws/serverSettings";
 
@@ -28,11 +27,6 @@ export const fakePiSnapshot = {
   skills: [],
 } as const satisfies ServerProvider;
 
-/** Stub OpencodeServerManager — the ProviderRegistry tests don't exercise OpenCode sessions. */
-export const mockOpencodeServerManagerLayer = Layer.succeed(OpencodeServerManager, {
-  acquire: () => Promise.reject(new Error("OpencodeServerManager.acquire not available in tests")),
-});
-
 export const fakePiProviderLayer = Layer.succeed(PiProvider, {
   getSnapshot: Effect.succeed(fakePiSnapshot),
   refresh: Effect.succeed(fakePiSnapshot),
@@ -46,7 +40,12 @@ function mockHandle(result: { stdout: string; stderr: string; code: number }) {
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(result.code)),
+    exitStatus: Effect.succeed({
+      _tag: "Exited" as const,
+      code: ChildProcessSpawner.ExitCode(result.code),
+    }),
     isRunning: Effect.succeed(false),
+    unref: Effect.succeed(Effect.void),
     kill: () => Effect.void,
     stdin: Sink.drain,
     stdout: Stream.make(encoder.encode(result.stdout)),

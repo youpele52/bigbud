@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { toPersistenceSqlError } from "../Errors.ts";
 import {
   ThreadOrganizationNativeOperation as OrganizationOperation,

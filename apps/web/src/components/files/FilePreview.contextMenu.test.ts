@@ -44,7 +44,7 @@ describe("FilePreview.contextMenu", () => {
       }),
     ).toEqual([
       { id: "copy-selected-text", label: "Copy" },
-      { id: "select-all", label: "Select All" },
+      { id: "select-all", label: "Select all" },
       { id: "open-externally", label: "Open externally" },
       { id: "copy-path", label: "Copy path" },
       { id: "copy-relative-path", label: "Copy relative path" },
@@ -110,7 +110,7 @@ describe("FilePreview.contextMenu", () => {
     expect(showContextMenu).toHaveBeenCalledWith(
       [
         { id: "copy-selected-text", label: "Copy" },
-        { id: "select-all", label: "Select All" },
+        { id: "select-all", label: "Select all" },
         { id: "open-externally", label: "Open externally" },
         { id: "copy-path", label: "Copy path" },
         { id: "copy-relative-path", label: "Copy relative path" },

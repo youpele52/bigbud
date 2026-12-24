@@ -41,7 +41,7 @@ it.each(["approval-required", "auto-accept-edits", "full-access"] as const)(
 it("local approvals map to once, never persist project-wide grants, and reject unsupported actions", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("local-tool-policy");
+    const threadId = ThreadId.make("local-tool-policy");
     await runtime.start({
       threadId,
       cwd: directory,

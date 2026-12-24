@@ -53,10 +53,10 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
     await page.getByRole("button", { name: "Open add dialog" }).click();
 
     const sources = page.getByRole("group", { name: "Connection source" }).getByRole("button");
-    await expect.element(sources.first()).toHaveTextContent("From SSH config");
+    await expect.element(sources.first()).toMatchTextContent("From SSH config");
     await expect.element(sources.first()).toHaveAttribute("aria-pressed", "true");
     const methods = page.getByRole("group", { name: "Connection method" }).getByRole("button");
-    await expect.element(methods.first()).toHaveTextContent(/Direct SSH/u);
+    await expect.element(methods.first()).toMatchTextContent(/Direct SSH/u);
     await expect.element(methods.first()).toHaveAttribute("aria-pressed", "true");
     const advanced = page.getByRole("button", {
       name: "Advanced",

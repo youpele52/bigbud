@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import { ServerConfig } from "../startup/config.ts";
 import { RemoteBackendIdentityService } from "./identity.service.ts";
 import {
@@ -25,13 +25,13 @@ export interface RemoteMobileNativeInputsValue {
   readonly trustedKeys: Readonly<Record<string, string>>;
   readonly artifacts: RemoteMobileNativeArtifacts;
 }
-export class RemoteMobileNativeInputs extends ServiceMap.Service<
+export class RemoteMobileNativeInputs extends Context.Service<
   RemoteMobileNativeInputs,
   Option.Option<RemoteMobileNativeInputsValue>
 >()("bigbud/remote-backend/MobileNativeInputs") {}
 
 /** Why inputs are (not) present, for owner status only. Same single read as the inputs. */
-export class RemoteMobileNativeInputsReport extends ServiceMap.Service<
+export class RemoteMobileNativeInputsReport extends Context.Service<
   RemoteMobileNativeInputsReport,
   MobileNativeInputsReport
 >()("bigbud/remote-backend/MobileNativeInputsReport") {}

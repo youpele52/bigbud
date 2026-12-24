@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import {
   isLocalExecutionTargetId,
   type OrchestrationCommand,

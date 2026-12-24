@@ -9,7 +9,7 @@
  */
 import type { MessageId, ProviderKind, ThreadId, TurnId } from "@bigbud/contracts";
 import type { ProviderDispatchAttemptState } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceSqlError } from "../Errors.ts";
@@ -58,13 +58,17 @@ export interface ProviderDispatchAttemptRepositoryShape {
     },
     alongside: Effect.Effect<void, E, R>,
   ) => Effect.Effect<void, E | PersistenceSqlError, R>;
+  /** Only the adapter that proved non-submission may release its own open claim. */
+  readonly releaseUnsubmitted: (
+    attempt: ProviderDispatchAttempt,
+  ) => Effect.Effect<void, PersistenceSqlError>;
   readonly latestForIntent: (input: {
     readonly threadId: ThreadId;
     readonly messageId: MessageId;
   }) => Effect.Effect<Option.Option<ProviderDispatchAttempt>, PersistenceSqlError>;
 }
 
-export class ProviderDispatchAttemptRepository extends ServiceMap.Service<
+export class ProviderDispatchAttemptRepository extends Context.Service<
   ProviderDispatchAttemptRepository,
   ProviderDispatchAttemptRepositoryShape
 >()("bigbud/persistence/Services/ProviderDispatchAttemptRepository") {}

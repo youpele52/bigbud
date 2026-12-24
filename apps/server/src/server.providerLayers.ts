@@ -6,7 +6,7 @@
  * @module server.providerLayers
  */
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "./startup/config";
 import { makeProviderLogSecurity } from "./server.providerLogs.ts";

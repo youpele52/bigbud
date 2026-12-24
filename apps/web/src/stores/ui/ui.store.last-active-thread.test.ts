@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("last active thread UI persistence", () => {
   it("sets and clears the canonical thread id", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const active = setLastActiveThreadId(initialState, threadId);
 
     expect(active.lastActiveThreadId).toBe(threadId);
@@ -35,7 +35,7 @@ describe("last active thread UI persistence", () => {
 
   it("persists and hydrates the last active thread id", () => {
     const values = installStorage();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     persistState({ ...initialState, lastActiveThreadId: threadId });
 
@@ -47,7 +47,7 @@ describe("last active thread UI persistence", () => {
 
   it("persists active thread changes immediately without an unload or debounce timer", () => {
     const values = installStorage();
-    const threadId = ThreadId.makeUnsafe("crash-safe-thread");
+    const threadId = ThreadId.make("crash-safe-thread");
     useUiStateStore.getState().setLastActiveThreadId(threadId);
     expect(JSON.parse(values.get(PERSISTED_STATE_KEY) ?? "{}").lastActiveThreadId).toBe(threadId);
     useUiStateStore.getState().setLastActiveThreadId(null);

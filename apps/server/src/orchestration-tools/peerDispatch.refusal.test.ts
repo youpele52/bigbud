@@ -18,6 +18,7 @@ import {
 import { renderOrchestrationMcpServerSource } from "./orchestrationMcpBridge.template.ts";
 import { renderPiRemoteAgentToolsSource } from "./PiOrchestrationBridge.template.remoteAgent.ts";
 import { PEER_TOOL_NAMES, PEER_TOOLS_NOT_OFFERED, peerToolsOfferedTo } from "./peerTools.shared.ts";
+import { ThreadAssignmentGate } from "./ThreadAssignmentGate.ts";
 import { runPeerTool } from "./ThreadPeerTools.ts";
 
 const delegateInput = (invocationId: string, host?: string) => ({
@@ -98,6 +99,20 @@ it.live("delegating to a named revoked host is unavailable while another is acti
     assert.isUndefined(unknown.unavailable);
     const active = yield* service.delegate(delegateInput("o4-3", "worker-two"));
     assert.isString(active.dispatchId);
+  }).pipe(Effect.scoped, Effect.provide(peerTestLayer)),
+);
+
+it.effect("an active pairing cannot override missing scoped worker isolation", () =>
+  Effect.gen(function* () {
+    yield* seedPairing();
+    const worker = new FakeWorker();
+    const deps = yield* makePeerTestDeps(worker, new FakeThread());
+    const service = yield* makePeerDispatchService(deps);
+    const result = yield* service
+      .delegate(delegateInput("blocked"))
+      .pipe(Effect.provideService(ThreadAssignmentGate, "deny"));
+    assert.strictEqual(result.unavailable, true);
+    assert.strictEqual(worker.children.size, 0);
   }).pipe(Effect.scoped, Effect.provide(peerTestLayer)),
 );
 

@@ -13,7 +13,7 @@ import type {
   ThreadRecoveryReason,
   ThreadRecoveryStatus,
 } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceSqlError } from "../Errors.ts";
@@ -156,7 +156,7 @@ export interface ThreadRecoveryIntentRepositoryShape {
   }) => Effect.Effect<void, PersistenceSqlError>;
 }
 
-export class ThreadRecoveryIntentRepository extends ServiceMap.Service<
+export class ThreadRecoveryIntentRepository extends Context.Service<
   ThreadRecoveryIntentRepository,
   ThreadRecoveryIntentRepositoryShape
 >()("bigbud/persistence/Services/ThreadRecoveryIntentRepository") {}

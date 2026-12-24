@@ -17,7 +17,7 @@ import { turnCompleted, turnStarted } from "./ProviderTurnSupervisor.runtimeEven
 const provided = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provide(recoveryTestLayer)) as Effect.Effect<A, E, never>;
 
-const queued = MessageId.makeUnsafe("queued-prompt");
+const queued = MessageId.make("queued-prompt");
 const iso = (ms: number) => new Date(ms).toISOString();
 
 describe("a completed turn settles only its own intent", () => {
@@ -59,7 +59,7 @@ describe("a completed turn settles only its own intent", () => {
     provided(
       Effect.gen(function* () {
         const h = yield* makeRecoveryHarness();
-        const own = TurnId.makeUnsafe("queued-turn");
+        const own = TurnId.make("queued-turn");
         yield* h.intents.recordAccepted({
           threadId,
           messageId: queued,
@@ -110,7 +110,7 @@ describe("a completed turn settles only its own intent", () => {
             attemptId: Option.getOrThrow(attempt).attemptId,
             threadId,
             messageId: continuationId,
-            turnId: TurnId.makeUnsafe("continuation-turn"),
+            turnId: TurnId.make("continuation-turn"),
             provider: "claudeAgent",
             at: iso(h.nowMs()),
           },

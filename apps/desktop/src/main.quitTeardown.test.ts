@@ -15,7 +15,12 @@ import {
 } from "./main.quitTeardown";
 
 /** An Electron-like app: `quit()` emits `before-quit` synchronously, as Electron does. */
-function harness(options: { readonly withBackend?: boolean } = {}) {
+function harness(
+  options: {
+    readonly withBackend?: boolean;
+    readonly tryQuietUpdateOnQuit?: () => Promise<boolean>;
+  } = {},
+) {
   const calls: string[] = [];
   const stream = new PassThrough();
   const lines: Array<Record<string, unknown>> = [];
@@ -46,6 +51,7 @@ function harness(options: { readonly withBackend?: boolean } = {}) {
     markQuitting: () => calls.push("markQuitting"),
     stopRuntime: () => calls.push("stopRuntime"),
     sendQuitHint,
+    ...(options.tryQuietUpdateOnQuit ? { tryQuietUpdateOnQuit: options.tryQuietUpdateOnQuit } : {}),
   });
   registerQuitTeardownAppHandlers(app as never, teardown, "darwin");
   return { app, calls, lines, pipe, sendQuitHint, teardown, isExited: () => exited };
@@ -79,6 +85,59 @@ describe("desktop quit handshake", () => {
     ]);
     expect(h.isExited()).toBe(true);
     expect(h.sendQuitHint).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks quiet update before the normal quit handshake and resumes normal quit on refusal", async () => {
+    let resolve!: (value: boolean) => void;
+    const tryQuietUpdateOnQuit = vi.fn(() => new Promise<boolean>((done) => (resolve = done)));
+    const h = harness({ tryQuietUpdateOnQuit });
+
+    h.app.quit();
+    expect(h.calls).toEqual(["app.quit", "before-quit:prevented"]);
+    expect(h.sendQuitHint).not.toHaveBeenCalled();
+    await Promise.resolve();
+    resolve(false);
+    await flush();
+
+    expect(tryQuietUpdateOnQuit).toHaveBeenCalledTimes(1);
+    expect(h.sendQuitHint).toHaveBeenCalledWith("quit");
+    expect(h.teardown.getHandshakeState()).toBe("pending");
+  });
+
+  it("does not run normal teardown when quiet update handoff owns the quit", async () => {
+    const tryQuietUpdateOnQuit = vi.fn(async () => true);
+    const h = harness({ tryQuietUpdateOnQuit });
+
+    h.app.quit();
+    await flush();
+
+    expect(tryQuietUpdateOnQuit).toHaveBeenCalledTimes(1);
+    expect(h.sendQuitHint).not.toHaveBeenCalled();
+    expect(h.calls).toEqual(["app.quit", "before-quit:prevented"]);
+  });
+
+  it("continues the normal quit once after a previously accepted quiet handoff fails", async () => {
+    const tryQuietUpdateOnQuit = vi.fn(async () => true);
+    const h = harness({ tryQuietUpdateOnQuit });
+
+    h.app.quit();
+    await flush();
+    h.teardown.resumeNormalQuit();
+
+    expect(h.sendQuitHint).toHaveBeenCalledTimes(1);
+    expect(h.sendQuitHint).toHaveBeenCalledWith("quit");
+    expect(h.teardown.getHandshakeState()).toBe("pending");
+  });
+
+  it("does not attempt quiet installation for restart intent", () => {
+    const tryQuietUpdateOnQuit = vi.fn(async () => true);
+    const h = harness({ tryQuietUpdateOnQuit });
+    h.teardown.setQuitReason("restart");
+
+    h.app.quit();
+
+    expect(tryQuietUpdateOnQuit).not.toHaveBeenCalled();
+    expect(h.sendQuitHint).toHaveBeenCalledWith("restart");
   });
 
   it("ignores a second quit request while the handshake is pending", async () => {
@@ -161,12 +220,14 @@ describe("desktop quit handshake", () => {
 });
 
 describe("OS shutdown and logout", () => {
-  it("powerMonitor shutdown quits with no hint and no wait", () => {
-    const h = harness();
+  it("powerMonitor shutdown quits with no hint or quiet update check", () => {
+    const tryQuietUpdateOnQuit = vi.fn(async () => true);
+    const h = harness({ tryQuietUpdateOnQuit });
     const monitor = new EventEmitter();
     registerQuitTeardownPowerMonitor(monitor as never, h.teardown);
     monitor.emit("shutdown");
     expect(h.sendQuitHint).not.toHaveBeenCalled();
+    expect(tryQuietUpdateOnQuit).not.toHaveBeenCalled();
     expect(h.calls).toEqual(["markQuitting", "stopRuntime", "app.quit", "before-quit:proceeded"]);
     expect(h.lines).toEqual([]);
   });

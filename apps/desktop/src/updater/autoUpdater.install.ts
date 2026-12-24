@@ -32,11 +32,15 @@ export interface UpdateInstallCoordinatorDeps {
   readonly prepareForUpdateInstall: () => Promise<void>;
   readonly quitAndInstall: (isSilent?: boolean, isForceRunAfter?: boolean) => void;
   readonly setIsQuitting: (value: boolean) => void;
+  readonly beforeQuietInstall?: () => Promise<void>;
+  readonly canQuietInstall?: () => boolean;
+  readonly onQuietInstallFailure?: (resumeQuit: boolean) => void | Promise<void>;
 }
 
 export interface UpdateInstallCoordinator {
   readonly handleUpdaterError: (error: unknown) => boolean;
   readonly install: () => Promise<UpdateInstallResult>;
+  readonly installQuietly: () => Promise<UpdateInstallResult>;
   readonly isInFlight: () => boolean;
   readonly markHandoffAccepted: () => void;
 }
@@ -64,6 +68,7 @@ export function createUpdateInstallCoordinator(
   let preparationError: string | null = null;
   let preparing = false;
   let restartRequired = false;
+  let quietInstallInFlight = false;
   let handoffTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const clearHandoffTimeout = () => {
@@ -72,7 +77,7 @@ export function createUpdateInstallCoordinator(
     handoffTimeout = null;
   };
 
-  const failHandoff = (message: string) => {
+  const failHandoff = (message: string, resumeQuit = true) => {
     clearHandoffTimeout();
     handoffPending = false;
     restartRequired = true;
@@ -80,11 +85,27 @@ export function createUpdateInstallCoordinator(
       ? message
       : `${message} ${RESTART_AFTER_HANDOFF_FAILURE}`;
     deps.onHandoffFailure(finalMessage);
+    if (quietInstallInFlight) {
+      quietInstallInFlight = false;
+      deps.setIsQuitting(false);
+      if (resumeQuit) {
+        void Promise.resolve(deps.onQuietInstallFailure?.(true)).catch((error: unknown) =>
+          console.error("[desktop-updater] Could not resume the pending quit.", error),
+        );
+      }
+    }
     console.error(`[desktop-updater] Failed to install update: ${finalMessage}`);
   };
 
-  const runInstall = async (): Promise<UpdateInstallResult> => {
+  const runInstall = async (quietly: boolean): Promise<UpdateInstallResult> => {
     try {
+      if (quietly) {
+        if (!deps.beforeQuietInstall) throw new Error("Quiet update admission is not configured.");
+        await deps.beforeQuietInstall();
+        if (deps.getIsQuitting() || !deps.canInstall()) {
+          throw new Error("Quiet update activation is no longer permitted.");
+        }
+      }
       restartRequired = true;
       deps.beginUpdatePreparation();
       preparing = true;
@@ -96,10 +117,17 @@ export function createUpdateInstallCoordinator(
       if (preparationError) throw new Error(preparationError);
       if (deps.getIsQuitting()) {
         console.info("[desktop-updater] Skipping updater handoff because app quit is in progress.");
-        return { accepted: true, completed: false };
+        if (quietly) {
+          quietInstallInFlight = false;
+          await deps.onQuietInstallFailure?.(false);
+        }
+        return { accepted: !quietly, completed: false };
       }
       if (!deps.canInstall()) {
         throw new Error("The downloaded update is no longer eligible for installation.");
+      }
+      if (quietly && (!deps.canQuietInstall || !deps.canQuietInstall())) {
+        throw new Error("Quiet update authorization or idle reservation expired before handoff.");
       }
 
       deps.clearUpdateTimers();
@@ -110,7 +138,8 @@ export function createUpdateInstallCoordinator(
       console.info(
         `[desktop-updater] Process cleanup complete; handing off to ${deps.platform} updater.`,
       );
-      if (deps.platform === "win32") deps.quitAndInstall(true, true);
+      if (quietly) deps.quitAndInstall(true, false);
+      else if (deps.platform === "win32") deps.quitAndInstall(true, true);
       else deps.quitAndInstall();
 
       if (deps.platform !== "darwin" && handoffPending) {
@@ -126,16 +155,24 @@ export function createUpdateInstallCoordinator(
       clearHandoffTimeout();
       handoffPending = false;
       const message = deps.formatError(error);
+      const finalMessage = message.includes(RESTART_AFTER_HANDOFF_FAILURE)
+        ? message
+        : `${message} ${RESTART_AFTER_HANDOFF_FAILURE}`;
       if (handoffInvoked) {
-        failHandoff(message);
+        if (quietly) {
+          failHandoff(message, false);
+          await deps.onQuietInstallFailure?.(false);
+        } else {
+          failHandoff(message);
+        }
+      } else if (quietly) {
+        quietInstallInFlight = false;
+        await deps.onQuietInstallFailure?.(false);
       } else {
-        const finalMessage = message.includes(RESTART_AFTER_HANDOFF_FAILURE)
-          ? message
-          : `${message} ${RESTART_AFTER_HANDOFF_FAILURE}`;
         deps.onRestartRequiredPreparationFailure(finalMessage);
-        console.error(`[desktop-updater] Update preparation requires restart: ${finalMessage}`);
       }
-      return { accepted: true, completed: false };
+      console.error(`[desktop-updater] Update preparation requires restart: ${finalMessage}`);
+      return { accepted: !quietly, completed: false };
     }
   };
 
@@ -155,7 +192,28 @@ export function createUpdateInstallCoordinator(
       if (drain.kind === "skipped")
         console.info(`[desktop-updater] Upgrade drain skipped: ${drain.reason}`);
     }
-    return runInstall();
+    return runInstall(false);
+  };
+
+  const installQuietly = (): Promise<UpdateInstallResult> => {
+    if (
+      installPromise ||
+      handoffPending ||
+      handoffAccepted ||
+      restartRequired ||
+      deps.getIsQuitting() ||
+      !deps.canInstall()
+    ) {
+      return Promise.resolve({ accepted: false, completed: false });
+    }
+    quietInstallInFlight = true;
+    const request = runInstall(true);
+    installPromise = request;
+    const clearRequest = () => {
+      if (installPromise === request) installPromise = null;
+    };
+    void request.then(clearRequest, clearRequest);
+    return request;
   };
 
   return {
@@ -178,11 +236,13 @@ export function createUpdateInstallCoordinator(
       void request.then(clearRequest, clearRequest);
       return request;
     },
+    installQuietly,
     isInFlight: () => installPromise !== null || handoffPending,
     markHandoffAccepted: () => {
       if (!handoffInvoked) return;
       clearHandoffTimeout();
       handoffPending = false;
+      quietInstallInFlight = false;
       handoffAccepted = true;
     },
     handleUpdaterError: (error) => {

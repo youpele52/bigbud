@@ -23,7 +23,7 @@ import type { MetadataTitleRequest } from "./ThreadMetadataGeneration.requests.t
 
 const titleAdmission = vi.fn((_request: MetadataTitleRequest) => Effect.void);
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 const readThread = async (harness: Harness) =>
   (await Effect.runPromise(harness.engine.getReadModel())).threads.find(
@@ -40,7 +40,7 @@ async function acceptedRequest() {
     harness.engine.dispatch({
       type: "thread.turn.start",
       threadId,
-      commandId: CommandId.makeUnsafe("fixture:unsent"),
+      commandId: CommandId.make("fixture:unsent"),
       message: {
         messageId: asMessageId("fixture:user"),
         role: "user",
@@ -127,14 +127,14 @@ describe("durable metadata request recovery", () => {
   it("bounds restart recovery to two metadata jobs without replaying any chat turns", async () => {
     const { harness } = await acceptedRequest();
     for (const number of [2, 3]) {
-      const id = ThreadId.makeUnsafe(`thread-${number}`),
+      const id = ThreadId.make(`thread-${number}`),
         createdAt = new Date().toISOString();
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.create",
           threadId: id,
-          projectId: ProjectId.makeUnsafe("project-1"),
-          commandId: CommandId.makeUnsafe(`fixture:create:${number}`),
+          projectId: ProjectId.make("project-1"),
+          commandId: CommandId.make(`fixture:create:${number}`),
           title: "New thread",
           modelSelection: { provider: "codex", model: "fixture" },
           runtimeMode: "approval-required",
@@ -148,7 +148,7 @@ describe("durable metadata request recovery", () => {
         harness.engine.dispatch({
           type: "thread.turn.start",
           threadId: id,
-          commandId: CommandId.makeUnsafe(`fixture:message:${number}`),
+          commandId: CommandId.make(`fixture:message:${number}`),
           message: {
             messageId: asMessageId(`fixture:message:${number}`),
             role: "user",
@@ -220,7 +220,7 @@ describe("durable metadata request recovery", () => {
       harness.engine.dispatch({
         type: "thread.activity.append",
         threadId,
-        commandId: CommandId.makeUnsafe("fixture:duplicate-delivery"),
+        commandId: CommandId.make("fixture:duplicate-delivery"),
         activity: request,
         createdAt: request.createdAt,
       }),
@@ -263,7 +263,7 @@ describe("durable metadata request recovery", () => {
           harness.engine.dispatch({
             type: "thread.activity.append",
             threadId,
-            commandId: CommandId.makeUnsafe("fixture:stale-context"),
+            commandId: CommandId.make("fixture:stale-context"),
             activity: {
               ...request,
               payload: { ...payload, context: { ...payload.context, cwd: "/earlier-workspace" } },
@@ -275,7 +275,7 @@ describe("durable metadata request recovery", () => {
         await Effect.runPromise(
           harness.engine.dispatch({
             type: "thread.meta.update",
-            commandId: CommandId.makeUnsafe("fixture:context-change"),
+            commandId: CommandId.make("fixture:context-change"),
             threadId,
             title: "User-owned title",
           }),

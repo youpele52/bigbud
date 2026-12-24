@@ -84,15 +84,17 @@ export async function createRemoteAgentWorkspacePty(
     readonly rows: number;
     readonly environment?: ReadonlyArray<{ readonly name: string; readonly value: string }>;
     readonly agentHookFiles?: RemoteAgentPtyCreateDefaults["agentHookFiles"];
+    readonly shellIntegrationFiles?: RemoteAgentPtyCreateDefaults["shellIntegrationFiles"];
   },
   resolver: RemoteAgentPtyResolver,
 ): Promise<RemoteAgentPtyProcess> {
   const prepared = await prepareRemoteAgentWorkspacePty(input, resolver);
   return prepared.client.create({
-    ...(input.agentHookFiles
+    ...(input.agentHookFiles || input.shellIntegrationFiles
       ? {
           lifecycle: remoteAgentPtyCreateLifecycleFields(prepared.client.connection, {
             agentHookFiles: input.agentHookFiles,
+            shellIntegrationFiles: input.shellIntegrationFiles,
           }),
         }
       : {}),
@@ -137,6 +139,9 @@ async function spawnRemotePty(
       rows: input.rows,
       environment: launch.environment,
       ...(input.agentHookFiles ? { agentHookFiles: input.agentHookFiles } : {}),
+      ...(input.shellIntegrationFiles
+        ? { shellIntegrationFiles: input.shellIntegrationFiles }
+        : {}),
     },
     resolver,
   );

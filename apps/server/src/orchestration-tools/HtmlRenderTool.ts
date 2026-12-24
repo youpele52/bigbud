@@ -26,8 +26,8 @@ export const publishHtmlRender = Effect.fn("publishHtmlRender")(function* (input
   if (!input.invocationId.trim() || input.invocationId.length > 512)
     return yield* Effect.fail(new Error("A bounded invocation identity is required."));
   const identity = JSON.stringify([input.threadId, "render_html", input.invocationId]);
-  const commandId = CommandId.makeUnsafe(stableThreadToolId("command", identity));
-  const id = EventId.makeUnsafe(stableThreadToolId("html", identity));
+  const commandId = CommandId.make(stableThreadToolId("command", identity));
+  const id = EventId.make(stableThreadToolId("html", identity));
   const previous = input.engine.readEventsByCommandId
     ? yield* input.engine
         .readEventsByCommandId(commandId)

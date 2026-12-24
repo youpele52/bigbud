@@ -5,7 +5,7 @@ export const subagentTask = (
   id: string,
   overrides: Partial<OrchestrationTask> = {},
 ): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe(id),
+  id: RuntimeTaskId.make(id),
   kind: "providerSubagent",
   nativeId: `native-${id}`,
   activityFresh: true,

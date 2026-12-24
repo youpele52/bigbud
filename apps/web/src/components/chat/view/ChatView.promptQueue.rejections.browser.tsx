@@ -9,7 +9,7 @@ import { ThreadErrorBanner } from "../common/ThreadErrorBanner";
 import { usePromptQueue } from "./ChatView.promptQueue.logic";
 import { toastManager } from "~/components/ui/toast.manager";
 
-const threadId = ThreadId.makeUnsafe("thread-prompt-queue-errors");
+const threadId = ThreadId.make("thread-prompt-queue-errors");
 const projectedPrompts = [
   { id: "prompt-1", text: "Projected prompt", createdAt: "2026-08-01T00:00:00.000Z" },
 ];
@@ -23,7 +23,7 @@ function Harness(props: {
     threadId,
     projectedPrompts,
     activeTurnInProgress: props.active === true,
-    activeTurnId: props.active ? TurnId.makeUnsafe("observed") : null,
+    activeTurnId: props.active ? TurnId.make("observed") : null,
     sessionEpoch: 3,
     onError: props.onError,
     newId: () => "prompt-new",
@@ -106,7 +106,7 @@ describe("usePromptQueue command rejection", () => {
 
     await page.getByRole("button", { name: "Remove" }).click();
     await vi.waitFor(() => {
-      expect(page.getByRole("alert")).toHaveTextContent("Queue command rejected");
+      expect(page.getByRole("alert")).toMatchTextContent("Queue command rejected");
     });
     expect(document.querySelector("output")?.textContent).toBe("Projected prompt");
     await page.getByRole("button", { name: "Dismiss error" }).click();
@@ -192,6 +192,31 @@ describe("usePromptQueue command rejection", () => {
     );
     expect(onError).not.toHaveBeenCalled();
     expect(document.querySelector("output")?.textContent).toBe("Projected prompt");
+    toast.mockRestore();
+  });
+
+  it("names the provider when its update holds the queue", async () => {
+    const toast = vi.spyOn(toastManager, "add").mockReturnValue("queue-status");
+    const onError = vi.fn();
+    window.nativeApi = {
+      orchestration: {
+        dispatchCommand: vi.fn(async () => {
+          throw Object.assign(new Error("Refused"), { code: "queue_tool_updating" });
+        }),
+      },
+    } as never;
+    __resetNativeApiForTests();
+    await render(<Harness onError={onError} settings />);
+    await page.getByRole("button", { name: "Send now" }).click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "info",
+          description: "Claude is updating. Your message will send when it finishes.",
+        }),
+      ),
+    );
+    expect(onError).not.toHaveBeenCalled();
     toast.mockRestore();
   });
 });

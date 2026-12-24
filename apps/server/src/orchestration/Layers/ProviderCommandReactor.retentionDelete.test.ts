@@ -10,7 +10,7 @@ import {
 
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 /** Seeds an active retention run that selected `thread-1`, as `startThreadRetention` would. */
 async function seedRetentionRun(
@@ -55,7 +55,7 @@ async function dispatchRetentionDelete(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.retention-delete",
-      commandId: CommandId.makeUnsafe(commandId),
+      commandId: CommandId.make(commandId),
       threadId,
       runId,
       selectionMode,
@@ -107,7 +107,7 @@ describe("ProviderCommandReactor retention deletes", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-direct-delete"),
+        commandId: CommandId.make("cmd-direct-delete"),
         threadId,
       }),
     );

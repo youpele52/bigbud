@@ -39,7 +39,7 @@ describe("external browser fallback", () => {
         expect(openExternal).not.toHaveBeenCalled();
         await screen.getByRole("link", { name: "Open in default browser" }).click();
         expect(openExternal).toHaveBeenCalledExactlyOnceWith("https://site.example/login");
-        await expect.element(screen.getByRole("alert")).toHaveTextContent("Copy the address");
+        await expect.element(screen.getByRole("alert")).toMatchTextContent("Copy the address");
       } finally {
         await screen.unmount();
       }

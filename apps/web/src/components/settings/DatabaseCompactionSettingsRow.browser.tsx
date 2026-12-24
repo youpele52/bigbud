@@ -123,12 +123,12 @@ describe("Settings database compaction", () => {
     try {
       await expect
         .element(page.getByTestId("database-compaction-summary"))
-        .toHaveTextContent("8.3 GB · 6.6 GB free (80%) · about 1.7 GB after compaction");
+        .toMatchTextContent("8.3 GB · 6.6 GB free (80%) · about 1.7 GB after compaction");
       await page.getByRole("button", { name: "Compact", exact: true }).click();
       const items = page.getByRole("definition");
-      await expect.element(items.nth(2)).toHaveTextContent("1.7 GB");
-      await expect.element(items.nth(3)).toHaveTextContent("40 GB (needs 8.3 GB)");
-      await expect.element(items.nth(4)).toHaveTextContent("about 1 minute");
+      await expect.element(items.nth(2)).toMatchTextContent("1.7 GB");
+      await expect.element(items.nth(3)).toMatchTextContent("40 GB (needs 8.3 GB)");
+      await expect.element(items.nth(4)).toMatchTextContent("about 1 minute");
 
       mocks.status.mockResolvedValue(running);
       await page.getByRole("button", { name: "Compact database", exact: true }).click();
@@ -136,7 +136,7 @@ describe("Settings database compaction", () => {
       await expect.element(page.getByTestId("database-compaction-overlay")).toBeInTheDocument();
       await expect
         .element(page.getByTestId("database-compaction-overlay"))
-        .toHaveTextContent("bigbud is paused until it finishes");
+        .toMatchTextContent("bigbud is paused until it finishes");
       await expect
         .element(page.getByTestId("compaction-toast").last())
         .toHaveAttribute("data-severity", "loading");
@@ -168,7 +168,7 @@ describe("Settings database compaction", () => {
         .toHaveAttribute("data-severity", "success");
       await expect
         .element(page.getByTestId("database-compaction-summary"))
-        .toHaveTextContent("Nothing worth compacting right now.");
+        .toMatchTextContent("Nothing worth compacting right now.");
       await expect
         .element(page.getByRole("button", { name: "Compact", exact: true }))
         .toBeDisabled();
@@ -274,7 +274,7 @@ describe("Settings database compaction", () => {
     try {
       await expect
         .element(page.getByTestId("database-compaction-summary"))
-        .toHaveTextContent("after compaction");
+        .toMatchTextContent("after compaction");
       expect(document.querySelector('[data-testid="database-compaction-overlay"]')).toBeNull();
 
       mocks.status.mockResolvedValue(running);
@@ -301,7 +301,7 @@ describe("Settings database compaction", () => {
     try {
       await expect
         .element(page.getByTestId("database-compaction-summary"))
-        .toHaveTextContent("after compaction");
+        .toMatchTextContent("after compaction");
       const reads = mocks.status.mock.calls.length;
 
       // The backend restarted with a run already in progress (the idle poll is 20 s away).
@@ -321,7 +321,7 @@ describe("Settings database compaction", () => {
     try {
       await page.getByRole("button", { name: "Compact", exact: true }).click();
       const blockers = page.getByTestId("database-compaction-blockers");
-      await expect.element(blockers).toHaveTextContent("main thread");
+      await expect.element(blockers).toMatchTextContent("main thread");
       await expect.element(blockers).toHaveClass(/text-warning/u);
       await expect
         .element(page.getByRole("button", { name: "Compact database", exact: true }))

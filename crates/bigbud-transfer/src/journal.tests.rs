@@ -64,3 +64,15 @@ fn journal_decoder_rejects_truncation_unknown_state_duplicates_and_trailing_byte
     trailing.push(0);
     assert!(TransferJournal::decode(&trailing).is_err());
 }
+
+#[test]
+fn journal_lookup_uses_the_entry_index_even_when_positions_differ() {
+    let mut journal = sample();
+    let first = journal.entries.first().map(|entry| entry.index).unwrap();
+    assert_eq!(journal.entry(first), journal.entries.first());
+    journal.entries.reverse();
+    assert_eq!(journal.entry(first), journal.entries.last());
+    journal.entry_mut(first).unwrap().verified_bytes = 7;
+    assert_eq!(journal.entries.last().unwrap().verified_bytes, 7);
+    assert!(journal.entry(u32::MAX).is_none());
+}

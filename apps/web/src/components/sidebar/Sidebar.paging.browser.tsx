@@ -25,12 +25,12 @@ vi.mock("./SidebarThreadRow", () => ({
   ),
 }));
 
-const projectId = ProjectId.makeUnsafe("paged-project");
+const projectId = ProjectId.make("paged-project");
 const TOTAL = 10;
 
 /** Threads whose activity order differs from creation order, as the sidebar displays them. */
 const allThreads: ThreadSummary[] = Array.from({ length: TOTAL }, (_, index) => ({
-  id: ThreadId.makeUnsafe(`paged-${String(index).padStart(2, "0")}`),
+  id: ThreadId.make(`paged-${String(index).padStart(2, "0")}`),
   projectId,
   title: `Thread ${index}`,
   purpose: "standard",

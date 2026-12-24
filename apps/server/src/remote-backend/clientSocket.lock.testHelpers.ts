@@ -1,7 +1,7 @@
 import http from "node:http";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { expect } from "vitest";
 import { remoteUnixHttpServerLive } from "../server.platform.ts";
 import { serveIsolatedRemoteRoutes } from "../server.remote.listener.ts";

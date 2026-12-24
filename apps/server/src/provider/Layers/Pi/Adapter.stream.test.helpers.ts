@@ -9,10 +9,10 @@ import { Effect, PubSub, Stream } from "effect";
 import type { OrchestrationEngineShape } from "../../../orchestration/Services/OrchestrationEngine.ts";
 import type { ProviderServiceShape } from "../../Services/ProviderService.ts";
 
-export const asEventId = (value: string): EventId => EventId.makeUnsafe(value);
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+export const asEventId = (value: string): EventId => EventId.make(value);
+export const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+export const asThreadId = (value: string): ThreadId => ThreadId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
 
 export function createProviderServiceHarness() {
   const runtimeEventPubSub = Effect.runSync(PubSub.unbounded<ProviderRuntimeEvent>());

@@ -9,7 +9,7 @@
  *
  * @module ProcessLedger
  */
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 import type { ProcessLedgerKillMode } from "../ProcessLedger.record.ts";
 
@@ -38,6 +38,6 @@ export interface ProcessLedgerShape {
 
 export const NOOP_PROCESS_LEDGER_TICKET: ProcessLedgerTicket = { release: Effect.void };
 
-export class ProcessLedger extends ServiceMap.Service<ProcessLedger, ProcessLedgerShape>()(
+export class ProcessLedger extends Context.Service<ProcessLedger, ProcessLedgerShape>()(
   "bigbud/process-ledger/ProcessLedger",
 ) {}

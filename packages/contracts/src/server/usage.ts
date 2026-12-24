@@ -107,10 +107,7 @@ export const ServerUsageSummaryResult = Schema.Struct({
 });
 export type ServerUsageSummaryResult = typeof ServerUsageSummaryResult.Type;
 
-export class ServerUsageError extends Schema.TaggedErrorClass<ServerUsageError>()(
-  "ServerUsageError",
-  {
-    message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
-  },
-) {}
+export class ServerUsageError extends Schema.TaggedError<ServerUsageError>()("ServerUsageError", {
+  message: TrimmedNonEmptyString,
+  cause: Schema.optional(Schema.Defect()),
+}) {}

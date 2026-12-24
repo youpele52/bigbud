@@ -20,10 +20,6 @@ describe("resolveWindowsUpdateTargets", () => {
         path: String.raw`C:\Users\me\.bigbud\runtime\cua-driver.exe`,
       },
       {
-        label: "the packaged OpenCode runtime",
-        path: Path.join(resourcesPath, "server", "opencode", "bin", "opencode.exe"),
-      },
-      {
         label: "the packaged workspace agent",
         path: Path.join(
           resourcesPath,

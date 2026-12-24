@@ -224,6 +224,12 @@ export function useChatViewTimelineState({ base, thread }: ChatViewTimelineState
     [activeThread?.activities],
   );
 
+  const maintenanceActivities = useMemo(
+    () =>
+      activeThread?.activities.filter((activity) => activity.kind === "maintenance.result") ?? [],
+    [activeThread?.activities],
+  );
+
   const timelineEntries = useMemo(
     () =>
       deriveTimelineEntries(
@@ -303,6 +309,7 @@ export function useChatViewTimelineState({ base, thread }: ChatViewTimelineState
     shimmerEmptyChat: chatGreeting.shimmer,
     timelineMessages,
     timelineEntries,
+    maintenanceActivities,
     turnDiffSummaryByAssistantMessageId,
     revertTurnCountByUserMessageId,
     completionDividerBeforeEntryId,

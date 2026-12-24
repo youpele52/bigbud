@@ -1,5 +1,6 @@
 import { ProviderInteractionMode, RuntimeMode } from "@bigbud/contracts";
-import { memo, type ReactNode } from "react";
+import type { ServerProviderModeGroup } from "@bigbud/contracts/server/server.providerModes.ts";
+import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { EllipsisIcon, ListMusicIcon, ListTodoIcon, MessageSquareShare } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
@@ -7,11 +8,18 @@ import {
   Menu,
   MenuItem,
   MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
   MenuSeparator as MenuDivider,
   MenuTrigger,
 } from "../../ui/menu";
+import { ComposerModeGroups } from "./ComposerModeGroups";
+import {
+  applyModeOptionChange,
+  displayedModeSelection,
+  legacyChangeForSelection,
+  partitionModeGroups,
+} from "./ComposerModeGroups.logic";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
+import type { ComposerProviderModeDraftChange } from "./CompactComposerControlsMenu.types";
 
 export const CompactComposerControlsMenu = memo(function CompactComposerControlsMenu(props: {
   compact?: boolean;
@@ -30,12 +38,55 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
   supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   supportedInteractionModes?: ReadonlyArray<ProviderInteractionMode>;
   unsupportedModeReason?: string;
+  applyingModes?: boolean | undefined;
+  modeGroups?: ReadonlyArray<ServerProviderModeGroup>;
+  /** The thread's stored or drafted native selection, shown while it matches the legacy values. */
+  providerModeSelection?: ProviderModeSelection | null | undefined;
+  /** Holds a selection the legacy values cannot express until the next send (null clears it). */
+  onProviderModeSelectionChange?:
+    | ((change: ComposerProviderModeDraftChange | null) => void)
+    | undefined;
 }) {
-  const runtimeModeDisabled = (mode: RuntimeMode) =>
-    props.supportedRuntimeModes !== undefined && !props.supportedRuntimeModes.includes(mode);
-  const interactionModeDisabled = (mode: ProviderInteractionMode) =>
-    props.supportedInteractionModes !== undefined &&
-    !props.supportedInteractionModes.includes(mode);
+  const { modeGroups, runtimeMode, interactionMode, onRuntimeModeChange, applyingModes } = props;
+  const { providerModeSelection, onProviderModeSelectionChange } = props;
+  const onToggleInteractionMode = props.onToggleInteractionMode;
+  const partitioned = useMemo(
+    () => (modeGroups ? partitionModeGroups(modeGroups) : null),
+    [modeGroups],
+  );
+  const selection = useMemo(
+    () =>
+      modeGroups
+        ? displayedModeSelection(modeGroups, providerModeSelection, runtimeMode, interactionMode)
+        : {},
+    [modeGroups, providerModeSelection, runtimeMode, interactionMode],
+  );
+  const handleOptionChange = useCallback(
+    (groupId: string, optionId: string) => {
+      if (!modeGroups || applyingModes) return;
+      const next = applyModeOptionChange(modeGroups, selection, groupId, optionId);
+      const change = legacyChangeForSelection(modeGroups, next, { runtimeMode, interactionMode });
+      if (!onProviderModeSelectionChange) {
+        if (change?.runtimeMode) onRuntimeModeChange(change.runtimeMode);
+        if (change?.interactionMode) onToggleInteractionMode();
+      }
+      onProviderModeSelectionChange?.({
+        selection: next,
+        runtimeMode: change?.runtimeMode ?? runtimeMode,
+        interactionMode: change?.interactionMode ?? interactionMode,
+      });
+    },
+    [
+      onProviderModeSelectionChange,
+      applyingModes,
+      modeGroups,
+      selection,
+      runtimeMode,
+      interactionMode,
+      onRuntimeModeChange,
+      onToggleInteractionMode,
+    ],
+  );
   return (
     <Menu>
       <MenuTrigger
@@ -64,22 +115,32 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             <MenuDivider />
           </>
         ) : null}
-        <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Mode</div>
-        <MenuRadioGroup
-          value={props.interactionMode}
-          onValueChange={(value) => {
-            if (!value || value === props.interactionMode) return;
-            props.onToggleInteractionMode();
-          }}
-        >
-          <MenuRadioItem value="default" disabled={interactionModeDisabled("default")}>
-            Chat
-          </MenuRadioItem>
-          <MenuRadioItem value="plan" disabled={interactionModeDisabled("plan")}>
-            Plan
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        <MenuDivider />
+        {partitioned?.modeGroups.length ? (
+          <>
+            <ComposerModeGroups
+              groups={partitioned.modeGroups}
+              selection={selection}
+              onOptionChange={handleOptionChange}
+            />
+            <MenuDivider />
+          </>
+        ) : null}
+        {partitioned ? (
+          <ComposerModeGroups
+            groups={partitioned.accessGroups}
+            selection={selection}
+            onOptionChange={handleOptionChange}
+          />
+        ) : null}
+        {props.applyingModes ? (
+          <div className="px-2 text-xs text-blue-500">Applying mode…</div>
+        ) : null}
+        {props.supportedRuntimeModes !== undefined && props.unsupportedModeReason ? (
+          <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
+            {props.unsupportedModeReason}
+          </div>
+        ) : null}
+        {partitioned?.accessGroups.length ? <MenuDivider /> : null}
         {props.onOpenSideChat ? (
           <MenuItem disabled={props.sideChatDisabled} onClick={props.onOpenSideChat}>
             <MessageSquareShare className="size-4 shrink-0" />
@@ -90,36 +151,6 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           <ListMusicIcon className="size-4 shrink-0" />
           Orchestrate
         </MenuItem>
-        <MenuDivider />
-        <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Access</div>
-        <MenuRadioGroup
-          value={props.runtimeMode}
-          onValueChange={(value) => {
-            if (!value || value === props.runtimeMode) return;
-            props.onRuntimeModeChange(value as RuntimeMode);
-          }}
-        >
-          <MenuRadioItem
-            value="approval-required"
-            disabled={runtimeModeDisabled("approval-required")}
-          >
-            Supervised
-          </MenuRadioItem>
-          <MenuRadioItem
-            value="auto-accept-edits"
-            disabled={runtimeModeDisabled("auto-accept-edits")}
-          >
-            Auto-accept edits
-          </MenuRadioItem>
-          <MenuRadioItem value="full-access" disabled={runtimeModeDisabled("full-access")}>
-            Full access
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        {props.supportedRuntimeModes !== undefined && props.unsupportedModeReason ? (
-          <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
-            {props.unsupportedModeReason}
-          </div>
-        ) : null}
         <MenuDivider />
         <MenuItem onClick={props.onTogglePlanCard}>
           <ListTodoIcon className="size-4 shrink-0" />

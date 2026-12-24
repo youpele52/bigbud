@@ -19,13 +19,13 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const projectId = ProjectId.makeUnsafe("submission-receipt-project");
-const threadId = ThreadId.makeUnsafe("submission-receipt-thread");
+const projectId = ProjectId.make("submission-receipt-project");
+const threadId = ThreadId.make("submission-receipt-thread");
 const command = {
   type: "thread.message.submit" as const,
-  commandId: CommandId.makeUnsafe("submission-receipt-command"),
+  commandId: CommandId.make("submission-receipt-command"),
   threadId,
-  message: { messageId: MessageId.makeUnsafe("submission-receipt-message"), text: "hello" },
+  message: { messageId: MessageId.make("submission-receipt-message"), text: "hello" },
   delivery: "auto" as const,
   createdAt: "2026-09-11T00:00:00.000Z",
 };

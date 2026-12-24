@@ -1,12 +1,18 @@
+#[cfg(unix)]
+use super::signals;
 use super::{
     AgentSession, Shared, admission, host_runtime::HostRuntime, io_helpers::broadcast_response,
-    job_lifecycle, policy_loop, policy_loop::SupervisorOptions, serve_connection, signals,
+    job_lifecycle, policy_loop, policy_loop::SupervisorOptions, serve_connection, spawn_pty_job,
 };
 use crate::workspace_watch_event_frame;
 use bigbud_workspace_watch::WorkspaceWatchRegistry;
 use std::collections::HashMap;
 use std::io;
-use std::os::unix::{fs::PermissionsExt, net::UnixListener};
+#[cfg(unix)]
+use std::os::{
+    fd::AsRawFd,
+    unix::{fs::PermissionsExt, net::UnixListener},
+};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -21,16 +27,59 @@ pub fn run_supervisor_with(
     socket_path: &Path,
     options: SupervisorOptions,
 ) -> io::Result<()> {
+    serve(session, socket_path, options, None)
+}
+
+/// What a host continues with after an in-place upgrade.
+pub(super) struct Inherited {
+    #[cfg(unix)]
+    pub listener: UnixListener,
+    pub jobs: Vec<crate::pty::PtyJob>,
+}
+
+pub(super) fn serve(
+    session: AgentSession,
+    socket_path: &Path,
+    options: SupervisorOptions,
+    inherited: Option<Inherited>,
+) -> io::Result<()> {
     let _cleanup = crate::pty::CleanupOwner::start()?;
     let runtime = session
         .terminal_host()
         .map(HostRuntime::start)
         .transpose()?;
-    let listener = UnixListener::bind(socket_path)?;
-    std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o700))?;
+    #[cfg(windows)]
+    let listener = super::windows::Listener::bind(socket_path)?;
+    #[cfg(unix)]
+    let (listener, jobs) = match inherited {
+        Some(inherited) => (inherited.listener, inherited.jobs),
+        None => {
+            if let Some(root) = socket_path.parent() {
+                super::upgrade::discard_stale(root);
+            }
+            let listener = UnixListener::bind(socket_path)?;
+            std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o700))?;
+            (listener, Vec::new())
+        }
+    };
+    #[cfg(windows)]
+    let jobs = inherited
+        .map(|inherited| inherited.jobs)
+        .unwrap_or_default();
+    #[cfg(unix)]
+    if let (Some(runtime), Some(root)) = (&runtime, socket_path.parent()) {
+        let _set_once = runtime.upgrade.set(super::upgrade::UpgradeContext {
+            listener_fd: listener.as_raw_fd(),
+            root: root.to_owned(),
+            epoch: session.epoch().to_owned(),
+            options,
+        });
+    }
+    #[cfg(unix)]
     let bound = signals::BoundSocket::capture(socket_path)?;
     let sessions = Arc::new(Mutex::new(session));
     // Installed before any connection can spawn a PTY child.
+    #[cfg(unix)]
     signals::spawn(signals::install()?, Arc::clone(&sessions), bound)?;
     if let Some(runtime) = &runtime {
         policy_loop::spawn(Arc::clone(&sessions), Arc::clone(runtime), options)?;
@@ -57,6 +106,9 @@ pub fn run_supervisor_with(
             workspace_watch_event_frame(event),
         );
     }));
+    for job in jobs {
+        spawn_pty_job(Arc::clone(&sessions), Arc::clone(&subscribers), job);
+    }
     for stream in listener.incoming() {
         let stream = stream?;
         let (writer, handshake) = match admission::admit(&stream) {

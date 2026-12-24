@@ -1,3 +1,4 @@
+import { PeerReviewFile, PeerReviewFocus } from "./remotePeer.inspection";
 import * as Schema from "effect/Schema";
 
 import { ThreadId, TrimmedNonEmptyString } from "../core/baseSchemas";
@@ -97,16 +98,43 @@ export type PeerDelegateResponse = typeof PeerDelegateResponse.Type;
 export const PeerErrorResponse = Schema.Struct({ error: PeerError });
 export type PeerErrorResponse = typeof PeerErrorResponse.Type;
 
+const issueFields = {
+  authorityId: RemoteBackendAuthorityId,
+  coordinatorAuthorityId: RemoteBackendAuthorityId,
+  coordinatorKeyFingerprint: RemoteBackendSha256Fingerprint,
+  expiresAt: Schema.String,
+};
+
+// A review is a distinct issuance, never an update to an existing grant. Reject
+// whitespace aliases instead of trimming a selector into a different project.
+export const PeerReviewGrantScope = Schema.Struct({
+  reviewFocus: Schema.optionalKey(PeerReviewFocus),
+  reviewFile: Schema.optionalKey(PeerReviewFile),
+  reviewProjectId: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(512)).pipe(
+    Schema.brand("ProjectId"),
+  ),
+  actions: PeerActions.check(
+    Schema.makeFilter((actions) => actions.length === 3 && !actions.includes("follow")),
+  ),
+  ceiling: Schema.Struct({
+    runtimeMode: Schema.Literal("approval-required"),
+    providers: Schema.Tuple([Schema.Literal("codex")]),
+    workspaceRoots: Schema.Tuple([PeerWorkspaceRoot]),
+  }),
+});
+
 /** Owner-only grant administration over the authenticated client socket (`bigbud peer`). */
 export const PeerGrantOwnerRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("issue"),
-    authorityId: RemoteBackendAuthorityId,
-    coordinatorAuthorityId: RemoteBackendAuthorityId,
-    coordinatorKeyFingerprint: RemoteBackendSha256Fingerprint,
+    ...issueFields,
     actions: PeerActions,
     ceiling: PeerPermissionCeiling,
-    expiresAt: Schema.String,
+  }),
+  Schema.Struct({
+    action: Schema.Literal("issue-review"),
+    ...issueFields,
+    ...PeerReviewGrantScope.fields,
   }),
   Schema.Struct({
     action: Schema.Literal("revoke"),

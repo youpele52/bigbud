@@ -25,6 +25,8 @@ import {
 } from "./Runtime.activation.ts";
 import { logV2SettlementHold } from "./Runtime.settlement.ts";
 import { supersedeV2ReservedAdmission } from "./Runtime.admission.supersede.ts";
+import { settleV2ProviderTurnsForSend } from "./Runtime.providerTurns.ts";
+import { V2_EXECUTION_ALREADY_ACTIVE } from "./Runtime.providerTurns.native.ts";
 
 /** Serialize admission against the exact owner; native dispatch rechecks authorization after awaited reads. */
 export async function sendV2Turn(runtime: OpencodeV2Runtime, input: ProviderSendTurnInput) {
@@ -129,8 +131,7 @@ export async function sendV2Turn(runtime: OpencodeV2Runtime, input: ProviderSend
           );
           validate();
           const preparing = !existing || existing.state === "reserved";
-          if (preparing && active[session.native.id])
-            throw new Error("V2 native execution is already active; no queued duplicate work.");
+          if (preparing && active[session.native.id]) throw new Error(V2_EXECUTION_ALREADY_ACTIVE);
           if (
             session.row &&
             !session.terminalDelivered &&
@@ -144,6 +145,7 @@ export async function sendV2Turn(runtime: OpencodeV2Runtime, input: ProviderSend
             throw new Error(
               "V2 previous admission is unresolved; new work may duplicate execution.",
             );
+          if (preparing) await settleV2ProviderTurnsForSend(runtime, session, validate);
           if (preparing) await runtime.options.threadBridge?.ensure(session);
           validate();
           const prepared = await prepareV2TurnAttachments(

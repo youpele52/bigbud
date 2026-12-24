@@ -35,8 +35,8 @@ interface Entry extends TerminalViewPolicyEntry {
   readonly terminalId: string;
   readonly host: HTMLDivElement;
   borrowers: Borrower[];
-  lastProps: TerminalViewportProps;
-  render: TerminalViewportSurfaceProps;
+  lastProps: TerminalViewportProps | undefined;
+  render: TerminalViewportSurfaceProps | null;
   attached: boolean;
   mounted: boolean;
   restorable: boolean;
@@ -101,7 +101,7 @@ export class TerminalViewRegistry {
   private holder: HTMLElement | null = null;
   private hostRendered = false;
   private nextBorrowerId = 0;
-  private parkTimer: unknown = null;
+  private parkTimer: { deadline: number; handle: unknown } | null = null;
   private isListed: (threadId: string, terminalId: string) => boolean = () => true;
 
   constructor(private readonly clock: TerminalViewRegistryClock = defaultClock) {}
@@ -122,7 +122,7 @@ export class TerminalViewRegistry {
     this.holder = holder;
     this.hostRendered = true;
     for (const entry of this.entries.values())
-      if (!entry.attached) moveTerminalViewHost(holder, entry.host);
+      if (entry.mounted && !entry.attached) moveTerminalViewHost(holder, entry.host);
     this.emit(this.hostListeners);
     return () => {
       if (this.holder !== holder) return;
@@ -206,7 +206,7 @@ export class TerminalViewRegistry {
     if (typeof document === "undefined" || document.visibilityState !== "visible") return [];
     const ids: string[] = [];
     for (const entry of this.entries.values()) {
-      if (entry.threadId !== threadId || !entry.attached || !entry.render.visible) continue;
+      if (entry.threadId !== threadId || !entry.attached || !entry.render?.visible) continue;
       const borrower = activeBorrower(entry);
       if (borrower && isTerminalViewSlotOnScreen(borrower.slot)) ids.push(entry.terminalId);
     }
@@ -220,13 +220,18 @@ export class TerminalViewRegistry {
 
   /** Runs the park policy now (tests and diagnostics); timers call it on their own. */
   runParkCheck(): void {
-    if (this.parkTimer !== null) this.clock.clearTimeout(this.parkTimer);
+    if (this.parkTimer !== null) this.clock.clearTimeout(this.parkTimer.handle);
     this.parkTimer = null;
     const now = this.clock.now();
     let changed = false;
     for (const key of selectTerminalViewsToPark([...this.entries.values()], now)) {
       const entry = this.entries.get(key)!;
       entry.mounted = false;
+      // Cold views no longer need layout, launch data or callbacks into the old route.
+      // The next borrower supplies fresh props and reconnects the same host element.
+      entry.host.remove();
+      entry.lastProps = undefined;
+      entry.render = null;
       changed = true;
       recordTerminalViewRegistryEvent(entry.threadId, entry.terminalId, "parked");
     }
@@ -300,13 +305,14 @@ export class TerminalViewRegistry {
     }
     const inert = !borrower || isTerminalViewSlotInert(borrower.slot);
     const props = entry.lastProps;
+    if (!props) return;
     const render: TerminalViewportSurfaceProps = {
       ...props,
       ...entry.callbacks,
       visible: !inert && props.visible,
       autoFocus: !inert && props.autoFocus,
     };
-    if (!shallowEqual(render, entry.render)) {
+    if (!entry.render || !shallowEqual(render, entry.render)) {
       entry.render = render;
       this.emit(entry.listeners);
     }
@@ -317,17 +323,22 @@ export class TerminalViewRegistry {
 
   private scheduleParkCheck(): void {
     this.enforceViewCap();
-    if (this.parkTimer !== null) this.clock.clearTimeout(this.parkTimer);
-    this.parkTimer = null;
     const entries = [...this.entries.values()];
     const now = this.clock.now();
-    if (selectTerminalViewsToPark(entries, now).length > 0) {
-      this.parkTimer = this.clock.setTimeout(() => this.runParkCheck(), 0);
-      return;
-    }
-    const next = nextTerminalViewParkCheck(entries, now);
-    if (next !== null)
-      this.parkTimer = this.clock.setTimeout(() => this.runParkCheck(), next - now);
+    const deadline =
+      selectTerminalViewsToPark(entries, now).length > 0
+        ? now
+        : nextTerminalViewParkCheck(entries, now);
+    // Unrelated slot updates often leave the same released view next in line.
+    if (this.parkTimer?.deadline === deadline) return;
+    if (this.parkTimer !== null) this.clock.clearTimeout(this.parkTimer.handle);
+    this.parkTimer =
+      deadline === null
+        ? null
+        : {
+            deadline,
+            handle: this.clock.setTimeout(() => this.runParkCheck(), deadline - now),
+          };
   }
 
   private enforcingCap = false;

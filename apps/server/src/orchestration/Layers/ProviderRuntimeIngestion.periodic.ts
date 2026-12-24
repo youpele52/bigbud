@@ -1,5 +1,6 @@
 import type { OrchestrationThread } from "@bigbud/contracts";
 import type { ProviderSessionRuntimeListCursor } from "../../persistence/Services/ProviderSessionRuntime.ts";
+import { hasActiveTurnControlOperation } from "../QueuedPromptPolicy.logic.ts";
 
 /** Runtime events that may change a thread's session, so its reconciliation is due again. */
 export const RECONCILIATION_RUNTIME_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -84,10 +85,15 @@ export function selectPeriodicReconciliationThreads(
       if (state.terminalThreadIds.has(thread.id)) return false;
       if (
         thread.pendingInterruptFlushIntent != null ||
-        thread.pendingTurnControlOperation != null ||
+        hasActiveTurnControlOperation(thread) ||
         (thread.session?.activeTurnId ?? null) !== null
       ) {
         return true;
+      }
+      // A refused start can mask a different live turn. Recheck only on a dirty/audit signal,
+      // not on every pass; a failed attachment with an idle provider needs no polling.
+      if (thread.session?.status === "error" && thread.session.reason === "provider-turn-start") {
+        return thread.pendingTurnStart == null && state.dirtyThreadIds.has(thread.id);
       }
       if (thread.session?.status !== "running") return false;
       if (state.dirtyThreadIds.has(thread.id)) return true;

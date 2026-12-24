@@ -1,6 +1,6 @@
 import { GAMES } from "@bigbud/shared/games";
 import { Effect, Option } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 const MAX_HTML_BYTES = 128_000;
 

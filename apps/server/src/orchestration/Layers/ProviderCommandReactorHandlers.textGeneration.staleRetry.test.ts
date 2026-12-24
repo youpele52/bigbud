@@ -34,11 +34,11 @@ describe("stale metadata retry bookkeeping", () => {
     "does not fence later $operation admission after a stale $change retry",
     ({ operation, change }) =>
       withDatabase("bigbud-stale-metadata-retry-", async (dbPath) => {
-        const threadId = ThreadId.makeUnsafe("stale-retry");
+        const threadId = ThreadId.make("stale-retry");
         const runtime = createRuntime(dbPath);
         try {
           const engine = await engineFor(runtime);
-          for (const command of createCommands(ProjectId.makeUnsafe("retry-project"), [threadId])) {
+          for (const command of createCommands(ProjectId.make("retry-project"), [threadId])) {
             await runtime.runPromise(
               engine.dispatch(
                 command.type === "project.create" ? { ...command, workspaceRoot: "/tmp" } : command,
@@ -48,10 +48,10 @@ describe("stale metadata retry bookkeeping", () => {
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.turn.start",
-              commandId: CommandId.makeUnsafe("first-user"),
+              commandId: CommandId.make("first-user"),
               threadId,
               message: {
-                messageId: MessageId.makeUnsafe("first-user"),
+                messageId: MessageId.make("first-user"),
                 role: "user",
                 text: "Recover thread metadata",
                 attachments: [],
@@ -90,7 +90,7 @@ describe("stale metadata retry bookkeeping", () => {
                   title: thread.title,
                 };
                 const request = (id: string, stale: boolean): OrchestrationThreadActivity => ({
-                  id: EventId.makeUnsafe(id),
+                  id: EventId.make(id),
                   kind: "text-generation.retry-requested",
                   tone: "info",
                   summary: "Retry metadata generation",
@@ -112,7 +112,7 @@ describe("stale metadata retry bookkeeping", () => {
                 ) {
                   yield* engine.dispatch({
                     type: "thread.activity.append",
-                    commandId: CommandId.makeUnsafe(`request:${activity.id}`),
+                    commandId: CommandId.make(`request:${activity.id}`),
                     threadId,
                     activity,
                     createdAt: activity.createdAt,

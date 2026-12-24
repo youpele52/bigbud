@@ -1,3 +1,4 @@
+import { makeAcpModeSetter } from "../../acp/acpLiveModes.ts";
 /**
  * DevinAdapterLive — Devin CLI (`devin acp`) via ACP.
  *
@@ -11,13 +12,12 @@ import {
   Layer,
   Option,
   PubSub,
-  Random,
   Scope,
   Semaphore,
   Stream,
   SynchronizedRef,
 } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import { ServerConfig } from "../../../startup/config.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
@@ -29,6 +29,12 @@ import {
 } from "../../Errors.ts";
 import { stopAcpSessions } from "../../acp/AcpAdapterSupport.ts";
 import { makeAcpSessionStop } from "../../acp/AcpSessionStop.ts";
+import { interruptAcpTurn } from "../../acp/AcpTurnInterrupt.ts";
+import { closeAcpProviderTurn } from "../../acp/AcpProviderTurns.ts";
+import {
+  reportUnconfirmedAcpSubagents,
+  stopAcpThreadSubagents,
+} from "../../acp/AcpSubagents.adapter.ts";
 import { requireLiveAdapterSession } from "../../providerSessionLookup.ts";
 import { DevinAdapter, type DevinAdapterShape } from "../../Services/Devin/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
@@ -38,7 +44,6 @@ import {
   type DevinAdapterLiveOptions,
   type DevinSessionContext,
   Deferred,
-  mapAcpToAdapterError,
   settlePendingApprovalsAsCancelled,
   settlePendingUserInputsAsEmptyAnswers,
 } from "./Adapter.helpers.ts";
@@ -49,6 +54,7 @@ import type { ProviderRuntimeEvent, ThreadId } from "@bigbud/contracts";
 
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
 import { makeProviderAdapterEventPubSub } from "../../providerEventQueueBounds.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
   return Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -71,7 +77,7 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
     const runtimeEventPubSub = yield* makeProviderAdapterEventPubSub<ProviderRuntimeEvent>();
 
     const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
-    const nextEventId = Effect.map(Random.nextUUIDv4, (id) => EventId.makeUnsafe(id));
+    const nextEventId = Effect.map(nextUUIDv4, (id) => EventId.make(id));
     const makeEventStamp = () => Effect.all({ eventId: nextEventId, createdAt: nowIso });
 
     const offerRuntimeEvent = (event: ProviderRuntimeEvent) =>
@@ -169,23 +175,34 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
           makeEventStamp,
           offerRuntimeEvent,
           requireSession,
+          turnScope: adapterScope,
         },
         input,
       );
 
+    const providerTurnDeps = { provider: PROVIDER, nowIso, makeEventStamp, offerRuntimeEvent };
+
+    // No settle watchdog: stopping an agent that ignores cancel is only qualified for Antigravity.
+    // Live cancellable subagents are cancelled before the root; a turn Devin started on its own
+    // ends as cancelled.
     const interruptTurn: DevinAdapterShape["interruptTurn"] = (threadId) =>
-      Effect.gen(function* () {
-        const ctx = yield* requireSession(threadId);
-        yield* settlePendingApprovalsAsCancelled(ctx.pendingApprovals);
-        yield* settlePendingUserInputsAsEmptyAnswers(ctx.pendingUserInputs);
-        yield* Effect.ignore(
-          ctx.acp.cancel.pipe(
-            Effect.mapError((error) =>
-              mapAcpToAdapterError(PROVIDER, threadId, "session/cancel", error),
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        interruptAcpTurn({
+          provider: PROVIDER,
+          ctx,
+          settlePending: (session) =>
+            settlePendingApprovalsAsCancelled(session.pendingApprovals).pipe(
+              Effect.andThen(settlePendingUserInputsAsEmptyAnswers(session.pendingUserInputs)),
             ),
-          ),
-        );
-      });
+          onUnconfirmedSubagents: (unconfirmed) =>
+            reportUnconfirmedAcpSubagents(providerTurnDeps, ctx, unconfirmed),
+        }).pipe(Effect.andThen(closeAcpProviderTurn(providerTurnDeps, ctx, "cancelled"))),
+      );
+
+    const stopThreadSubagents: DevinAdapterShape["stopThreadSubagents"] = (threadId, subagents) =>
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        stopAcpThreadSubagents(providerTurnDeps, ctx, subagents),
+      );
 
     const respondToRequest: DevinAdapterShape["respondToRequest"] = (
       threadId,
@@ -292,12 +309,14 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
       startSession,
       sendTurn,
       interruptTurn,
+      stopThreadSubagents,
       inspectActiveTurn: unavailableActiveTurnInspection(PROVIDER),
       readThread,
       rollbackThread,
       respondToRequest,
       respondToUserInput,
       stopSession,
+      setProviderModes: makeAcpModeSetter((id) => sessions.get(id)),
       listSessions,
       hasSession,
       stopAll,

@@ -1,7 +1,7 @@
 import { CommandId, EventId, MessageId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
 import { OrchestrationEventStoreLive } from "./OrchestrationEventStore.ts";
@@ -12,18 +12,18 @@ const layer = it.layer(
 );
 
 const now = "2026-11-10T12:00:00.000Z";
-const thread = ThreadId.makeUnsafe("proof-thread");
-const otherThread = ThreadId.makeUnsafe("proof-other-thread");
+const thread = ThreadId.make("proof-thread");
+const otherThread = ThreadId.make("proof-other-thread");
 let counter = 0;
 
 const base = (threadId: ThreadId) => {
   counter += 1;
   return {
-    eventId: EventId.makeUnsafe(`evt-proof-${counter}`),
+    eventId: EventId.make(`evt-proof-${counter}`),
     aggregateKind: "thread" as const,
     aggregateId: threadId,
     occurredAt: now,
-    commandId: CommandId.makeUnsafe(`cmd-proof-${counter}`),
+    commandId: CommandId.make(`cmd-proof-${counter}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},
@@ -35,7 +35,7 @@ const message = (threadId: ThreadId, role: "user" | "assistant", text: string) =
   type: "thread.message-sent" as const,
   payload: {
     threadId,
-    messageId: MessageId.makeUnsafe(`message-proof-${counter}`),
+    messageId: MessageId.make(`message-proof-${counter}`),
     role,
     text,
     turnId: null,
@@ -50,7 +50,7 @@ const queued = (threadId: ThreadId, text: string) => ({
   type: "thread.prompt-queued" as const,
   payload: {
     threadId,
-    prompt: { id: MessageId.makeUnsafe(`queued-proof-${counter}`), text, createdAt: now },
+    prompt: { id: MessageId.make(`queued-proof-${counter}`), text, createdAt: now },
     queuePosition: 1,
   },
 });
@@ -61,7 +61,7 @@ const activity = (threadId: ThreadId, kind: string) => ({
   payload: {
     threadId,
     activity: {
-      id: EventId.makeUnsafe(`activity-proof-${counter}`),
+      id: EventId.make(`activity-proof-${counter}`),
       tone: "info" as const,
       kind,
       summary: kind,
@@ -111,10 +111,7 @@ layer("OrchestrationEventStore thread proof events", (it) => {
       );
       assert.strictEqual(yield* eventStore.readThreadMaxSequence!(thread), third.sequence);
       assert.strictEqual(yield* eventStore.readThreadMaxSequence!(otherThread), otherLast.sequence);
-      assert.strictEqual(
-        yield* eventStore.readThreadMaxSequence!(ThreadId.makeUnsafe("no-events")),
-        0,
-      );
+      assert.strictEqual(yield* eventStore.readThreadMaxSequence!(ThreadId.make("no-events")), 0);
 
       const queryPlan = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN
@@ -130,13 +127,13 @@ layer("OrchestrationEventStore thread proof events", (it) => {
     Effect.gen(function* () {
       const eventStore = yield* OrchestrationEventStore;
       const append = (event: Parameters<typeof eventStore.append>[0]) => eventStore.append(event);
-      const userTurnThread = ThreadId.makeUnsafe("user-turn-thread");
+      const userTurnThread = ThreadId.make("user-turn-thread");
       const old = yield* append(message(userTurnThread, "user", "old"));
       const prompt = yield* append(queued(userTurnThread, "queued"));
       const flushed = yield* append({
         ...base(userTurnThread),
         type: "thread.queued-prompts-flushed" as const,
-        payload: { threadId: userTurnThread, messageIds: [MessageId.makeUnsafe("queued-x")] },
+        payload: { threadId: userTurnThread, messageIds: [MessageId.make("queued-x")] },
       });
       const latest = yield* append(message(userTurnThread, "user", "latest"));
       const started = yield* append({
@@ -144,7 +141,7 @@ layer("OrchestrationEventStore thread proof events", (it) => {
         type: "thread.turn-start-requested" as const,
         payload: {
           threadId: userTurnThread,
-          messageId: MessageId.makeUnsafe("message-latest"),
+          messageId: MessageId.make("message-latest"),
           runtimeMode: "full-access" as const,
           interactionMode: "default" as const,
           createdAt: now,

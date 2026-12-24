@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 import { Option } from "effect";
 import {
   isEligibleBrowserUploadPeer,

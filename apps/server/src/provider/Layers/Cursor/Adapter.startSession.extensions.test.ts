@@ -14,7 +14,7 @@ type ExtensionRequestHandler = (
   payload: unknown,
 ) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
 
-const threadId = ThreadId.makeUnsafe("cursor-extension-test");
+const threadId = ThreadId.make("cursor-extension-test");
 
 function makeExtensionHarness() {
   const handlers = new Map<string, ExtensionRequestHandler>();
@@ -38,7 +38,7 @@ function makeExtensionHarness() {
     getSessionContext: () => undefined,
     makeEventStamp: () =>
       Effect.succeed({
-        eventId: EventId.makeUnsafe(`event-${events.length}`),
+        eventId: EventId.make(`event-${events.length}`),
         createdAt: "2026-09-03T00:00:00.000Z",
       }),
     offerRuntimeEvent: (event) => Effect.sync(() => events.push(event)),

@@ -20,7 +20,7 @@ fn entry_name(name: &OsStr) -> Result<CString, WorkspaceError> {
 }
 
 /// `fstatat` without following symlinks; `Ok(None)` when the entry does not exist.
-fn stat_at(directory: RawFd, name: &CStr) -> Result<Option<libc::stat>, WorkspaceError> {
+pub(super) fn stat_at(directory: RawFd, name: &CStr) -> Result<Option<libc::stat>, WorkspaceError> {
     // SAFETY: libc::stat is a C data structure for which all-zero bytes are valid.
     let mut metadata = unsafe { std::mem::zeroed::<libc::stat>() };
     // SAFETY: The descriptor is live, the name is NUL-terminated and the buffer is writable.
@@ -74,6 +74,18 @@ fn open_directory_at(directory: RawFd, name: &CStr) -> Result<OwnedFd, Workspace
 
 /// The names in a directory, excluding `.` and `..`, refusing more than `remaining`.
 fn read_names(directory: RawFd, remaining: usize) -> Result<Vec<CString>, WorkspaceError> {
+    let (names, truncated) = bounded_names(directory, remaining)?;
+    if truncated {
+        return Err(WorkspaceError::DeleteLimitExceeded);
+    }
+    Ok(names)
+}
+
+/// The bound counts all names, including entries later omitted for policy reasons.
+pub(super) fn bounded_names(
+    directory: RawFd,
+    remaining: usize,
+) -> Result<(Vec<CString>, bool), WorkspaceError> {
     // SAFETY: F_DUPFD_CLOEXEC creates a close-on-exec descriptor that fdopendir consumes,
     // leaving the caller's intact; a child spawned meanwhile never keeps it past exec.
     let duplicate = unsafe { libc::fcntl(directory, libc::F_DUPFD_CLOEXEC, 0) };
@@ -92,11 +104,28 @@ fn read_names(directory: RawFd, remaining: usize) -> Result<Vec<CString>, Worksp
     // SAFETY: stream is a valid DIR stream returned by fdopendir above.
     unsafe { libc::rewinddir(stream) };
     let mut names = Vec::new();
-    let mut result = Ok(());
+    let mut result = Ok(false);
     loop {
+        #[cfg(target_os = "linux")]
+        // SAFETY: clear this thread's errno so EOF and a failed readdir are distinct.
+        unsafe {
+            *libc::__errno_location() = 0
+        };
+        #[cfg(target_os = "macos")]
+        // SAFETY: clear this thread's errno so EOF and a failed readdir are distinct.
+        unsafe {
+            *libc::__error() = 0
+        };
         // SAFETY: stream remains valid until closedir below.
         let entry = unsafe { libc::readdir(stream) };
         if entry.is_null() {
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            {
+                let error = last_error();
+                if error.raw_os_error().is_some_and(|code| code != 0) {
+                    result = Err(map_io(error));
+                }
+            }
             break;
         }
         // SAFETY: d_name is NUL-terminated for the lifetime of this directory entry.
@@ -105,7 +134,7 @@ fn read_names(directory: RawFd, remaining: usize) -> Result<Vec<CString>, Worksp
             continue;
         }
         if names.len() >= remaining {
-            result = Err(WorkspaceError::DeleteLimitExceeded);
+            result = Ok(true);
             break;
         }
         names.push(name.to_owned());
@@ -114,7 +143,7 @@ fn read_names(directory: RawFd, remaining: usize) -> Result<Vec<CString>, Worksp
     if unsafe { libc::closedir(stream) } != 0 && result.is_ok() {
         return Err(map_io(last_error()));
     }
-    result.map(|()| names)
+    result.map(|truncated| (names, truncated))
 }
 
 struct DeleteBudget {

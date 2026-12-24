@@ -48,10 +48,10 @@ export const ServerListSshConfigHostsResult = Schema.Struct({
 });
 export type ServerListSshConfigHostsResult = typeof ServerListSshConfigHostsResult.Type;
 
-export class ServerListSshConfigHostsError extends Schema.TaggedErrorClass<ServerListSshConfigHostsError>()(
+export class ServerListSshConfigHostsError extends Schema.TaggedError<ServerListSshConfigHostsError>()(
   "ServerListSshConfigHostsError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

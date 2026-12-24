@@ -1,6 +1,19 @@
 import { desktopMobileGatewayEnvironment } from "./mobileGatewayOwner";
 import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
+import { applyProviderSandboxEnvironment } from "./backendEnv.providerSandbox";
 import { backendChildEnv } from "../logging/logging";
+import {
+  CUA_DRIVER_DESKTOP_MANAGED_KEY,
+  CUA_DRIVER_RELEASE_PROFILE_KEY,
+} from "@bigbud/shared/cua-driver/runtimeProfile";
+
+const DESKTOP_OWNED_CUA_KEYS = [
+  CUA_DRIVER_RELEASE_PROFILE_KEY,
+  CUA_DRIVER_DESKTOP_MANAGED_KEY,
+  "BIGBUD_CUA_DRIVER_PATH",
+  "BIGBUD_CUA_ENDPOINT",
+  "BIGBUD_CUA_DRIVER_SOCKET",
+] as const;
 
 export function withBackendNodeOptions(
   env: NodeJS.ProcessEnv,
@@ -17,28 +30,29 @@ export function withBackendNodeOptions(
 }
 
 export function buildBackendChildEnvironment(input: {
-  readonly packagedOpencodeBinDir: string | null;
   readonly packagedBundledSkillsDir: string | null;
   readonly packagedBundledAgentsDir: string | null;
   readonly packagedWorkspaceAgentBinary: string | null;
   readonly packagedDesktopSupervisorBinary: string | null;
   /** packaged `ssh-owner/bin` locator; the server verifies the artifact itself. */
   readonly packagedSshOwnerBinary?: string | null;
+  /** packaged `provider-sandbox/bin` launcher (Linux and Windows only). */
+  readonly packagedProviderSandboxBinary?: string | null;
+  /** Host platform; injectable for tests. Defaults to `process.platform`. */
+  readonly platform?: NodeJS.Platform;
   readonly computerUseRuntimeEnv: NodeJS.ProcessEnv;
   readonly backendNodeExecutable: string;
   readonly isPackaged: boolean;
   readonly backendMaxOldSpaceMb: number | null;
 }): NodeJS.ProcessEnv {
+  // Only the desktop's verified runtime may name a Driver, endpoint or release profile: an
+  // inherited value would bind the server to a daemon or profile that was never verified (or,
+  // with the daemon down, let a desktop-managed backend reach some other driver).
+  const inherited = backendChildEnv();
+  for (const key of DESKTOP_OWNED_CUA_KEYS) delete inherited[key];
   const environment = withBackendNodeOptions(
     {
-      ...backendChildEnv(),
-      ...(input.packagedOpencodeBinDir
-        ? {
-            PATH: [input.packagedOpencodeBinDir, process.env.PATH]
-              .filter((entry): entry is string => Boolean(entry && entry.length > 0))
-              .join(process.platform === "win32" ? ";" : ":"),
-          }
-        : {}),
+      ...inherited,
       ...(input.packagedBundledSkillsDir
         ? { BIGBUD_BUNDLED_SKILLS_DIR: input.packagedBundledSkillsDir }
         : {}),
@@ -70,6 +84,12 @@ export function buildBackendChildEnvironment(input: {
   });
   if (sshOwnerBinary) environment.BIGBUD_SSH_OWNER_BIN = sshOwnerBinary;
   else delete environment.BIGBUD_SSH_OWNER_BIN;
+  applyProviderSandboxEnvironment({
+    environment,
+    isPackaged: input.isPackaged,
+    packagedBinary: input.packagedProviderSandboxBinary ?? null,
+    platform: input.platform ?? process.platform,
+  });
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_ENDPOINT;
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_TOKEN;
   return environment;

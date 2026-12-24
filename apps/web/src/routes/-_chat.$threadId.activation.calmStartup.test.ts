@@ -10,10 +10,10 @@ import { createSpyStorage, installWindow } from "../lib/backendScopedStorage.tes
 import type { Project, Thread } from "../models/types";
 
 const UI_KEY = "bigbud:ui-state:v1";
-const RECENT = ThreadId.makeUnsafe("thread-recent");
-const localProject = ProjectId.makeUnsafe("project-local");
-const remoteWorkspace = ProjectId.makeUnsafe("project-remote");
-const otherProject = ProjectId.makeUnsafe("project-other");
+const RECENT = ThreadId.make("thread-recent");
+const localProject = ProjectId.make("project-local");
+const remoteWorkspace = ProjectId.make("project-remote");
+const otherProject = ProjectId.make("project-other");
 
 function makeThread(projectId: ProjectId, overrides: Partial<Thread> = {}): Thread {
   return {
@@ -132,7 +132,7 @@ describe("calm startup reveal of the most recent chat", () => {
     reveal({ thread: makeThread(localProject), project, isPinned: true });
     expect(sidebar()).toEqual({ ...NOTHING_OPEN, favourites: true });
 
-    const other = ThreadId.makeUnsafe("thread-other");
+    const other = ThreadId.make("thread-other");
     reveal({
       thread: makeThread(otherProject, { id: other }),
       project: makeProject(otherProject, "local"),

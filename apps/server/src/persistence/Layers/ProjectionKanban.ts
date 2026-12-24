@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Layer, Option, Path, Semaphore } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { utimes } from "node:fs/promises";
 import { KanbanCardId, type KanbanStatus, ProjectId } from "@bigbud/contracts";
 

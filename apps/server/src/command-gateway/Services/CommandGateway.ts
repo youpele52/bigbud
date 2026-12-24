@@ -1,6 +1,6 @@
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import type { OrchestrationDispatchCommandError } from "@bigbud/contracts/orchestration/orchestration.rpc.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 export const CommandGatewaySources = [
@@ -26,6 +26,6 @@ export interface CommandGatewayShape {
   }) => Effect.Effect<{ readonly sequence: number }, OrchestrationDispatchCommandError>;
 }
 
-export class CommandGateway extends ServiceMap.Service<CommandGateway, CommandGatewayShape>()(
+export class CommandGateway extends Context.Service<CommandGateway, CommandGatewayShape>()(
   "bigbud/command-gateway/Services/CommandGateway",
 ) {}

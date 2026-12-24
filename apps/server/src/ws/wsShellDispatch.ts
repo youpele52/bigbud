@@ -88,7 +88,7 @@ export const makeDispatchShellCommand =
   > =>
     enqueueCommand(
       Effect.gen(function* () {
-        const services = yield* Effect.services();
+        const services = yield* Effect.context();
         const runFork = Effect.runForkWith(services);
         const runPromise = Effect.runPromiseWith(services);
         const dispatchResult = yield* dispatchInitialShellCommand(normalizedCommand);
@@ -166,7 +166,7 @@ export const makeDispatchShellCommand =
           normalizedCommand.bootstrap?.createThread?.worktreePath ??
           bootstrapProjectCwd ??
           resolveDefaultChatCwd(settings);
-        const messageId = MessageId.makeUnsafe(crypto.randomUUID());
+        const messageId = MessageId.make(crypto.randomUUID());
         const outputQueue = yield* Queue.unbounded<ShellOutputEvent>();
         let pendingOutputEvent = Promise.resolve();
         const enqueueOutputEvent = (event: ShellOutputEvent): void => {

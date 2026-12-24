@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Schema } from "effect";
-import { ProjectCreateCommand } from "./orchestration.commands.client";
+import { ProjectCreateCommand } from "./orchestration.commands.client.project";
 import { ProjectReconfigureCommand } from "./orchestration.commands.client.projectReconfigure";
 
 const create = {

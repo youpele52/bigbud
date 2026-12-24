@@ -4,7 +4,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 
 it("a completed native aborted step without idle terminalizes only after authoritative active/admission absence", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("aborted-step");
+    const threadId = ThreadId.make("aborted-step");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -20,7 +20,7 @@ it("a completed native aborted step without idle terminalizes only after authori
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("aborted"),
+      requestMessageId: MessageId.make("aborted"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);

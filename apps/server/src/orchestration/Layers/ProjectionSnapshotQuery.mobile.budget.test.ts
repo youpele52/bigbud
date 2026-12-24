@@ -3,7 +3,7 @@ import { MobileRecoveryBaselineError } from "@bigbud/contracts/server/mobile.rec
 import { WsMobileRecoveryBaselineRpc } from "@bigbud/contracts/server/rpc.mobile.recovery.ts";
 import { assert } from "@effect/vitest";
 import { Effect, Exit, Schema } from "effect";
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 
 import {
   MOBILE_BASELINE_MAX_BYTES,
@@ -86,7 +86,7 @@ const seedAggregate = Effect.fn("seedAggregate")(function* (input: {
 
 const getBaseline = Effect.fn("getBaseline")(function* (threadId: string) {
   const snapshotQuery = yield* ProjectionSnapshotQuery;
-  return yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.makeUnsafe(threadId));
+  return yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.make(threadId));
 });
 
 const selectedOf = (baseline: ProjectionMobileRecoveryBaseline) =>

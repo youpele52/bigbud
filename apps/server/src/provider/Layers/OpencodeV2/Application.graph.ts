@@ -20,7 +20,7 @@ import { resolveSelectedV2OwnerSource } from "./ServerManager.ownerV2.source.ts"
 import type { readV2SharedApplicationConfig } from "./Application.shared.ts";
 import type { V2BackendInstance } from "./Orchestration.instances.ts";
 import { V2OwnerRecovery } from "./Application.recovery.ts";
-import type { V2RuntimeSession } from "./Runtime.types.ts";
+import type { V2IsolatedRuntimeOptions, V2RuntimeSession } from "./Runtime.types.ts";
 
 type Config = Awaited<ReturnType<typeof readV2SharedApplicationConfig>>;
 
@@ -31,6 +31,7 @@ export const makeV2ApplicationGraph = Effect.fn("makeV2ApplicationGraph")(functi
   server: ServerConfigShape,
   bindings: OpencodeV2SharedBindingsShape,
   backend?: V2BackendInstance,
+  providerTurnCompleted?: V2IsolatedRuntimeOptions["providerTurnCompleted"],
 ) {
   const settings = yield* ServerSettingsService;
   const journal = yield* ProviderTurnAdmissions;
@@ -76,6 +77,7 @@ export const makeV2ApplicationGraph = Effect.fn("makeV2ApplicationGraph")(functi
     profileIssuer: orchestration.issuer,
     allowLocalWorkspace: true,
     enableLocalTools: true,
+    ...(providerTurnCompleted ? { providerTurnCompleted } : {}),
     nativeSubagents: { stateDirectory: server.stateDir, prepare: families.prepare },
     attachmentsDir: server.attachmentsDir,
     attachmentAdmissionsDir: path.join(server.stateDir, "opencode-v2-attachment-admissions"),

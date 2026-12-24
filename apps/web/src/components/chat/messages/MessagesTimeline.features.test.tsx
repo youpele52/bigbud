@@ -1,4 +1,6 @@
 import { MessageId, TurnId } from "@bigbud/contracts";
+import { EventId } from "@bigbud/contracts/core/baseSchemas";
+import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -68,11 +70,11 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-reply-1"),
+              id: MessageId.make("message-reply-1"),
               role: "user",
               text: "following up",
               replyTo: {
-                messageId: MessageId.makeUnsafe("message-parent-1"),
+                messageId: MessageId.make("message-parent-1"),
                 role: "assistant",
                 createdAt: "2026-03-17T19:10:00.000Z",
                 excerpt: "Earlier answer",
@@ -110,8 +112,8 @@ describe("MessagesTimeline message features", () => {
   });
 
   it("renders per-turn changed-files expansion state from props", async () => {
-    const assistantMessageId = MessageId.makeUnsafe("message-diff-1");
-    const turnId = TurnId.makeUnsafe("turn-diff-1");
+    const assistantMessageId = MessageId.make("message-diff-1");
+    const turnId = TurnId.make("turn-diff-1");
     const markup = renderToStaticMarkup(
       <MessagesTimeline
         isWorking={false}
@@ -184,7 +186,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-copy-1"),
+              id: MessageId.make("assistant-copy-1"),
               role: "assistant",
               text: "Copied answer",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -234,7 +236,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-06-16T20:39:00.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-automation-1"),
+              id: MessageId.make("assistant-automation-1"),
               role: "assistant",
               text: [
                 "I have enough information. Here's your automation request:",
@@ -278,6 +280,72 @@ describe("MessagesTimeline message features", () => {
     expect(markup).not.toContain("&lt;automation_request&gt;");
   });
 
+  it("renders a safe maintenance result independently of collapsed tool groups", async () => {
+    const activity: OrchestrationThreadActivity = {
+      id: EventId.make("maintenance-result:result-1"),
+      kind: "maintenance.result",
+      tone: "info",
+      summary: "Repair completed and health was verified.",
+      payload: {
+        outcome: "verified-resolved",
+        causeCode: "internal-cause",
+        actionCode: "internal-action",
+        receiptIds: ["internal-receipt"],
+      },
+      turnId: null,
+      createdAt: "2026-03-17T19:12:28.000Z",
+    };
+    const markup = renderToStaticMarkup(
+      <MessagesTimeline
+        isWorking={false}
+        activeTurnInProgress={false}
+        activeTurnStartedAt={null}
+        scrollContainer={null}
+        timelineEntries={[
+          {
+            id: "collapsed-tool-group",
+            kind: "work",
+            createdAt: "2026-03-17T19:12:27.000Z",
+            entry: {
+              id: "tool-1",
+              createdAt: "2026-03-17T19:12:27.000Z",
+              label: "Internal tool details",
+              tone: "tool",
+            },
+          },
+        ]}
+        maintenanceActivities={[activity]}
+        completionDividerBeforeEntryId={null}
+        completionSummary={null}
+        turnDiffSummaryByAssistantMessageId={new Map()}
+        nowIso="2026-03-17T19:12:30.000Z"
+        expandedWorkGroups={{}}
+        onToggleWorkGroup={() => {}}
+        activityAccordionOpenById={{}}
+        onSetActivityAccordionOpen={() => {}}
+        changedFilesExpandedByTurnId={{}}
+        onSetChangedFilesExpanded={() => {}}
+        onOpenTurnDiff={() => {}}
+        revertTurnCountByUserMessageId={new Map()}
+        onRevertUserMessage={() => {}}
+        isRevertingCheckpoint={false}
+        onImageExpand={() => {}}
+        markdownCwd={undefined}
+        resolvedTheme="light"
+        timestampFormat="locale"
+        workspaceRoot={undefined}
+      />,
+    );
+
+    expect(markup).toContain("Repair completed and health was verified.");
+    expect(markup).toContain("Resolved");
+    expect(markup).toContain('data-maintenance-result="true"');
+    expect(markup).not.toContain("internal-cause");
+    expect(markup).not.toContain("internal-action");
+    expect(markup).not.toContain("internal-receipt");
+    expect(markup).not.toContain("<details open");
+  });
+
   it("renders shell output messages as a shell block", async () => {
     const markup = renderToStaticMarkup(
       <MessagesTimeline
@@ -291,7 +359,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-shell-1"),
+              id: MessageId.make("assistant-shell-1"),
               role: "assistant",
               text: "$ ls\n\nAntworten\nDone\nKorrektur",
               turnId: null,

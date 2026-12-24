@@ -3,7 +3,11 @@ import { createConnection } from "node:net";
 
 import type { RemoteAgentConnection } from "../remote-agent/remoteAgentConnection.ts";
 import { assertPrivateDirectory } from "./localTerminalHost.fs.ts";
-import type { LocalTerminalHostGenerationPaths } from "./localTerminalHost.paths.ts";
+import {
+  isWindowsTerminalHostPipe,
+  windowsTerminalHostPipeExists,
+  type LocalTerminalHostGenerationPaths,
+} from "./localTerminalHost.paths.ts";
 import {
   connectLocalTerminalHostProxy,
   type LocalTerminalHostConnect,
@@ -18,6 +22,11 @@ export class LocalTerminalHostSocketError extends Error {
 
 /** The existing secure-socket rule: an owned, non-symlink socket with no group/other bits. */
 export async function assertSecureLocalTerminalHostSocket(socketPath: string): Promise<void> {
+  if (process.platform === "win32") {
+    if (!isWindowsTerminalHostPipe(socketPath))
+      throw new LocalTerminalHostSocketError("Invalid terminal host pipe.");
+    return; // Windows DACL and server identity checks belong to the native proxy.
+  }
   const stat = await fs.lstat(socketPath);
   const uid = process.getuid?.();
   if (
@@ -46,6 +55,8 @@ export type LocalTerminalHostProbe =
 
 /** A Unix socket refusing a connection has no listener; anything else is a live endpoint. */
 export function localSocketListening(socketPath: string): Promise<boolean> {
+  if (process.platform === "win32")
+    return windowsTerminalHostPipeExists(socketPath).catch(() => true);
   return new Promise((resolve) => {
     const socket = createConnection(socketPath);
     socket.once("connect", () => {
@@ -95,7 +106,11 @@ export async function probeLocalTerminalHost(
   input: ProbeLocalTerminalHostInput,
 ): Promise<LocalTerminalHostProbe> {
   try {
-    await fs.lstat(input.generation.socketPath);
+    if (process.platform === "win32") {
+      await assertPrivateDirectory(input.generation.statePath);
+      if (!(await windowsTerminalHostPipeExists(input.generation.socketPath)))
+        return { kind: "gone" };
+    } else await fs.lstat(input.generation.socketPath);
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code === "ENOENT") return { kind: "gone" };
     return { kind: "insecure", reason: String(cause) };

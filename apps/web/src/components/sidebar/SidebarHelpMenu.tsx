@@ -11,6 +11,9 @@ import { useSidebar } from "../ui/sidebar";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { openLinkFromClick } from "~/lib/openLink";
+import { openWhatsNewFromHelp } from "../whats-new/WhatsNewDialog.actions";
+
+const WHATS_NEW_URL = "https://bigbud.app/changelog/#whats-new";
 
 const helpMenuItems = [
   {
@@ -26,7 +29,7 @@ const helpMenuItems = [
   {
     icon: NewspaperIcon,
     label: "What's new?",
-    url: "https://bigbud.app/changelog/#whats-new",
+    url: WHATS_NEW_URL,
   },
   {
     icon: KeyboardIcon,
@@ -69,7 +72,8 @@ export function SidebarHelpMenu() {
             <MenuItem
               className="min-h-7 py-1 text-xs"
               onClick={() => {
-                openLinkFromClick(url);
+                if (url === WHATS_NEW_URL) void openWhatsNewFromHelp(url);
+                else openLinkFromClick(url);
                 if (isMobile) {
                   setOpenMobile(false);
                 }

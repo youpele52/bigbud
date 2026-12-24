@@ -7,10 +7,10 @@ import {
   makeThreadCoordinationGrants,
 } from "./ThreadCoordinationGrants.ts";
 
-const caller = ThreadId.makeUnsafe("caller");
-const otherCaller = ThreadId.makeUnsafe("other-caller");
-const projectB = ProjectId.makeUnsafe("project-b");
-const projectC = ProjectId.makeUnsafe("project-c");
+const caller = ThreadId.make("caller");
+const otherCaller = ThreadId.make("other-caller");
+const projectB = ProjectId.make("project-b");
+const projectC = ProjectId.make("project-c");
 
 const request = (overrides: Partial<{ callerThreadId: ThreadId; projectId: ProjectId }> = {}) => ({
   callerThreadId: caller,
@@ -153,7 +153,7 @@ describe("ThreadCoordinationGrants", () => {
     await Effect.runPromise(grants.openLine(otherCaller, caller));
     expect(await has(caller, otherCaller)).toBe(true);
     expect(await has(otherCaller, caller)).toBe(true);
-    const third = ThreadId.makeUnsafe("third");
+    const third = ThreadId.make("third");
     expect(await has(caller, third)).toBe(false);
     expect(await has(otherCaller, third)).toBe(false);
     // A line is not a project grant, and a thread never has a line with itself.

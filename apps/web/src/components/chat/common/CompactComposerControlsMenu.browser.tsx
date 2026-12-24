@@ -1,3 +1,4 @@
+import { accessFixture } from "./ComposerModeGroups.fixture";
 import { DEFAULT_MODEL_BY_PROVIDER, ModelSelection, ThreadId } from "@bigbud/contracts";
 import "../../../index.css";
 
@@ -13,8 +14,9 @@ async function mountMenu(props?: {
   modelSelection?: ModelSelection;
   prompt?: string;
   showSideChat?: boolean;
+  planCardLabel?: string;
 }) {
-  const threadId = ThreadId.makeUnsafe("thread-compact-menu");
+  const threadId = ThreadId.make("thread-compact-menu");
   const provider = props?.modelSelection?.provider ?? "claudeAgent";
   const draftsByThreadId = {} as ReturnType<
     typeof useComposerDraftStore.getState
@@ -124,9 +126,10 @@ async function mountMenu(props?: {
         ];
   const screen = await render(
     <CompactComposerControlsMenu
+      modeGroups={[accessFixture]}
       interactionMode="default"
       planCardOpen={false}
-      planCardLabel="Plan"
+      planCardLabel={props?.planCardLabel ?? "Plan"}
       runtimeMode="approval-required"
       traitsMenuContent={
         <TraitsMenuContent
@@ -201,7 +204,7 @@ describe("CompactComposerControlsMenu", () => {
 
     await vi.waitFor(() => {
       const text = document.body.textContent ?? "";
-      expect(text).toContain("Fast Mode");
+      expect(text).toContain("Fast mode");
       expect(text).toContain("off");
       expect(text).toContain("on");
     });
@@ -217,14 +220,19 @@ describe("CompactComposerControlsMenu", () => {
     });
   });
 
-  it("places Sidecar before Orchestrate when it is available", async () => {
-    await using menu = await mountMenu({ showSideChat: true });
+  it("places Sidecar and Orchestrate directly above Show tasks", async () => {
+    await using menu = await mountMenu({ showSideChat: true, planCardLabel: "Tasks" });
 
     await page.getByLabelText("More composer controls").click();
 
     await vi.waitFor(() => {
-      const text = document.body.textContent ?? "";
-      expect(text.indexOf("Sidecar")).toBeLessThan(text.indexOf("Orchestrate"));
+      const items = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]');
+      expect(Array.from(items, (item) => item.textContent?.trim()).slice(-4)).toEqual([
+        "Full access",
+        "Sidecar",
+        "Orchestrate",
+        "Show tasks",
+      ]);
     });
 
     await page.getByText("Sidecar", { exact: true }).click();
@@ -239,7 +247,7 @@ describe("CompactComposerControlsMenu", () => {
     await page.getByLabelText("More composer controls").click();
 
     await vi.waitFor(() => {
-      expect(document.body.textContent ?? "").not.toContain("Fast Mode");
+      expect(document.body.textContent ?? "").not.toContain("Fast mode");
     });
   });
 

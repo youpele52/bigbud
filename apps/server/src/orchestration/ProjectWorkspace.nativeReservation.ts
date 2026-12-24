@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { assertIdleWorkspaceOwner } from "./ProjectWorkspace.nativeIdleAdmission.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { captureWorktreePathIdentity } from "../retention/worktreeRuntimeLease.ts";
 import { recordedWorktreePathsOverlap } from "../deletion/Layers/ThreadDeletion.worktreePaths.ts";
 import { makeWorktreeReservations } from "../git/Layers/WorktreeReservations.ts";

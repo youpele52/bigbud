@@ -59,7 +59,7 @@ export async function installSendApi() {
       ...thread,
       messages: [
         {
-          id: MessageId.makeUnsafe("earlier"),
+          id: MessageId.make("earlier"),
           role: "user" as const,
           text: "Earlier",
           createdAt: thread.createdAt,

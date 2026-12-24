@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
 import { withProductionWorkspaceOwner } from "../ws/wsSshOwnerProduction.workspace.ts";

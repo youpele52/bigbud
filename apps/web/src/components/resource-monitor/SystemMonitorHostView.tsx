@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { formatBytes } from "@bigbud/shared/bytes";
 import { useMemo, useState } from "react";
 
@@ -30,6 +32,7 @@ export function SystemMonitorHostView({
 }: {
   remote?: { name: string; state?: RemoteMonitorState };
 }) {
+  const timestampFormat = useTimestampFormat();
   const details = useResourceDetailPreferences((state) => state.visible);
   const show = (detail: (typeof details)[number]) => details.includes(detail);
   const local = useResourceMonitor(
@@ -83,7 +86,7 @@ export function SystemMonitorHostView({
       memory: formatBytes(row.residentBytes),
       startTime: String(row.startTimeSeconds),
       details: [
-        ["Started", new Date(row.startTimeSeconds * 1000).toLocaleString()],
+        ["Started", formatClock(row.startTimeSeconds * 1000, timestampFormat, "date-time")],
         ["Parent PID", row.parentPid === undefined ? "—" : String(row.parentPid)],
         ["Run time", `${formatDecimal(row.runTimeSeconds)} s`],
         ["Virtual memory", formatBytes(row.virtualBytes)],
@@ -94,7 +97,7 @@ export function SystemMonitorHostView({
         ],
       ],
     }));
-  }, [processes.page, remote, remoteRows, pageIndex]);
+  }, [processes.page, remote, remoteRows, pageIndex, timestampFormat]);
 
   const cpu = displayWidget(snapshot, "cpu");
   const currentSummary =

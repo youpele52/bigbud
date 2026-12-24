@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { INYOSIRA_DEFAULT_SNOOZE_MINUTES } from "../../constants/sidebar";
@@ -24,6 +25,7 @@ const inputClassName =
 
 /** Custom snooze duration for one thread. The server calculates the actual deadline. */
 export function SidebarInyosiraSnoozeDialog() {
+  const timestampFormat = useTimestampFormat();
   const threadId = useInyosiraSnoozePickerStore((state) => state.threadId);
   const close = useInyosiraSnoozePickerStore((state) => state.close);
   const [value, setValue] = useState(String(INYOSIRA_DEFAULT_SNOOZE_MINUTES));
@@ -90,7 +92,7 @@ export function SidebarInyosiraSnoozeDialog() {
             ) : (
               <p className="mt-1.5 text-muted-foreground text-xs leading-4">
                 {parsed.ok
-                  ? `2 minutes to 24 hours. Wakes around ${formatSnoozeWakeTime(new Date(Date.now() + parsed.minutes * 60_000))}`
+                  ? `2 minutes to 24 hours. Wakes around ${formatSnoozeWakeTime(new Date(Date.now() + parsed.minutes * 60_000), timestampFormat)}`
                   : "2 minutes to 24 hours."}
               </p>
             )}

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { peekAutomationRequest, readAutomationRequest } from "./automation";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const id = MessageId.makeUnsafe("message-1");
+const threadId = ThreadId.make("thread-1");
+const id = MessageId.make("message-1");
 const requestBlock = `<automation_request>${JSON.stringify({
   title: "Daily",
   prompt: "Summarise",

@@ -1,5 +1,5 @@
 import { Effect, Option, Schema, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError, type ClaudeModelSelection } from "@bigbud/contracts";
 import {
   normalizeClaudeModelOptionsWithCapabilities,
@@ -14,6 +14,16 @@ import type {
   TextGenerationShape,
   MetadataTextGenerationAttempt,
 } from "../Services/TextGeneration.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
+
+/** Checked against Claude Code 2.1.357 (A0.3): the only tool left is structured output. */
+export const CLAUDE_TOOL_FREE_ARGS = [
+  "--tools",
+  "",
+  "--strict-mcp-config",
+  "--no-session-persistence",
+  "--disable-slash-commands",
+] as const;
 
 const ClaudeOutputEnvelope = Schema.Struct({ structured_output: Schema.Unknown });
 
@@ -48,6 +58,7 @@ export function makeClaudeJsonRunner(
     modelSelection,
     harness,
     metadataAttempt,
+    toolFree = false,
   }: {
     operation: keyof TextGenerationShape;
     cwd: string;
@@ -56,6 +67,11 @@ export function makeClaudeJsonRunner(
     modelSelection: ClaudeModelSelection;
     harness?: ClaudeHarnessConfig;
     metadataAttempt?: MetadataTextGenerationAttempt;
+    /**
+     * No built-in tools, no MCP servers, no user, project or local settings (so no user hooks),
+     * no saved session and no slash commands; permissions are never bypassed.
+     */
+    toolFree?: boolean;
   }): Effect.fn.Return<S["Type"], TextGenerationError, S["DecodingServices"]> {
     const jsonSchemaStr = JSON.stringify(toJsonSchemaObject(outputSchemaJson));
     const normalizedOptions = normalizeClaudeModelOptionsWithCapabilities(
@@ -95,7 +111,7 @@ export function makeClaudeJsonRunner(
       const settingsArgument =
         lease?.options.settings ??
         (Object.keys(settings).length ? JSON.stringify(settings) : undefined);
-      const command = ChildProcess.make(
+      const command = makeShellSafeCommand(
         harness?.binaryPath || claudeSettings?.binaryPath || "claude",
         [
           "-p",
@@ -107,15 +123,16 @@ export function makeClaudeJsonRunner(
           "--model",
           harness ? modelSelection.model : resolveApiModelId(modelSelection),
           ...(normalizedOptions?.effort ? ["--effort", normalizedOptions.effort] : []),
-          ...(harness?.settingSources
-            ? ["--setting-sources", harness.settingSources.join(",")]
-            : []),
+          ...(toolFree
+            ? ["--setting-sources", ""]
+            : harness?.settingSources
+              ? ["--setting-sources", harness.settingSources.join(",")]
+              : []),
           ...(typeof settingsArgument === "string" ? ["--settings", settingsArgument] : []),
-          "--dangerously-skip-permissions",
+          ...(toolFree ? CLAUDE_TOOL_FREE_ARGS : ["--dangerously-skip-permissions"]),
         ],
         {
           cwd,
-          shell: process.platform === "win32",
           ...(harness?.environment ? { env: { ...process.env, ...harness.environment } } : {}),
           stdin: { stream: Stream.encodeText(Stream.make(prompt)) },
         },

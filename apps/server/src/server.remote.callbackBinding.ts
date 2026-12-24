@@ -1,21 +1,20 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
-import * as HttpServer from "effect/unstable/http/HttpServer";
+import * as Context from "effect/Context";
+import * as HttpServer from "effect/http/HttpServer";
 
 import { RemoteBackendAuthorityError } from "./remote-backend/authority.record.ts";
 import { RemoteBackendIdentityService } from "./remote-backend/identity.service.ts";
 import { RemoteCallbackHttpServerLive } from "./server.platform.ts";
 import { BackendInstance } from "./startup/backendInstance.ts";
 import { ServerConfig, type ServerConfigShape } from "./startup/config.ts";
+import * as NetAddress from "effect/net/NetAddress";
 
-export class RemoteCallbackBinding extends ServiceMap.Service<
+export class RemoteCallbackBinding extends Context.Service<
   RemoteCallbackBinding,
   {
     readonly config: ServerConfigShape;
-    readonly httpServices: ServiceMap.ServiceMap<
-      Layer.Success<typeof RemoteCallbackHttpServerLive>
-    >;
+    readonly httpServices: Context.Context<Layer.Success<typeof RemoteCallbackHttpServerLive>>;
   }
 >()("bigbud/server/RemoteCallbackBinding") {}
 
@@ -34,8 +33,12 @@ export const RemoteCallbackBindingLive = Layer.effect(
     yield* assertHeld;
     const httpServices = yield* Layer.build(RemoteCallbackHttpServerLive);
     yield* assertHeld;
-    const { address } = ServiceMap.get(httpServices, HttpServer.HttpServer);
-    if (address._tag !== "TcpAddress" || address.port < 1 || address.hostname !== "127.0.0.1")
+    const { address } = Context.get(httpServices, HttpServer.HttpServer);
+    if (
+      address._tag !== "InetAddressV4" ||
+      address.port < 1 ||
+      NetAddress.formatHost(address) !== "127.0.0.1"
+    )
       return yield* Effect.fail(
         new RemoteBackendAuthorityError("unsafe-state", "The callback listener is not loopback."),
       );

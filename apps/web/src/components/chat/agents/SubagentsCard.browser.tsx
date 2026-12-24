@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react";
 import { SubagentsCard } from "./SubagentsCard";
 
 const agent = (id: string, overrides: Partial<OrchestrationTask> = {}): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe(id),
+  id: RuntimeTaskId.make(id),
   kind: "providerSubagent",
   nativeId: id,
   activityFresh: true,
@@ -44,7 +44,7 @@ const agents: OrchestrationTask[] = [
       },
     ],
   }),
-  agent("child", { parentTaskId: RuntimeTaskId.makeUnsafe("root"), lastToolName: "Grep" }),
+  agent("child", { parentTaskId: RuntimeTaskId.make("root"), lastToolName: "Grep" }),
   agent("done", {
     status: "completed",
     resultSummary: "Found the regression in the reducer",
@@ -90,7 +90,7 @@ describe("SubagentsCard", () => {
       expect(statusDot("stale")?.dataset.agentWorkingBlob).toBeUndefined();
       await expect
         .element(page.getByTitle(/claude-sonnet-4-5-20250929/))
-        .toHaveTextContent(/· high$/);
+        .toMatchTextContent(/· high$/);
       // Live elapsed time follows the shared clock; terminal rows freeze at endedAt.
       expect(document.body.textContent).toContain("· 2m");
       expect(document.body.textContent).toContain("· 42s");

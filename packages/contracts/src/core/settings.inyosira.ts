@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as Effect from "effect/Effect";
 
 /**
  * Inyosira idle cleanup, in two steps. Server-owned so it runs with no client connected.
@@ -44,25 +45,33 @@ export const InyosiraGraceMinutes = Schema.Int.check(Schema.isBetween({ minimum:
 export const InyosiraIdleSettingsFields = {
   // Null uses the enabled default; an explicit false always disables the target.
   inyosiraPresentTargetEnabled: Schema.NullOr(Schema.Boolean).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
   inyosiraPresentTarget: InyosiraPresentTarget.pipe(
-    Schema.withDecodingDefault(() => INYOSIRA_DEFAULT_PRESENT_TARGET),
+    Schema.withDecodingDefault(Effect.sync(() => INYOSIRA_DEFAULT_PRESENT_TARGET)),
   ),
   inyosiraGraceMinutes: InyosiraGraceMinutes.pipe(
-    Schema.withDecodingDefault(() => INYOSIRA_DEFAULT_GRACE_MINUTES),
+    Schema.withDecodingDefault(Effect.sync(() => INYOSIRA_DEFAULT_GRACE_MINUTES)),
   ),
-  inyosiraIntroductionDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  inyosiraIdleCleanupEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  inyosiraIntroductionDismissed: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
+  inyosiraIdleCleanupEnabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
   inyosiraIdleTimeoutMinutes: InyosiraIdleTimeoutMinutes.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_INYOSIRA_IDLE_TIMEOUT_MINUTES),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_INYOSIRA_IDLE_TIMEOUT_MINUTES)),
   ),
   inyosiraIdleDestination: InyosiraIdleDestination.pipe(
-    Schema.withDecodingDefault(() => "later" as const satisfies InyosiraIdleDestination),
+    Schema.withDecodingDefault(
+      Effect.sync(() => "later" as const satisfies InyosiraIdleDestination),
+    ),
   ),
-  inyosiraOlderThreadsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  inyosiraOlderThreadsEnabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
   inyosiraOlderThreadsDays: InyosiraOlderThreadsDays.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_INYOSIRA_OLDER_THREADS_DAYS),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_INYOSIRA_OLDER_THREADS_DAYS)),
   ),
 };
 

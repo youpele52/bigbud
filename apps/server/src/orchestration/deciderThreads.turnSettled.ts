@@ -12,11 +12,19 @@ export const decideThreadTurnSettle = Effect.fn("decideThreadTurnSettle")(functi
   readModel: OrchestrationReadModel;
 }) {
   const thread = yield* requireThread({ readModel, command, threadId: command.threadId });
+  if (command.sessionEpoch !== (thread.session?.sessionEpoch ?? 0)) return [];
+  const activeTurnId = thread.session?.activeTurnId ?? null;
+  // A running successor already replaced this turn. The read model keeps no older turns, so
+  // ingestion, the only issuer, has proven from the turn projection that it ran and is unsettled.
+  const superseded =
+    activeTurnId !== null &&
+    activeTurnId !== command.turnId &&
+    thread.latestTurn?.turnId === activeTurnId;
   if (
-    command.sessionEpoch !== (thread.session?.sessionEpoch ?? 0) ||
-    (thread.session?.activeTurnId != null && thread.session.activeTurnId !== command.turnId) ||
-    (thread.latestTurn != null && thread.latestTurn.turnId !== command.turnId) ||
-    thread.latestTurn?.terminalOutcome != null
+    !superseded &&
+    ((activeTurnId !== null && activeTurnId !== command.turnId) ||
+      (thread.latestTurn != null && thread.latestTurn.turnId !== command.turnId) ||
+      thread.latestTurn?.terminalOutcome != null)
   )
     return [];
   return {

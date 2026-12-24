@@ -3,7 +3,7 @@ import type { BackendDrainTrigger } from "@bigbud/shared/backendDrain.client";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { LEGACY_RETIREMENT_PROFILE_SCOPE } from "../persistence/Layers/LegacyRetirement.ts";
 import { commitOwnerBuildRetirement } from "../persistence/Layers/OwnerBuildRetirement.ts";

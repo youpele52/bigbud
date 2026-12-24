@@ -43,11 +43,11 @@ It scans only the paths you pass. A missing path is an error; there is no defaul
 
 ```sh
 bun run vitest run --config protocol/ssh-owner/release-evidence/structural/vitest.config.ts
-bun run protocol/ssh-owner/release-evidence/structural/verify.ts apps/server/src/ssh/sshCommand.ts
+bun run protocol/ssh-owner/release-evidence/structural/verify.ts apps/server/src/ssh/sshOwnerClient.client.ts
 bun run protocol/ssh-owner/release-evidence/structural/verify.ts apps/server/src/ssh --allowlist protocol/ssh-owner/release-evidence/structural/allowlist.json
 ```
 
-To apply the R1 test-support exclusion (below), name the import context, usually the package source root:
+To apply the R1 test-support exclusion (above), name the import context, usually the package source root:
 
 ```sh
 bun run protocol/ssh-owner/release-evidence/structural/verify.ts apps/server/src/ssh --import-context apps/server/src

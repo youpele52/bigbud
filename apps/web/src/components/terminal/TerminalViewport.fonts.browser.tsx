@@ -272,7 +272,8 @@ it("slow fonts start on fallback then remeasure and resize when the chosen font 
     />,
   );
   try {
-    await expect.poll(() => terminal?.options.disableStdin).toBe(false);
+    // Input opens only after the controller's 1 s font fallback, which equals the default poll budget.
+    await expect.poll(() => terminal?.options.disableStdin, { timeout: 3_000 }).toBe(false);
     const original = terminal!;
     expect(original.options.fontFamily).toBe(SYSTEM_TERMINAL_FONT_FAMILY);
     const fallbackRows = original.rows;

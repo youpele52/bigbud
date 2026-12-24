@@ -48,9 +48,9 @@ describe("promptQueueErrorMessage", () => {
 
 describe("buildComposerFollowUpCommand", () => {
   const base = {
-    threadId: ThreadId.makeUnsafe("thread"),
-    commandId: CommandId.makeUnsafe("command"),
-    messageId: MessageId.makeUnsafe("message"),
+    threadId: ThreadId.make("thread"),
+    commandId: CommandId.make("command"),
+    messageId: MessageId.make("message"),
     createdAt: "2026-08-13T00:00:00.000Z",
   };
 
@@ -82,7 +82,7 @@ describe("buildComposerFollowUpCommand", () => {
       submission: {
         text: "Look at this",
         attachments: [attachment],
-        replyToMessageId: MessageId.makeUnsafe("earlier"),
+        replyToMessageId: MessageId.make("earlier"),
         modelSelection: { provider: "codex", model: "gpt-5-mini" },
         runtimeMode: "approval-required",
         interactionMode: "plan",

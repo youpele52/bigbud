@@ -17,14 +17,16 @@ const mocks = vi.hoisted(() => ({
   newChat: vi.fn(async () => undefined),
   navigate: vi.fn(async () => undefined),
   providers: [] as ServerProvider[],
+  // Vitest 5 browser mocks expose only the real module's exports, so the store travels here.
+  settingsStore: null as UseBoundStore<StoreApi<UnifiedSettings>> | null,
 }));
 
 vi.mock("../../hooks/useSettings", async () => {
   const { create } = await import("zustand");
   const contracts = await import("@bigbud/contracts/settings");
   const settingsStore = create<UnifiedSettings>(() => ({ ...contracts.DEFAULT_UNIFIED_SETTINGS }));
+  mocks.settingsStore = settingsStore;
   return {
-    settingsStore,
     useSettings: (selector?: (settings: UnifiedSettings) => unknown) =>
       settingsStore((settings) => (selector ? selector(settings) : settings)),
     useUpdateSettings: () => ({
@@ -53,7 +55,6 @@ vi.mock("@tanstack/react-router", async (original) => ({
   useNavigate: () => mocks.navigate,
 }));
 
-import * as settingsModule from "../../hooks/useSettings";
 import { useSettings } from "../../hooks/useSettings";
 import { useStore } from "../../stores/main/main.store";
 import { useWelcomeTourStore } from "../../stores/ui/welcomeTour.store";
@@ -61,10 +62,8 @@ import { ChatGreetingHarness } from "../chat/common/ChatGreeting.browser.harness
 import { WelcomeTourDialog } from "./WelcomeTourDialog";
 import { useFirstLaunchWelcomeTour } from "./WelcomeTourDialog.firstLaunch";
 
-const settingsStore = (
-  settingsModule as unknown as { settingsStore: UseBoundStore<StoreApi<UnifiedSettings>> }
-).settingsStore;
-const landing = ThreadId.makeUnsafe("welcome-landing");
+const settingsStore = mocks.settingsStore!;
+const landing = ThreadId.make("welcome-landing");
 
 function FirstLaunch() {
   const settings = useSettings();
@@ -124,7 +123,7 @@ describe("first-launch welcome tour", () => {
 
   it("shows once to a new install; Skip tour records it without choosing a File Access level", async () => {
     const screen = await render(<FirstLaunch />);
-    await expect.element(page.getByText("Step 1 of 3", { exact: false })).toBeVisible();
+    await expect.element(page.getByText("Step 1 of 4", { exact: false })).toBeVisible();
     await expect
       .element(page.getByRole("textbox", { name: "What should bigbud call you?" }))
       .toHaveFocus();
@@ -133,7 +132,9 @@ describe("first-launch welcome tour", () => {
     expect(settingsStore.getState()).toMatchObject({
       hasSeenWelcomeTour: true,
       hasSeenFileAccessPrompt: true,
+      hasSeenAgentAccessPrompt: true,
       fileAccessPermissionLevel: "none",
+      defaultAgentAccess: "full-access",
     });
     expect(mocks.fileAccessRequest).not.toHaveBeenCalled();
     await screen.unmount();
@@ -180,6 +181,19 @@ describe("first-launch welcome tour", () => {
     await page.getByRole("button", { name: "Next" }).click();
 
     await expect
+      .element(page.getByRole("heading", { name: "How much can AI agents do on their own?" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /Full access/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /Supervised/ }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    expect(settingsStore.getState()).toMatchObject({
+      defaultAgentAccess: "approval-required",
+      hasSeenAgentAccessPrompt: true,
+    });
+
+    await expect
       .element(page.getByRole("heading", { name: "Allow bigbud to access your files" }))
       .toBeVisible();
     await page.getByRole("button", { name: /Commonly used folders only/ }).click();
@@ -210,6 +224,10 @@ describe("first-launch welcome tour", () => {
     useWelcomeTourStore.getState().openTour("tour");
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: "Next" }).click();
+    await expect
+      .element(page.getByRole("heading", { name: "How much can AI agents do on their own?" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Not now" }).click();
     await expect.element(tourDialog()).not.toBeInTheDocument();
     expect(mocks.saveServer).not.toHaveBeenCalled();
@@ -238,6 +256,10 @@ describe("first-launch welcome tour", () => {
     useWelcomeTourStore.getState().openTour("tour");
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: "Add more providers after the tour" }).click();
+    await expect
+      .element(page.getByRole("heading", { name: "How much can AI agents do on their own?" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
     await expect
       .element(page.getByText("Settings → Providers opens when you finish."))
       .toBeVisible();

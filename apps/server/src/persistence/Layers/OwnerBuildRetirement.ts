@@ -5,7 +5,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { checkpointLegacyRetirementWal } from "./LegacyRetirement.ts";
 

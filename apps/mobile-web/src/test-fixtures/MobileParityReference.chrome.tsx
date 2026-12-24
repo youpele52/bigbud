@@ -16,7 +16,7 @@ import { MobileConnectionNotice } from "../components/shell/MobileConnectionNoti
 import { initialMobileRecoveryState } from "../logic/mobileRecovery.types";
 
 const noop = () => {};
-const fixtureThread = ThreadId.makeUnsafe("parity-header-thread");
+const fixtureThread = ThreadId.make("parity-header-thread");
 const fixtureError = "The connection could not be refreshed. Your draft is preserved.";
 
 export function MobileFixtureRouter({

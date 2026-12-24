@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
 
@@ -67,7 +67,7 @@ export interface ThreadOrganizationRuntimeRepositoryShape {
   // Per-thread rows are written only by the canonical organisation hook and the fact store
   // (thread-organization/organizationFacts.events.ts and .store.ts): one owner, no second path.
 }
-export class ThreadOrganizationRuntimeRepository extends ServiceMap.Service<
+export class ThreadOrganizationRuntimeRepository extends Context.Service<
   ThreadOrganizationRuntimeRepository,
   ThreadOrganizationRuntimeRepositoryShape
 >()("bigbud/persistence/ThreadOrganizationRuntimeRepository") {}

@@ -16,10 +16,10 @@ export function buildGitChangedFileMenuItems(input: {
 }): ContextMenuItem<GitChangedFileMenuAction | "separator-discard">[] {
   return [
     ...(input.selectedText
-      ? [{ id: "copy-selected-text" as const, label: "Copy Selected Text" }]
+      ? [{ id: "copy-selected-text" as const, label: "Copy selected text" }]
       : []),
-    { id: "copy-path", label: "Copy Path" },
-    { id: "copy-filename", label: "Copy Filename" },
+    { id: "copy-path", label: "Copy path" },
+    { id: "copy-filename", label: "Copy filename" },
     { id: "separator-discard", label: "", separator: true },
     { id: "discard-file", label: "Discard changes" },
     { id: "discard-all", label: "Discard all changes" },

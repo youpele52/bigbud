@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { threadAssignmentGateFor } from "./ThreadAssignmentGate.ts";
 
 import type { PeerDispatchServiceShape, PeerToolResult } from "./peerDispatch.service.ts";
 import {
@@ -64,4 +65,14 @@ export function runPeerTool(
 }
 
 /** Dispatcher entry: typed unavailable until a coordinator backend registers. */
-export const peerToolViaOrchestration = (input: PeerToolInput) => runPeerTool(registered, input);
+export const peerToolViaOrchestration = Effect.fn("peerToolViaOrchestration")(function* (
+  input: PeerToolInput,
+) {
+  if (input.tool === "delegate_to_host" && (yield* threadAssignmentGateFor(input.callerThreadId)))
+    return {
+      ok: false,
+      unavailable: true,
+      error: { code: "action-not-allowed", message: "Scoped peer assignment is unavailable." },
+    };
+  return yield* runPeerTool(registered, input);
+});

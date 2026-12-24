@@ -179,7 +179,7 @@ describe("thread retention execution coordinator", () => {
         state.updateRun(manual.runId, (run) => ({ ...run, status: "queued" }));
         return [
           {
-            threadId: ThreadId.makeUnsafe("scheduled-persisted-page"),
+            threadId: ThreadId.make("scheduled-persisted-page"),
             lastActivityAt: "2026-08-16T00:00:00.000Z",
           },
         ];

@@ -30,7 +30,7 @@ export const ServerApproveSshProxyCommandResult = Schema.Struct({
 });
 export type ServerApproveSshProxyCommandResult = typeof ServerApproveSshProxyCommandResult.Type;
 
-export class ServerApproveSshProxyCommandError extends Schema.TaggedErrorClass<ServerApproveSshProxyCommandError>()(
+export class ServerApproveSshProxyCommandError extends Schema.TaggedError<ServerApproveSshProxyCommandError>()(
   "ServerApproveSshProxyCommandError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}

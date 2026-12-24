@@ -74,7 +74,7 @@ export function makeProcessThreadExecutionTargetsUpdated(input: {
         Effect.gen(function* () {
           const current = yield* input.resolveThread(thread.id);
           const currentSessionEpoch = current?.session?.sessionEpoch ?? expectedSessionEpoch;
-          const currentActiveTurnId = current?.session?.activeTurnId;
+          const currentActiveTurnId = current?.session?.activeTurnId ?? expectedActiveTurnId;
           yield* input.sessionOpServices.setThreadSession({
             threadId: thread.id,
             session: {
@@ -88,9 +88,7 @@ export function makeProcessThreadExecutionTargetsUpdated(input: {
             },
             createdAt: event.occurredAt,
             expectedSessionEpoch: currentSessionEpoch,
-            ...((currentActiveTurnId ?? expectedActiveTurnId)
-              ? { expectedActiveTurnId: currentActiveTurnId ?? expectedActiveTurnId }
-              : {}),
+            ...(currentActiveTurnId ? { expectedActiveTurnId: currentActiveTurnId } : {}),
           });
           return yield* Effect.failCause(cause);
         }),

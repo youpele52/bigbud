@@ -1,7 +1,7 @@
 import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
@@ -64,12 +64,21 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
             detail: "Metadata dispatch preparation is unavailable or no longer current.",
             metadataOutcome: "unavailable",
           });
+        // The captured work itself is no longer allowed. Unlike a missed deadline or an
+        // unconfirmed identity, checking again cannot change this answer.
+        const refused = () =>
+          new TextGenerationError({
+            operation,
+            detail: "Metadata dispatch is not allowed for the captured context.",
+            kind: "invalid-input",
+            metadataOutcome: "unavailable",
+          });
         const withSettings = input.settings.withSnapshotBarrier;
         const withHistory = input.engine.withThreadHistoryBarrier;
         const withIdentity = input.withExecutionIdentity;
         const deletion = input.engine.threadDeletion;
         if (!withSettings || !withHistory || !withIdentity || !deletion)
-          return Effect.fail(unavailable());
+          return Effect.fail(refused());
         if (
           path.executionTarget !== "local" ||
           context.workspace.executionTarget !== "local" ||
@@ -79,7 +88,7 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
               metadataExecutionFingerprint(captured) === metadataExecutionFingerprint(path),
           )
         )
-          return Effect.fail(unavailable());
+          return Effect.fail(refused());
         let claimStarted = false;
         const prepare = (snapshot: SettingsSnapshot) =>
           withMetadataTransaction(
@@ -91,7 +100,7 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
                 !thread ||
                 (yield* deletion.isFenced({ threadId: context.threadId, readModel: model }))
               )
-                return yield* unavailable();
+                return yield* refused();
               const state = yield* repository.readMetadataState(context.threadId);
               if (
                 !(yield* configuration.isCurrent(context.configEpoch)) ||
@@ -102,12 +111,12 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
                   resolveDefaultChatCwd(snapshot.settings),
                 )
               )
-                return yield* unavailable();
+                return yield* refused();
               yield* reservations
                 .assertAllows(
                   {
                     type: "thread.meta.update",
-                    commandId: CommandId.makeUnsafe(
+                    commandId: CommandId.make(
                       `server:metadata-admission:${metadataFingerprint([context.threadId, context.operation])}`,
                     ),
                     threadId: context.threadId,
@@ -117,7 +126,7 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
                 )
                 .pipe(Effect.mapError(unavailable));
               const legacy = yield* scanLegacyMetadataAdmission(readLegacy, context);
-              if (!legacy.allowed) return yield* unavailable();
+              if (!legacy.allowed) return yield* refused();
               claimStarted = true;
               yield* claim;
             }),

@@ -154,7 +154,10 @@ function buildModelSelection(
   subProviderID: string | undefined,
 ): ModelSelection {
   if (
-    (provider === "pi" || provider === "opencode" || provider === "opencodeV2") &&
+    (provider === "pi" ||
+      provider === "ohMyPi" ||
+      provider === "opencode" ||
+      provider === "opencodeV2") &&
     subProviderID
   ) {
     return { provider, model, subProviderID } as ModelSelection;

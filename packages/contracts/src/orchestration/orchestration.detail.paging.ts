@@ -68,26 +68,26 @@ export const GetProjectWorktreePathsResult = Schema.Struct({
 });
 export type GetProjectWorktreePathsResult = typeof GetProjectWorktreePathsResult.Type;
 
-export class OrchestrationGetTurnActivitiesError extends Schema.TaggedErrorClass<OrchestrationGetTurnActivitiesError>()(
+export class OrchestrationGetTurnActivitiesError extends Schema.TaggedError<OrchestrationGetTurnActivitiesError>()(
   "OrchestrationGetTurnActivitiesError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetMessageTextChunkError extends Schema.TaggedErrorClass<OrchestrationGetMessageTextChunkError>()(
+export class OrchestrationGetMessageTextChunkError extends Schema.TaggedError<OrchestrationGetMessageTextChunkError>()(
   "OrchestrationGetMessageTextChunkError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetProjectWorktreePathsError extends Schema.TaggedErrorClass<OrchestrationGetProjectWorktreePathsError>()(
+export class OrchestrationGetProjectWorktreePathsError extends Schema.TaggedError<OrchestrationGetProjectWorktreePathsError>()(
   "OrchestrationGetProjectWorktreePathsError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

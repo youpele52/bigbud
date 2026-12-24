@@ -37,6 +37,7 @@ import {
   requireThreadReadyForMutation,
 } from "./deciderThreads.turn.start.ts";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
+import { ProviderHold } from "./ProviderHold.ts";
 import { isThreadTurnDispatchBlocked } from "./ThreadDispatchSafety.logic.ts";
 import {
   makeQueuedPromptEvent,
@@ -184,7 +185,8 @@ const decideResolution = Effect.fn("decideDelegationModelChoiceResolution")(func
     heldMessageId: held.id,
   });
   // Another blocker (e.g. a starting session) keeps the message queued for the lifecycle flush.
-  if (isThreadTurnDispatchBlocked(resolved.thread)) return events;
+  if (isThreadTurnDispatchBlocked(resolved.thread) || (yield* ProviderHold)(used.provider))
+    return events;
   const startEvents = yield* decideThreadTurnStartCommand({
     readModel: resolved.readModel,
     command: {

@@ -109,7 +109,7 @@ function Pane({ threadId, terminalId = "pane" }: { threadId: string; terminalId?
   return (
     <div style={{ width: 640, height: 320 }}>
       <TerminalViewport
-        threadId={ThreadId.makeUnsafe(threadId)}
+        threadId={ThreadId.make(threadId)}
         terminalId={terminalId}
         terminalLabel="Terminal"
         visible
@@ -215,7 +215,7 @@ it("keeps right-panel views across thread switches without spawning", async () =
   const panel = (threadId: string) => (
     <div key={threadId} style={{ width: 640, height: 320 }}>
       <ThreadTerminalDrawerViewport
-        threadId={ThreadId.makeUnsafe(threadId)}
+        threadId={ThreadId.make(threadId)}
         executionTargetId={undefined}
         cwd="/repo"
         worktreePath={null}

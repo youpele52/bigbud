@@ -72,6 +72,19 @@ describe("native terminal task titles", () => {
     expect(resolveTaskTitle("✳ Fix reconnect handling", herdr)).toBe("Fix reconnect handling");
   });
 
+  it("names a thread from the Antigravity CLI's titles as a provider", () => {
+    const antigravity = {
+      foregroundAgent: { id: "antigravity", names: ["Antigravity", "Antigravity CLI"] },
+    };
+    expect(resolveTaskTitle("Investigate websocket failures", antigravity)).toBe(
+      "Investigate websocket failures",
+    );
+    expect(resolveTaskTitle("Antigravity CLI: Review auth flow", { foregroundAgent: null })).toBe(
+      "Review auth flow",
+    );
+    expect(resolveTaskTitle("Antigravity CLI", antigravity)).toBeNull();
+  });
+
   it("rejects known cwd/worktree identities even when an agent labels them", () => {
     expect(
       meaningfulTerminalTaskTitle("Claude: My Project", true, ["/Users/me/My Project"]),

@@ -11,13 +11,16 @@ import {
 } from "./MessagesTimeline.workEntry.logic";
 import { WorkEntryActionButtons } from "./MessagesTimeline.workEntry.actions";
 import { WorkEntryDetails } from "./MessagesTimeline.workEntry.details";
+import { FailedTestLink } from "./MessagesTimeline.workEntry.failureLink";
 import type { ActivityAccordionControl } from "../common/ActivityAccordion.state";
+import { formatTestSummary } from "@bigbud/shared/workLogPresentation";
 import { attachmentPreviewRoutePath, toAttachmentPreviewUrl } from "~/lib/attachmentPreview";
 import { cn } from "~/lib/utils";
 import { formatBigbudToolName } from "~/lib/toolPresentation";
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: {
   workEntry: TimelineWorkEntry;
+  workspaceRoot?: string | undefined;
   executionTargetId?: ExecutionTargetId | undefined;
   showActions?: boolean;
   /** Persisted open state of the full command/detail disclosure. */
@@ -46,6 +49,11 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: {
         >
           <EntryIcon className="size-3" />
         </span>
+        {workEntry.commandFailed && (
+          <span className="shrink-0 text-xs leading-5 font-medium text-destructive-foreground">
+            Failed
+          </span>
+        )}
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="max-w-full">
             <p
@@ -72,6 +80,23 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: {
               </span>
               {preview && <span className="text-muted-foreground/55"> - {preview}</span>}
             </p>
+            {workEntry.testSummary && (
+              <p className="text-xs text-muted-foreground">
+                {formatTestSummary(workEntry.testSummary)}
+              </p>
+            )}
+            {workEntry.commandFailed &&
+            workEntry.command &&
+            workEntry.testSummary?.failed &&
+            workEntry.testSummary.failureLocation &&
+            props.workspaceRoot ? (
+              <FailedTestLink
+                command={workEntry.command}
+                location={workEntry.testSummary.failureLocation}
+                workspaceRoot={props.workspaceRoot}
+                executionTargetId={executionTargetId}
+              />
+            ) : null}
             <WorkEntryDetails blocks={detailBlocks} accordion={detailsAccordion} />
           </div>
         </div>

@@ -21,6 +21,7 @@ fn scope(kind: ProviderLeaseKind) -> ProviderLeaseScope {
         thread_id: "thread-1".into(),
         session_epoch: 1,
         cwd: "/home/tester/work".into(),
+        omp_approval: None,
         default_mode_user_input: false,
         session_file: None,
         codex_home: None,
@@ -245,4 +246,39 @@ fn an_open_must_match_the_exact_scope_the_probe_checked() {
     )));
     assert_eq!(opened.phase, ProviderLeasePhase::Listening as i32);
     owner.lanes.providers.revoke().unwrap();
+}
+
+#[test]
+fn omp_requires_supported_version_and_binds_the_thread_epoch_and_access() {
+    let kind = super::Kind::OhMyPi;
+    assert!(super::recognized(
+        kind,
+        "omp/19.8.9\n/home/u/.bigbud-omp/key\n"
+    ));
+    for stdout in [
+        "19.8.9",
+        "omp/19.8.9",
+        "omp/19.8.8\n/home/u",
+        "omp/19.8.9-beta\n/home/u",
+    ] {
+        assert!(!super::recognized(kind, stdout));
+    }
+    let scope = scope(ProviderLeaseKind::OhMyPi);
+    let armed = super::Armed::new(kind, [1; 32], &scope);
+    for changed in [
+        ProviderLeaseScope {
+            thread_id: "another".into(),
+            ..scope.clone()
+        },
+        ProviderLeaseScope {
+            session_epoch: 2,
+            ..scope.clone()
+        },
+        ProviderLeaseScope {
+            omp_approval: Some("yolo".into()),
+            ..scope
+        },
+    ] {
+        assert!(super::Armed::new(kind, [1; 32], &changed) != armed);
+    }
 }

@@ -29,6 +29,36 @@ export function compareActivities(
   return left.id.localeCompare(right.id);
 }
 
+/** Reserve space for the newest still-open request of each kind and ID, then fill the
+ * remaining slots with recent history. A closure never costs an extra permanent slot. */
+export function retainMobileActivities(ordered: OrchestrationThreadActivity[]) {
+  if (ordered.length <= MAX_THREAD_ACTIVITIES) return ordered;
+  const approvals = new Map<string, OrchestrationThreadActivity>();
+  const questions = new Map<string, OrchestrationThreadActivity>();
+  for (const activity of ordered) {
+    const { kind, payload } = activity;
+    if (!payload || typeof payload !== "object" || !("requestId" in payload)) continue;
+    const id = payload.requestId;
+    if (typeof id !== "string" || !id) continue;
+    if (kind === "approval.requested") approvals.set(id, activity);
+    else if (
+      kind === "user-input.requested" &&
+      "questions" in payload &&
+      Array.isArray(payload.questions)
+    )
+      questions.set(id, activity);
+    else if (kind === "approval.resolved" || kind === "provider.approval.respond.failed")
+      approvals.delete(id);
+    else if (kind === "user-input.resolved" || kind === "provider.user-input.respond.failed")
+      questions.delete(id);
+  }
+  const keep = new Set([...approvals.values(), ...questions.values()]);
+  if (keep.size === 0) return ordered.slice(-MAX_THREAD_ACTIVITIES);
+  for (let i = ordered.length - 1; i >= 0 && keep.size < MAX_THREAD_ACTIVITIES; i--)
+    keep.add(ordered[i]!);
+  return ordered.filter((activity) => keep.has(activity)).slice(-MAX_THREAD_ACTIVITIES);
+}
+
 export function updateThreadInSnapshot(
   snapshot: OrchestrationReadModel,
   threadId: ThreadId,
@@ -143,6 +173,7 @@ export function mapThreadFromCreatedEvent(
     modelSelection: event.payload.modelSelection,
     runtimeMode: event.payload.runtimeMode,
     interactionMode: event.payload.interactionMode,
+    providerModeSelection: event.payload.providerModeSelection ?? null,
     branch: event.payload.branch,
     worktreePath: event.payload.worktreePath,
     ...(event.payload.parentThread !== undefined

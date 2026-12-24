@@ -3,7 +3,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { LearningJobRepositoryLive } from "../Layers/LearningJobs.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -13,7 +13,7 @@ import repair from "./119_RepairLearningActivityLeases.ts";
 import { rebuildTableSql } from "./MigrationTableRebuild.ts";
 
 const layer = LearningJobRepositoryLive.pipe(Layer.provideMerge(NodeSqliteClient.layerMemory()));
-const owner = ThreadId.makeUnsafe("owner");
+const owner = ThreadId.make("owner");
 
 const seed = Effect.fn("seedLearningLeaseRepair")(function* (allowed: string) {
   const sql = yield* SqlClient.SqlClient;

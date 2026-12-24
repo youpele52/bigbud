@@ -104,6 +104,12 @@ export const decideThreadLifecycleCommand = Effect.fn("decideThreadLifecycleComm
           project?.executionTargetId ??
           LOCAL_EXECUTION_TARGET_ID,
       });
+      // A Muse thread created from the global default must not be born
+      // stuck in unqualified full-access (see Provider.permissions.ts).
+      const createdRuntimeMode =
+        command.modelSelection.provider === "muse"
+          ? downgradeMuseInheritedRuntimeMode(command.runtimeMode)
+          : command.runtimeMode;
       const createdEvent: Omit<OrchestrationEvent, "sequence"> = {
         ...withEventBase({
           aggregateKind: "thread",
@@ -119,13 +125,12 @@ export const decideThreadLifecycleCommand = Effect.fn("decideThreadLifecycleComm
           purpose: command.purpose ?? "standard",
           ...executionTargets,
           modelSelection: command.modelSelection,
-          // A Muse thread created from the global default must not be born
-          // stuck in unqualified full-access (see Provider.permissions.ts).
-          runtimeMode:
-            command.modelSelection.provider === "muse"
-              ? downgradeMuseInheritedRuntimeMode(command.runtimeMode)
-              : command.runtimeMode,
+          runtimeMode: createdRuntimeMode,
           interactionMode: command.interactionMode,
+          // A Muse downgrade changes the level, so the selection no longer matches it.
+          ...(command.providerModeSelection && createdRuntimeMode === command.runtimeMode
+            ? { providerModeSelection: command.providerModeSelection }
+            : {}),
           branch: command.branch,
           worktreePath: command.worktreePath,
           ...(command.parentThread !== undefined ? { parentThread: command.parentThread } : {}),

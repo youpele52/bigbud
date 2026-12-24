@@ -126,6 +126,7 @@ export function partializeComposerDraftStoreState(
       draft.prompt.length === 0 &&
       !draft.shellMode &&
       draft.persistedAttachments.length === 0 &&
+      draft.persistedFileAttachments.length === 0 &&
       readDocuments.length === 0 &&
       draft.annotations.length === 0 &&
       draft.terminalContexts.length === 0 &&
@@ -294,8 +295,11 @@ export function hydrateFilesFromPersisted(
     mimeType: attachment.mimeType,
     sizeBytes: attachment.sizeBytes,
     filePath: attachment.filePath,
+    ...(attachment.workspace ? { workspace: attachment.workspace } : {}),
     entryKind: attachment.entryKind ?? "file",
-    attachmentMode: attachment.attachmentMode ?? "upload",
+    attachmentMode: attachment.workspace
+      ? "path-reference"
+      : (attachment.attachmentMode ?? "upload"),
     ...(attachment.threadId ? { threadId: attachment.threadId } : {}),
     ...(attachment.threadTitle ? { threadTitle: attachment.threadTitle } : {}),
     file: null,

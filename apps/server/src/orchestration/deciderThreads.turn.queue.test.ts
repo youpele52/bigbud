@@ -7,9 +7,9 @@ import { now, readModel, threadId } from "./deciderThreads.turn.queue.test.helpe
 
 const submit = (delivery: "auto" | "queue" = "auto") => ({
   type: "thread.message.submit" as const,
-  commandId: CommandId.makeUnsafe(`submit-${delivery}`),
+  commandId: CommandId.make(`submit-${delivery}`),
   threadId,
-  message: { messageId: MessageId.makeUnsafe(`message-${delivery}`), text: " Follow up " },
+  message: { messageId: MessageId.make(`message-${delivery}`), text: " Follow up " },
   delivery,
   createdAt: now,
 });
@@ -137,7 +137,7 @@ describe("thread queued prompt decider", () => {
   });
 
   it("atomically combines auto delivery with an existing idle queue", async () => {
-    const queuedPrompts = [{ id: MessageId.makeUnsafe("one"), text: "one", createdAt: now }];
+    const queuedPrompts = [{ id: MessageId.make("one"), text: "one", createdAt: now }];
     const events = await Effect.runPromise(
       decideThreadQueueCommand({ command: submit(), readModel: readModel({ queuedPrompts }) }),
     );
@@ -151,7 +151,7 @@ describe("thread queued prompt decider", () => {
 
   it("rejects a sixth queued prompt", async () => {
     const queuedPrompts = Array.from({ length: 5 }, (_, index) => ({
-      id: MessageId.makeUnsafe(`queued-${index}`),
+      id: MessageId.make(`queued-${index}`),
       text: `Prompt ${index}`,
       createdAt: now,
     }));
@@ -167,7 +167,7 @@ describe("thread queued prompt decider", () => {
 
   it("flushes only the exact observed prefix into one follow-up", async () => {
     const queuedPrompts = ["one", "two", "three"].map((text) => ({
-      id: MessageId.makeUnsafe(text),
+      id: MessageId.make(text),
       text,
       createdAt: now,
     }));
@@ -175,10 +175,10 @@ describe("thread queued prompt decider", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush"),
+          commandId: CommandId.make("flush"),
           threadId,
           messageIds: queuedPrompts.slice(0, 2).map((prompt) => prompt.id),
-          messageId: MessageId.makeUnsafe("combined"),
+          messageId: MessageId.make("combined"),
           createdAt: now,
         },
         readModel: readModel({ queuedPrompts }),
@@ -197,7 +197,7 @@ describe("thread queued prompt decider", () => {
 
   it("consumes only the durable Send now prefix and leaves later prompts queued", async () => {
     const queuedPrompts = ["one", "two", "three"].map((text) => ({
-      id: MessageId.makeUnsafe(text),
+      id: MessageId.make(text),
       text,
       createdAt: now,
     }));
@@ -205,16 +205,16 @@ describe("thread queued prompt decider", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush-intent"),
+          commandId: CommandId.make("flush-intent"),
           threadId,
           messageIds: queuedPrompts.slice(0, 2).map((prompt) => prompt.id),
-          messageId: MessageId.makeUnsafe("combined"),
+          messageId: MessageId.make("combined"),
           createdAt: now,
         },
         readModel: readModel({
           queuedPrompts,
           pendingInterruptFlushIntent: {
-            intentId: CommandId.makeUnsafe("send-now"),
+            intentId: CommandId.make("send-now"),
             queuedPromptIds: queuedPrompts.slice(0, 2).map((prompt) => prompt.id),
             requestedAt: now,
           },
@@ -230,15 +230,15 @@ describe("thread queued prompt decider", () => {
   });
 
   it("does not flush a stale or running prefix", async () => {
-    const queuedPrompts = [{ id: MessageId.makeUnsafe("one"), text: "one", createdAt: now }];
+    const queuedPrompts = [{ id: MessageId.make("one"), text: "one", createdAt: now }];
     const events = Effect.runPromise(
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush-stale"),
+          commandId: CommandId.make("flush-stale"),
           threadId,
-          messageIds: [MessageId.makeUnsafe("different")],
-          messageId: MessageId.makeUnsafe("combined"),
+          messageIds: [MessageId.make("different")],
+          messageId: MessageId.make("combined"),
           createdAt: now,
         },
         readModel: readModel({ queuedPrompts }),
@@ -248,15 +248,15 @@ describe("thread queued prompt decider", () => {
   });
 
   it("does not flush when the observed prefix has shortened", async () => {
-    const queuedPrompts = [{ id: MessageId.makeUnsafe("one"), text: "one", createdAt: now }];
+    const queuedPrompts = [{ id: MessageId.make("one"), text: "one", createdAt: now }];
     const events = Effect.runPromise(
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush-shortened"),
+          commandId: CommandId.make("flush-shortened"),
           threadId,
-          messageIds: [MessageId.makeUnsafe("one"), MessageId.makeUnsafe("removed")],
-          messageId: MessageId.makeUnsafe("combined"),
+          messageIds: [MessageId.make("one"), MessageId.make("removed")],
+          messageId: MessageId.make("combined"),
           createdAt: now,
         },
         readModel: readModel({ queuedPrompts }),
@@ -266,13 +266,13 @@ describe("thread queued prompt decider", () => {
   });
 
   it("cancels a pending interrupt flush without consuming prompts", async () => {
-    const intentId = CommandId.makeUnsafe("interrupt-intent");
-    const queuedPrompts = [{ id: MessageId.makeUnsafe("one"), text: "one", createdAt: now }];
+    const intentId = CommandId.make("interrupt-intent");
+    const queuedPrompts = [{ id: MessageId.make("one"), text: "one", createdAt: now }];
     const event = await Effect.runPromise(
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush-cancel",
-          commandId: CommandId.makeUnsafe("cancel-flush"),
+          commandId: CommandId.make("cancel-flush"),
           threadId,
           intentId,
           createdAt: now,
@@ -306,12 +306,12 @@ describe("thread queued prompt decider", () => {
   });
 
   it("prevents removal of a prompt reserved by an incomplete operation", async () => {
-    const prompt = { id: MessageId.makeUnsafe("reserved"), text: "reserved", createdAt: now };
+    const prompt = { id: MessageId.make("reserved"), text: "reserved", createdAt: now };
     const event = await Effect.runPromise(
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.remove",
-          commandId: CommandId.makeUnsafe("remove-reserved"),
+          commandId: CommandId.make("remove-reserved"),
           threadId,
           messageId: prompt.id,
           createdAt: now,
@@ -319,7 +319,7 @@ describe("thread queued prompt decider", () => {
         readModel: readModel({
           queuedPrompts: [prompt],
           pendingTurnControlOperation: {
-            operationId: CommandId.makeUnsafe("control"),
+            operationId: CommandId.make("control"),
             action: "steer",
             reservedPromptIds: [prompt.id],
             sessionEpoch: 0,

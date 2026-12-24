@@ -14,7 +14,7 @@ it("follows an external Git move by saved identity and publishes canonical archi
     await h.runtime.runPromise(
       h.engine.dispatch({
         type: "thread.archive",
-        commandId: CommandId.makeUnsafe("archive"),
+        commandId: CommandId.make("archive"),
         threadId: id,
       }),
     );
@@ -114,7 +114,7 @@ it("never adopts a replacement at the old path or matches by branch alone", asyn
     await h.runtime.runPromise(
       h.engine.dispatch({
         type: "thread.archive",
-        commandId: CommandId.makeUnsafe("archive-replaced"),
+        commandId: CommandId.make("archive-replaced"),
         threadId: id,
       }),
     );

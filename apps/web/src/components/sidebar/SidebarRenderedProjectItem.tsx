@@ -1,4 +1,4 @@
-import { FolderIcon, FolderOpenIcon, GripVerticalIcon, Trash2Icon } from "lucide-react";
+import { FolderIcon, FolderOpenIcon, Trash2Icon } from "lucide-react";
 import { NewChatIcon } from "../common/NewChatIcon";
 import { SIDEBAR_COMPACT_ICON_SIZE_CLASS } from "./Sidebar.iconSizes";
 import { useCallback, type MouseEvent } from "react";
@@ -24,6 +24,8 @@ import { SidebarRemoteWorkspaceStatusIcon } from "./SidebarRemoteWorkspaceStatus
 import { SidebarProjectChevron } from "./SidebarProjectChevron";
 import { SidebarProjectStatusIndicator } from "./SidebarProjectStatusIndicator";
 import { SidebarProjectTerminals } from "./SidebarProjectTerminals";
+import { SidebarProjectReorderHandle } from "./SidebarProjectReorderHandle";
+import { projectContextDragProps } from "./SidebarRenderedProjectItem.drag";
 
 export function SidebarRenderedProjectItem({
   dragHandleProps,
@@ -96,6 +98,11 @@ export function SidebarRenderedProjectItem({
     itemId: project.id,
     disabled: renamingProjectId === project.id || isChatsProject,
   });
+  const contextDragProps = projectContextDragProps({
+    project,
+    isRenaming: renamingProjectId === project.id,
+    onDragStart: swipeReveal.resetReveal,
+  });
 
   const visibleThreadIds = renderedThreadIds;
   const handleProjectDeleteAction = useCallback(
@@ -149,34 +156,16 @@ export function SidebarRenderedProjectItem({
             style={{ transform: `translateX(${swipeReveal.revealOffset}px)` }}
           >
             {isManualProjectSorting && dragHandleProps ? (
-              <button
-                ref={dragHandleProps.setActivatorNodeRef}
-                type="button"
-                aria-label={`Reorder ${itemLabel} ${project.name}`}
-                className="inline-flex size-3.5 shrink-0 cursor-grab items-center justify-center rounded-sm text-muted-foreground/60 transition-colors hover:text-foreground active:cursor-grabbing"
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                }}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                  }
-                }}
-                {...dragHandleProps.attributes}
-                {...dragHandleProps.listeners}
-              >
-                <GripVerticalIcon className={SIDEBAR_COMPACT_ICON_SIZE_CLASS} />
-              </button>
+              <SidebarProjectReorderHandle
+                label={`Reorder ${itemLabel} ${project.name}`}
+                handleProps={dragHandleProps}
+              />
             ) : null}
             <button
               ref={swipeReveal.registerRootElement}
               type="button"
               className="flex min-w-0 flex-1 touch-pan-y items-center gap-2 text-left"
+              {...contextDragProps}
               onPointerDownCapture={handleProjectTitlePointerDownCapture}
               onPointerDown={swipeReveal.handlePointerDown}
               onPointerMove={swipeReveal.handlePointerMove}

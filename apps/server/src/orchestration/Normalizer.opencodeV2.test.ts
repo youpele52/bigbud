@@ -15,13 +15,13 @@ const TestLayer = Layer.empty.pipe(
 it("validates V2 upload bytes rather than applying a provider blanket exclusion", async () => {
   const command = {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe("reject-upload"),
-    threadId: ThreadId.makeUnsafe("v2"),
+    commandId: CommandId.make("reject-upload"),
+    threadId: ThreadId.make("v2"),
     modelSelection: { provider: "opencodeV2", model: "synthetic" },
     delivery: "auto",
     createdAt: "2026-10-09T00:00:00.000Z",
     message: {
-      messageId: MessageId.makeUnsafe("message"),
+      messageId: MessageId.make("message"),
       text: "retained",
       attachments: [
         {
@@ -44,12 +44,12 @@ it("validates V2 upload bytes rather than applying a provider blanket exclusion"
 it("preserves unavailable canonical path references for old V2 clients", async () => {
   const command = {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe("reject-old-path"),
-    threadId: ThreadId.makeUnsafe("v2"),
+    commandId: CommandId.make("reject-old-path"),
+    threadId: ThreadId.make("v2"),
     delivery: "auto",
     createdAt: "2026-10-09T00:00:00.000Z",
     message: {
-      messageId: MessageId.makeUnsafe("message"),
+      messageId: MessageId.make("message"),
       text: "retained",
       attachments: [
         {
@@ -81,18 +81,18 @@ it("preserves unavailable canonical path references for old V2 clients", async (
 });
 
 it("hydrates cold canonical bindings before normalizing old client uploads", async () => {
-  const threadId = ThreadId.makeUnsafe("cold-v2");
+  const threadId = ThreadId.make("cold-v2");
   const ensureThreadState = vi.fn(() =>
     Effect.succeed({ id: threadId, modelSelection: { provider: "opencodeV2" } }),
   );
   const command = {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe("cold-upload"),
+    commandId: CommandId.make("cold-upload"),
     threadId,
     delivery: "auto",
     createdAt: "2026-10-09T00:00:00.000Z",
     message: {
-      messageId: MessageId.makeUnsafe("message"),
+      messageId: MessageId.make("message"),
       text: "retained",
       attachments: [
         {

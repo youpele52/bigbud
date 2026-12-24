@@ -2,7 +2,7 @@ import { CommandId, CorrelationId, EventId, MessageId, ThreadId, TurnId } from "
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStoreLive } from "../../persistence/Layers/OrchestrationEventStore.ts";
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -25,10 +25,10 @@ it.effect("restores pending turn-start metadata across projection pipeline resta
       Layer.provideMerge(persistenceLayer),
     );
 
-    const threadId = ThreadId.makeUnsafe("thread-restart");
-    const turnId = TurnId.makeUnsafe("turn-restart");
-    const messageId = MessageId.makeUnsafe("message-restart");
-    const sourcePlanThreadId = ThreadId.makeUnsafe("thread-plan-source");
+    const threadId = ThreadId.make("thread-restart");
+    const turnId = TurnId.make("turn-restart");
+    const messageId = MessageId.make("message-restart");
+    const sourcePlanThreadId = ThreadId.make("thread-plan-source");
     const sourcePlanId = "plan-source";
     const turnStartedAt = "2026-02-26T14:00:00.000Z";
     const sessionSetAt = "2026-02-26T14:00:05.000Z";
@@ -42,13 +42,13 @@ it.effect("restores pending turn-start metadata across projection pipeline resta
 
       yield* eventStore.append({
         type: "thread.turn-start-requested",
-        eventId: EventId.makeUnsafe("evt-restart-1"),
+        eventId: EventId.make("evt-restart-1"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: turnStartedAt,
-        commandId: CommandId.makeUnsafe("cmd-restart-1"),
+        commandId: CommandId.make("cmd-restart-1"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-restart-1"),
+        correlationId: CorrelationId.make("cmd-restart-1"),
         metadata: {},
         payload: {
           threadId,
@@ -72,13 +72,13 @@ it.effect("restores pending turn-start metadata across projection pipeline resta
 
       yield* eventStore.append({
         type: "thread.session-set",
-        eventId: EventId.makeUnsafe("evt-restart-2"),
+        eventId: EventId.make("evt-restart-2"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: sessionSetAt,
-        commandId: CommandId.makeUnsafe("cmd-restart-2"),
+        commandId: CommandId.make("cmd-restart-2"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-restart-2"),
+        correlationId: CorrelationId.make("cmd-restart-2"),
         metadata: {},
         payload: {
           threadId,

@@ -20,7 +20,7 @@ import {
 import { closeTerminalConfirmed } from "./terminalLifecycle.operations";
 import { dismissUnconfirmedTerminalPane } from "./terminalLifecycle.dismiss";
 
-const threadId = ThreadId.makeUnsafe("dismiss-test");
+const threadId = ThreadId.make("dismiss-test");
 const terminalId = "default";
 const snapshot: TerminalSessionSnapshot = {
   threadId,

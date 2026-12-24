@@ -1,10 +1,11 @@
+import { MobileThreadUnavailable } from "./MobileThread.unavailable";
+import { saveMobileMode } from "./MobileThread.modes";
 import { getMobileSessionAuthority } from "../lib/mobileSessionAuthority";
 import { type ModelSelection, type ThreadId } from "@bigbud/contracts";
 import { deriveWorkLogEntries } from "@bigbud/shared/workLog";
 import { useEffect, useMemo, useState } from "react";
 
 import { deriveActiveWorkStartedAt } from "~/logic/session/session.logic";
-import { MobileStartupSplash } from "../components/shell/MobileStartupSplash";
 import { useMobileServerConfig } from "../hooks/useMobileServerConfig";
 import { useMobileSnapshot } from "../hooks/useMobileSnapshot";
 import { useMobileThread } from "../hooks/useMobileThread";
@@ -17,7 +18,8 @@ import {
   resolveMobileComposerModelSelection,
   resolveMobileLockedProvider,
 } from "../logic/mobileModelSelection.logic";
-import { derivePendingApprovals, derivePendingUserInputs } from "../lib/mobileModels";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { pendingDecision, resolveAttention } from "../logic/mobileAttention.logic";
 import { deriveUserTurnAnchorsFromThreadMessages } from "../logic/mobileReaderPosition.logic";
 import { createMobileThreadCommands } from "./MobileThread.commands";
 import { markThreadVisited } from "../lib/mobileThreadVisit";
@@ -28,9 +30,7 @@ import { MobileThreadView } from "./MobileThread.view";
 import { hasOlderMobileHistory } from "./MobileThread.view.logic";
 import { MobileQueueNotice } from "../components/threads/thread/MobileQueueNotice";
 import { createMobileUserInputHandlers } from "./MobileThread.userInput";
-import { describeRecoveryReason } from "../logic/mobileRecovery.types";
 import { isMobileConnectionActionsBlocked } from "../components/shell/MobileConnectionNotice.logic";
-import { redactMobileText } from "../lib/mobileRedaction";
 import { useMobileThreadState } from "./MobileThread.state";
 import { resolveMobileThreadWorkspaceRoot } from "./MobileThread.workspace";
 import { buildMobileComposerDeliveryProps, useMobileThreadDelivery } from "./MobileThread.delivery";
@@ -104,20 +104,24 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
     session,
   );
 
-  const approvals = useMemo(
-    () => (thread ? derivePendingApprovals(thread.activities) : []),
-    [thread],
-  );
-  const pendingUserInputs = useMemo(
-    () => (thread ? derivePendingUserInputs(thread.activities) : []),
-    [thread],
+  const decision = useMemo(() => pendingDecision(thread), [thread]);
+  const token = useRouterState({
+    select: (state) => (state.location.state as { mobileAttention?: unknown }).mobileAttention,
+  });
+  const attention = resolveAttention(
+    token,
+    session,
+    threadId,
+    threadQuery.data ?? null,
+    recoveryState,
+    composerProject,
+    decision,
   );
   const workLogEntries = useMemo(
     () => (thread ? deriveWorkLogEntries(thread.activities, thread.latestTurn?.turnId) : []),
     [thread],
   );
-  const activePendingApproval = approvals[0] ?? null;
-  const activePendingUserInput = !activePendingApproval ? (pendingUserInputs[0] ?? null) : null;
+  const { approval: activePendingApproval, question: activePendingUserInput } = decision;
   const isRunning =
     thread?.session?.status === "running" &&
     (thread.session.activeTurnId === null ||
@@ -184,66 +188,38 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
       selectedThreadStatus === "deleted" ||
       selectedThreadStatus === "present");
 
-  if (!thread && !isDraft) {
-    if (selectedThreadUnavailable) {
-      return (
-        <div className="grid gap-3 px-1 py-8">
-          <p className="text-sm font-medium text-foreground">
-            {selectedThreadStatus === "deleted" ? "Thread was deleted" : "Thread not found"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {selectedThreadStatus === "deleted"
-              ? "This thread is no longer available on the desktop server."
-              : "The selected thread is not available in this session."}
-          </p>
-        </div>
-      );
-    }
-    if (
-      (recoveryState.freshness === "unavailable" || recoveryState.freshness === "stale") &&
-      recoveryState.reason !== null
-    ) {
-      return (
-        <div className="grid gap-3 px-1 py-8">
-          <p className="text-sm font-medium text-foreground">Unable to recover thread</p>
-          <p className="text-sm text-muted-foreground">
-            {describeRecoveryReason(recoveryState.reason)}
-          </p>
-          <button
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-3 text-sm"
-            onClick={() => restart()}
-            type="button"
-          >
-            Retry
-          </button>
-        </div>
-      );
-    }
-    if (recoveryState.freshness === "refreshing" || threadQuery.isPending) {
-      return <MobileStartupSplash className="min-h-[calc(100dvh-5rem)]" />;
-    }
-    if (threadError) {
-      return (
-        <div className="grid gap-3 px-1 py-8">
-          <p className="text-sm font-medium text-foreground">Unable to load thread</p>
-          <p className="text-sm text-muted-foreground">{redactMobileText(threadError)}</p>
-          <button
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-3 text-sm"
-            onClick={() => void threadQuery.refetch()}
-            type="button"
-          >
-            Retry
-          </button>
-        </div>
-      );
-    }
-    return <p className="px-1 py-8 text-sm text-muted-foreground">Thread not found.</p>;
+  if (!thread && !isDraft)
+    return (
+      <MobileThreadUnavailable
+        {...{
+          selectedThreadUnavailable,
+          selectedThreadStatus,
+          recoveryState,
+          restart,
+          threadQuery,
+          threadError,
+        }}
+      />
+    );
+  if (attention === "unavailable" || attention === "checking") {
+    return (
+      <div className="grid gap-3 px-4 py-8 text-sm">
+        <p role="status">
+          {attention === "checking"
+            ? "Checking this request with your paired host…"
+            : "This request is no longer available. Open Chats to review current requests."}
+        </p>
+        <Link
+          className="inline-flex min-h-11 items-center underline"
+          to="/mobile/chats"
+          replace
+          state={{}}
+        >
+          Back to chats
+        </Link>
+      </div>
+    );
   }
-
-  if (!snapshot && !thread && !isDraft) {
-    return <MobileStartupSplash className="min-h-[calc(100dvh-5rem)]" />;
-  }
-
   const projectId = thread?.projectId ?? draftThread!.projectId;
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
   const projectTitle = project?.title ?? "Unknown project";
@@ -295,6 +271,7 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
     refetchSnapshot: snapshotQuery.refetch,
     refetchThread: threadQuery.refetch,
     selectedModelSelection,
+    serverConfig,
     clearNewThread: composerState.clearNewThread,
     clearSubmittedIfRevision: composerState.clearSubmittedIfRevision,
     delivery,
@@ -358,6 +335,19 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
         composerProps={{
           sessionScope: session?.scope,
           availableProviders: providers,
+          modes: {
+            thread,
+            draft: draftThread,
+            config: serverConfig,
+            provider: selectedModelSelection.provider,
+            onChange: (selection) => {
+              if (isDraft && draftThread)
+                composerState.setDraftThread(
+                  saveMobileMode(draftThread, selectedModelSelection.provider, selection),
+                );
+              else void commands.setProviderModes(selection);
+            },
+          },
           isRespondingToUserInput: isRespondingToUserInput,
           isRunning,
           lockedProvider,

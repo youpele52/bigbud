@@ -4,6 +4,7 @@ import { asThreadId, createThreadControlHarness } from "./codexAppServerManager.
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("thread checkpoint control", () => {

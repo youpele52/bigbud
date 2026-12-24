@@ -61,7 +61,7 @@ it.each([
       });
       await expect(
         f.runtime.start({
-          threadId: ThreadId.makeUnsafe(`denied-${kind}`),
+          threadId: ThreadId.make(`denied-${kind}`),
           cwd: f.source.native.location.directory,
           runtimeMode: "full-access",
           modelSelection: {
@@ -103,7 +103,7 @@ it.each(["2.0.28", "2.0.29", "2.9.123"])(
           "runtime-create",
         )) as { ok: boolean; result: { childThreadId: string } };
         expect(created.ok).toBe(true);
-        const target = ThreadId.makeUnsafe(created.result.childThreadId);
+        const target = ThreadId.make(created.result.childThreadId);
         expect(
           await f.invoke(
             "send_thread_message",
@@ -171,7 +171,7 @@ it.each(["empty-top", "allow-top", "empty-legacy", "allow-legacy"] as const)(
         });
         await expect(
           f.runtime.start({
-            threadId: ThreadId.makeUnsafe(`stale-${kind}`),
+            threadId: ThreadId.make(`stale-${kind}`),
             cwd: f.source.native.location.directory,
             runtimeMode: "full-access",
             modelSelection: {
@@ -188,3 +188,110 @@ it.each(["empty-top", "allow-top", "empty-legacy", "allow-legacy"] as const)(
     );
   },
 );
+
+it.each([
+  ["full-access", "*"],
+  ["approval-required", "private/*"],
+] as const)(
+  "%s once approval cannot bypass a pending policy change to %s",
+  async (mode, suffix) => {
+    await withV2ProductionThreadTools(
+      async ({ artifact, canonical, events, http, invoke, runtime, source }) => {
+        const tool = v2ThreadRegistration(artifact).tool("create_thread");
+        const original = http.client.config.get;
+        let hardPolicy = false;
+        http.client.config.get = async (...args) => [
+          ...(await original(...args)),
+          {
+            type: "document",
+            info: {
+              policies: [
+                {
+                  action: hardPolicy ? "tool.use" : "experimental.tool.auto",
+                  resource: `${tool}:${hardPolicy ? suffix : "*"}`,
+                  effect: "deny",
+                },
+              ],
+            },
+          },
+        ];
+        const before = (await canonical.run(canonical.engine.getReadModel())).snapshotSequence;
+        const pending = invoke("create_thread", {
+          title: "Must not dispatch",
+          task: "Test a hard policy change after the prompt",
+        }).catch((error: unknown) => error);
+        const opened = () => events.find((event) => event.type === "request.opened");
+        await expect.poll(opened).toMatchObject({ payload: { sessionApprovalAvailable: false } });
+        hardPolicy = true;
+        await runtime.respondPermission(source.threadId, opened()!.requestId!, "accept");
+        expect(await pending).toMatchObject({
+          message: "Required bigbud thread-tools integration rejected.",
+        });
+        expect((await canonical.run(canonical.engine.getReadModel())).snapshotSequence).toBe(
+          before,
+        );
+      },
+      mode,
+      "2.4.6",
+    );
+  },
+);
+
+it("prompts once per matching Full access call and honors a later covering allow", async () => {
+  await withV2ProductionThreadTools(
+    async ({ artifact, canonical, events, http, invoke, runtime, source }) => {
+      const registration = v2ThreadRegistration(artifact);
+      const action = "experimental.tool.auto" as const;
+      const deny = {
+        action,
+        effect: "deny" as const,
+        resource: `${registration.tool("create_thread")}:private/*`,
+      };
+      const allow = {
+        action,
+        effect: "allow" as const,
+        resource: `${registration.tool("create_thread")}:*`,
+      };
+      const original = http.client.config.get;
+      let policies: Array<typeof deny | typeof allow> = [deny],
+        reads = 0;
+      http.client.config.get = async (...args) => {
+        reads++;
+        return [...(await original(...args)), { type: "document", info: { policies } }];
+      };
+      expect(await invoke("list_threads", {})).toMatchObject({ ok: true });
+      for (const [decision, count] of [
+        ["accept", 1],
+        ["decline", 2],
+      ] as const) {
+        const before = events.length;
+        const pending = invoke("create_thread", {
+          title: `Policy ${decision}`,
+          task: "Test a once-only decision",
+        });
+        const outcome = pending.catch(() => "denied");
+        const opened = () => events.slice(before).find((event) => event.type === "request.opened");
+        await expect.poll(opened).toMatchObject({
+          payload: {
+            sessionApprovalAvailable: false,
+            detail:
+              "bigbud full-access canonical thread action (OpenCode policy requires approval)",
+          },
+        });
+        expect((await canonical.run(canonical.engine.getReadModel())).threads).toHaveLength(count);
+        await runtime.respondPermission(source.threadId, opened()!.requestId!, decision);
+        if (decision === "accept") expect(await outcome).toMatchObject({ ok: true });
+        else expect(await outcome).toBe("denied");
+      }
+      policies = [deny, allow];
+      reads = 0;
+      expect(
+        await invoke("create_thread", { title: "Allowed by policy", task: "No new prompt" }),
+      ).toMatchObject({ ok: true });
+      // The automatic Full access path reads native policy once per call, not twice.
+      expect(reads).toBe(1);
+    },
+    "full-access",
+    "2.4.6",
+  );
+});

@@ -1,6 +1,6 @@
 import type { ProjectId } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 import type { OrchestrationEventStoreShape } from "../Services/OrchestrationEventStore.ts";

@@ -14,13 +14,14 @@ import {
 import {
   isDefinitiveRemoteAgentUpdateFailure,
   prepareRemoteAgentCandidate,
+  RemoteAgentUpdatePolicyDeniedError,
 } from "./remoteAgentUpdate.prepare.ts";
 import {
   markUpdateFailure,
   bestEffortFailedCandidateCleanup,
 } from "./remoteAgentUpdate.failure.ts";
 
-function compareVersions(left: string, right: string): number {
+export function compareRemoteAgentVersions(left: string, right: string): number {
   const a = left.match(/\d+/g)?.map(Number) ?? [];
   const b = right.match(/\d+/g)?.map(Number) ?? [];
   for (let index = 0; index < Math.max(a.length, b.length); index++) {
@@ -59,12 +60,16 @@ export function makeRemoteAgentDiscovery(input: {
     options: {
       readonly refreshSource: boolean;
       readonly forceRetry: boolean;
+      readonly inspectOnly?: boolean;
+      readonly exactBuildId?: string;
       readonly onResolved?: (result: RemoteAgentAdmissionPreparation) => void;
+      readonly authorizeEffects?: () => Promise<boolean>;
     },
   ): Promise<RemoteAgentAdmissionPreparation> => {
     let artifact: RemoteAgentArtifact | undefined;
     let requestId: string | undefined;
     let buildId: string | undefined;
+    let result: RemoteAgentAdmissionPreparation = {};
     try {
       const source = await (options.refreshSource
         ? input.loadSource.refresh()
@@ -79,23 +84,37 @@ export function makeRemoteAgentDiscovery(input: {
       input.onState(target, control, state);
       const current = state.builds.find((build) => build.id === state.current);
       const pending = state.builds.find((build) => build.id === state.pending);
+      const signedId = `${artifact.version}:${artifact.sha256}:${artifact.targetTriple}`;
+      if (options.exactBuildId && options.exactBuildId !== signedId) return {};
+      if (options.inspectOnly) {
+        if (
+          !pending ||
+          pending.id !== signedId ||
+          !pending.authenticated ||
+          !sameArtifactIdentity(pending.runtime, artifact)
+        )
+          return {};
+        if (current && compareRemoteAgentVersions(current.runtime.version, artifact.version) > 0)
+          return {};
+        return { requestedBuildId: signedId, requestedVersion: artifact.version };
+      }
       const newer = [pending, current]
         .filter(
           (build) =>
             build &&
             build.authenticated &&
-            compareVersions(artifact!.version, build.runtime.version) < 0 &&
+            compareRemoteAgentVersions(artifact!.version, build.runtime.version) < 0 &&
             (build.id === state.current
               ? readyRemoteAgentStableSelection(state, build.id)
               : readyRemoteAgentSelection(state, build.id)),
         )
         .toSorted((left, right) =>
-          compareVersions(right!.runtime.version, left!.runtime.version),
+          compareRemoteAgentVersions(right!.runtime.version, left!.runtime.version),
         )[0];
       if (newer) return { requestedBuildId: newer.id, requestedVersion: newer.runtime.version };
       requestId = `update-${artifact.sha256}`;
       buildId = `${artifact.version}:${artifact.sha256}:${artifact.targetTriple}`;
-      const result = { requestedBuildId: buildId, requestedVersion: artifact.version };
+      result = { requestedBuildId: buildId, requestedVersion: artifact.version };
       options.onResolved?.(result);
       if (
         current &&
@@ -110,18 +129,21 @@ export function makeRemoteAgentDiscovery(input: {
         ? sameArtifactIdentity(update.identity, artifact)
         : update?.buildId === buildId;
       if (update?.phase === "failed" && failedIdentityMatches && !options.forceRetry) return result;
+      if (options.authorizeEffects && !(await options.authorizeEffects())) return result;
       await prepareRemoteAgentCandidate({
         target,
         requestId,
         artifact,
         source,
         control,
+        ...(options.authorizeEffects ? { authorizeEffects: options.authorizeEffects } : {}),
         install: (installInput) => input.manager.install(installInput),
         ...(input.connect ? { connect: input.connect } : {}),
       });
       input.onState(target, control, await control.registry.read());
       return result;
     } catch (cause) {
+      if (cause instanceof RemoteAgentUpdatePolicyDeniedError) return result;
       if (cause instanceof RemoteAgentCapacityUnavailableError) {
         input.onState(
           target,

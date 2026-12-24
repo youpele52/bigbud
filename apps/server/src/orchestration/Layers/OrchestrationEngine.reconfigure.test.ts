@@ -9,12 +9,12 @@ describe("OrchestrationEngine project reconfiguration", () => {
     const system = await createOrchestrationSystem();
     const createdAt = now();
     const projectId = asProjectId("project-reconfigure");
-    const threadId = ThreadId.makeUnsafe("thread-reconfigure");
+    const threadId = ThreadId.make("thread-reconfigure");
 
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-create"),
+        commandId: CommandId.make("cmd-project-reconfigure-create"),
         projectId,
         title: "Local Project",
         workspaceRoot: "/tmp/local-project",
@@ -25,7 +25,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-thread"),
+        commandId: CommandId.make("cmd-project-reconfigure-thread"),
         threadId,
         projectId,
         title: "Thread",
@@ -40,7 +40,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure"),
+        commandId: CommandId.make("cmd-project-reconfigure"),
         projectId,
         title: "Remote Project",
         providerRuntimeExecutionTargetId: "ssh:devbox",
@@ -77,12 +77,12 @@ describe("OrchestrationEngine project reconfiguration", () => {
     const system = await createOrchestrationSystem();
     const createdAt = now();
     const projectId = asProjectId("project-reconfigure-active");
-    const threadId = ThreadId.makeUnsafe("thread-reconfigure-active");
+    const threadId = ThreadId.make("thread-reconfigure-active");
 
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-active-create"),
+        commandId: CommandId.make("cmd-project-reconfigure-active-create"),
         projectId,
         title: "Project",
         workspaceRoot: "/tmp/project-reconfigure-active",
@@ -93,7 +93,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-active-thread"),
+        commandId: CommandId.make("cmd-project-reconfigure-active-thread"),
         threadId,
         projectId,
         title: "Thread",
@@ -108,7 +108,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-active-session"),
+        commandId: CommandId.make("cmd-project-reconfigure-active-session"),
         threadId,
         session: {
           threadId,
@@ -127,7 +127,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
       system.run(
         system.engine.dispatch({
           type: "project.reconfigure",
-          commandId: CommandId.makeUnsafe("cmd-project-reconfigure-active"),
+          commandId: CommandId.make("cmd-project-reconfigure-active"),
           projectId,
           title: "Remote Project",
           providerRuntimeExecutionTargetId: "ssh:devbox",
@@ -149,7 +149,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-stale-create"),
+        commandId: CommandId.make("cmd-project-reconfigure-stale-create"),
         projectId,
         title: "Project",
         workspaceRoot: "/tmp/project-reconfigure-stale",
@@ -160,7 +160,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-project-reconfigure-stale-rename"),
+        commandId: CommandId.make("cmd-project-reconfigure-stale-rename"),
         projectId,
         title: "Renamed",
       }),
@@ -170,7 +170,7 @@ describe("OrchestrationEngine project reconfiguration", () => {
       system.run(
         system.engine.dispatch({
           type: "project.reconfigure",
-          commandId: CommandId.makeUnsafe("cmd-project-reconfigure-stale"),
+          commandId: CommandId.make("cmd-project-reconfigure-stale"),
           projectId,
           title: "Remote Project",
           providerRuntimeExecutionTargetId: "ssh:devbox",

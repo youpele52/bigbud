@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Retained evidence deliberately has no cascading thread FK or expiry-based replay policy. */
 export default Effect.gen(function* () {

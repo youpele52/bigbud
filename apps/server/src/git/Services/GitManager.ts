@@ -19,7 +19,7 @@ import {
   GitStatusRemoteResult,
   GitStatusResult,
 } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 import type { GitManagerServiceError } from "@bigbud/contracts";
 
@@ -100,6 +100,6 @@ export interface GitManagerShape {
 /**
  * GitManager - Service tag for stacked Git workflow orchestration.
  */
-export class GitManager extends ServiceMap.Service<GitManager, GitManagerShape>()(
+export class GitManager extends Context.Service<GitManager, GitManagerShape>()(
   "t3/git/Services/GitManager",
 ) {}

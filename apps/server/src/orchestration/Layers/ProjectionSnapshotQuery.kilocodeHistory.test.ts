@@ -1,7 +1,7 @@
 import { OrchestrationReadModel } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { assert } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
 import { projectionSnapshotLayer } from "./ProjectionSnapshotQuery.test.helpers.ts";

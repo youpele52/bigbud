@@ -110,7 +110,7 @@ it.skipIf(!live).each(["eof", "cancel", "stale"] as const)(
       await withProofAgent(fixture, (identityAgentPath, identityFile) =>
         storageScope(path.join(fixture.root, "codex-proof.sqlite"), (sql) =>
           Effect.promise(async () => {
-            const threadId = ThreadId.makeUnsafe("thread-codex-native");
+            const threadId = ThreadId.make("thread-codex-native");
             const sessionEpoch = 7;
             const targetId = `ssh:${new URLSearchParams({ host: fixture.loopback, user: fixture.user, port: String(fixture.port), transport: "direct-ssh" })}`;
             const owner = await startSshOwnerClientOwner({

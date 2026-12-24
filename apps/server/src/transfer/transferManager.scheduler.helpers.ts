@@ -1,7 +1,7 @@
 import type { RemoteAgentTransferProxyShape } from "../remote-agent/remoteAgentTransferProxy.ts";
 import { requestControl } from "./transferExecution.ts";
 import { TransferJournalError, type TransferExecutionRow } from "./transferJournal.ts";
-import { isSqlError } from "effect/unstable/sql/SqlError";
+import { isSqlError } from "effect/sql/SqlError";
 import { openLocalTransferLane, openRemoteTransferLane } from "./transferLane.ts";
 import {
   openTransferReceiver,
@@ -216,7 +216,8 @@ export function isTerminal(state: string): boolean {
 export function isFatal(error: unknown): boolean {
   if (error instanceof TransferJournalError && isSqlError(error.cause)) {
     const reason = error.cause.reason;
-    if (reason._tag === "ConstraintError") return true;
+    // Effect 4.2 reports UNIQUE failures as UniqueViolation and other constraints as ConstraintError.
+    if (reason._tag === "ConstraintError" || reason._tag === "UniqueViolation") return true;
     // node:sqlite exposes the SQLite extended result as errcode rather than errno.
     const raw = reason.cause;
     return (

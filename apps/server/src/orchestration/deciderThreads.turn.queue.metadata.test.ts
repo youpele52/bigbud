@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { decideThreadQueueCommand } from "./deciderThreads.turn.queue.ts";
 
 const now = "2026-08-01T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-queue-metadata");
+const threadId = ThreadId.make("thread-queue-metadata");
 
 function readModel(overrides: Partial<OrchestrationReadModel["threads"][number]> = {}) {
   return {
@@ -22,7 +22,7 @@ function readModel(overrides: Partial<OrchestrationReadModel["threads"][number]>
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Queue metadata",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -58,10 +58,10 @@ function readModel(overrides: Partial<OrchestrationReadModel["threads"][number]>
 function submit() {
   return {
     type: "thread.message.submit" as const,
-    commandId: CommandId.makeUnsafe("submit-metadata"),
+    commandId: CommandId.make("submit-metadata"),
     threadId,
     message: {
-      messageId: MessageId.makeUnsafe("message-metadata"),
+      messageId: MessageId.make("message-metadata"),
       text: "follow up",
     },
     delivery: "auto" as const,
@@ -134,14 +134,14 @@ describe("thread queued prompt metadata", () => {
     ).toEqual([]);
   });
   it("does not consume an ambiguously steered prefix on a new auto submission", async () => {
-    const prompt = { id: MessageId.makeUnsafe("reserved"), text: "reserved", createdAt: now };
+    const prompt = { id: MessageId.make("reserved"), text: "reserved", createdAt: now };
     const event = await Effect.runPromise(
       decideThreadQueueCommand({
         command: submit(),
         readModel: readModel({
           queuedPrompts: [prompt],
           pendingTurnControlOperation: {
-            operationId: CommandId.makeUnsafe("steer"),
+            operationId: CommandId.make("steer"),
             action: "steer",
             reservedPromptIds: [prompt.id],
             sessionEpoch: 0,
@@ -158,14 +158,14 @@ describe("thread queued prompt metadata", () => {
   });
 
   it("does not extend an outstanding interrupt flush prefix", async () => {
-    const prompt = { id: MessageId.makeUnsafe("reserved"), text: "reserved", createdAt: now };
+    const prompt = { id: MessageId.make("reserved"), text: "reserved", createdAt: now };
     const event = await Effect.runPromise(
       decideThreadQueueCommand({
         command: submit(),
         readModel: readModel({
           queuedPrompts: [prompt],
           pendingInterruptFlushIntent: {
-            intentId: CommandId.makeUnsafe("interrupt"),
+            intentId: CommandId.make("interrupt"),
             queuedPromptIds: [prompt.id],
             requestedAt: now,
           },
@@ -211,7 +211,7 @@ describe("thread queued prompt metadata", () => {
       interactionMode: "plan" as const,
     };
     const prompt = {
-      id: MessageId.makeUnsafe("captured"),
+      id: MessageId.make("captured"),
       text: "captured",
       createdAt: now,
       ...settings,
@@ -220,10 +220,10 @@ describe("thread queued prompt metadata", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush"),
+          commandId: CommandId.make("flush"),
           threadId,
           messageIds: [prompt.id],
-          messageId: MessageId.makeUnsafe("combined"),
+          messageId: MessageId.make("combined"),
           createdAt: now,
         },
         readModel: readModel({ queuedPrompts: [prompt] }),
@@ -240,7 +240,7 @@ describe("thread queued prompt metadata", () => {
   });
 
   it("auto flushes the compatible head without applying the newest submit's settings", async () => {
-    const prompt = { id: MessageId.makeUnsafe("legacy"), text: "legacy", createdAt: now };
+    const prompt = { id: MessageId.make("legacy"), text: "legacy", createdAt: now };
     const events = await Effect.runPromise(
       decideThreadQueueCommand({
         command: { ...submit(), runtimeMode: "full-access" },
@@ -261,9 +261,9 @@ describe("thread queued prompt metadata", () => {
     "flushes the compatible prefix across incompatible settings with interrupt intent %s",
     async (pendingInterruptFlushIntent) => {
       const prompts = [
-        { id: MessageId.makeUnsafe("legacy"), text: "legacy", createdAt: now },
+        { id: MessageId.make("legacy"), text: "legacy", createdAt: now },
         {
-          id: MessageId.makeUnsafe("explicit"),
+          id: MessageId.make("explicit"),
           text: "explicit",
           createdAt: now,
           runtimeMode: "full-access" as const,
@@ -273,11 +273,11 @@ describe("thread queued prompt metadata", () => {
         decideThreadQueueCommand({
           command: {
             type: "thread.queued-prompt.flush",
-            commandId: CommandId.makeUnsafe("flush"),
+            commandId: CommandId.make("flush"),
             threadId,
             messageIds: prompts.map((p) => p.id),
             userRelease: true,
-            messageId: MessageId.makeUnsafe("combined"),
+            messageId: MessageId.make("combined"),
             createdAt: now,
           },
           readModel: readModel({ queuedPrompts: prompts, pendingInterruptFlushIntent }),

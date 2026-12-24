@@ -16,7 +16,7 @@ import {
   WsServerRequestRemoteRuntimeUpdateRpc,
 } from "./rpc.remoteBackendUpdate";
 import { WsOrganizationStatusRpc, WsOrganizationEngagementRpc } from "./rpc.organizationAutomation";
-import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 import {
   WsWorktreeOperationsRpc,
   WsWorktreeRecoverRpc,
@@ -128,7 +128,6 @@ import {
   WsServerUnlockSshKeyRpc,
   WsServerUnlockSshPasswordRpc,
   WsServerUpdateSettingsRpc,
-  WsServerUpsertKeybindingRpc,
   WsServerVerifyExecutionTargetRpc,
   WsServerWriteHandoffDocumentRpc,
   WsShellOpenInEditorRpc,
@@ -136,8 +135,10 @@ import {
   WsShellOpenPathRpc,
   WsSubscribeGitStatusRpc,
 } from "./rpc.core";
+import { WsKeybindingsRpcs } from "./rpc.keybindings";
 import {
   WsServerGetRemoteAgentManualInstallRpc,
+  WsServerSetupTerminalHelperRpc,
   WsServerRemoveRemoteAgentRpc,
   WsServerGetRemoteAgentUpdateStatusRpc,
   WsServerRestartRemoteAgentRpc,
@@ -188,17 +189,7 @@ import {
   WsServerPreviewDatabaseCompactionRpc,
   WsServerStartDatabaseCompactionRpc,
 } from "./rpc.databaseCompaction";
-export * from "./rpc.automation";
-export * from "./rpc.browser";
-export * from "./rpc.core";
-export * from "./rpc.detailPaging";
-export * from "./rpc.branchCopy";
-export * from "./rpc.gitHistory";
-export * from "./rpc.retention";
-export * from "./rpc.stream";
-export * from "./rpc.usage";
-export * from "./rpc.subagents";
-export * from "./rpc.workspace";
+export * from "./rpc.reexports";
 
 export { WsServerRetryTextGenerationRpc } from "./rpc.textGeneration";
 import { WsServerRetryTextGenerationRpc } from "./rpc.textGeneration";
@@ -218,12 +209,10 @@ import {
   WsServerGetProviderProvisioningStatusRpc,
   WsServerProvisionProviderRpc,
 } from "./rpc.providerProvisioning";
-import {
-  WsServerClaimMetadataWarningsRpc,
-  WsServerAcknowledgeMetadataWarningRpc,
-} from "./rpc.metadataWarnings";
+import * as Warnings from "./rpc.metadataWarnings";
+import { WorkspaceAccessRpcs } from "./rpc.workspaceAccess";
 
-export const WsRpcGroup = RpcGroup.make(
+const WsRpcGroupCore = RpcGroup.make(
   WsServerListRemoteBackendRelayProfilesRpc,
   WsServerOpenRemoteBackendRelayRpc,
   WsServerCloseRemoteBackendRelayRpc,
@@ -246,8 +235,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeSshConnectionStatesRpc,
   WsServerGetSshOwnerAdmissionRpc,
   WsServerDrainSshOwnerIdentifiedPanesRpc,
-  WsServerClaimMetadataWarningsRpc,
-  WsServerAcknowledgeMetadataWarningRpc,
+  Warnings.WsServerClaimMetadataWarningsRpc,
+  Warnings.WsServerAcknowledgeMetadataWarningRpc,
   WsWorktreeOperationsRpc,
   WsWorktreeRecoverRpc,
   WsWorktreeListRpc,
@@ -269,6 +258,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerProbeRemoteHostProvidersRpc,
   WsServerInstallRemoteAgentRpc,
   WsServerGetRemoteAgentManualInstallRpc,
+  WsServerSetupTerminalHelperRpc,
   WsServerRemoveRemoteAgentRpc,
   WsServerConnectRemoteAgentRpc,
   WsServerGetRemoteAgentUpdateStatusRpc,
@@ -282,7 +272,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerTrustSshHostRpc,
   WsServerSshKeyboardInteractiveRpc,
   WsServerApproveSshProxyCommandRpc,
-  WsServerUpsertKeybindingRpc,
+  ...WsKeybindingsRpcs,
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,
   WsServerPreviewThreadRetentionRpc,
@@ -312,6 +302,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerListAutomationRunsRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageLimitsRpc,
+);
+const WsRpcGroupRest = RpcGroup.make(
   WsProviderStopSubagentRpc,
   WsProviderControlsRpc,
   WsComputerUseStopRpc,
@@ -398,3 +390,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPreviewDatabaseCompactionRpc,
   WsServerStartDatabaseCompactionRpc,
 );
+
+// Two halves plus an explicit annotation keep the declaration emitter from expanding the
+// whole group into one inferred type, which exceeds its serialization limit (TS7056).
+export const WsRpcGroup: RpcGroup.RpcGroup<
+  | RpcGroup.Rpcs<typeof WsRpcGroupCore>
+  | RpcGroup.Rpcs<typeof WsRpcGroupRest>
+  | (typeof WorkspaceAccessRpcs)[number]
+> = WsRpcGroupCore.merge(WsRpcGroupRest).add(...WorkspaceAccessRpcs);

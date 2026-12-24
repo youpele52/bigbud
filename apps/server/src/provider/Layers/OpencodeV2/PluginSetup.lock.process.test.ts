@@ -4,6 +4,7 @@ import { mkdir, readFile, lstat, unlink, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { expect, it } from "vitest";
+import { NODE_TYPESCRIPT_EXEC_ARGV } from "../../../utils/nodeTypeScriptExecArgv.testUtils.ts";
 import { makeV2ThreadPluginFixture } from "./Orchestration.plugin.fixture.ts";
 
 async function deadOwnedPid() {
@@ -19,7 +20,7 @@ function reader(input: object) {
     fileURLToPath(new URL("./PluginSetup.lock.process.fixture.mjs", import.meta.url)),
     [],
     {
-      execArgv: ["--experimental-transform-types"],
+      execArgv: [...NODE_TYPESCRIPT_EXEC_ARGV],
       stdio: ["ignore", "ignore", "pipe", "ipc"],
     },
   );

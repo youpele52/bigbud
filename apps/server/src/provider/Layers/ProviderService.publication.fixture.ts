@@ -1,6 +1,6 @@
 import { Effect, Layer, type Scope } from "effect";
 import { ThreadId, type ProviderRuntimeEvent } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProviderAdapterRegistry } from "../Services/ProviderAdapterRegistry.ts";
 import { ProviderService } from "../Services/ProviderService.ts";
 import { ProviderTurnLivenessRepository } from "../../persistence/Services/ProviderTurnLiveness.ts";
@@ -90,7 +90,7 @@ export function withCanonicalPublicationFixture<A, E>(
         const liveness = yield* ProviderTurnLivenessRepository;
         yield* insertProjectionThreadParent({
           sql: yield* SqlClient.SqlClient,
-          threadId: ThreadId.makeUnsafe("canonical-owned"),
+          threadId: ThreadId.make("canonical-owned"),
         });
         return yield* run({ service, liveness, native, peer, settings, authority });
       }).pipe(Effect.provide(layer)),

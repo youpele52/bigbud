@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { expect, it } from "vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -26,10 +26,8 @@ it(
       const runtime = createRuntime(path);
       try {
         const engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe("ledger-identity-thread");
-        for (const command of createCommands(ProjectId.makeUnsafe("ledger-identity-project"), [
-          threadId,
-        ]))
+        const threadId = ThreadId.make("ledger-identity-thread");
+        for (const command of createCommands(ProjectId.make("ledger-identity-project"), [threadId]))
           await runtime.runPromise(engine.dispatch(command));
         const result = await runtime.runPromise(
           Effect.gen(function* () {

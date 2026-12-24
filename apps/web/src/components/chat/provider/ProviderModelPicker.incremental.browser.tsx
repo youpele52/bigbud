@@ -1,3 +1,5 @@
+import "../../../index.css";
+import { SettingsSection } from "../../settings/settingsLayout";
 import { type ProviderKind, type ServerProvider } from "@bigbud/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/settings";
 import { page } from "vitest/browser";
@@ -62,6 +64,7 @@ async function mountLockedProviderPicker(
   models: ServerProvider["models"],
   selectedModel = models[0]?.slug ?? "",
   provider: ProviderKind = "codex",
+  settings = false,
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -73,7 +76,7 @@ async function mountLockedProviderPicker(
     selectedModel,
   );
   const onProviderModelChange = vi.fn();
-  const screen = await render(
+  const picker = (
     <ProviderModelPicker
       provider={provider}
       model={selectedModel}
@@ -81,7 +84,10 @@ async function mountLockedProviderPicker(
       providers={providers}
       modelOptionsByProvider={modelOptionsByProvider}
       onProviderModelChange={onProviderModelChange}
-    />,
+    />
+  );
+  const screen = await render(
+    settings ? <SettingsSection title="AI">{picker}</SettingsSection> : picker,
     { container: host },
   );
 
@@ -97,6 +103,46 @@ async function mountLockedProviderPicker(
 describe("ProviderModelPicker incremental rendering", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+  });
+
+  it("constrains the searchable model picker in a short Settings window", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(900, 540);
+    const models = Array.from({ length: 35 }, (_, index) => buildModel(index + 1));
+    const mounted = await mountLockedProviderPicker(models, "model-28", "codex", true);
+    try {
+      await page.getByRole("button").click();
+      await vi.waitFor(() => {
+        const popup = document.querySelector<HTMLElement>('[data-slot="menu-popup"]')!;
+        expect(popup.offsetHeight).toBeLessThanOrEqual(Math.ceil(window.innerHeight / 2));
+        const body = popup.querySelector<HTMLElement>(
+          '[data-testid="provider-model-list-scroll"]',
+        )!;
+        expect(body.querySelectorAll('[role="menuitemradio"]')).toHaveLength(5);
+        expect(body.clientHeight).toBeGreaterThan(0);
+        const selected = body.querySelector('[aria-checked="true"]')!;
+        expect(selected.textContent).toContain("Model 28");
+        const bounds = body.getBoundingClientRect();
+        expect(selected.getBoundingClientRect().top).toBeGreaterThanOrEqual(bounds.top);
+        expect(selected.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+      });
+      await page.getByRole("button", { name: "Show more models" }).click();
+      await vi.waitFor(() => {
+        const body = document.querySelector<HTMLElement>(
+          '[data-testid="provider-model-list-scroll"]',
+        )!;
+        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        expect(
+          body.closest('[data-slot="menu-popup"]')!.getBoundingClientRect().height,
+        ).toBeLessThanOrEqual(Math.ceil(window.innerHeight / 2));
+      });
+      await page.getByPlaceholder("Search models").fill("Model 35");
+      await page.getByRole("menuitemradio", { name: "Model 35" }).click();
+      expect(mounted.onProviderModelChange).toHaveBeenCalledOnce();
+    } finally {
+      await mounted.cleanup();
+      await page.viewport(...original);
+    }
   });
 
   it("renders the first 5 models immediately and appends more on scroll", async () => {

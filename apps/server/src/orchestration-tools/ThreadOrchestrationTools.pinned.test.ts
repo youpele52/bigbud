@@ -14,10 +14,10 @@ import {
   setThreadPinnedViaOrchestration,
 } from "./ThreadOrchestrationTools.ts";
 
-const CALLER_THREAD_ID = ThreadId.makeUnsafe("thread-pinned-caller");
-const TARGET_THREAD_ID = ThreadId.makeUnsafe("thread-pinned-target");
-const CALLER_PROJECT_ID = ProjectId.makeUnsafe("project-pinned-caller");
-const TARGET_PROJECT_ID = ProjectId.makeUnsafe("project-pinned-target");
+const CALLER_THREAD_ID = ThreadId.make("thread-pinned-caller");
+const TARGET_THREAD_ID = ThreadId.make("thread-pinned-target");
+const CALLER_PROJECT_ID = ProjectId.make("project-pinned-caller");
+const TARGET_PROJECT_ID = ProjectId.make("project-pinned-target");
 const NOW = "2026-07-26T00:00:00.000Z";
 
 function makeProject(id: ProjectId, title: string): OrchestrationProject {

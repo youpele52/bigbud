@@ -23,7 +23,7 @@ const target = { executionTargetId: `ssh:${alias}` };
 const folder = { ...target, path: "/fixture/selected" };
 
 it.skipIf(!sshOwnerClientOptedIn)(
-  "rehearses local legacy-to-owner-to-legacy database handoff without two active writers",
+  "hands Disconnect between a backend without the SSH owner and the owner without two active writers",
   async () => {
     const legacy = await makeBaselineFixture();
     try {
@@ -37,13 +37,17 @@ it.skipIf(!sshOwnerClientOptedIn)(
         const disconnected = () =>
           rpc((client) => client[WS_METHODS.serverListDisconnectedExecutionTargets]({}));
         const oldList = () => rpc((client) => client[WS_METHODS.serverListRemoteFolders](folder));
+        // The TypeScript SSH route is gone: a backend without the owner refuses to list and
+        // never launches ssh itself, connected or not.
+        const assertNoFallback = async () => {
+          await expect(oldList()).rejects.toThrow("The SSH connection service isn't running.");
+          expect(await legacy.readLaunches()).toEqual([]);
+        };
         const assertLegacyDisconnect = async () => {
           await expect(disconnected()).resolves.toEqual({
             executionTargetIds: [target.executionTargetId],
           });
-          await expect(oldList()).rejects.toThrow(
-            "Remote workspace is disconnected. Connect it to continue.",
-          );
+          await assertNoFallback();
         };
         await withBaselineServer(legacy.start(), async () => {
           await expect(
@@ -53,7 +57,6 @@ it.skipIf(!sshOwnerClientOptedIn)(
             disconnected: true,
           });
           await assertLegacyDisconnect();
-          expect(await legacy.readLaunches()).toEqual([]);
         });
         const { dev, ino } = await stat(legacy.db);
         await sshd.start();
@@ -85,7 +88,6 @@ it.skipIf(!sshOwnerClientOptedIn)(
         await withBaselineServer(legacy.start(), async () => {
           expect(await stat(legacy.db)).toMatchObject({ dev, ino });
           await assertLegacyDisconnect();
-          expect(await legacy.readLaunches()).toEqual([]);
           await expect(
             rpc((client) => client[WS_METHODS.serverConnectExecutionTarget](target)),
           ).resolves.toEqual({
@@ -93,8 +95,7 @@ it.skipIf(!sshOwnerClientOptedIn)(
             disconnected: false,
           });
           await expect(disconnected()).resolves.toEqual({ executionTargetIds: [] });
-          await expect(oldList()).resolves.toMatchObject({ path: folder.path });
-          expect(await legacy.readLaunches()).toHaveLength(1);
+          await assertNoFallback();
         });
         await storageScope(legacy.db, (sql) =>
           Effect.promise(async () => {

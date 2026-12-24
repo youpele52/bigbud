@@ -60,7 +60,7 @@ it("registers shared-only V2 without development flags and rejects retained isol
             expect(snapshot.message).toContain("retired-isolated");
             const started = yield* registration.adapterService
               .startSession({
-                threadId: ThreadId.makeUnsafe("not-ready"),
+                threadId: ThreadId.make("not-ready"),
                 cwd: parent,
                 runtimeMode: "approval-required",
                 modelSelection: {

@@ -220,8 +220,8 @@ describe("custom notarization owner", () => {
     await hookModule.exports({ ...context, electronPlatformName: "linux" });
     expect(pipeline).not.toHaveBeenCalled();
     await hookModule.exports(context);
-    expect(verify).toHaveBeenCalledTimes(3);
-    expect(inspect).toHaveBeenCalledTimes(3);
+    expect(verify).toHaveBeenCalledTimes(5);
+    expect(inspect).toHaveBeenCalledTimes(5);
     expect(verify.mock.calls.at(-1)?.[1]).toContain("--deep");
     expect(pipeline).toHaveBeenCalledOnce();
     inspect.mockReturnValue({ status: 0, stderr: "TeamIdentifier=WRONG" });

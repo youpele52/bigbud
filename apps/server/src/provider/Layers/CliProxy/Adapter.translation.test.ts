@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ProviderAdapterRequestError, ProviderAdapterValidationError } from "../../Errors.ts";
 import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts";
 import { remapError, toClaudeSendTurnInput, toClaudeSessionStartInput } from "./Adapter.ts";
 
@@ -34,6 +35,31 @@ describe("CLIProxy Claude input translation", () => {
         },
       },
     });
+  });
+
+  it("preserves Claude non-submission proof without inferring it for ambiguous errors", () => {
+    const request = { provider: "claudeAgent", method: "turn/start", detail: "Queue closed" };
+    const issue = "Unsupported Claude image attachment type 'image/tiff'. Convert to PNG.";
+    expect(
+      remapError(
+        new ProviderAdapterValidationError({
+          provider: "claudeAgent",
+          operation: "turn/start",
+          issue,
+          notSubmitted: true,
+        }),
+      ),
+    ).toMatchObject({ provider: "cliProxy", issue, notSubmitted: true });
+    expect(
+      remapError(new ProviderAdapterRequestError({ ...request, notSubmitted: true })),
+    ).toMatchObject({
+      provider: "cliProxy",
+      detail: request.detail,
+      notSubmitted: true,
+    });
+    expect(
+      remapError(new ProviderAdapterRequestError({ ...request, detail: "Timeout" })),
+    ).not.toHaveProperty("notSubmitted", true);
   });
 
   it("translates CLIProxy model selections when sending a turn", () => {

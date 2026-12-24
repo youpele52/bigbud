@@ -85,5 +85,13 @@ export function createTerminalRpcClient(transport: WsTransport): WsRpcClient["te
       transport.request((client) => client[WS_METHODS.terminalRetrySetup](input)),
     closeDrainingHosts: () =>
       transport.request((client) => client[WS_METHODS.terminalCloseDrainingHosts]({})),
+    commandHistoryList: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalCommandHistoryList](input)),
+    commandHistoryRecord: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalCommandHistoryRecord](input)),
+    commandHistoryClear: () =>
+      transport.request((client) => client[WS_METHODS.terminalCommandHistoryClear]({})),
+    commandSuggestionAi: (input, options) =>
+      transport.request((client) => client[WS_METHODS.terminalCommandSuggestionAi](input), options),
   };
 }

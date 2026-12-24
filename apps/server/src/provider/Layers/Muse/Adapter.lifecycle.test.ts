@@ -158,7 +158,7 @@ function makeFakeHost() {
   };
 }
 
-const threadId = ThreadId.makeUnsafe("thread-muse-1");
+const threadId = ThreadId.make("thread-muse-1");
 
 function deps(
   fake: ReturnType<typeof makeFakeHost>,
@@ -324,9 +324,8 @@ describe("Muse adapter lifecycle", () => {
         expect(adapter.capabilities.supportsAttachments).toBe(false);
         expect(adapter.capabilities.conversationFork).toBe("unsupported");
         expect(adapter.capabilities.conversationRewind).toBe("unsupported");
-        // providerSubagent gate: native Muse subagents are not projected or
-        // controlled in this milestone; the declaration stays gated.
-        expect(adapter.capabilities.subagents?.support).toBe("gated");
+        // providerSubagent items are mapped and stoppable (Adapter.subagents.test.ts).
+        expect(adapter.capabilities.subagents?.support).toBe("native");
       }),
     );
   });
@@ -378,7 +377,7 @@ describe("Muse adapter lifecycle", () => {
         const decide = fake.calls.find((call) => call.method === "approval/decide");
         expect(decide?.params.choiceId).toBe("allow_once");
         expect(decide?.params.requirementId).toEqual({ approvalId: "ap-1", sourceIndex: 0 });
-        expect(TurnId.makeUnsafe("x")).toBeTruthy();
+        expect(TurnId.make("x")).toBeTruthy();
       }),
     );
   });

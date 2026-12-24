@@ -41,6 +41,7 @@ export const TerminalAgentStatusState = Schema.Literals([
   "idle",
   "working",
   "needs-approval",
+  "needs-input",
   "finished",
   "error",
 ]);

@@ -13,7 +13,7 @@ import {
 import { getPiRpcCapabilityDenial } from "./RpcProcess.selection.ts";
 
 const TARGET = "ssh:host=10.0.0.5&user=dev&port=2222";
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 const runtime = {
   provider: "pi" as const,
   threadId,

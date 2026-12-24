@@ -10,7 +10,7 @@ import {
 } from "./threadBranch.copy";
 import { ThreadBranchError } from "./threadBranch";
 
-const branchThreadId = ThreadId.makeUnsafe("branch");
+const branchThreadId = ThreadId.make("branch");
 const status = (
   state: ThreadBranchCopyStatus["state"],
   copiedMessages: number,

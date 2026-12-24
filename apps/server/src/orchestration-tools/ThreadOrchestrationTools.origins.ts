@@ -27,10 +27,10 @@ function delegationLinkedActivityCommand(input: {
 }) {
   return {
     type: "thread.activity.append" as const,
-    commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${input.childThreadId}:linked`)),
+    commandId: CommandId.make(stableThreadToolId("command", `${input.childThreadId}:linked`)),
     threadId: input.callerThreadId,
     activity: {
-      id: EventId.makeUnsafe(stableThreadToolId("activity", `${input.childThreadId}:linked`)),
+      id: EventId.make(stableThreadToolId("activity", `${input.childThreadId}:linked`)),
       tone: "info" as const,
       kind: "delegation.child-linked",
       summary: `Delegated to ${input.childTitle}`,

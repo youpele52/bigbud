@@ -1,11 +1,12 @@
+import { makeClaudeModeSetter } from "./Adapter.modes.ts";
+import { isolatedClaudeStart } from "./Adapter.destination.session.ts";
 import {
   query,
   type Options as ClaudeQueryOptions,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import { type ProviderSendTurnInput, ThreadId, TurnId } from "@bigbud/contracts";
-import { resolveApiModelId } from "@bigbud/shared/model";
-import { Deferred, Effect, FileSystem, Layer, Queue, Random } from "effect";
+import type { ThreadId } from "@bigbud/contracts";
+import { Deferred, Effect, FileSystem, Layer } from "effect";
 
 import { ServerConfig } from "../../../startup/config.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
@@ -13,10 +14,9 @@ import {
   ProviderAdapterRequestError,
   ProviderAdapterSessionClosedError,
   ProviderAdapterSessionNotFoundError,
-  ProviderAdapterValidationError,
   type ProviderAdapterError,
 } from "../../Errors.ts";
-import { pendingClaudeInteractionTurnRefusal } from "./Adapter.approval.lifecycle.ts";
+import { makeClaudeSendTurn } from "./Adapter.sendTurn.ts";
 import { ClaudeAdapter, type ClaudeAdapterShape } from "../../Services/Claude/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
 import { makeEventNdjsonLogger } from "../EventNdjsonLogger.ts";
@@ -26,16 +26,12 @@ import {
   type ClaudeAdapterLiveOptions,
   type ClaudeQueryRuntime,
   type ClaudeSessionContext,
-  type ClaudeTurnState,
 } from "./Adapter.types.ts";
 import { isLiveClaudeSession } from "./Adapter.sessionLookup.ts";
 import { makeStreamHandlers } from "./Adapter.stream.ts";
 import { makeBuildUserMessageEffect } from "./Adapter.session.message.ts";
-import { canReadManagedProviderPaths } from "../../../attachments/providerAttachments.managed.ts";
+import { claudeMcpDelivery } from "./Adapter.mcpDelivery.ts";
 import { makeStartSession } from "./Adapter.session.ts";
-import { applyClaudeRuntimeTraits } from "./Adapter.session.traits.ts";
-import { toRequestError } from "./Adapter.utils.ts";
-import { rememberBoundedIdentity } from "./Adapter.dedup.ts";
 import { makeClaudeControlOperations } from "./Adapter.controls.ts";
 import { makeClaudeEventRuntime } from "./Adapter.events.ts";
 
@@ -74,7 +70,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     sessions,
   });
 
-  const startSession: ClaudeAdapterShape["startSession"] = makeStartSession({
+  const nativeStart = makeStartSession({
+    ...(options?.probeMcpDelivery
+      ? { probeMcpDelivery: options.probeMcpDelivery }
+      : !options?.createQuery
+        ? { probeMcpDelivery: claudeMcpDelivery }
+        : {}),
     ...(options?.remoteWorkspaceReadinessProbe
       ? { remoteWorkspaceReadinessProbe: options.remoteWorkspaceReadinessProbe }
       : {}),
@@ -91,6 +92,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     nowIso,
     streamHandlers,
   });
+
+  const startSession = isolatedClaudeStart(
+    { sessions, makeEventStamp, offerRuntimeEvent, nowIso, streamHandlers, serverSettingsService },
+    nativeStart,
+    !!(options?.resolveHarness || options?.harness || options?.createQuery),
+  );
 
   const buildUserMessageEffect = makeBuildUserMessageEffect({ fileSystem, serverConfig });
 
@@ -120,118 +127,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     return Effect.succeed(context);
   };
 
-  const sendTurn: ClaudeAdapterShape["sendTurn"] = Effect.fn("sendTurn")(function* (input) {
-    const context = yield* requireSession(input.threadId);
-    const modelSelection =
-      input.modelSelection?.provider === "claudeAgent" ? input.modelSelection : undefined;
-
-    if (context.pendingApprovals.size > 0 || context.pendingUserInputs.size > 0) {
-      return yield* pendingClaudeInteractionTurnRefusal(context);
-    }
-
-    if (context.turnState) {
-      if (!context.turnState.synthetic) {
-        return yield* new ProviderAdapterValidationError({
-          provider: PROVIDER,
-          operation: "sendTurn",
-          issue: `Turn '${context.turnState.turnId}' is already active. Interrupt or wait for it to complete before starting another turn.`,
-        });
-      }
-      // Only the explicitly marked background turn is safe to close here.
-      yield* streamHandlers.completeTurn(context, "completed");
-    }
-
-    if (modelSelection?.model) {
-      const apiModelId = resolveApiModelId(modelSelection);
-      if (context.currentApiModelId !== apiModelId) {
-        yield* Effect.tryPromise({
-          try: () => context.query.setModel(apiModelId),
-          catch: (cause) => toRequestError(input.threadId, "turn/setModel", cause),
-        });
-        context.currentApiModelId = apiModelId;
-      }
-      context.session = {
-        ...context.session,
-        model: modelSelection.model,
-      };
-    }
-
-    if (modelSelection) {
-      yield* applyClaudeRuntimeTraits({ context, modelSelection, threadId: input.threadId });
-    }
-
-    // Apply interaction mode by switching the SDK's permission mode.
-    // "plan" maps directly to the SDK's "plan" permission mode;
-    // "default" restores the session's original permission mode.
-    // When interactionMode is absent we leave the current mode unchanged.
-    const requestedPermissionMode =
-      input.interactionMode === "plan"
-        ? "plan"
-        : input.interactionMode === "default"
-          ? (context.basePermissionMode ?? "default")
-          : undefined;
-    if (requestedPermissionMode && context.effectivePermissionMode !== requestedPermissionMode) {
-      yield* Effect.tryPromise({
-        try: () => context.query.setPermissionMode(requestedPermissionMode),
-        catch: (cause) => toRequestError(input.threadId, "turn/setPermissionMode", cause),
-      });
-      context.effectivePermissionMode = requestedPermissionMode;
-    }
-
-    const turnId = TurnId.makeUnsafe(yield* Random.nextUUIDv4);
-    const turnState: ClaudeTurnState = {
-      turnId,
-      synthetic: false,
-      startedAt: yield* nowIso,
-      items: [],
-      assistantTextBlocks: new Map(),
-      assistantTextBlockOrder: [],
-      capturedProposedPlanKeys: new Set(),
-      nextSyntheticAssistantBlockIndex: -1,
-    };
-
-    const updatedAt = yield* nowIso;
-    context.turnState = turnState;
-    context.session = {
-      ...context.session,
-      status: "running",
-      activeTurnId: turnId,
-      updatedAt,
-    };
-
-    const turnStartedStamp = yield* makeEventStamp();
-    yield* offerRuntimeEvent(context, {
-      type: "turn.started",
-      eventId: turnStartedStamp.eventId,
-      provider: PROVIDER,
-      createdAt: turnStartedStamp.createdAt,
-      threadId: context.session.threadId,
-      turnId,
-      payload: modelSelection?.model ? { model: modelSelection.model } : {},
-      providerRefs: {},
-    });
-
-    const message = yield* buildUserMessageEffect(
-      input as ProviderSendTurnInput,
-      canReadManagedProviderPaths(context.session),
-    );
-
-    if (message.uuid) {
-      rememberBoundedIdentity(context.queuedUserMessageIds, message.uuid, 500);
-    }
-
-    yield* Queue.offer(context.promptQueue, {
-      type: "message",
-      message,
-    }).pipe(Effect.mapError((cause) => toRequestError(input.threadId, "turn/start", cause)));
-
-    return {
-      threadId: context.session.threadId,
-      turnId,
-      ...(context.session.resumeCursor !== undefined
-        ? { resumeCursor: context.session.resumeCursor }
-        : {}),
-    };
+  const sendTurn = makeClaudeSendTurn({
+    sessions,
+    requireSession,
+    buildUserMessage: buildUserMessageEffect,
+    completeTurn: streamHandlers.completeTurn,
+    events: eventRuntime,
   });
 
   const { interruptTurn, mcp, readThread, rollbackThread, stopSubagent } =
@@ -374,6 +275,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     respondToRequest,
     respondToUserInput,
     stopSession,
+    setProviderModes: makeClaudeModeSetter((id) => sessions.get(id)),
     listSessions,
     hasSession,
     stopAll,

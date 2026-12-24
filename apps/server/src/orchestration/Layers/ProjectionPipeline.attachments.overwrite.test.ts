@@ -1,7 +1,7 @@
 import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
@@ -21,22 +21,22 @@ it.layer(
 
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-overwrite"),
+        threadId: ThreadId.make("thread-overwrite"),
         projectId: "project-overwrite",
       });
 
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-overwrite-1"),
+        eventId: EventId.make("evt-overwrite-1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-overwrite"),
+        aggregateId: ProjectId.make("project-overwrite"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-overwrite-1"),
+        commandId: CommandId.make("cmd-overwrite-1"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-overwrite-1"),
+        correlationId: CommandId.make("cmd-overwrite-1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-overwrite"),
+          projectId: ProjectId.make("project-overwrite"),
           title: "Project Overwrite",
           workspaceRoot: "/tmp/project-overwrite",
           defaultModelSelection: null,
@@ -48,17 +48,17 @@ it.layer(
 
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-overwrite-2"),
+        eventId: EventId.make("evt-overwrite-2"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-overwrite"),
+        aggregateId: ThreadId.make("thread-overwrite"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-overwrite-2"),
+        commandId: CommandId.make("cmd-overwrite-2"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-overwrite-2"),
+        correlationId: CommandId.make("cmd-overwrite-2"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-overwrite"),
-          projectId: ProjectId.makeUnsafe("project-overwrite"),
+          threadId: ThreadId.make("thread-overwrite"),
+          projectId: ProjectId.make("project-overwrite"),
           title: "Thread Overwrite",
           modelSelection: {
             provider: "codex",
@@ -74,17 +74,17 @@ it.layer(
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-overwrite-3"),
+        eventId: EventId.make("evt-overwrite-3"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-overwrite"),
+        aggregateId: ThreadId.make("thread-overwrite"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-overwrite-3"),
+        commandId: CommandId.make("cmd-overwrite-3"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-overwrite-3"),
+        correlationId: CommandId.make("cmd-overwrite-3"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-overwrite"),
-          messageId: MessageId.makeUnsafe("message-overwrite"),
+          threadId: ThreadId.make("thread-overwrite"),
+          messageId: MessageId.make("message-overwrite"),
           role: "user",
           text: "first image",
           attachments: [
@@ -105,17 +105,17 @@ it.layer(
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-overwrite-4"),
+        eventId: EventId.make("evt-overwrite-4"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-overwrite"),
+        aggregateId: ThreadId.make("thread-overwrite"),
         occurredAt: later,
-        commandId: CommandId.makeUnsafe("cmd-overwrite-4"),
+        commandId: CommandId.make("cmd-overwrite-4"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-overwrite-4"),
+        correlationId: CommandId.make("cmd-overwrite-4"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-overwrite"),
-          messageId: MessageId.makeUnsafe("message-overwrite"),
+          threadId: ThreadId.make("thread-overwrite"),
+          messageId: MessageId.make("message-overwrite"),
           role: "user",
           text: "",
           attachments: [

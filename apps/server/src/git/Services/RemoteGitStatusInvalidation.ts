@@ -1,4 +1,4 @@
-import { ServiceMap, type Effect, type Stream } from "effect";
+import { Context, type Effect, type Stream } from "effect";
 
 export interface RemoteGitStatusInvalidationKey {
   readonly cwd: string;
@@ -10,7 +10,7 @@ export interface RemoteGitStatusInvalidationShape {
   readonly changes: (key: RemoteGitStatusInvalidationKey) => Stream.Stream<void>;
 }
 
-export class RemoteGitStatusInvalidation extends ServiceMap.Service<
+export class RemoteGitStatusInvalidation extends Context.Service<
   RemoteGitStatusInvalidation,
   RemoteGitStatusInvalidationShape
 >()("t3/git/Services/RemoteGitStatusInvalidation") {}

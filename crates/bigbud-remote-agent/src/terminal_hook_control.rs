@@ -1,6 +1,6 @@
 //! Private parent/child control stream for the local Unix terminal owner.
 use bigbud_remote_agent::terminal_hook_owner::HookOwner;
-use bigbud_terminal_hooks::{Snapshot, Status};
+use bigbud_terminal::hooks::{Snapshot, Status};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
@@ -129,6 +129,7 @@ fn dispatch(owner: &mut HookOwner, command: Value) -> io::Result<Value> {
                     .filter(|path| path.is_absolute())
             };
             let launch_args = match (command.get("provider").and_then(Value::as_str), &provider_args) {
+                (Some(provider @ ("ohMyPi" | "pi")), Some(args)) => owner.extension_launch_args(provider, args),
                 (Some(provider), Some(args)) => std::env::current_exe().ok().and_then(|helper| {
                     bigbud_remote_agent::terminal_hook_owner::provider_launch_args(
                         provider,
@@ -193,6 +194,7 @@ fn snapshot(value: Snapshot) -> Value {
         Status::Idle => "idle",
         Status::Working => "working",
         Status::NeedsApproval => "needs-approval",
+        Status::NeedsInput => "needs-input",
         Status::Finished => "finished",
         Status::Error => "error",
     };

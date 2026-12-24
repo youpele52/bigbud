@@ -19,9 +19,9 @@ describe("decider — mode settings", () => {
         aggregateId: asProjectId("project-1"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create"),
+        commandId: CommandId.make("cmd-project-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create"),
+        correlationId: CommandId.make("cmd-project-create"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-1"),
@@ -39,15 +39,15 @@ describe("decider — mode settings", () => {
         sequence: 2,
         eventId: asEventId("evt-thread-create"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         type: "thread.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-thread-create"),
+        commandId: CommandId.make("cmd-thread-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-thread-create"),
+        correlationId: CommandId.make("cmd-thread-create"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "Thread",
           modelSelection: {
@@ -68,8 +68,8 @@ describe("decider — mode settings", () => {
       decideOrchestrationCommand({
         command: {
           type: "thread.runtime-mode.set",
-          commandId: CommandId.makeUnsafe("cmd-runtime-mode-set"),
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          commandId: CommandId.make("cmd-runtime-mode-set"),
+          threadId: ThreadId.make("thread-1"),
           runtimeMode: "approval-required",
           createdAt: now,
         },
@@ -84,7 +84,7 @@ describe("decider — mode settings", () => {
     expect(singleResult).toMatchObject({
       type: "thread.runtime-mode-set",
       payload: {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         runtimeMode: "approval-required",
       },
     });
@@ -101,9 +101,9 @@ describe("decider — mode settings", () => {
         aggregateId: asProjectId("project-1"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create"),
+        commandId: CommandId.make("cmd-project-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create"),
+        correlationId: CommandId.make("cmd-project-create"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-1"),
@@ -121,15 +121,15 @@ describe("decider — mode settings", () => {
         sequence: 2,
         eventId: asEventId("evt-thread-create"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         type: "thread.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-thread-create"),
+        commandId: CommandId.make("cmd-thread-create"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-thread-create"),
+        correlationId: CommandId.make("cmd-thread-create"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "Thread",
           modelSelection: {
@@ -150,8 +150,8 @@ describe("decider — mode settings", () => {
       decideOrchestrationCommand({
         command: {
           type: "thread.interaction-mode.set",
-          commandId: CommandId.makeUnsafe("cmd-interaction-mode-set"),
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          commandId: CommandId.make("cmd-interaction-mode-set"),
+          threadId: ThreadId.make("thread-1"),
           interactionMode: "plan",
           createdAt: now,
         },
@@ -166,7 +166,7 @@ describe("decider — mode settings", () => {
     expect(singleResult).toMatchObject({
       type: "thread.interaction-mode-set",
       payload: {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         interactionMode: "plan",
       },
     });

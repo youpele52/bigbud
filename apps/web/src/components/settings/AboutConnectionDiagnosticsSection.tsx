@@ -1,3 +1,6 @@
+import type { TimestampFormat } from "@bigbud/contracts/settings";
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 
@@ -22,7 +25,13 @@ const TONE_BADGE_VARIANT = {
   error: "error",
 } as const;
 
-function ConnectionTransitionItem({ row }: { row: ConnectionTransitionRow }) {
+function ConnectionTransitionItem({
+  row,
+  timestampFormat,
+}: {
+  row: ConnectionTransitionRow;
+  timestampFormat: TimestampFormat;
+}) {
   return (
     <li className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
       <div className="flex items-center gap-2">
@@ -31,7 +40,7 @@ function ConnectionTransitionItem({ row }: { row: ConnectionTransitionRow }) {
         </Badge>
         <span className="text-sm text-foreground">{row.label}</span>
         <time className="ml-auto shrink-0 text-xs text-muted-foreground" dateTime={row.at}>
-          {new Date(row.atMs).toLocaleTimeString()}
+          {formatClock(row.atMs, timestampFormat, "time")}
         </time>
       </div>
       {row.details.length > 0 ? (
@@ -42,6 +51,7 @@ function ConnectionTransitionItem({ row }: { row: ConnectionTransitionRow }) {
 }
 
 export function AboutConnectionDiagnosticsSection() {
+  const timestampFormat = useTimestampFormat();
   const query = useQuery({
     queryKey: CONNECTION_DIAGNOSTICS_QUERY_KEY,
     queryFn: async () => {
@@ -54,7 +64,7 @@ export function AboutConnectionDiagnosticsSection() {
   const snapshot = query.data ?? null;
   const rows = snapshot ? buildConnectionTransitionRows(snapshot) : [];
   const unavailable = query.isSuccess && snapshot === null;
-  const maintenance = describeEventLogMaintenance(snapshot?.eventLogMaintenance);
+  const maintenance = describeEventLogMaintenance(snapshot?.eventLogMaintenance, timestampFormat);
 
   return (
     <SettingsSection
@@ -115,7 +125,7 @@ export function AboutConnectionDiagnosticsSection() {
         {rows.length > 0 ? (
           <ul className="mt-3 flex flex-col divide-y divide-border">
             {rows.map((row) => (
-              <ConnectionTransitionItem key={row.id} row={row} />
+              <ConnectionTransitionItem key={row.id} row={row} timestampFormat={timestampFormat} />
             ))}
           </ul>
         ) : (

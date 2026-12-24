@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 
 import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";

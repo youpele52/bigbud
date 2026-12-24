@@ -376,7 +376,7 @@ describe("terminal layout integration", () => {
           await page.getByRole("button", { name: button.ariaLabel!, exact: true }).click();
           if (button === buttons[1]) {
             expect(onSplit).not.toHaveBeenCalled();
-            await page.getByRole("menuitem", { name: "Split Right", exact: true }).click();
+            await page.getByRole("menuitem", { name: "Split right", exact: true }).click();
             expect(onSplit).toHaveBeenCalledExactlyOnceWith("right");
           }
           expect(callbacks[index]).toHaveBeenCalledTimes(1);

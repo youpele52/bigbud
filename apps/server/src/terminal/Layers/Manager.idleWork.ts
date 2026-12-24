@@ -5,6 +5,7 @@ import type { TerminalIdleWork } from "../Services/Manager.ts";
 import * as Effect from "effect/Effect";
 import { toSessionKey } from "./Manager.shell.ts";
 import type { ProcessLifecycleContext } from "./Manager.process-lifecycle.ts";
+import { nextTerminalTimestamp } from "./Manager.session.timestamp";
 import type { TerminalSessionState } from "./Manager.types.ts";
 
 // The longest supported automatic rule is 30 days. Retain completion barriers for both rules,
@@ -89,11 +90,29 @@ export function makeTerminalIdleWorkTracker(now: () => number = Date.now) {
   };
 }
 
+/** The foreground state was assessed for the session's current runtime (not stale or unknown). */
+export function terminalSubprocessKnown(
+  session: Pick<
+    TerminalSessionState,
+    | "subprocessAssessedGeneration"
+    | "subprocessAssessedEpoch"
+    | "runtimeGeneration"
+    | "runtimeEpoch"
+  >,
+): boolean {
+  return (
+    session.subprocessAssessedGeneration === session.runtimeGeneration &&
+    session.subprocessAssessedEpoch === session.runtimeEpoch
+  );
+}
+
+/** Makes the sessions' foreground state unknown; clients hear `subprocessKnown: false` once. */
 export function invalidateTerminalWorkAssessment(
   ctx: Pick<
     ProcessLifecycleContext,
     "modifyManagerState" | "refreshIdleWork" | "refreshThreadIdleWork"
-  >,
+  > &
+    Partial<Pick<ProcessLifecycleContext, "publishEvent">>,
   sessions: ReadonlyArray<
     Pick<
       TerminalSessionState,
@@ -103,6 +122,7 @@ export function invalidateTerminalWorkAssessment(
 ) {
   return ctx
     .modifyManagerState((state) => {
+      const events: TerminalActivityChange[] = [];
       for (const expected of sessions) {
         const current = state.sessions.get(toSessionKey(expected.threadId, expected.terminalId));
         if (
@@ -112,12 +132,29 @@ export function invalidateTerminalWorkAssessment(
           current.pid === expected.pid &&
           current.executionTargetId === expected.executionTargetId
         ) {
+          const wasKnown = terminalSubprocessKnown(current);
           current.subprocessAssessedGeneration = undefined;
+          if (wasKnown) {
+            current.updatedAt = nextTerminalTimestamp(current.updatedAt);
+            events.push({
+              type: "activity",
+              threadId: current.threadId,
+              terminalId: current.terminalId,
+              createdAt: current.updatedAt,
+              hasRunningSubprocess: current.hasRunningSubprocess,
+              subprocessKnown: false,
+            });
+          }
         }
       }
-      return [undefined, state] as const;
+      return [events, state] as const;
     })
     .pipe(
+      Effect.flatMap((events) =>
+        ctx.publishEvent
+          ? Effect.forEach(events, ctx.publishEvent, { discard: true })
+          : Effect.void,
+      ),
       Effect.andThen(
         ctx.refreshThreadIdleWork
           ? Effect.forEach(
@@ -128,6 +165,15 @@ export function invalidateTerminalWorkAssessment(
           : (ctx.refreshIdleWork ?? Effect.void),
       ),
     );
+}
+
+interface TerminalActivityChange {
+  readonly type: "activity";
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly createdAt: string;
+  readonly hasRunningSubprocess: boolean;
+  readonly subprocessKnown: boolean;
 }
 
 export function terminalWorkAllowsIdle(work: TerminalIdleWork, cutoffMs: number): boolean {

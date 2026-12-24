@@ -14,7 +14,7 @@ import {
   offerForgetProjectRemoteShell,
 } from "~/lib/projectDeletionRemoteShell";
 
-const projectId = ProjectId.makeUnsafe("remote-workspace");
+const projectId = ProjectId.make("remote-workspace");
 const owners = { hosts: ["dev@box.example"], count: 1, legacyCount: 1, threadCount: 1 };
 
 afterEach(() => {

@@ -1,6 +1,5 @@
 import {
   resolvePackagedDesktopSupervisorPlan,
-  resolvePackagedOpencodeBinaryPlan,
   resolvePackagedWorkspaceAgentPlan,
 } from "../env/pathResolver.platform";
 import type { WindowsReplaceabilityTarget } from "../backend/windowsFileReplaceability";
@@ -21,10 +20,6 @@ export function resolveWindowsUpdateTargets(input: {
   }
   if (!input.isPackaged) return targets;
   targets.push(
-    {
-      label: "the packaged OpenCode runtime",
-      path: resolvePackagedOpencodeBinaryPlan(input.platform, input.resourcesPath).binaryPath,
-    },
     {
       label: "the packaged workspace agent",
       path: resolvePackagedWorkspaceAgentPlan(input.platform, input.resourcesPath).binaryPath,

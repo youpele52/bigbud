@@ -18,7 +18,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-ack-create"),
+        commandId: CommandId.make("cmd-project-ack-create"),
         projectId: asProjectId("project-ack"),
         title: "Ack Project",
         workspaceRoot: "/tmp/project-ack",
@@ -33,8 +33,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-ack-create"),
-        threadId: ThreadId.makeUnsafe("thread-ack"),
+        commandId: CommandId.make("cmd-thread-ack-create"),
+        threadId: ThreadId.make("thread-ack"),
         projectId: asProjectId("project-ack"),
         title: "Ack Thread",
         modelSelection: {
@@ -70,8 +70,8 @@ describe("OrchestrationEngine", () => {
       system.run(
         engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("cmd-thread-missing-project"),
-          threadId: ThreadId.makeUnsafe("thread-missing-project"),
+          commandId: CommandId.make("cmd-thread-missing-project"),
+          threadId: ThreadId.make("thread-missing-project"),
           projectId: asProjectId("project-missing"),
           title: "Missing Project Thread",
           modelSelection: {

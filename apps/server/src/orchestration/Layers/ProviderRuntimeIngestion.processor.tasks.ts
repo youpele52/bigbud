@@ -181,7 +181,7 @@ export function makeRuntimeTaskProcessor(input: {
       throttle.takeEverything(),
       (entry) =>
         persistPending(entry.threadId, [entry.task], () =>
-          CommandId.makeUnsafe(`provider:subagent-shutdown-flush:${crypto.randomUUID()}`),
+          CommandId.make(`provider:subagent-shutdown-flush:${crypto.randomUUID()}`),
         ),
       { discard: true },
     ),

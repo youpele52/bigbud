@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 // Frozen official upstream inputs, independent of the production capability manifest.
-// Usage: node SharedService.official.generate.mjs <official 2.0.24 openapi.json> <official 2.0.26 openapi.json>
+// Usage: node SharedService.official.generate.mjs <official 2.0.24 openapi.json> <official 2.0.26 openapi.json> <official 2.6.4 openapi.json>
 const sources = {
   "2.0.24": {
     commit: "e7a34f09bfd9134dfade5a8ddb843f7030bc9a69",
@@ -11,6 +11,10 @@ const sources = {
   "2.0.26": {
     commit: "9b4ec5714d481559990db0a816d5dec19541a814",
     sha256: "17951689576c124f66a8b0270d759429f46d2235293b1ec228e889994ac56e5b",
+  },
+  "2.6.4": {
+    commit: "a448ad5c1c124f63b3395a2099a9f19269282247",
+    sha256: "b5b8e91eabc016033fc3b0f2af0117a833e4a12fa344f66005b13ff60ca8f52b",
   },
 };
 const operations = new Set([
@@ -49,7 +53,7 @@ const inputs = process.argv.slice(2);
 const fixtures = [];
 for (const [version, source] of Object.entries(sources)) {
   const file = inputs[fixtures.length];
-  if (!file) throw new Error("Expected both pinned official source files.");
+  if (!file) throw new Error("Expected all pinned official source files.");
   const bytes = readFileSync(file);
   if (createHash("sha256").update(bytes).digest("hex") !== source.sha256)
     throw new Error("Official source integrity mismatch.");
@@ -108,4 +112,8 @@ const records = [fixtures[0][0], fixtures[1][0], ...fixtures[0].slice(1)];
 writeFileSync(
   new URL("./SharedService.official.ndjson", import.meta.url),
   records.map((record) => JSON.stringify(record)).join("\n") + "\n",
+);
+writeFileSync(
+  new URL("./SharedService.official.2.6.4.ndjson", import.meta.url),
+  fixtures[2].map((record) => JSON.stringify(record)).join("\n") + "\n",
 );

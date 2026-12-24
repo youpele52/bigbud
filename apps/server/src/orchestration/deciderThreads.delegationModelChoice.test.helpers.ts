@@ -16,8 +16,8 @@ import { decideOrchestrationCommand } from "./decider.ts";
 import { projectEvent } from "./projector.ts";
 
 export const now = "2026-10-15T10:00:00.000Z";
-export const childId = ThreadId.makeUnsafe("child-thread");
-export const heldMessageId = MessageId.makeUnsafe("delegated-message");
+export const childId = ThreadId.make("child-thread");
+export const heldMessageId = MessageId.make("delegated-message");
 export const choiceId = "model-choice:abc";
 export const fallback = { provider: "codex", model: "gpt-5" } as const;
 export const alternative = { provider: "claudeAgent", model: "claude-sonnet" } as const;
@@ -30,7 +30,7 @@ export function baseReadModel(): OrchestrationReadModel {
     threads: [
       {
         id: childId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Child",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -87,7 +87,7 @@ export const requestedPayload: DelegationModelChoiceRequested = {
 
 export const holdCommand = (): OrchestrationCommand => ({
   type: "thread.delegation.model-choice.hold",
-  commandId: CommandId.makeUnsafe("cmd-hold"),
+  commandId: CommandId.make("cmd-hold"),
   threadId: childId,
   prompt: {
     messageId: heldMessageId,
@@ -105,7 +105,7 @@ export const holdCommand = (): OrchestrationCommand => ({
   runtimeMode: "full-access",
   interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
   requestedActivity: {
-    id: EventId.makeUnsafe("activity-requested"),
+    id: EventId.make("activity-requested"),
     summary: "Choose a model",
     payload: requestedPayload,
   },
@@ -120,7 +120,7 @@ export const pickCommand = (
   id = choiceId,
 ): OrchestrationCommand => ({
   type: "thread.delegation.model-choice.pick",
-  commandId: CommandId.makeUnsafe(`cmd-pick-${modelSelection.provider}`),
+  commandId: CommandId.make(`cmd-pick-${modelSelection.provider}`),
   threadId: childId,
   choiceId: id,
   modelSelection,
@@ -129,7 +129,7 @@ export const pickCommand = (
 
 export const expireCommand = (id = choiceId): OrchestrationCommand => ({
   type: "thread.delegation.model-choice.expire",
-  commandId: CommandId.makeUnsafe(`model-choice-expire:${id}`),
+  commandId: CommandId.make(`model-choice-expire:${id}`),
   threadId: childId,
   choiceId: id,
   resolvedBy: "timeout",

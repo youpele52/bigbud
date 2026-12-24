@@ -12,7 +12,7 @@ import {
   sourceThread,
 } from "./deciderThreads.fork.test.helpers.ts";
 
-const FORK = ThreadId.makeUnsafe("fork-thread");
+const FORK = ThreadId.make("fork-thread");
 const CLAUDE = { provider: "claudeAgent", model: "sonnet" } as const;
 
 const sourceWith = (failureClass: string) =>
@@ -48,7 +48,7 @@ describe("a held message follows the fork's current model selection", () => {
       forked,
       await run(forked, {
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-switch"),
+        commandId: CommandId.make("cmd-switch"),
         threadId: FORK,
         modelSelection: CLAUDE,
       }),
@@ -59,10 +59,10 @@ describe("a held message follows the fork's current model selection", () => {
     expect(held?.queueHold).toBe(true);
     const released = await run(switched, {
       type: "thread.queued-prompt.flush",
-      commandId: CommandId.makeUnsafe("cmd-send-now"),
+      commandId: CommandId.make("cmd-send-now"),
       threadId: FORK,
       messageIds: [held?.queuedPrompts?.[0]?.id],
-      messageId: MessageId.makeUnsafe("send-now"),
+      messageId: MessageId.make("send-now"),
       userRelease: true,
       createdAt: NOW,
     });

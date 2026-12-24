@@ -160,7 +160,7 @@ it.layer(layer)("durable native manual compaction proofs", (it) => {
     Effect.gen(function* () {
       const directory = yield* ProviderSessionDirectory;
       for (const key of [CODEX_REWIND_KEY, INSPECTION_TERMINAL_KEY]) {
-        const threadId = ThreadId.makeUnsafe(`fenced-${key}`);
+        const threadId = ThreadId.make(`fenced-${key}`);
         yield* directory.upsert({
           threadId,
           provider: "codex",

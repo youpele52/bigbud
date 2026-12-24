@@ -6,7 +6,7 @@ import {
   resolveMobileProviderIconClassName,
 } from "./mobileThreadStatus.logic";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 function makeThread(overrides: Record<string, unknown> = {}) {
   return {

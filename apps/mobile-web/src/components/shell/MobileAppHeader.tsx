@@ -28,6 +28,7 @@ interface MobileAppHeaderProps {
   connectionState?: MobileRecoveryState | undefined;
   connection?: MobileConnectionState | undefined;
   navigationOpen?: boolean | undefined;
+  needsYou?: boolean | undefined;
 }
 
 function MobileHeaderBreadcrumb({
@@ -73,6 +74,7 @@ export function MobileAppHeader({
   connectionState,
   connection,
   navigationOpen = false,
+  needsYou = false,
 }: MobileAppHeaderProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isPairing = pathname.includes("/pair");
@@ -140,8 +142,8 @@ export function MobileAppHeader({
               id={MOBILE_NAVIGATION_TRIGGER_ID}
               aria-expanded={navigationOpen}
               aria-haspopup="dialog"
-              aria-label={chatsLabel}
-              className="inline-flex size-11 items-center justify-center rounded-lg text-foreground transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+              aria-label={needsYou ? `${chatsLabel}. Needs you` : chatsLabel}
+              className="relative inline-flex size-11 items-center justify-center rounded-lg text-foreground transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
               onClick={onOpenNavigation}
               type="button"
             >
@@ -152,6 +154,13 @@ export function MobileAppHeader({
                 size={16}
                 strokeWidth={1.5}
               />
+              {needsYou && (
+                <span
+                  aria-hidden="true"
+                  data-mobile-needs-you=""
+                  className="absolute top-2 right-2 size-2 rounded-full bg-amber-500 ring-2 ring-background"
+                />
+              )}
             </button>
           ) : null}
           {onNew ? (

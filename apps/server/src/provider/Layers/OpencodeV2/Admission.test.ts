@@ -19,12 +19,12 @@ const layer = ProviderTurnAdmissionsLive.pipe(Layer.provideMerge(SqlitePersisten
 const request = (id: string): V2AdmissionRequest => ({
   identity: {
     namespace: "foreground",
-    ownerThreadId: ThreadId.makeUnsafe("thread"),
-    requestMessageId: MessageId.makeUnsafe(id),
+    ownerThreadId: ThreadId.make("thread"),
+    requestMessageId: MessageId.make(id),
   },
   binding: {
     provider: "opencodeV2",
-    threadId: ThreadId.makeUnsafe("thread"),
+    threadId: ThreadId.make("thread"),
     nativeSessionId: "ses_test",
     location: "/fixture",
     runtimeTargetId: "local",
@@ -290,7 +290,7 @@ it.layer(layer)("OpenCode v2 admission write-before-dispatch", (it) => {
     "durable job identity is isolated and survives retries without foreground ownership",
     () =>
       Effect.gen(function* () {
-        const owner = ThreadId.makeUnsafe("job-owner");
+        const owner = ThreadId.make("job-owner");
         const first = learningAdmissionIdentity(owner, "job-1");
         assert.deepEqual(first, learningAdmissionIdentity(owner, "job-1"));
         assert.notDeepEqual(first, learningAdmissionIdentity(owner, "job-2"));

@@ -3,6 +3,7 @@ import type * as ChildProcess from "node:child_process";
 import {
   assertCuaDriverProcessStartAllowed,
   stopTrackedCuaDriverProcess,
+  stopTrackedCuaDriverProcessAndWait,
   stopTrackedCuaDriverProcesses,
   stopTrackedCuaDriverProcessesAndWait,
   trackCuaDriverProcess,
@@ -18,6 +19,13 @@ export function trackCuaDriverMcpChild<T extends ChildProcess.ChildProcess>(chil
 
 export function stopCuaDriverMcpProcess(child: ChildProcess.ChildProcess): void {
   stopTrackedCuaDriverProcess(child);
+}
+
+export function stopCuaDriverMcpProcessAndWait(
+  child: ChildProcess.ChildProcess,
+  timeoutMs: number,
+): Promise<void> {
+  return stopTrackedCuaDriverProcessAndWait(child, timeoutMs);
 }
 
 export function stopCuaDriverMcpProcessesAndWait(timeoutMs = 5_000): Promise<void> {

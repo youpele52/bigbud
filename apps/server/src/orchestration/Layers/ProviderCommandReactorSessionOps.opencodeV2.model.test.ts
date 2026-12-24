@@ -44,7 +44,7 @@ it("routes a captured V2 model/variant change through the real adapter without r
             threadId,
             createdAt,
             messageText: "First routed turn",
-            requestMessageId: MessageId.makeUnsafe("routed-first"),
+            requestMessageId: MessageId.make("routed-first"),
             modelSelection,
           });
           yield* Effect.promise(() =>
@@ -55,7 +55,7 @@ it("routes a captured V2 model/variant change through the real adapter without r
             threadId,
             createdAt,
             messageText: "Second routed turn",
-            requestMessageId: MessageId.makeUnsafe("routed-second"),
+            requestMessageId: MessageId.make("routed-second"),
             modelSelection: {
               ...modelSelection,
               model: "second-model",

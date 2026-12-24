@@ -71,6 +71,13 @@ export const PiModelOptions = Schema.Struct({
 });
 export type PiModelOptions = typeof PiModelOptions.Type;
 
+export const OH_MY_PI_THINKING_LEVEL_OPTIONS = [...PI_THINKING_LEVEL_OPTIONS, "max"] as const;
+export type OhMyPiThinkingLevel = (typeof OH_MY_PI_THINKING_LEVEL_OPTIONS)[number];
+export const OhMyPiModelOptions = Schema.Struct({
+  thinkingLevel: Schema.optional(Schema.Literals(OH_MY_PI_THINKING_LEVEL_OPTIONS)),
+});
+export type OhMyPiModelOptions = typeof OhMyPiModelOptions.Type;
+
 export const CursorModelOptions = Schema.Struct({
   reasoning: Schema.optional(TrimmedNonEmptyString),
   contextWindow: Schema.optional(Schema.String),
@@ -92,7 +99,13 @@ export const MuseModelOptions = Schema.Struct({
 });
 export type MuseModelOptions = typeof MuseModelOptions.Type;
 
+export const AntigravityModelOptions = Schema.Struct({
+  reasoning: Schema.optional(TrimmedNonEmptyString),
+});
+export type AntigravityModelOptions = typeof AntigravityModelOptions.Type;
+
 export const ProviderModelOptions = Schema.Struct({
+  antigravity: Schema.optional(AntigravityModelOptions),
   codex: Schema.optional(CodexModelOptions),
   claudeAgent: Schema.optional(ClaudeModelOptions),
   cliProxy: Schema.optional(CliProxyModelOptions),
@@ -100,6 +113,7 @@ export const ProviderModelOptions = Schema.Struct({
   opencode: Schema.optional(OpencodeModelOptions),
   opencodeV2: Schema.optional(OpencodeV2ModelOptions),
   pi: Schema.optional(PiModelOptions),
+  ohMyPi: Schema.optional(OhMyPiModelOptions),
   cursor: Schema.optional(CursorModelOptions),
   devin: Schema.optional(DevinModelOptions),
   muse: Schema.optional(MuseModelOptions),

@@ -146,10 +146,10 @@ it("grants from a plain chat reply the user typed after the challenge, in SQLite
       await runtime.runPromise(
         engine.dispatch({
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe("client-chat-approval"),
+          commandId: CommandId.make("client-chat-approval"),
           threadId: callerId,
           message: {
-            messageId: MessageId.makeUnsafe("chat-approval"),
+            messageId: MessageId.make("chat-approval"),
             text: "I approve. Please send Say hi to the attached thread.",
           },
           delivery: "queue",

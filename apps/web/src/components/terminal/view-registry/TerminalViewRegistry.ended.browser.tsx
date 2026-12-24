@@ -97,7 +97,7 @@ function Drawer({ threadId }: { threadId: string }) {
       {(terminalIds ?? []).map((terminalId) => (
         <div key={terminalId} style={{ width: 640, height: 320 }}>
           <TerminalViewport
-            threadId={ThreadId.makeUnsafe(threadId)}
+            threadId={ThreadId.make(threadId)}
             terminalId={terminalId}
             terminalLabel="Terminal"
             visible

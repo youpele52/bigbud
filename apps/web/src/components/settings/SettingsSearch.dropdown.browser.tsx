@@ -31,6 +31,7 @@ describe("Settings search dropdown", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     document.body.innerHTML = "";
   });
 
@@ -57,6 +58,39 @@ describe("Settings search dropdown", () => {
       to: "/settings/remote",
       replace: true,
       hash: "remote-backend",
+    });
+  });
+
+  it.each([
+    "Theme",
+    "Window material",
+    "App icon",
+    "Seasonal icon",
+    "Time format",
+    "Diff line wrapping",
+  ])("finds %s in Appearance", async (label) => {
+    await render(<SettingsSearchFixture />);
+    await page.getByRole("searchbox", { name: "Search settings" }).fill(label);
+    await page.getByRole("button", { name: `${label} Appearance`, exact: true }).click();
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/settings/appearance",
+      replace: true,
+    });
+  });
+
+  it("finds floating assistant appearance on desktop independently of voice support", async () => {
+    vi.stubGlobal("desktopBridge", {
+      getFloatingAssistantCaller: vi.fn(),
+      setFloatingAssistantCaller: vi.fn(),
+    });
+    await render(<SettingsSearchFixture />);
+    await page.getByRole("searchbox", { name: "Search settings" }).fill("mascot");
+    await page
+      .getByRole("button", { name: "Floating assistant appearance AI", exact: true })
+      .click();
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/settings/ai",
+      replace: true,
     });
   });
 
@@ -130,6 +164,9 @@ describe("Settings search dropdown", () => {
     await render(<SettingsSearchFixture />);
     const input = page.getByRole("searchbox", { name: "Search settings" });
     await input.fill("brows");
+    const results = document.getElementById("settings-search-results")!;
+    expect(results.offsetHeight).toBeLessThanOrEqual(Math.ceil(window.innerHeight / 2));
+    expect(getComputedStyle(results).overflowY).toBe("auto");
     await userEvent.tab();
     await expect
       .element(page.getByRole("button", { name: "Default search engine Browser", exact: true }))

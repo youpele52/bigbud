@@ -20,7 +20,7 @@ async function osIndexFlag(mode?: "desktop" | "web" | "remote"): Promise<boolean
     };
   }).pipe(Layer.provide(mode ? Layer.succeed(ServerConfig, { mode } as never) : Layer.empty));
   await Effect.runPromise(
-    Effect.scoped(Effect.asVoid(LocalWorkspaceAgent.asEffect())).pipe(Effect.provide(layer)),
+    Effect.scoped(Effect.asVoid(LocalWorkspaceAgent)).pipe(Effect.provide(layer)),
   );
   return flag ?? false;
 }

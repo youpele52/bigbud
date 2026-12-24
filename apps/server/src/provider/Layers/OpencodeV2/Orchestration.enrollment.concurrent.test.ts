@@ -59,7 +59,7 @@ it.each([false, true])(
             await cancelledCheck;
             expect(enrollment.controller.signal.aborted).toBe(false);
             const infoBefore = calls.mock.calls.filter(([input]) => input.method === "info").length;
-            const requestMessageId = MessageId.makeUnsafe("timer-coalesced-turn");
+            const requestMessageId = MessageId.make("timer-coalesced-turn");
             const sent = runtime
               .send({
                 threadId: source.threadId,

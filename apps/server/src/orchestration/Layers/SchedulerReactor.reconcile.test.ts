@@ -3,45 +3,30 @@ import {
   AutomationRunId,
   CheckpointRef,
   CommandId,
-  CorrelationId,
-  EventId,
   MessageId,
   ProjectId,
   ThreadId,
   TurnId,
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
-import { Effect, Layer, Ref } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, Ref } from "effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
-import { AutomationScheduleRepositoryLive } from "../../persistence/Layers/AutomationScheduleRepository.ts";
 import { AutomationScheduleRepository } from "../../persistence/Services/AutomationScheduleRepository.ts";
-import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/ProjectionTurns.ts";
 import { ProjectionTurnRepository } from "../../persistence/Services/ProjectionTurns.ts";
-import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import {
-  handleAutomationTerminalEvent,
   makeLoadScheduleKind,
   reconcileStartedAutomationRuns,
 } from "./SchedulerReactor.reconcile.ts";
+import {
+  clearAutomationTables,
+  reconcileLayer,
+} from "./SchedulerReactor.reconcile.test.helpers.ts";
 
-const baseLayer = Layer.mergeAll(NodeServices.layer, SqlitePersistenceMemory);
-const reconcileLayer = Layer.mergeAll(
-  AutomationScheduleRepositoryLive,
-  ProjectionTurnRepositoryLive,
-).pipe(Layer.provideMerge(baseLayer));
 const reconcileTestLayer = it.layer(reconcileLayer);
-
-const clearAutomationTables = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`DELETE FROM automation_runs`;
-  yield* sql`DELETE FROM automation_schedules`;
-  yield* sql`DELETE FROM projection_turns`;
-});
 
 reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
   it.effect("redispatches runs that were started but never dispatched", () =>
@@ -49,14 +34,14 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-redispatch");
-      const threadId = ThreadId.makeUnsafe("thread-redispatch");
-      const messageId = MessageId.makeUnsafe("msg-redispatch");
-      const runId = AutomationRunId.makeUnsafe("run-redispatch");
+      const automationId = AutomationId.make("auto-redispatch");
+      const threadId = ThreadId.make("thread-redispatch");
+      const messageId = MessageId.make("msg-redispatch");
+      const runId = AutomationRunId.make("run-redispatch");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-redispatch"),
+        projectId: ProjectId.make("project-redispatch"),
         targetThreadId: threadId,
         title: "Redispatch",
         prompt: "Recover after crash",
@@ -72,7 +57,7 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         automationId,
         threadId,
         messageId,
-        commandId: CommandId.makeUnsafe("cmd-redispatch"),
+        commandId: CommandId.make("cmd-redispatch"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: new Date().toISOString(),
@@ -106,14 +91,14 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-stale");
-      const threadId = ThreadId.makeUnsafe("thread-stale");
-      const runId = AutomationRunId.makeUnsafe("run-stale");
+      const automationId = AutomationId.make("auto-stale");
+      const threadId = ThreadId.make("thread-stale");
+      const runId = AutomationRunId.make("run-stale");
       const startedAt = new Date(Date.now() - 120_000).toISOString();
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-stale"),
+        projectId: ProjectId.make("project-stale"),
         targetThreadId: threadId,
         title: "Stale",
         prompt: "Timeout",
@@ -128,8 +113,8 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         runId,
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-stale"),
-        commandId: CommandId.makeUnsafe("cmd-stale"),
+        messageId: MessageId.make("msg-stale"),
+        commandId: CommandId.make("cmd-stale"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt,
@@ -161,15 +146,15 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-projection-complete");
-      const threadId = ThreadId.makeUnsafe("thread-projection-complete");
-      const messageId = MessageId.makeUnsafe("msg-projection-complete");
-      const turnId = TurnId.makeUnsafe("turn-projection-complete");
-      const runId = AutomationRunId.makeUnsafe("run-projection-complete");
+      const automationId = AutomationId.make("auto-projection-complete");
+      const threadId = ThreadId.make("thread-projection-complete");
+      const messageId = MessageId.make("msg-projection-complete");
+      const turnId = TurnId.make("turn-projection-complete");
+      const runId = AutomationRunId.make("run-projection-complete");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-projection-complete"),
+        projectId: ProjectId.make("project-projection-complete"),
         targetThreadId: threadId,
         title: "Projection",
         prompt: "Finish via reconcile",
@@ -185,7 +170,7 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         automationId,
         threadId,
         messageId,
-        commandId: CommandId.makeUnsafe("cmd-projection-complete"),
+        commandId: CommandId.make("cmd-projection-complete"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: new Date().toISOString(),
@@ -210,7 +195,7 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         startedAt: "2026-06-16T10:00:01.000Z",
         completedAt: "2026-06-16T10:05:00.000Z",
         checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/reconcile"),
+        checkpointRef: CheckpointRef.make("refs/checkpoint/reconcile"),
         checkpointStatus: "ready",
         checkpointFiles: [],
       });
@@ -236,15 +221,15 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-projection-error");
-      const threadId = ThreadId.makeUnsafe("thread-projection-error");
-      const messageId = MessageId.makeUnsafe("msg-projection-error");
-      const turnId = TurnId.makeUnsafe("turn-projection-error");
-      const runId = AutomationRunId.makeUnsafe("run-projection-error");
+      const automationId = AutomationId.make("auto-projection-error");
+      const threadId = ThreadId.make("thread-projection-error");
+      const messageId = MessageId.make("msg-projection-error");
+      const turnId = TurnId.make("turn-projection-error");
+      const runId = AutomationRunId.make("run-projection-error");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-projection-error"),
+        projectId: ProjectId.make("project-projection-error"),
         targetThreadId: threadId,
         title: "Projection error",
         prompt: "Fail via reconcile",
@@ -260,7 +245,7 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         automationId,
         threadId,
         messageId,
-        commandId: CommandId.makeUnsafe("cmd-projection-error"),
+        commandId: CommandId.make("cmd-projection-error"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: new Date().toISOString(),
@@ -285,7 +270,7 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
         startedAt: "2026-06-16T10:00:01.000Z",
         completedAt: "2026-06-16T10:05:00.000Z",
         checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/error"),
+        checkpointRef: CheckpointRef.make("refs/checkpoint/error"),
         checkpointStatus: "error",
         checkpointFiles: [],
       });
@@ -304,99 +289,6 @@ reconcileTestLayer("SchedulerReactor reconciliation", (it) => {
       const runs = yield* repository.listRuns({ automationId, limit: 1 });
       assert.strictEqual(runs[0]?.status, "failed");
       assert.ok(runs[0]?.errorMessage?.includes("error"));
-    }),
-  );
-
-  it.effect("completes runs from assistant message-sent terminal events", () =>
-    Effect.gen(function* () {
-      yield* clearAutomationTables;
-      const repository = yield* AutomationScheduleRepository;
-      const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-message-sent");
-      const threadId = ThreadId.makeUnsafe("thread-message-sent");
-      const messageId = MessageId.makeUnsafe("msg-message-sent");
-      const turnId = TurnId.makeUnsafe("turn-message-sent");
-      const eventId = EventId.makeUnsafe("event-message-sent");
-
-      yield* repository.create({
-        automationId,
-        projectId: ProjectId.makeUnsafe("project-message-sent"),
-        targetThreadId: threadId,
-        title: "Message sent",
-        prompt: "Run",
-        scheduleKind: "custom",
-        scheduleLabel: "Hourly",
-        cronExpression: "0 * * * *",
-        timezone: "UTC",
-        runAt: null,
-        nextRunAt: "2026-06-16T10:00:00.000Z",
-      });
-      yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-message-sent"),
-        automationId,
-        threadId,
-        messageId,
-        commandId: CommandId.makeUnsafe("cmd-message-sent"),
-        triggerKind: "scheduled",
-        scheduledFor: "2026-06-16T10:00:00.000Z",
-        startedAt: "2026-06-16T10:00:00.000Z",
-      });
-      yield* repository.recordRunDispatched({
-        runId: AutomationRunId.makeUnsafe("run-message-sent"),
-        dispatchedAt: "2026-06-16T10:00:01.000Z",
-      });
-      yield* insertProjectionThreadParent({
-        sql: yield* SqlClient.SqlClient,
-        threadId,
-      });
-      yield* projectionTurnRepository.upsertByTurnId({
-        turnId,
-        threadId,
-        pendingMessageId: messageId,
-        sourceProposedPlanThreadId: null,
-        sourceProposedPlanId: null,
-        assistantMessageId: MessageId.makeUnsafe("assistant-message-sent"),
-        state: "completed",
-        requestedAt: "2026-06-16T10:00:01.000Z",
-        startedAt: "2026-06-16T10:00:01.000Z",
-        completedAt: "2026-06-16T10:05:00.000Z",
-        checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/message-sent"),
-        checkpointStatus: "ready",
-        checkpointFiles: [],
-      });
-
-      yield* handleAutomationTerminalEvent({
-        repository,
-        projectionTurnRepository,
-        loadScheduleKind: makeLoadScheduleKind(repository),
-        event: {
-          sequence: 1,
-          eventId,
-          aggregateKind: "thread",
-          aggregateId: threadId,
-          occurredAt: "2026-06-16T10:05:00.000Z",
-          commandId: null,
-          causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-message-sent"),
-          metadata: {},
-          type: "thread.message-sent",
-          payload: {
-            threadId,
-            turnId,
-            messageId: MessageId.makeUnsafe("assistant-message-sent"),
-            role: "assistant",
-            text: "Done",
-            streaming: false,
-            createdAt: "2026-06-16T10:05:00.000Z",
-            updatedAt: "2026-06-16T10:05:00.000Z",
-          },
-        },
-      });
-
-      const runs = yield* repository.listRuns({ automationId, limit: 1 });
-      assert.strictEqual(runs[0]?.status, "finished");
-      assert.strictEqual(runs[0]?.providerTerminalEventId, eventId);
     }),
   );
 });

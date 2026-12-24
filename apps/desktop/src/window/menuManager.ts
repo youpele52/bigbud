@@ -1,11 +1,20 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { app, BrowserWindow, dialog, Menu } from "electron";
-import type { MenuItemConstructorOptions } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import type { DesktopUpdateState } from "@bigbud/contracts";
+import type { ResolvedKeybindingsConfig } from "@bigbud/contracts/server/keybindings.ts";
 
 import { getAutoUpdateDisabledReason } from "../updater/updateState";
+import { projectSettingsAccelerator } from "./menuManager.shortcuts";
+import { buildEditMenu } from "./menuManager.template";
 import { broadRendererWindows } from "./rendererWindows";
 
 // ---------------------------------------------------------------------------
@@ -159,6 +168,77 @@ async function checkForUpdatesFromMenu(deps: MenuManagerDeps): Promise<void> {
   }
 }
 
+interface ActiveMenuProjection {
+  readonly sender: WebContents;
+  readonly window: BrowserWindow;
+  readonly onBlur: () => void;
+  readonly onClosed: () => void;
+}
+
+let configuredMenu: (() => void) | null = null;
+let configuredMenuDeps: MenuManagerDeps | null = null;
+let settingsMenuItems: MenuItemConstructorOptions[] = [];
+let activeMenuProjection: ActiveMenuProjection | null = null;
+
+function clearMenuProjection(): void {
+  if (activeMenuProjection) {
+    activeMenuProjection.window.off("blur", activeMenuProjection.onBlur);
+    activeMenuProjection.window.off("closed", activeMenuProjection.onClosed);
+    activeMenuProjection = null;
+  }
+  for (const item of settingsMenuItems) delete item.accelerator;
+  configuredMenu?.();
+}
+
+/** Apply only the current trusted main window's already-resolved settings shortcut. */
+export function updateMenuBindings(sender: WebContents, bindings: ResolvedKeybindingsConfig): void {
+  const deps = configuredMenuDeps;
+  const mainWindow = deps?.getMainWindow();
+  if (
+    !deps ||
+    !mainWindow ||
+    mainWindow.isDestroyed() ||
+    mainWindow.webContents !== sender ||
+    BrowserWindow.getFocusedWindow() !== mainWindow ||
+    !broadRendererWindows().includes(mainWindow) ||
+    sender.isDestroyed() ||
+    !sender.isFocused()
+  ) {
+    return;
+  }
+
+  if (!Array.isArray(bindings) || bindings.length > 256) {
+    clearMenuProjection();
+    return;
+  }
+
+  let accelerator: string | null = null;
+  try {
+    accelerator = projectSettingsAccelerator(bindings);
+  } catch {
+    // Invalid snapshots fail closed; explicit menu clicks remain available.
+  }
+
+  if (activeMenuProjection?.sender !== sender) {
+    clearMenuProjection();
+    const onBlur = () => {
+      if (activeMenuProjection?.sender === sender) clearMenuProjection();
+    };
+    const onClosed = () => {
+      if (activeMenuProjection?.sender === sender) clearMenuProjection();
+    };
+    mainWindow.on("blur", onBlur);
+    mainWindow.once("closed", onClosed);
+    activeMenuProjection = { sender, window: mainWindow, onBlur, onClosed };
+  }
+
+  for (const item of settingsMenuItems) {
+    if (accelerator) item.accelerator = accelerator;
+    else delete item.accelerator;
+  }
+  configuredMenu?.();
+}
+
 function handleCheckForUpdatesMenuClick(deps: MenuManagerDeps): void {
   const disabledReason = getAutoUpdateDisabledReason({
     isDevelopment: deps.isDevelopment,
@@ -186,31 +266,40 @@ function handleCheckForUpdatesMenuClick(deps: MenuManagerDeps): void {
 }
 
 export function configureApplicationMenu(deps: MenuManagerDeps): void {
+  clearMenuProjection();
+  configuredMenu = null;
+  configuredMenuDeps = deps;
+  settingsMenuItems = [];
   const template: MenuItemConstructorOptions[] = [];
+
+  const makeSettingsMenuItem = (): MenuItemConstructorOptions => {
+    const item: MenuItemConstructorOptions = {
+      label: "Settings...",
+      click: () => dispatchMenuAction(deps, "open-settings"),
+    };
+    settingsMenuItems.push(item);
+    return item;
+  };
 
   if (process.platform === "darwin") {
     template.push({
       label: app.name,
       submenu: [
-        { role: "about" },
+        { role: "about", label: `About ${app.name}` },
         {
-          label: "Check for Updates...",
+          label: "Check for updates...",
           click: () => handleCheckForUpdatesMenuClick(deps),
         },
         { type: "separator" },
-        {
-          label: "Settings...",
-          accelerator: "CmdOrCtrl+,",
-          click: () => dispatchMenuAction(deps, "open-settings"),
-        },
+        makeSettingsMenuItem(),
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
+        { role: "hide", label: `Hide ${app.name}` },
+        { role: "hideOthers", label: "Hide others" },
+        { role: "unhide", label: "Show all" },
         { type: "separator" },
-        { role: "quit" },
+        { role: "quit", label: `Quit ${app.name}` },
       ],
     });
   }
@@ -221,52 +310,45 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       submenu: [
         ...(process.platform === "darwin"
           ? []
-          : [
-              {
-                label: "Settings...",
-                accelerator: "CmdOrCtrl+,",
-                click: () => dispatchMenuAction(deps, "open-settings"),
-              },
-              { type: "separator" as const },
-            ]),
+          : [makeSettingsMenuItem(), { type: "separator" as const }]),
         ...(process.platform === "darwin"
           ? [
               {
-                label: "Close Window",
+                label: "Close window",
                 click: () => deps.getMainWindow()?.close(),
               },
             ]
           : [{ role: "quit" as const }]),
       ],
     },
-    { role: "editMenu" },
+    buildEditMenu(process.platform === "darwin"),
     {
       label: "View",
       submenu: [
         {
-          label: "Browser Context Menu",
+          label: "Browser context menu",
           accelerator: "Shift+CmdOrCtrl+C",
           click: () => dispatchMenuAction(deps, "toggle-browser-context-menu"),
         },
         { type: "separator" },
         {
-          label: "Reload Browser",
+          label: "Reload browser",
           accelerator: "CmdOrCtrl+R",
           click: () => dispatchMenuAction(deps, "reload-browser"),
         },
         {
-          label: "Reload Browser and Ignore Cache",
+          label: "Reload browser and ignore cache",
           accelerator: "Shift+CmdOrCtrl+R",
           click: () => dispatchMenuAction(deps, "reload-browser-ignoring-cache"),
         },
-        { role: "toggleDevTools" },
+        { role: "toggleDevTools", label: "Toggle developer tools" },
         { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn", accelerator: "CmdOrCtrl+=" },
-        { role: "zoomIn", accelerator: "CmdOrCtrl+Plus", visible: false },
-        { role: "zoomOut" },
+        { role: "resetZoom", label: "Actual size" },
+        { role: "zoomIn", label: "Zoom in", accelerator: "CmdOrCtrl+=" },
+        { role: "zoomIn", label: "Zoom in", accelerator: "CmdOrCtrl+Plus", visible: false },
+        { role: "zoomOut", label: "Zoom out" },
         { type: "separator" },
-        { role: "togglefullscreen" },
+        { role: "togglefullscreen", label: "Toggle full screen" },
       ],
     },
     ...(process.platform === "darwin"
@@ -277,7 +359,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
               { role: "minimize" as const },
               { role: "zoom" as const },
               { type: "separator" as const },
-              { role: "front" as const },
+              { role: "front" as const, label: "Bring all to front" },
             ],
           },
         ]
@@ -286,12 +368,13 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       role: "help",
       submenu: [
         {
-          label: "Check for Updates...",
+          label: "Check for updates...",
           click: () => handleCheckForUpdatesMenuClick(deps),
         },
       ],
     },
   );
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  configuredMenu = () => Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  configuredMenu();
 }

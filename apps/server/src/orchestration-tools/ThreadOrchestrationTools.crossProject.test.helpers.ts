@@ -20,10 +20,10 @@ export const askQuestion = (
 ) =>
   ({
     type: "thread.activity.append",
-    commandId: CommandId.makeUnsafe(`provider:activity:${requestId}:${kind}`),
+    commandId: CommandId.make(`provider:activity:${requestId}:${kind}`),
     threadId,
     activity: {
-      id: EventId.makeUnsafe(`activity-${requestId}-${kind}`),
+      id: EventId.make(`activity-${requestId}-${kind}`),
       tone: "info",
       kind,
       summary: kind,
@@ -54,9 +54,9 @@ export const askQuestion = (
 export const respond = (threadId: ThreadId, requestId: string, answers: Record<string, unknown>) =>
   ({
     type: "thread.user-input.respond",
-    commandId: CommandId.makeUnsafe(`client-respond-${requestId}`),
+    commandId: CommandId.make(`client-respond-${requestId}`),
     threadId,
-    requestId: ApprovalRequestId.makeUnsafe(requestId),
+    requestId: ApprovalRequestId.make(requestId),
     answers,
     createdAt: at,
   }) as OrchestrationCommand;

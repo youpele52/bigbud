@@ -125,7 +125,7 @@ describe("ProviderRuntimeIngestion", () => {
 
     await harness.drain();
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(
       thread?.messages.some(
         (message: ProviderRuntimeTestMessage) => message.id === "assistant:item-empty",

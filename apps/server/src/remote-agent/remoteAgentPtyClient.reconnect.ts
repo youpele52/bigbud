@@ -24,7 +24,7 @@ export async function observeRemotePtyConnection(
 }
 
 export function reconnectRemotePty(input: {
-  connect: () => Promise<RemoteAgentConnection>;
+  connect: (signal: AbortSignal) => Promise<RemoteAgentConnection>;
   attach: (connection: RemoteAgentConnection, signal: AbortSignal) => Promise<void>;
   cancelled: () => boolean;
   signal: AbortSignal;
@@ -49,7 +49,7 @@ export function reconnectRemotePty(input: {
     attempt: async () => {
       const signal = AbortSignal.any([input.signal, AbortSignal.timeout(15_000)]);
       signal.throwIfAborted();
-      const connection = await observeRemotePtyConnection(input.connect(), signal);
+      const connection = await observeRemotePtyConnection(input.connect(signal), signal);
       signal.throwIfAborted();
       if (!input.cancelled()) await input.attach(connection, signal);
     },

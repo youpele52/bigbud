@@ -1,3 +1,11 @@
+import {
+  CREDENTIAL_SCHEME_PATTERN,
+  JWT_PATTERN,
+  PREFIXED_TOKEN_PATTERN,
+  SECRET_KEY_VALUE_PATTERN,
+  URL_CREDENTIALS_PATTERN,
+} from "@bigbud/shared/secretPatterns";
+
 /**
  * Redaction for the provider conformance report (WP-5D). Applied to every string that reaches
  * the JSON or markdown output, on top of the structural rule that results never copy
@@ -9,17 +17,11 @@
  * addresses, URL credentials and the run's own nonces.
  */
 const RULES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\b(?:Bearer|Basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/giu, "<redacted-credential>"],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/gu, "<redacted-token>"],
-  [
-    /\b(?:sk-(?:ant-|proj-)?|gh[pousr]_|github_pat_|xox[abposr]-|AKIA|AIza)[A-Za-z0-9_-]{8,}/gu,
-    "<redacted-token>",
-  ],
-  [
-    /\b([A-Za-z_]*(?:secret|token|password|passwd|api[_-]?key|auth|cookie|session)[A-Za-z_]*)\s*[=:]\s*("[^"]*"|'[^']*'|[^\s,;]+)/giu,
-    "$1=<redacted>",
-  ],
-  [/\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/giu, "<scheme>://<redacted>@"],
+  [CREDENTIAL_SCHEME_PATTERN, "<redacted-credential>"],
+  [JWT_PATTERN, "<redacted-token>"],
+  [PREFIXED_TOKEN_PATTERN, "<redacted-token>"],
+  [SECRET_KEY_VALUE_PATTERN, "$1=<redacted>"],
+  [URL_CREDENTIALS_PATTERN, "<scheme>://<redacted>@"],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, "<email>"],
   [/\bBBCONF-[0-9A-F]{8}\b/gu, "<nonce>"],
   [/\b[0-9a-f]{32,}\b/giu, "<redacted-hex>"],

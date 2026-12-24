@@ -1,15 +1,15 @@
 import { ProjectId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
 import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
 
 const now = "2026-11-11T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("safety-thread");
-const projectId = ProjectId.makeUnsafe("safety-project");
+const threadId = ThreadId.make("safety-thread");
+const projectId = ProjectId.make("safety-project");
 
 it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)))(
   "bounded notification safety summaries",
@@ -50,7 +50,7 @@ it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMem
         VALUES ('delegation', ${threadId}, 'source', 'invoke', 'delegation', 0, 'project', 'child', 'child-turn', 'completed', ${now}, ${now})`;
           yield* insertProjectionThreadParent({
             sql,
-            threadId: ThreadId.makeUnsafe("child"),
+            threadId: ThreadId.make("child"),
             projectId,
             createdAt: now,
           });
@@ -78,7 +78,7 @@ it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMem
           assert.equal(safety.hasActionablePlan, true);
           assert.deepEqual(safety.selectedPlan, {
             id: "current-plan",
-            turnId: TurnId.makeUnsafe("turn-current"),
+            turnId: TurnId.make("turn-current"),
             updatedAt: now,
             implementedAt: null,
           });
@@ -90,10 +90,10 @@ it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMem
           assert.equal(updated.notificationSafety?.selectedPlan?.implementedAt, now);
           assert.equal(safety.tasks[0]?.background, true);
           assert.deepEqual(safety.tasks[0]?.freshness, task.freshness);
-          assert.deepEqual(safety.childThreadIds, [ThreadId.makeUnsafe("child")]);
+          assert.deepEqual(safety.childThreadIds, [ThreadId.make("child")]);
           assert.deepEqual(safety.childTurns, [
             {
-              threadId: ThreadId.makeUnsafe("child"),
+              threadId: ThreadId.make("child"),
               turnId: "native-child-turn" as never,
               requestMessageId: "source" as never,
               sessionEpoch: 7,

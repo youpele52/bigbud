@@ -10,7 +10,7 @@ import { makeMuseAdapterShape, type MuseAdapterDeps } from "./Adapter.ts";
 import type { MuseHostFactory, MuseTransport } from "./Client.ts";
 
 /** Regression for the in-app "commandId payload conflict" on every send (2026-10-29). */
-const threadId = ThreadId.makeUnsafe("thread-muse-binding");
+const threadId = ThreadId.make("thread-muse-binding");
 const workspace = process.cwd();
 
 function makeBindings(initial: MuseSessionBinding) {

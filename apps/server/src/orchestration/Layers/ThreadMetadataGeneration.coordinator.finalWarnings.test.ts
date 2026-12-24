@@ -34,14 +34,10 @@ it.layer(coordinatorTestLayer)(
           f.advance(2_000);
           yield* step();
           yield* step();
-          const settings = (yield* r.listPendingWarnings(100)).filter(
-            (w) => w.threadId === job.threadId,
+          // The thread model has not settled the job yet, so nothing may be shown.
+          assert.isFalse(
+            (yield* r.listPendingWarnings(100)).some((w) => w.threadId === job.threadId),
           );
-          assert.deepStrictEqual(
-            settings.map((w) => w.kind),
-            ["settings"],
-          );
-          assert.strictEqual(settings[0]?.primaryFailures, 2);
           yield* step();
           yield* step();
           assert.deepStrictEqual(f.control.calls, ["configured", "configured", "verified-thread"]);
@@ -52,6 +48,7 @@ it.layer(coordinatorTestLayer)(
             until: new Date(Date.parse(f.control.at) + 30_000).toISOString(),
           })).filter((w) => w.threadId === job.threadId);
           assert.deepStrictEqual(warnings.map((w) => w.kind).toSorted(), ["final", "settings"]);
+          assert.isTrue(warnings.every((w) => w.primaryFailures === 2));
           assert.strictEqual(warnings.find((w) => w.kind === "final")?.operation, "title");
         }),
     );

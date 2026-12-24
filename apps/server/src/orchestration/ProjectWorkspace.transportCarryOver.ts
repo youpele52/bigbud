@@ -1,6 +1,6 @@
 import path from "node:path";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrchestrationCommand, OrchestrationReadModel } from "@bigbud/contracts";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
 import { isTransportOnlyTargetChange } from "../ssh/sshExecutionTarget.transport.ts";

@@ -15,7 +15,7 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.meta-updated", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         title: "Updated title",
         updatedAt: "2026-02-27T00:00:01.000Z",
       }),
@@ -27,7 +27,7 @@ describe("incremental orchestration updates", () => {
   it("settles the latest turn from an interrupt-requested event", () => {
     const thread = makeThread({
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         state: "running",
         requestedAt: "2026-02-27T00:00:00.000Z",
         startedAt: "2026-02-27T00:00:01.000Z",
@@ -41,13 +41,13 @@ describe("incremental orchestration updates", () => {
       state,
       makeEvent("thread.turn-interrupt-requested", {
         threadId: thread.id,
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         createdAt: "2026-02-27T00:00:03.000Z",
       }),
     );
 
     expect(next.threads[0]?.latestTurn).toMatchObject({
-      turnId: TurnId.makeUnsafe("turn-1"),
+      turnId: TurnId.make("turn-1"),
       state: "interrupted",
       completedAt: "2026-02-27T00:00:03.000Z",
     });
@@ -65,7 +65,7 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.meta-updated", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         title: "Renamed title",
         updatedAt: "2026-02-27T00:00:01.000Z",
       }),
@@ -88,7 +88,7 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.meta-updated", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         title: "Renamed title",
         updatedAt: "2026-02-27T00:00:01.000Z",
       }),

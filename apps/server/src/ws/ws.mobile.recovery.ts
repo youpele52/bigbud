@@ -4,7 +4,7 @@ import {
   type MobileRecoveryCommandOutcomeInput,
 } from "@bigbud/contracts/server/mobile.recovery";
 import { Effect, Option, Schema } from "effect";
-import { HttpServerRequest } from "effect/unstable/http";
+import { HttpServerRequest } from "effect/http";
 
 import { observeRpcEffect } from "../observability/RpcInstrumentation";
 import type { WsRpcContext } from "./wsRpcContext";

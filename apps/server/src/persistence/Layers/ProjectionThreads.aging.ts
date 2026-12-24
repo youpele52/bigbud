@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** Same definition as effectiveOrganizationActivity; automatic changedAt is never an anchor. */
 export const organizationActivitySql = (sql: SqlClient.SqlClient) => sql`MAX(

@@ -14,7 +14,9 @@ import { TerminalShellSettings } from "./TerminalShellSettings";
 import { TerminalAgentHooksSettings } from "./TerminalAgentHooksSettings";
 import { TerminalPasteSettings } from "./TerminalPasteSettings";
 import { TerminalHostSettings } from "./TerminalHostSettings";
+import { TerminalHelperSettings } from "./TerminalHelperSettings";
 import { TerminalLifecycleSettings } from "./TerminalLifecycleSettings";
+import { TerminalSuggestionSettings } from "./TerminalSuggestionSettings";
 
 const TERMINAL_FONT_OPTIONS: Array<{ value: TerminalFontFamily; label: string }> = [
   {
@@ -31,7 +33,7 @@ const TERMINAL_FONT_OPTIONS: Array<{ value: TerminalFontFamily; label: string }>
   },
 ];
 
-/** The Terminal settings page: appearance, shell, running terminals, scrolling, paste and agent activity sections. */
+/** The Terminal settings page: appearance, shell, command suggestions, running terminals, scrolling, paste and agent activity sections. */
 export function TerminalSettingsSection() {
   const settings = useSettings();
   const { updateSettings } = useUpdateSettings();
@@ -138,9 +140,13 @@ export function TerminalSettingsSection() {
       <SettingsSection title="Shell">
         <TerminalShellSettings />
       </SettingsSection>
+      <SettingsSection title="Command suggestions">
+        <TerminalSuggestionSettings />
+      </SettingsSection>
       <SettingsSection title="Running terminals">
         <TerminalHostSettings />
         <TerminalLifecycleSettings />
+        <TerminalHelperSettings />
       </SettingsSection>
       <SettingsSection title="Scrolling">
         <TerminalScrollSettings />

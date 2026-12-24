@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { CommandId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { RemoteRuntimeUpdateAffectedWork } from "@bigbud/contracts/server/remoteBackendUpdate.ts";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { hasPendingTurnStart } from "../orchestration/PendingTurnStart.logic.ts";
 import { hasActiveThreadTurnOrSession } from "../orchestration/ThreadDispatchSafety.logic.ts";
@@ -68,8 +68,8 @@ export function makeRuntimeUpdateDrainProbe(input: {
       engine
         .dispatch({
           type: "thread.turn.interrupt",
-          commandId: CommandId.makeUnsafe(`server:runtime-update:${randomUUID()}:${threadId}`),
-          threadId: ThreadId.makeUnsafe(threadId),
+          commandId: CommandId.make(`server:runtime-update:${randomUUID()}:${threadId}`),
+          threadId: ThreadId.make(threadId),
           createdAt: new Date().toISOString(),
         })
         .pipe(

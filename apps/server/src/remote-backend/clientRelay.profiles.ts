@@ -1,5 +1,5 @@
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import {
   RemoteBackendRelayError,
   type RemoteBackendRelayProfile,
@@ -21,7 +21,7 @@ export interface RemoteBackendRelayProfileDirectory {
     signal: AbortSignal,
   ) => Promise<ResolvedRemoteBackendRelayProfile>;
 }
-export class RemoteBackendRelayProfiles extends ServiceMap.Service<
+export class RemoteBackendRelayProfiles extends Context.Service<
   RemoteBackendRelayProfiles,
   RemoteBackendRelayProfileDirectory
 >()("bigbud/remote-backend/RelayProfiles") {}

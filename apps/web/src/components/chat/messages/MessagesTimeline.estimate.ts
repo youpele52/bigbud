@@ -67,6 +67,8 @@ export function estimateMessagesTimelineRowHeight(
   switch (row.kind) {
     case "html-render":
       return 420;
+    case "maintenance-result":
+      return ROW_GAP_PX + 64;
     case "work":
       return estimateWorkRowHeight(row, accordionOpen, input);
     case "thinking":

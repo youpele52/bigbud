@@ -1,4 +1,4 @@
-import type { SqlClient } from "effect/unstable/sql/SqlClient";
+import type { SqlClient } from "effect/sql/SqlClient";
 
 // The legacy build and the new writer share this exact flag table. Absence of a
 // row still means connected, irrespective of any transition metadata.

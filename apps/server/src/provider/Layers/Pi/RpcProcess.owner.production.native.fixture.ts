@@ -41,6 +41,6 @@ export async function startPi(
     providerRuntimeTarget: resolveProviderRuntimeTarget({ executionTargetId: targetId }),
     workspaceTarget: resolveWorkspaceTarget({ executionTargetId: targetId, cwd: target.cwd }),
     ...(sessionFile !== undefined ? { sessionFile } : {}),
-    ownerBinding: { ...selected, threadId: ThreadId.makeUnsafe(thread), sessionEpoch: 1 },
+    ownerBinding: { ...selected, threadId: ThreadId.make(thread), sessionEpoch: 1 },
   });
 }

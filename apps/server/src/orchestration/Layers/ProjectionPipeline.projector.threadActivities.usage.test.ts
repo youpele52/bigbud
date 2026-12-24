@@ -6,14 +6,14 @@ import { usageContributionFromActivity } from "./ProjectionPipeline.projector.th
 describe("usageContributionFromActivity", () => {
   it("extracts canonical accounting contributions from context window activities", () => {
     const contribution = usageContributionFromActivity({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       activity: {
-        id: EventId.makeUnsafe("activity-1"),
+        id: EventId.make("activity-1"),
         createdAt: "2026-03-02T00:00:00.000Z",
         tone: "info",
         kind: "context-window.updated",
         summary: "Context window updated",
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         sequence: 42,
         payload: {
           usedTokens: 9000,
@@ -54,14 +54,14 @@ describe("usageContributionFromActivity", () => {
 
   it("drops live CLIProxy accounting payloads because usage is not reliable", () => {
     const contribution = usageContributionFromActivity({
-      threadId: ThreadId.makeUnsafe("thread-cli-proxy"),
+      threadId: ThreadId.make("thread-cli-proxy"),
       activity: {
-        id: EventId.makeUnsafe("activity-cli-proxy"),
+        id: EventId.make("activity-cli-proxy"),
         createdAt: "2026-03-02T00:00:00.000Z",
         tone: "info",
         kind: "context-window.updated",
         summary: "Context window updated",
-        turnId: TurnId.makeUnsafe("turn-cli-proxy"),
+        turnId: TurnId.make("turn-cli-proxy"),
         payload: {
           accounting: {
             provider: "cliProxy",
@@ -80,9 +80,9 @@ describe("usageContributionFromActivity", () => {
 
   it("skips context-window-only payloads without accounting", () => {
     const contribution = usageContributionFromActivity({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       activity: {
-        id: EventId.makeUnsafe("activity-1"),
+        id: EventId.make("activity-1"),
         createdAt: "2026-03-02T00:00:00.000Z",
         tone: "info",
         kind: "context-window.updated",

@@ -7,7 +7,7 @@
  * @module CopilotAdapter.mapEvent.subagents
  */
 import type { EventId, ProviderRuntimeEvent } from "@bigbud/contracts";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 import {
   appendSubagentStep,
   completeSubagentStep,

@@ -64,7 +64,7 @@ export const RemoteServerApplicationLive = Layer.unwrap(
       ),
       // Callback tokens retain their own existing per-thread authentication and capability policy.
       serveIsolatedRemoteRoutes(RemoteCallbackRoutesLive).pipe(
-        Layer.provide(Layer.succeedServices(callback.httpServices)),
+        Layer.provide(Layer.succeedContext(callback.httpServices)),
       ),
       ThreadToolModelSourcesLive,
       RemoteAgentLocalControlLive,

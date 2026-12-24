@@ -38,10 +38,12 @@ async function renderFooter(modelSelectionLocked: boolean) {
     copilot: [],
     cursor: [],
     devin: [],
+    antigravity: [],
     muse: [],
     opencode: [],
     opencodeV2: [],
     pi: [],
+    ohMyPi: [],
   };
   const screen = await render(
     <ComposerFooterLeading

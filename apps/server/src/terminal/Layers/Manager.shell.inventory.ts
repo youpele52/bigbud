@@ -91,5 +91,5 @@ export function shellInventoryUnavailableDetail(
   reason?: ShellProfileDiscoveryReason,
 ): string {
   const why = reason ? ` (${shellProfileDiscoveryReasonText(reason)})` : "";
-  return `Couldn't list the shells on ${terminalShellHostLabel(executionTargetId)}${why}. Open Automatic terminal still starts your login shell there.`;
+  return `Couldn't list the shells on ${terminalShellHostLabel(executionTargetId)}${why}. Open automatic terminal still starts your login shell there.`;
 }

@@ -8,17 +8,13 @@
  *
  * @module remoteAgentKeptTerminalHosts
  */
-import type { PtyHostWideControl } from "../terminal/Services/PTY.ts";
+import type { PtyHostWideControl, PtyQuitTarget } from "../terminal/Services/PTY.ts";
 import type { RemoteAgentConnection } from "./remoteAgentConnection.ts";
 import {
   isRemoteAgentExecutionTarget,
   liveConfiguredRemoteAgentConnection,
 } from "./remoteAgentDefault.ts";
-import {
-  remoteAgentOwners,
-  type RemoteAgentOwner,
-  type RemoteAgentOwnerStore,
-} from "./remoteAgentOwners.ts";
+import { remoteAgentOwners, type RemoteAgentOwnerStore } from "./remoteAgentOwners.ts";
 import { remoteAgentPtyHostWide } from "./remoteAgentPtyClient.hostWide.ts";
 import { REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY } from "./remoteAgentProtocol.ptyLifecycle.ts";
 import { remoteAgentTerminalLifecycleOptions } from "./remoteAgentTerminalLifecycle.ts";
@@ -34,21 +30,27 @@ export interface RemoteAgentKeptTerminalHostsDeps {
   readonly isRemoteTarget?: (target: string) => boolean;
 }
 
-/** A live PTY this backend created with lifecycle fields: what `PtyCloseAll(managed_only)` closes. */
-function isKeptManagedOwner(owner: RemoteAgentOwner): boolean {
-  return owner.state !== "terminal" && owner.hostFeatures?.lifecycle !== false;
-}
-
-async function hasKeptManagedOwner(store: RemoteAgentOwnerStore, target: string) {
-  if (!store.listTerminalOwners) return false;
+/** Remember only immutable reservation facts; inventory re-verifies them on the live transport. */
+async function keptTargets(store: RemoteAgentOwnerStore, target: string) {
+  const targets: PtyQuitTarget[] = [];
+  if (!store.listTerminalOwners) return targets;
   let cursor = "";
   for (let page = 0; page < MAX_OWNER_PAGES; page++) {
     const result = await store.listTerminalOwners(target, cursor, OWNER_PAGE);
-    if (result.owners.some(isKeptManagedOwner)) return true;
-    if (!result.nextCursor) return false;
+    for (const owner of result.owners) {
+      if (
+        owner.target !== target ||
+        owner.state === "terminal" ||
+        owner.state === "prepared" ||
+        owner.hostFeatures?.lifecycle === false
+      )
+        continue;
+      targets.push({ resourceId: owner.resourceId, epoch: owner.epoch, digest: owner.digest });
+    }
+    if (!result.nextCursor) break;
     cursor = result.nextCursor;
   }
-  return false;
+  return targets;
 }
 
 /** One host-wide control per known remote target whose owners hold a live managed terminal. */
@@ -62,14 +64,16 @@ export async function remoteAgentKeptTerminalHosts(
     const store = (deps.owners ?? remoteAgentOwners)();
     const controls: PtyHostWideControl[] = [];
     for (const target of (await store.knownTargets?.()) ?? []) {
-      if (!isRemoteTarget(target) || !(await hasKeptManagedOwner(store, target))) continue;
+      if (!isRemoteTarget(target)) continue;
+      const targets = await keptTargets(store, target);
+      if (!targets.length) continue;
       controls.push(
         remoteAgentPtyHostWide(() => {
           const connection = liveConnection(target);
           if (!connection?.supportsCapability(REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY))
             throw new Error(`No live lifecycle connection to ${target}.`);
           return connection;
-        }),
+        }, targets),
       );
     }
     return controls;

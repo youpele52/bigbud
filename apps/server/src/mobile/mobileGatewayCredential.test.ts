@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Option } from "effect";
-import { HttpServerRequest } from "effect/unstable/http";
+import { envConfigProviderLayer } from "@bigbud/shared/envConfigProvider";
+import { Effect, Layer, Option } from "effect";
+import { HttpServerRequest } from "effect/http";
 
 import {
   MOBILE_GATEWAY_CREDENTIAL_ENV,
@@ -18,7 +19,7 @@ function check(env: Record<string, string>, headers: Record<string, string>) {
   return rejectWithoutMobileGatewayCredential.pipe(
     Effect.provide(
       Layer.mergeAll(
-        ConfigProvider.layer(ConfigProvider.fromEnv({ env })),
+        envConfigProviderLayer(env),
         Layer.succeed(HttpServerRequest.HttpServerRequest, request),
       ),
     ),

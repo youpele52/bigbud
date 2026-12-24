@@ -1,8 +1,9 @@
+import { ProviderModeSelection } from "./orchestration.providerModes";
 import {
   ThreadQueuedPromptClaimCommand,
   ThreadRecoveredPromptCommand,
 } from "./orchestration.commands.client.queueRecovery";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   ApprovalRequestId,
   CommandId,
@@ -10,7 +11,6 @@ import {
   IsoDateTime,
   MessageId,
   NonNegativeInt,
-  ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
   TurnId,
@@ -25,8 +25,12 @@ import {
   ProviderUserInputAnswers,
   RuntimeMode,
 } from "./orchestration.provider";
-import { ProjectScript } from "./orchestration.project";
 import { ProjectReconfigureCommand } from "./orchestration.commands.client.projectReconfigure";
+import {
+  ProjectCreateCommand,
+  ProjectDeleteCommand,
+  ProjectMetaUpdateCommand,
+} from "./orchestration.commands.client.project";
 import { ElevatorSummary, SourceProposedPlanReference } from "./orchestration.thread";
 import { ThreadTurnStartBootstrap } from "./orchestration.commands.client.bootstrap";
 import * as MessageOrigin from "./orchestration.messageOrigin";
@@ -43,38 +47,6 @@ import {
   ThreadOrganizationMoveCommand,
   ThreadOrganizationSnoozeCommand,
 } from "./orchestration.organization";
-
-export const ProjectCreateCommand = Schema.Struct({
-  type: Schema.Literal("project.create"),
-  commandId: CommandId,
-  projectId: ProjectId,
-  title: TrimmedNonEmptyString,
-  providerRuntimeExecutionTargetId: Schema.optional(ExecutionTargetId),
-  workspaceExecutionTargetId: Schema.optional(ExecutionTargetId),
-  executionTargetId: Schema.optional(ExecutionTargetId),
-  workspaceRoot: Schema.NullOr(TrimmedNonEmptyString).pipe(Schema.withDecodingDefault(() => null)),
-  defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
-  createdAt: IsoDateTime,
-});
-
-const ProjectMetaUpdateCommand = Schema.Struct({
-  type: Schema.Literal("project.meta.update"),
-  commandId: CommandId,
-  projectId: ProjectId,
-  title: Schema.optional(TrimmedNonEmptyString),
-  providerRuntimeExecutionTargetId: Schema.optional(ExecutionTargetId),
-  workspaceExecutionTargetId: Schema.optional(ExecutionTargetId),
-  executionTargetId: Schema.optional(ExecutionTargetId),
-  workspaceRoot: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
-  defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
-  scripts: Schema.optional(Schema.Array(ProjectScript)),
-});
-
-const ProjectDeleteCommand = Schema.Struct({
-  type: Schema.Literal("project.delete"),
-  commandId: CommandId,
-  projectId: ProjectId,
-});
 
 const ThreadDeleteCommand = Schema.Struct({
   type: Schema.Literal("thread.delete"),
@@ -121,6 +93,13 @@ const ThreadMetaUpdateCommand = Schema.Struct({
   worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
 });
 
+import { ThreadAccessFollowParentCommand } from "./orchestration.access";
+import {
+  ClientThreadProviderModesSetCommand,
+  ThreadProviderModesSetCommand,
+  ThreadProviderModesConfirmCommand,
+} from "./orchestration.commands.providerModes";
+
 const ThreadRuntimeModeSetCommand = Schema.Struct({
   type: Schema.Literal("thread.runtime-mode.set"),
   commandId: CommandId,
@@ -151,9 +130,10 @@ export const ThreadTurnStartCommand = Schema.Struct({
   }),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
-  runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(() => DEFAULT_RUNTIME_MODE)),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
+  runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_RUNTIME_MODE))),
   interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
@@ -188,6 +168,7 @@ export const ThreadQueuedPromptFlushCommand = Schema.Struct({
   releaseSettings: Schema.optional(
     Schema.Struct({
       modelSelection: Schema.optional(ModelSelection),
+      providerModeSelection: Schema.optional(ProviderModeSelection),
       runtimeMode: RuntimeMode,
       interactionMode: ProviderInteractionMode,
     }),
@@ -230,6 +211,7 @@ const ClientThreadTurnStartCommand = Schema.Struct({
   }),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
@@ -339,6 +321,9 @@ export const DispatchableClientOrchestrationCommand = Schema.Union([
   ThreadMetaUpdateCommand,
   ThreadRuntimeModeSetCommand,
   ThreadInteractionModeSetCommand,
+  ThreadProviderModesSetCommand,
+  ThreadProviderModesConfirmCommand,
+  ThreadAccessFollowParentCommand,
   ThreadTurnStartCommand,
   ThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,
@@ -377,6 +362,8 @@ export const ClientOrchestrationCommand = Schema.Union([
   ThreadMetaUpdateCommand,
   ThreadRuntimeModeSetCommand,
   ThreadInteractionModeSetCommand,
+  ClientThreadProviderModesSetCommand,
+  ThreadAccessFollowParentCommand,
   ClientThreadTurnStartCommand,
   ClientThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,

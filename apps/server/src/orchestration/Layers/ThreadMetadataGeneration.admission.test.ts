@@ -5,7 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
@@ -34,14 +34,13 @@ describe("durable metadata dispatch admission", () => {
           model: "verified-thread",
         }),
       );
+      const sql = await f.runtime.runPromise(SqlClient.SqlClient);
       await f.runtime.runPromise(
         f.admit(
           f.context,
           f.context.primaryPath!,
           Effect.gen(function* () {
-            expect(
-              Option.isSome(yield* Effect.serviceOption(SqlClient.TransactionConnection)),
-            ).toBe(true);
+            expect(Option.isSome(yield* Effect.serviceOption(sql.transactionService))).toBe(true);
             yield* f.claim;
           }),
         ),
@@ -83,7 +82,10 @@ describe("durable metadata dispatch admission", () => {
             )
             .pipe(Effect.result),
         );
-        expect(failure(result)).toMatchObject({ metadataOutcome: "unavailable" });
+        expect(failure(result)).toMatchObject({
+          metadataOutcome: "unavailable",
+          kind: "invalid-input",
+        });
         expect(claimed).toBe(false);
         expect(
           await f.runtime.runPromise(sql`SELECT * FROM orchestration_command_receipts`),
@@ -118,7 +120,7 @@ describe("durable metadata dispatch admission", () => {
               admit(f.context, f.context.primaryPath!, f.claim).pipe(Effect.result),
             ),
           ),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({ metadataOutcome: "unavailable", kind: "invalid-input" });
         expect((await f.runtime.runPromise(f.repository.listAttempts(f.job.jobId)))[0]?.state).toBe(
           "prepared",
         );
@@ -155,7 +157,7 @@ describe("durable metadata dispatch admission", () => {
             : f.context;
         expect(
           failure(await f.runtime.runPromise(f.admit(context, path, f.claim).pipe(Effect.result))),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({ metadataOutcome: "unavailable", kind: "invalid-input" });
       }),
   );
 
@@ -168,7 +170,7 @@ describe("durable metadata dispatch admission", () => {
           await f.runtime.runPromise(
             f.engine.dispatch({
               type: "thread.meta.update",
-              commandId: CommandId.makeUnsafe("change"),
+              commandId: CommandId.make("change"),
               threadId: f.threadId,
               ...(change === "manual-title"
                 ? { title: "New thread" }
@@ -182,9 +184,9 @@ describe("durable metadata dispatch admission", () => {
           await f.runtime.runPromise(
             f.engine.dispatch({
               type: "thread.message.assistant.replace",
-              commandId: CommandId.makeUnsafe("rewrite"),
+              commandId: CommandId.make("rewrite"),
               threadId: f.threadId,
-              messageId: MessageId.makeUnsafe("source"),
+              messageId: MessageId.make("source"),
               text: "Different source",
               createdAt: initialTime,
             }),
@@ -203,7 +205,11 @@ describe("durable metadata dispatch admission", () => {
               f.admit(f.context, f.context.primaryPath!, f.claim).pipe(Effect.result),
             ),
           ),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({
+          metadataOutcome: "unavailable",
+          // A worktree operation finishes; every other change is permanent for this job.
+          ...(change === "reservation" ? {} : { kind: "invalid-input" }),
+        });
         expect((await f.runtime.runPromise(f.repository.listAttempts(f.job.jobId)))[0]?.state).toBe(
           "prepared",
         );
@@ -269,7 +275,7 @@ describe("durable metadata dispatch admission", () => {
             f.engine
               .dispatch({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("queued-edit"),
+                commandId: CommandId.make("queued-edit"),
                 threadId: f.threadId,
                 title: "Manual edit",
               })

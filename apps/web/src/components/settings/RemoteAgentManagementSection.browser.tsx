@@ -95,7 +95,7 @@ describe("Settings → Remote agents", () => {
       await page.getByRole("button", { name: "Replace now", exact: true }).click();
       await expect
         .element(page.getByRole("status"))
-        .toHaveTextContent(`${outcome}: remote operation has not confirmed activation.`);
+        .toMatchTextContent(`${outcome}: remote operation has not confirmed activation.`);
     },
   );
 
@@ -119,7 +119,7 @@ describe("Settings → Remote agents", () => {
     expect(fixture.install).toHaveBeenCalledWith({ executionTargetId: AGENT, replace: true });
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("Cleanup of older builds is deferred");
+      .toMatchTextContent("Cleanup of older builds is deferred");
     await page.getByRole("button", { name: /remote command/i }).click();
     await expect.element(page.getByText(/download\/v1\/remote-agent \|/)).toBeVisible();
     await page.getByRole("button", { name: "Finish install", exact: true }).click();
@@ -138,8 +138,8 @@ describe("Settings → Remote agents", () => {
     });
     await render(<RemoteAgentManagementSection />);
     const rows = page.getByTestId("remote-agent-host");
-    await expect.element(rows.nth(0)).toHaveTextContent("direct");
-    await expect.element(rows.nth(1)).toHaveTextContent("healthy");
+    await expect.element(rows.nth(0)).toMatchTextContent("direct");
+    await expect.element(rows.nth(1)).toMatchTextContent("healthy");
     expect(rows.elements()).toHaveLength(2);
     // The workspace Display name heads the card; the address sits under it in monospace.
     await expect.element(rows.nth(1).getByText("VPS", { exact: true })).toHaveClass(/font-medium/);
@@ -153,7 +153,7 @@ describe("Settings → Remote agents", () => {
     await expect.element(group).toHaveAttribute("open");
     const offline = group.getByTestId("disconnected-host");
     await expect.element(offline.getByText("Offline", { exact: true })).toBeVisible();
-    await expect.element(offline).toHaveTextContent("aaa-offline");
+    await expect.element(offline).toMatchTextContent("aaa-offline");
     await expect
       .element(offline.getByText("aaa-offline", { exact: true }).last())
       .toHaveClass(/font-mono/);
@@ -201,7 +201,7 @@ describe("Settings → Remote agents", () => {
     const card = page.getByTestId("remote-agent-host");
     const remove = card.getByRole("button", { name: "Remove agent", exact: true });
     const install = card.getByRole("button", { name: "Install agent", exact: true });
-    await expect.element(card).toHaveTextContent("Not checked");
+    await expect.element(card).toMatchTextContent("Not checked");
     await expect.element(remove).not.toBeInTheDocument();
     await expect.element(card.getByText(/Deletes .* on this host/)).not.toBeInTheDocument();
     await install.click();
@@ -210,10 +210,10 @@ describe("Settings → Remote agents", () => {
     clickInDialog(
       page.getByRole("alertdialog").getByRole("button", { name: "Remove agent" }).element(),
     );
-    await expect.element(card).toHaveTextContent("Direct SSH · Not installed");
+    await expect.element(card).toMatchTextContent("Direct SSH · Not installed");
     await expect
       .element(card)
-      .toHaveTextContent("Removed. Reconnect over SSH or the remote agent.");
+      .toMatchTextContent("Removed. Reconnect over SSH or the remote agent.");
     await expect.element(remove).not.toBeInTheDocument();
     await expect.element(card.getByText(/Deletes .* on this host/)).not.toBeInTheDocument();
     await expect.element(install).toBeEnabled();
@@ -226,7 +226,7 @@ describe("Settings → Remote agents", () => {
     });
     await render(<RemoteAgentManagementSection />);
     const card = page.getByTestId("remote-agent-host");
-    await expect.element(card).toHaveTextContent("Remote agent · Not checked");
+    await expect.element(card).toMatchTextContent("Remote agent · Not checked");
     await expect
       .element(card.getByRole("button", { name: "Remove agent", exact: true }))
       .not.toBeInTheDocument();
@@ -250,8 +250,8 @@ describe("Settings → Remote agents", () => {
       switchWorkspacesToDirectSsh: true,
     });
     const status = page.getByRole("status");
-    await expect.element(status).toHaveTextContent("Nothing was removed.");
-    await expect.element(status).toHaveTextContent("Terminal in /work");
+    await expect.element(status).toMatchTextContent("Nothing was removed.");
+    await expect.element(status).toMatchTextContent("Terminal in /work");
     await expect.element(status).toHaveClass(/text-warning-foreground/);
   });
 
@@ -276,7 +276,7 @@ describe("Settings → Remote agents", () => {
     const status = page.getByRole("status");
     await expect
       .element(status)
-      .toHaveTextContent("Removed. Reconnect over SSH or the remote agent.");
+      .toMatchTextContent("Removed. Reconnect over SSH or the remote agent.");
     await expect.element(status).toHaveClass(/text-success-foreground/);
     expect(useRemoteAccessStore.getState().disconnectedExecutionTargetIds[AGENT]).toBe(true);
   });
@@ -290,7 +290,7 @@ describe("Settings → Remote agents", () => {
     const buttons = rows.elements().map((row) => row.querySelector("button")?.textContent);
     expect(buttons).toEqual(["Update", "Replace now", "Remove agent", "Finish install"]);
     const update = rows.first();
-    await expect.element(update).toHaveTextContent(/Downloads and verifies the newest agent/u);
+    await expect.element(update).toMatchTextContent(/Downloads and verifies the newest agent/u);
     // The description comes before the button in the row's DOM: text left, control right.
     const updateRow = update.element();
     const text = updateRow.querySelector("p")!;

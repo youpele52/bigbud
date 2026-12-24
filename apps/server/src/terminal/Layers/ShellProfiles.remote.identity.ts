@@ -6,7 +6,7 @@ import { parseWslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget";
 import { shellProfileDiscoveryReasonText } from "../Services/ShellProfiles";
 
-export class RemoteShellDiscoveryError extends Schema.TaggedErrorClass<RemoteShellDiscoveryError>()(
+export class RemoteShellDiscoveryError extends Schema.TaggedError<RemoteShellDiscoveryError>()(
   "RemoteShellDiscoveryError",
   { reason: Schema.Literals(["probe-failed", "timed-out", "unsupported-target"]) },
 ) {

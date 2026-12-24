@@ -39,9 +39,9 @@ function makeCatalogSummary(thread: ReturnType<typeof makeThread>): ThreadSummar
 
 describe("thread deletion state", () => {
   it("removes deleted thread descendants from state and sidebar caches", () => {
-    const rootThread = makeThread({ id: ThreadId.makeUnsafe("thread-root") });
-    const descendantThread = makeThread({ id: ThreadId.makeUnsafe("thread-descendant") });
-    const retainedThread = makeThread({ id: ThreadId.makeUnsafe("thread-retained") });
+    const rootThread = makeThread({ id: ThreadId.make("thread-root") });
+    const descendantThread = makeThread({ id: ThreadId.make("thread-descendant") });
+    const retainedThread = makeThread({ id: ThreadId.make("thread-retained") });
     const state = {
       ...makeState(rootThread),
       threads: [rootThread, descendantThread, retainedThread],
@@ -82,7 +82,7 @@ describe("thread deletion state", () => {
   });
 
   it("keeps sidebar membership while deleting so abort can restore the thread", () => {
-    const thread = makeThread({ id: ThreadId.makeUnsafe("thread-deleting") });
+    const thread = makeThread({ id: ThreadId.make("thread-deleting") });
     const state = {
       ...makeState(thread),
       sidebarThreadsById: { [thread.id]: buildSidebarThreadSummary(thread) },
@@ -114,9 +114,9 @@ describe("thread deletion state", () => {
   });
 
   it("detaches a surviving direct child when its parent is deleted", () => {
-    const parent = makeThread({ id: ThreadId.makeUnsafe("thread-parent") });
+    const parent = makeThread({ id: ThreadId.make("thread-parent") });
     const child = makeThread({
-      id: ThreadId.makeUnsafe("thread-child"),
+      id: ThreadId.make("thread-child"),
       parentThread: { threadId: parent.id, title: parent.title },
     });
     const state = {
@@ -142,9 +142,9 @@ describe("thread deletion state", () => {
   });
 
   it("detaches a cached child when the deleted parent is absent from local state", () => {
-    const parentId = ThreadId.makeUnsafe("uncached-parent");
+    const parentId = ThreadId.make("uncached-parent");
     const child = makeThread({
-      id: ThreadId.makeUnsafe("cached-child"),
+      id: ThreadId.make("cached-child"),
       parentThread: { threadId: parentId, title: "Uncached parent" },
     });
     const state = {
@@ -167,10 +167,10 @@ describe("thread deletion state", () => {
 
   it("keeps deleting membership when a catalog refresh omits the in-flight thread", () => {
     const thread = makeThread({
-      id: ThreadId.makeUnsafe("thread-deleting"),
+      id: ThreadId.make("thread-deleting"),
       deletingAt: "2026-02-27T00:00:01.000Z",
     });
-    const retained = makeThread({ id: ThreadId.makeUnsafe("thread-retained") });
+    const retained = makeThread({ id: ThreadId.make("thread-retained") });
     const state = {
       ...makeState(thread),
       threads: [thread, retained],

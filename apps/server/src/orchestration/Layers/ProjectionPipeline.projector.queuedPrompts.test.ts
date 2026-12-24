@@ -8,11 +8,11 @@ import type { ProjectionThread } from "../../persistence/Services/ProjectionThre
 import { makeEvent } from "../projector.test.helpers.ts";
 import { makeThreadsProjector } from "./ProjectionPipeline.projector.threads.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-queue");
+const threadId = ThreadId.make("thread-queue");
 const now = "2026-08-01T00:00:00.000Z";
 const baseThread: ProjectionThread = {
   threadId,
-  projectId: ProjectId.makeUnsafe("project-1"),
+  projectId: ProjectId.make("project-1"),
   title: "Queue",
   purpose: "standard",
   elevatorSummary: "Queue",
@@ -86,7 +86,7 @@ describe("durable queued prompt projector", () => {
     "replays legacy/enriched event metadata identically in both projections %#",
     async (settings) => {
       const prompt = {
-        id: MessageId.makeUnsafe("replay"),
+        id: MessageId.make("replay"),
         text: "replay",
         createdAt: now,
         ...settings,
@@ -117,7 +117,7 @@ describe("durable queued prompt projector", () => {
         projector.apply(
           event(index + 1, "thread.prompt-queued", {
             threadId,
-            prompt: { id: MessageId.makeUnsafe(id), text: id, createdAt: now },
+            prompt: { id: MessageId.make(id), text: id, createdAt: now },
           }),
           sideEffects,
         ),
@@ -127,7 +127,7 @@ describe("durable queued prompt projector", () => {
       projector.apply(
         event(4, "thread.queued-prompt-removed", {
           threadId,
-          messageId: MessageId.makeUnsafe("two"),
+          messageId: MessageId.make("two"),
         }),
         sideEffects,
       ),
@@ -136,7 +136,7 @@ describe("durable queued prompt projector", () => {
       projector.apply(
         event(5, "thread.queued-prompts-flushed", {
           threadId,
-          messageIds: [MessageId.makeUnsafe("one")],
+          messageIds: [MessageId.make("one")],
         }),
         sideEffects,
       ),

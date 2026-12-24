@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "./Errors.ts";
 import { PROJECTION_BASELINE_TABLES } from "./ProjectionBaselineSchema.ts";
@@ -13,6 +13,14 @@ import type { BaselinePayloadRow, BaselinePayloadSource } from "./Services/Proje
  */
 export const PROJECTION_BASELINE_FORMAT_VERSION = 2;
 
+/**
+ * Version of the rules that turn events into the rows baselines store. Raise it whenever the same
+ * events would project to different rows than before, or a migration rewrites such rows: live rows
+ * keep what the old rules wrote, so a replay from an older baseline could never match them. The
+ * first baseline under a new version starts afresh from live data; later ones are replayed.
+ */
+export const PROJECTION_REPLAY_VERSION = 2;
+
 /** Stored rows read per statement. Bounds every page that crosses the SQLite worker. */
 export const BASELINE_PAYLOAD_PAGE_ROWS = 500;
 
@@ -23,10 +31,14 @@ export const BASELINE_SCRATCH_ID = 0;
  * Incremental sha256 over the canonical payload document
  * `{"tables":{"<table>":[<row>,…],…}}`, with tables in `PROJECTION_BASELINE_TABLES` order and
  * rows in stored ordinal order. It is byte-identical to the format 1 JSON string, so hashes
- * keep their meaning across the format change.
+ * keep their meaning across the format change. `tableDigests` hashes each table's rows alone, so
+ * a mismatch can be narrowed to the tables that differ; it never affects the payload digest.
  */
 export function makeBaselinePayloadHasher() {
   const hash = createHash("sha256").update('{"tables":{');
+  const tableDigests = new Map<string, string>();
+  let tableName = "";
+  let tableHash = createHash("sha256");
   let tableCount = 0;
   let rowCount = 0;
   return {
@@ -34,14 +46,20 @@ export function makeBaselinePayloadHasher() {
       hash.update(`${tableCount === 0 ? "" : ","}${JSON.stringify(table)}:[`);
       tableCount += 1;
       rowCount = 0;
+      tableName = table;
+      tableHash = createHash("sha256");
     },
     row(rowJson: string) {
-      hash.update(rowCount === 0 ? rowJson : `,${rowJson}`);
+      const text = rowCount === 0 ? rowJson : `,${rowJson}`;
+      hash.update(text);
+      tableHash.update(text);
       rowCount += 1;
     },
     endTable() {
       hash.update("]");
+      tableDigests.set(tableName, tableHash.digest("hex"));
     },
+    tableDigests: tableDigests as ReadonlyMap<string, string>,
     digest() {
       return hash.update("}}").digest("hex");
     },
@@ -67,7 +85,7 @@ export const forEachBaselinePayloadPage = <E, R>(
     }
   });
 
-export const hashBaselinePayload = (source: BaselinePayloadSource) =>
+export const digestBaselinePayload = (source: BaselinePayloadSource) =>
   Effect.gen(function* () {
     const hasher = makeBaselinePayloadHasher();
     for (const table of PROJECTION_BASELINE_TABLES) {
@@ -77,8 +95,11 @@ export const hashBaselinePayload = (source: BaselinePayloadSource) =>
       );
       hasher.endTable();
     }
-    return hasher.digest();
+    return { digest: hasher.digest(), tableDigests: hasher.tableDigests };
   });
+
+export const hashBaselinePayload = (source: BaselinePayloadSource) =>
+  digestBaselinePayload(source).pipe(Effect.map(({ digest }) => digest));
 
 export const storedBaselinePayloadSource = (
   sql: SqlClient.SqlClient,
@@ -107,12 +128,13 @@ export const copyBaselinePayloadRows = (
   source: BaselinePayloadSource,
   target: SqlClient.SqlClient,
   baselineId: number,
+  tables: ReadonlyArray<string> = PROJECTION_BASELINE_TABLES,
 ) =>
   Effect.gen(function* () {
     yield* target.unsafe("DELETE FROM projection_baseline_rows WHERE baseline_id = ?", [
       baselineId,
     ]);
-    for (const table of PROJECTION_BASELINE_TABLES) {
+    for (const table of tables) {
       yield* forEachBaselinePayloadPage(source, table, (rows) =>
         target.unsafe(
           `INSERT INTO projection_baseline_rows (baseline_id, table_name, ordinal, row_json)

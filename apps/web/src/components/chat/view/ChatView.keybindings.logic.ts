@@ -1,6 +1,9 @@
 import type { ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import { useEffect } from "react";
-import { resolveShortcutCommand } from "../../../models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "../../keybindings/shortcutDispatchCoordinator";
 import { isTerminalFocused } from "../../../lib/terminalFocus";
 import { projectScriptIdFromCommand } from "../../../logic/project-scripts";
 import type { Project } from "../../../models/types";
@@ -76,7 +79,7 @@ export function useChatKeybindings({
         terminalOpen: Boolean(terminalState.terminalOpen),
       };
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: shortcutContext,
       });
       if (!command) return;
@@ -155,8 +158,7 @@ export function useChatKeybindings({
       event.stopPropagation();
       void runProjectScript(script);
     };
-    window.addEventListener("keydown", handler, { capture: true });
-    return () => window.removeEventListener("keydown", handler, { capture: true });
+    return registerWindowShortcutHandler(handler);
   }, [
     activeProject,
     enabled,

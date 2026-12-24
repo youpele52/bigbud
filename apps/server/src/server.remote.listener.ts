@@ -1,5 +1,5 @@
 import { Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 
 /** HttpRouter.layer is a singleton. Isolate its memoization without rebuilding runtime services. */
 export function serveIsolatedRemoteRoutes<A, E, R>(routes: Layer.Layer<A, E, R>) {

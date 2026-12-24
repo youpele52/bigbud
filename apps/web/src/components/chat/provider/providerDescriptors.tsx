@@ -1,3 +1,4 @@
+import { Orbit } from "lucide-react";
 import {
   PROVIDER_DISPLAY_NAMES,
   PROVIDER_KINDS,
@@ -20,7 +21,13 @@ import {
   OpenCodeIcon,
   PiIcon,
 } from "../../Icons";
+import { AntigravityIcon } from "../../AntigravityIcon";
 import { MuseIcon } from "./MuseIcon";
+import {
+  ANTIGRAVITY_BINARY_DESCRIPTION,
+  ANTIGRAVITY_SETUP_URL,
+  ANTIGRAVITY_SIGN_IN_INSTRUCTION,
+} from "./antigravityProviderCopy";
 
 export type ProviderSettingsPath =
   | {
@@ -57,6 +64,8 @@ export interface ProviderDescriptor {
       readonly description: ReactNode;
     };
     readonly setupUrl?: string;
+    /** Shown on the provider card while the snapshot reports `unauthenticated`. */
+    readonly signInInstruction?: string;
   };
   readonly customModels: ProviderCustomModelsDescriptor | null;
   readonly traitsEnabled: boolean;
@@ -190,6 +199,22 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
     customModels: customModels("Pi", "your-pi-model-slug", "anthropic/claude-sonnet-4-20250514"),
     traitsEnabled: true,
   },
+  ohMyPi: {
+    provider: "ohMyPi",
+    label: PROVIDER_DISPLAY_NAMES.ohMyPi,
+    icon: (props) => <Orbit {...props} />,
+    pickerAvailable: true,
+    isVisible: visible,
+    supportsSubProviderID: true,
+    catalogAuthoritative: false,
+    settings: { path: binary("omp binary path", "Path to the omp binary") },
+    customModels: customModels(
+      "oh-my-pi",
+      "your-omp-model-slug",
+      "anthropic/claude-sonnet-4-20250514",
+    ),
+    traitsEnabled: true,
+  },
   cursor: {
     provider: "cursor",
     label: PROVIDER_DISPLAY_NAMES.cursor,
@@ -199,9 +224,12 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
     supportsSubProviderID: false,
     catalogAuthoritative: false,
     settings: {
-      path: binary("Cursor agent binary path", "Path to the Cursor agent binary (agent CLI)"),
+      path: binary(
+        "Grok Build binary path",
+        "Path to the Grok Build CLI (`grok`), or the legacy Cursor `agent` CLI",
+      ),
     },
-    customModels: customModels("Cursor", "your-cursor-model-slug", "claude-sonnet-4-5"),
+    customModels: customModels("Grok Build", "your-grok-build-model-slug", "claude-sonnet-4-5"),
     traitsEnabled: true,
   },
   muse: {
@@ -235,6 +263,22 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
       path: binary("Devin CLI binary path", "Path to the Devin CLI binary (devin CLI)"),
     },
     customModels: customModels("Devin", "your-devin-model-slug", "default"),
+    traitsEnabled: true,
+  },
+  antigravity: {
+    provider: "antigravity",
+    label: PROVIDER_DISPLAY_NAMES.antigravity,
+    icon: AntigravityIcon,
+    pickerAvailable: true,
+    isVisible: visible,
+    supportsSubProviderID: false,
+    catalogAuthoritative: true,
+    settings: {
+      path: binary("Antigravity CLI binary path", ANTIGRAVITY_BINARY_DESCRIPTION),
+      setupUrl: ANTIGRAVITY_SETUP_URL,
+      signInInstruction: ANTIGRAVITY_SIGN_IN_INSTRUCTION,
+    },
+    customModels: null,
     traitsEnabled: true,
   },
 };

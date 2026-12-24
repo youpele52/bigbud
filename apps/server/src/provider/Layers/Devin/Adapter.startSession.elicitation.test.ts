@@ -23,14 +23,16 @@ function setup() {
   const pendingUserInputs = new Map<ApprovalRequestId, PendingUserInput>();
   const register = registerDevinElicitationHandler({
     acp,
-    threadId: ThreadId.makeUnsafe("devin-thread"),
+    threadId: ThreadId.make("devin-thread"),
     sessionEpoch: 2,
     pendingUserInputs,
     nativeEventLogger: undefined,
-    getActiveTurnId: () => undefined,
+    getContext: () => undefined,
+    provider: "devin",
+    nowIso: Effect.succeed("2026-11-13T00:00:00.000Z"),
     makeEventStamp: () =>
       Effect.succeed({
-        eventId: EventId.makeUnsafe(crypto.randomUUID()),
+        eventId: EventId.make(crypto.randomUUID()),
         createdAt: "2026-11-13T00:00:00.000Z",
       }),
     offerRuntimeEvent: (event) => Effect.sync(() => void events.push(event)),

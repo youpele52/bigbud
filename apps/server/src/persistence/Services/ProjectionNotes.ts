@@ -1,5 +1,5 @@
 import { NoteId, ProjectId } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
@@ -68,7 +68,7 @@ export interface ProjectionNoteRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionNoteRepository extends ServiceMap.Service<
+export class ProjectionNoteRepository extends Context.Service<
   ProjectionNoteRepository,
   ProjectionNoteRepositoryShape
 >()("t3/persistence/Services/ProjectionNotes/ProjectionNoteRepository") {}

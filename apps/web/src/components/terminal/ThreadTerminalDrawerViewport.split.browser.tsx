@@ -111,11 +111,11 @@ it.each([
       const trigger = screen.getByRole("button", { name: "Split Terminal", exact: true });
       await trigger.click();
       const menu = page.getByRole("menu");
-      const bottom = menu.getByRole("menuitem", { name: "Split Bottom", exact: true });
-      const right = menu.getByRole("menuitem", { name: "Split Right", exact: true });
+      const bottom = menu.getByRole("menuitem", { name: "Split bottom", exact: true });
+      const right = menu.getByRole("menuitem", { name: "Split right", exact: true });
       const mac = /mac/i.test(navigator.platform);
-      await expect.element(bottom).toHaveTextContent(mac ? "⇧⌘Y" : "Ctrl+Shift+Y");
-      await expect.element(right).toHaveTextContent(mac ? "⌘K" : "Ctrl+K");
+      await expect.element(bottom).toMatchTextContent(mac ? "⇧⌘Y" : "Ctrl+Shift+Y");
+      await expect.element(right).toMatchTextContent(mac ? "⌘K" : "Ctrl+K");
       expect(menu.getByRole("menuitem").elements()).toHaveLength(2);
       expect(split).not.toHaveBeenCalled();
       await bottom.click();

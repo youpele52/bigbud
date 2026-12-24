@@ -42,7 +42,7 @@ export const RemoteBackendRelayCloseInput = Schema.Union([
 ]);
 export type RemoteBackendRelayCloseInput = typeof RemoteBackendRelayCloseInput.Type;
 export const RemoteBackendRelayCloseResult = Schema.Struct({ closed: Schema.Boolean });
-export class RemoteBackendRelayError extends Schema.TaggedErrorClass<RemoteBackendRelayError>()(
+export class RemoteBackendRelayError extends Schema.TaggedError<RemoteBackendRelayError>()(
   "RemoteBackendRelayError",
   {
     code: Schema.Literals([

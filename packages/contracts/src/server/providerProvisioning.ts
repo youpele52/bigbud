@@ -10,6 +10,7 @@ import { CopilotRuntimeJob } from "./copilotRuntime";
  * commands and never runs a vendor installer.
  */
 export const ProvisionableProviderKind = Schema.Literals([
+  "antigravity",
   "codex",
   "claudeAgent",
   "cliProxy",
@@ -19,6 +20,7 @@ export const ProvisionableProviderKind = Schema.Literals([
   "muse",
   "opencodeV2",
   "pi",
+  "ohMyPi",
 ]);
 export type ProvisionableProviderKind = typeof ProvisionableProviderKind.Type;
 
@@ -98,7 +100,7 @@ export const ProviderProvisionResult = Schema.Struct({
 });
 export type ProviderProvisionResult = typeof ProviderProvisionResult.Type;
 
-export class ProviderProvisioningError extends Schema.TaggedErrorClass<ProviderProvisioningError>()(
+export class ProviderProvisioningError extends Schema.TaggedError<ProviderProvisioningError>()(
   "ProviderProvisioningError",
   {
     code: Schema.Literals(["unauthorized", "failed"]),

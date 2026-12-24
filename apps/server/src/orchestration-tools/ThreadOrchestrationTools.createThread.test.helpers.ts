@@ -10,10 +10,10 @@ import { provider } from "./ThreadOrchestrationTools.modelChoice.test.helpers.ts
 import type { PersistenceSqlError } from "../persistence/Errors.ts";
 
 export const DELEGATION_CREATED_AT = "2026-10-15T10:00:00.000Z";
-export const callerThreadId = ThreadId.makeUnsafe("caller-thread");
-export const callerProjectId = ProjectId.makeUnsafe("caller-project");
-export const targetProjectId = ProjectId.makeUnsafe("target-project");
-export const sourceMessageId = MessageId.makeUnsafe("source-message");
+export const callerThreadId = ThreadId.make("caller-thread");
+export const callerProjectId = ProjectId.make("caller-project");
+export const targetProjectId = ProjectId.make("target-project");
+export const sourceMessageId = MessageId.make("source-message");
 
 export const callerThread = {
   id: callerThreadId,
@@ -57,8 +57,8 @@ export function makeSystem(
     targetKind: "project",
     targetProjectId: callerProjectId,
     targetCanonicalWorkspace: null,
-    childThreadId: ThreadId.makeUnsafe("child-thread"),
-    childTurnId: TurnId.makeUnsafe("child-turn"),
+    childThreadId: ThreadId.make("child-thread"),
+    childTurnId: TurnId.make("child-turn"),
     createdProjectId: null,
     state: "reserved" as const,
     resultJson: null,

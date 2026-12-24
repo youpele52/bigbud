@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** Explicit recovery requests for a paused organiser (deliberate move, retry). Carries no facts
  * and never schedules: it only lets the lifecycle start a fresh native attempt sooner.

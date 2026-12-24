@@ -12,7 +12,7 @@ import type { ComputerUseShape } from "../computer-use/Services/ComputerUse.ts";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import { computerUseViaOrchestration } from "./ThreadComputerUseTools.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 function makeReadModel(runtimeMode: "approval-required" | "full-access"): OrchestrationReadModel {
   return {
@@ -22,7 +22,7 @@ function makeReadModel(runtimeMode: "approval-required" | "full-access"): Orches
     threads: [
       {
         id: THREAD_ID,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Computer use thread",
         elevatorSummary: "Computer use thread",
         elevatorSummaryMessageCount: 0,

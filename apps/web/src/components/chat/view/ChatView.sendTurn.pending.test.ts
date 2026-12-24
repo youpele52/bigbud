@@ -5,7 +5,7 @@ import type { UseOnSendInput } from "./ChatView.sendTurn.types";
 
 function input(prompt: string, threadId = "owner"): UseOnSendInput {
   return {
-    activeThread: { id: ThreadId.makeUnsafe(threadId) },
+    activeThread: { id: ThreadId.make(threadId) },
     promptRef: { current: prompt },
     composerImages: [],
     composerImagesRef: { current: [] },

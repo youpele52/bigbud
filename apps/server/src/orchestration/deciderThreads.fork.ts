@@ -4,6 +4,7 @@
  *
  * @module deciderThreads.fork
  */
+import { inheritedProviderModeSelection } from "./providerModeCommand.ts";
 import {
   EventId,
   MessageId,
@@ -77,6 +78,17 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
     modelSelection.provider === "muse"
       ? downgradeMuseInheritedRuntimeMode(source.runtimeMode)
       : source.runtimeMode;
+  const inheritedSelection = inheritedProviderModeSelection({
+    source: { ...source, provider: source.modelSelection.provider },
+    target: {
+      provider: modelSelection.provider,
+      runtimeMode: forkRuntimeMode,
+      interactionMode: source.interactionMode,
+    },
+  });
+  const forkProviderModeSelection = inheritedSelection
+    ? { providerModeSelection: inheritedSelection }
+    : {};
   // Automatic forks keep the provider (D18); only the user's explicit manual choice may switch.
   if (command.reason !== "manual" && modelSelection.provider !== source.modelSelection.provider) {
     return yield* new OrchestrationCommandInvariantError({
@@ -140,6 +152,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
       modelSelection,
       runtimeMode: forkRuntimeMode,
       interactionMode: source.interactionMode,
+      ...forkProviderModeSelection,
       branch: source.branch,
       worktreePath: source.worktreePath,
       parentThread: { threadId: source.id, title: source.title, projectId: source.projectId },
@@ -174,7 +187,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
     event("thread.activity-appended", {
       threadId: forkId,
       activity: {
-        id: EventId.makeUnsafe(forkEntityId("activity", forkId, THREAD_FORK_ORIGIN_ACTIVITY_KIND)),
+        id: EventId.make(forkEntityId("activity", forkId, THREAD_FORK_ORIGIN_ACTIVITY_KIND)),
         tone: "info",
         kind: THREAD_FORK_ORIGIN_ACTIVITY_KIND,
         summary: `Continued from ${source.title}`,
@@ -186,7 +199,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
   ];
 
   if (pending !== undefined) {
-    const messageId = MessageId.makeUnsafe(forkEntityId("message", forkId, pending.id));
+    const messageId = MessageId.make(forkEntityId("message", forkId, pending.id));
     const attachments = pending.attachments ?? [];
     if (pendingDelivery === "sent") {
       const sent = event("thread.message-sent", {
@@ -236,7 +249,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
       {
         threadId: source.id,
         activity: {
-          id: EventId.makeUnsafe(forkEntityId("activity", forkId, THREAD_FORKED_ACTIVITY_KIND)),
+          id: EventId.make(forkEntityId("activity", forkId, THREAD_FORKED_ACTIVITY_KIND)),
           tone: "info",
           kind: THREAD_FORKED_ACTIVITY_KIND,
           summary: "Continued in a new thread",

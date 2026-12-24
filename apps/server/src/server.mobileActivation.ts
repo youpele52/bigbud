@@ -29,7 +29,7 @@ const attachNativeMobileActivation = (inputs: RemoteMobileNativeInputsValue) =>
     Effect.gen(function* () {
       const service = yield* RemoteMobileGatewayActivation;
       const controller = yield* makeNativeMobileActivationController(inputs);
-      const log = Effect.runForkWith(yield* Effect.services<never>());
+      const log = Effect.runForkWith(yield* Effect.context<never>());
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           const state = registeredMobileGatewayActivationState(service);

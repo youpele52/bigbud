@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { TrimmedString } from "./baseSchemas";
+import * as Effect from "effect/Effect";
 
 /** Older acknowledgement remains decodable but grants no managed-plugin file-write authority. */
 export const OpencodeV2NativeServiceTrust = Schema.NullOr(
@@ -15,9 +16,9 @@ export const OpencodeV2PluginConfigRoot = TrimmedString.check(
 
 /** Shared-only production. Private fields/mode remain decodable historical evidence, never execution settings. */
 export const OpencodeV2DevelopmentSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  binaryPath: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
-  profileRoot: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  binaryPath: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  profileRoot: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
   connectionMode: Schema.optionalKey(Schema.Literals(["shared", "isolated"])),
   serviceFile: Schema.optionalKey(TrimmedString),
   nativeServiceTrust: Schema.optionalKey(OpencodeV2NativeServiceTrust),

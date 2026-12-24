@@ -52,7 +52,11 @@ describe("remoteAgentKeptTerminalHosts", () => {
     const ended = Array.from({ length: 5 }, (_, i) => owner(`b${i}`, { state: "terminal" }));
     const { owners } = store(
       {
-        "ssh:kept": [...ended, owner("kept", {})],
+        "ssh:kept": [
+          ...ended,
+          owner("kept", { target: "ssh:kept", resourceId: "kept", epoch: "e", digest: "d" }),
+          owner("kept2", { target: "ssh:kept", resourceId: "kept2", epoch: "e", digest: "d2" }),
+        ],
         "ssh:ended": ended,
         "ssh:unmanaged": [owner("u", { hostFeatures: { screen: false, lifecycle: false } })],
       },
@@ -70,6 +74,7 @@ describe("remoteAgentKeptTerminalHosts", () => {
       liveConnection: (target) => live.get(target) ?? null,
     });
     expect(hosts).toHaveLength(1);
+    expect(hosts[0]!.quitTargets.map((target) => target.resourceId)).toEqual(["kept", "kept2"]);
     const key = hosts[0]!.connectionKey();
     // The control follows the live connection: a reconnect gets a new key, none has no key.
     live.set("ssh:kept", connection());

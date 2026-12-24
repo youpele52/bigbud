@@ -1,10 +1,20 @@
 import { Duration, Effect, Layer, Schedule } from "effect";
-import { RpcClient, RpcSerialization } from "effect/unstable/rpc";
-import * as Socket from "effect/unstable/socket/Socket";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
+import { browserWebSocketProtocols } from "~/rpc/browserWebSocket";
+import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
+import { nextRpcRequestId } from "@bigbud/shared/rpcRequestIds";
 
 import { MobileHostAdmissionRejectedError } from "./mobileHostConnection";
 
 import { isExplicitMobileAuthorizationClose } from "../logic/mobileConnection.logic";
+
+// String ids keep older hosts working; see @bigbud/shared/rpcRequestIds.
+export const makeMobileRpcProtocolClient = RpcClient.make(MobileWsRpcGroup, {
+  generateRequestId: nextRpcRequestId,
+});
+export type MobileRpcProtocolClient =
+  typeof makeMobileRpcProtocolClient extends Effect.Effect<infer Client, any, any> ? Client : never;
 
 const WS_RECONNECT_INITIAL_DELAY_MS = 1_000;
 const WS_RECONNECT_MAX_DELAY_MS = 8_000;
@@ -40,11 +50,11 @@ export function createMobileRpcWebSocketConstructor(handlers?: MobileWsProtocolL
   let socketGeneration = 0;
   let activeSocketGeneration = 0;
 
-  return (socketUrl: string, protocols?: string | string[]) => {
+  return (socketUrl: string, options?: Socket.WebSocketConstructorOptions) => {
     const currentSocketGeneration = ++socketGeneration;
     activeSocketGeneration = currentSocketGeneration;
     handlers?.onAttempt?.(socketUrl);
-    const socket = new globalThis.WebSocket(socketUrl, protocols);
+    const socket = new globalThis.WebSocket(socketUrl, browserWebSocketProtocols(options));
 
     const isCurrentSocket = () => currentSocketGeneration === activeSocketGeneration;
     socket.addEventListener(
@@ -89,11 +99,11 @@ export function createMobileRpcReconnectPolicy(handlers?: MobileWsProtocolLifecy
       handlers?.onClose?.(details);
     },
   });
-  const createSocket: typeof constructSocket = (url, protocols) => {
+  const createSocket: typeof constructSocket = (url, options) => {
     // A revocation can arrive after schedule evaluation while its delay is sleeping.
     if (authorizationRejected) throw new Error("Mobile session authorization rejected.");
     if (identityRejected) throw new Error("Mobile backend identity admission rejected.");
-    return constructSocket(url, protocols);
+    return constructSocket(url, options);
   };
   const retryPolicy = Schedule.forever.pipe(
     Schedule.while(({ attempt }) => {
@@ -102,7 +112,7 @@ export function createMobileRpcReconnectPolicy(handlers?: MobileWsProtocolLifecy
       handlers?.onExhausted?.();
       return false;
     }),
-    Schedule.addDelay((retryCount) =>
+    Schedule.addDelay(({ output: retryCount }) =>
       Effect.sync(() => {
         const delayMs = getWsReconnectDelayMsForRetry(retryCount);
         handlers?.onRetry?.({ retryCount, delayMs });

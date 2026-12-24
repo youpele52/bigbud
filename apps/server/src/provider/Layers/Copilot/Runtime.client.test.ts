@@ -1,18 +1,34 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
 import { createLeasedCopilotClient } from "./Runtime.client.ts";
+import { copilotCompatibility, resetCopilotCompatibility } from "./Runtime.compatibility.ts";
 import { activeCopilotLeases, withCopilotRuntimeLock } from "@bigbud/shared/copilotRuntime.storage";
 
-const control = vi.hoisted(() => ({ errors: [] as Error[], constructError: false }));
+const control = vi.hoisted(() => ({
+  errors: [] as Error[],
+  constructError: false,
+  startError: undefined as Error | undefined,
+  starts: 0,
+}));
 vi.mock("./copilotSdk.lazy.ts", async () => {
-  const sdk = await import("@github/copilot-sdk");
+  const sdk = await import("@microsoft/copilot-sdk");
   const fake = {
     ...sdk,
     CopilotClient: class {
       constructor() {
         if (control.constructError) throw new Error("constructor failed");
+      }
+      async start() {
+        control.starts++;
+        if (control.startError) throw control.startError;
+      }
+      // Mirrors SDK 2.0.16 client.js: createSession/resumeSession auto-start via `this.start()`.
+      async createSession() {
+        await this.start();
+        return {};
       }
       async stop() {
         return control.errors;
@@ -26,6 +42,9 @@ const roots: string[] = [];
 afterEach(async () => {
   control.errors = [];
   control.constructError = false;
+  control.startError = undefined;
+  control.starts = 0;
+  resetCopilotCompatibility();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 async function storage() {
@@ -67,6 +86,84 @@ describe("Copilot client runtime leases", () => {
     await expect(
       createLeasedCopilotClient({ binaryPath: "/configured/copilot" }, undefined, root),
     ).rejects.toThrow("constructor failed");
+    expect(await leases(root)).toBe(0);
+  });
+});
+
+describe("Copilot client start classification", () => {
+  async function configured(root: string) {
+    const path = Path.join(root, "copilot");
+    await writeFile(path, "#!/bin/sh\n", { mode: 0o755 });
+    // Native executables keep their argv[0] path; only npm JS loaders are realpath-resolved.
+    return path;
+  }
+  const MISMATCH =
+    "SDK protocol version mismatch: SDK supports versions 3-3, but server reports 4.";
+
+  it("records a started runtime as compatible and keeps the lease until stop", async () => {
+    const root = await storage();
+    const runtime = await configured(root);
+    const client = await createLeasedCopilotClient({ binaryPath: runtime }, undefined, root);
+    await client.start();
+    expect(control.starts).toBe(1);
+    expect(copilotCompatibility(runtime)).toBe("compatible");
+    expect(await leases(root)).toBe(1);
+    await client.stop();
+    expect(await leases(root)).toBe(0);
+  });
+
+  it("maps a protocol mismatch to the shared message and records the path", async () => {
+    const root = await storage();
+    const runtime = await configured(root);
+    const client = await createLeasedCopilotClient({ binaryPath: runtime }, undefined, root);
+    const raw = new Error(MISMATCH);
+    control.startError = raw;
+    await expect(client.start()).rejects.toMatchObject({
+      message: INCOMPATIBLE_COPILOT_MESSAGE,
+      cause: raw,
+    });
+    expect(copilotCompatibility(runtime)).toBe("incompatible");
+    expect(await leases(root)).toBe(1);
+    await client.forceStop();
+    expect(await leases(root)).toBe(0);
+  });
+
+  it("classifies the implicit start from createSession through the instance start", async () => {
+    const root = await storage();
+    const runtime = await configured(root);
+    const client = await createLeasedCopilotClient({ binaryPath: runtime }, undefined, root);
+    control.startError = new Error(MISMATCH);
+    await expect(
+      client.createSession({ onPermissionRequest: () => ({ kind: "reject" }) } as never),
+    ).rejects.toThrow(INCOMPATIBLE_COPILOT_MESSAGE);
+    expect(control.starts).toBe(1);
+    expect(copilotCompatibility(runtime)).toBe("incompatible");
+    await client.forceStop();
+    expect(await leases(root)).toBe(0);
+  });
+
+  it("rethrows other start errors unchanged", async () => {
+    const root = await storage();
+    const runtime = await configured(root);
+    const client = await createLeasedCopilotClient({ binaryPath: runtime }, undefined, root);
+    const raw = new Error("spawn EACCES");
+    control.startError = raw;
+    await expect(client.start()).rejects.toBe(raw);
+    expect(copilotCompatibility(runtime)).toBe("unknown");
+    await client.forceStop();
+  });
+
+  it("leaves injected test clients unwrapped", async () => {
+    const root = await storage();
+    const start = vi.fn(async () => {
+      throw new Error(MISMATCH);
+    });
+    const client = await createLeasedCopilotClient(
+      { binaryPath: "/configured/copilot" },
+      () => ({ start }) as never,
+      root,
+    );
+    await expect(client.start()).rejects.toThrow(MISMATCH);
     expect(await leases(root)).toBe(0);
   });
 });

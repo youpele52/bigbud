@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { isHelperOwner } from "../../terminal-host/terminalHelper.identity.ts";
 import { NATIVE_SSH_CONNECTION_PREFIX } from "../../terminal-host/localTerminalHost.directSsh.owner.lifecycle.ts";
 import type { OwnedPtyRuntime } from "../Services/OwnedPtyRuntime.ts";
 import type { TerminalSessionState } from "./Manager.types.ts";
@@ -25,7 +26,7 @@ export const findNativeTerminalRecovery = Effect.fn("terminal.findNativeTerminal
     return route?.ownerKey === key &&
       route.target === runtime.targetId &&
       route.terminalCwd === request.cwd &&
-      route.connectionId.startsWith(NATIVE_SSH_CONNECTION_PREFIX) &&
+      (route.connectionId.startsWith(NATIVE_SSH_CONNECTION_PREFIX) || isHelperOwner(route)) &&
       !route.shellLaunch &&
       route.state === "may-have-been-sent" &&
       route.resourceId

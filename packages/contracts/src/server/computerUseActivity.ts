@@ -44,10 +44,10 @@ export const ComputerUseStopResult = Schema.Struct({
 });
 export type ComputerUseStopResult = typeof ComputerUseStopResult.Type;
 
-export class ComputerUseStopError extends Schema.TaggedErrorClass<ComputerUseStopError>()(
+export class ComputerUseStopError extends Schema.TaggedError<ComputerUseStopError>()(
   "ComputerUseStopError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

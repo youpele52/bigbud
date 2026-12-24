@@ -1,11 +1,10 @@
 import { type MessageId } from "@bigbud/contracts";
-import { isReadOnlyProviderThread } from "@bigbud/shared/providerLifecycle";
 
-import { useThreadRemoteTarget } from "../../../../hooks/useThreadRemoteTarget";
-import { useRemoteAccessStore } from "../../../../stores/remoteAccess/remoteAccess.store";
 import { openSideChat } from "../../side-chat/sideChat.actions";
 import { SideChatHost } from "../../side-chat/SideChatHost";
+import { WorkspaceAccess } from "./WorkspaceAccess";
 import { ChatViewComposer } from "./ChatViewComposer";
+import { useMainComposerAvailable } from "./ChatViewMainComposer.availability";
 import { type ChatViewBaseState } from "./chat-view-base-state.hooks";
 import { type ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
 import { type ChatViewInteractionsState } from "./chat-view-interactions.hooks";
@@ -22,17 +21,8 @@ export function ChatViewMainComposer(props: {
   onOpenReplySource: (messageId: MessageId) => void;
 }) {
   const activeThread = props.base.activeThread;
-  const remoteTarget = useThreadRemoteTarget(props.base.threadId, activeThread?.projectId);
-  // A workspace the user disconnected keeps its threads read-only until it reconnects (Q2).
-  const remoteDisconnected = useRemoteAccessStore((state) =>
-    remoteTarget
-      ? state.disconnectedExecutionTargetIds[remoteTarget.executionTargetId] === true
-      : false,
-  );
-  if (!activeThread) {
-    return null;
-  }
-  if (props.base.isServerThread && (isReadOnlyProviderThread(activeThread) || remoteDisconnected)) {
+  const available = useMainComposerAvailable(props.base);
+  if (!activeThread || !available) {
     return null;
   }
 
@@ -43,12 +33,15 @@ export function ChatViewMainComposer(props: {
         data-chat-focus-scope="true"
         data-default-chat-focus-scope="true"
       >
-        <ChatViewComposer
-          {...props}
-          onOpenSideChat={() => {
-            void openSideChat(activeThread);
-          }}
-        />
+        <WorkspaceAccess base={props.base} focus={props.runtime.scheduleComposerFocus}>
+          <ChatViewComposer
+            {...props}
+            collapsible
+            onOpenSideChat={() => {
+              void openSideChat(activeThread);
+            }}
+          />
+        </WorkspaceAccess>
       </div>
       <SideChatHost
         mainThreadId={activeThread.id}

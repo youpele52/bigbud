@@ -6,13 +6,28 @@ import type {
 import { copilotRuntimeRoot } from "@bigbud/shared/copilotRuntime.paths";
 import { COPILOT_RUNTIME_VERSION } from "./Runtime.release.ts";
 import { discoverCopilotRuntime, managedCopilotInstallations } from "./Runtime.discovery.ts";
+import { copilotCompatibility } from "./Runtime.compatibility.ts";
 import { acknowledgeCopilotSetup, copilotSetupAcknowledged } from "./Runtime.lifecycle.ts";
-import { cancelCopilotJob, readCopilotJob, startCopilotJob } from "./Runtime.jobs.ts";
+import {
+  cancelCopilotJob,
+  dismissCopilotJob,
+  readVisibleCopilotJob,
+  startCopilotJob,
+} from "./Runtime.jobs.ts";
 import { activeCopilotLeases, withCopilotRuntimeLock } from "@bigbud/shared/copilotRuntime.storage";
 
 export interface CopilotRuntimeProviderSettings {
   readonly binaryPath: string;
   readonly enabled: boolean;
+}
+
+/** `COPILOT_CLI_PATH` only applies when settings keep the default binary name (see resolution). */
+function configuredFromEnvironment(source: string, binaryPath: string): boolean {
+  return (
+    source === "configured" &&
+    (!binaryPath.trim() || binaryPath === "copilot") &&
+    !!process.env.COPILOT_CLI_PATH
+  );
 }
 
 async function rootExists(root: string): Promise<boolean> {
@@ -37,7 +52,9 @@ export async function copilotRuntimeRequest(
 ): Promise<CopilotRuntimeState> {
   let error: string | null = null;
   try {
-    if (input.action === "acknowledge") await acknowledgeCopilotSetup(root);
+    // With a job ID, acknowledge dismisses that finished job's notice; without, the setup prompt.
+    if (input.action === "acknowledge")
+      await (input.jobId ? dismissCopilotJob(root, input.jobId) : acknowledgeCopilotSetup(root));
     if (input.action === "install" || input.action === "update" || input.action === "uninstall")
       await startCopilotJob(root, input.action === "uninstall");
     if (input.action === "cancel") await cancelCopilotJob(root, input.jobId);
@@ -53,6 +70,8 @@ export async function copilotRuntimeRequest(
     error,
     diagnostic: discovery.error,
     pinnedVersion: COPILOT_RUNTIME_VERSION,
+    compatibility: copilotCompatibility(discovery.path),
+    configuredFromEnvironment: configuredFromEnvironment(discovery.source, provider.binaryPath),
   };
   if (passive && !(await rootExists(root)))
     return { ...base, managed: [], activeLeases: 0, onboarding: false, job: null };
@@ -64,6 +83,6 @@ export async function copilotRuntimeRequest(
     activeLeases: await activeCopilotLeases(root),
     onboarding:
       provider.enabled && discovery.source === "missing" && !(await copilotSetupAcknowledged(root)),
-    job: await readCopilotJob(root),
+    job: await readVisibleCopilotJob(root),
   }));
 }

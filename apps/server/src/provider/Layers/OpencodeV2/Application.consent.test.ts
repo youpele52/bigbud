@@ -5,7 +5,7 @@ import { V2ConsentAuthority } from "./Application.consent.ts";
 import { runAuthorizedV2, runV2RequestContext, runV2Cleanup } from "./Client.guard.ts";
 import { makeV2Client, v2Request } from "./Client.ts";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
-import { deferred, FixtureEvents } from "./Test.fixtures.ts";
+import { deferred, FixtureEvents, fixtureEventSubscription } from "./Test.fixtures.ts";
 import { V2ThreadToolsActivation } from "./PluginSetup.activation.ts";
 import type { ServerSettingsShape } from "../../../ws/serverSettings.ts";
 
@@ -169,8 +169,7 @@ it("revoke during acquisition never opens lazy SSE and detaches only the late bo
   const source = new FixtureEvents();
   const close = vi.fn(async () => {});
   const client = makeV2Client({ endpoint: "http://127.0.0.1:49992" });
-  client.event.subscribe = (options) =>
-    source.subscribe(options?.signal ?? new AbortController().signal);
+  client.event.subscribe = fixtureEventSubscription(source);
   const manager = new OpencodeV2ServerManager({
     maxProcesses: 1,
     maxOwners: 1,

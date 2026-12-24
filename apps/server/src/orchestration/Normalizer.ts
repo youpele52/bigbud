@@ -11,17 +11,28 @@ import {
 
 import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { resolveAttachmentPath } from "../attachments/attachmentStore";
-import { createNormalizedAttachmentId } from "./Normalizer.attachmentIdentity.ts";
+import {
+  createNormalizedAttachmentId,
+  toNormalizedPathAttachment,
+  withHydratedWorkspaceItem,
+} from "./Normalizer.attachmentIdentity.ts";
 import { persistSubmissionAttachment } from "./Normalizer.attachmentStorage.ts";
+import { normalizeReferenceAttachment } from "./Normalizer.references.ts";
 import { persistManagedAttachment } from "../attachments/managedAttachmentOwnership.ts";
 import { ServerConfig } from "../startup/config";
 import { parseBase64DataUrl } from "../attachments/imageMime";
 import { resolveProviderSessionExecutionTargets } from "../provider/providerSessionExecutionTargets.ts";
 import { WorkspacePaths } from "../workspace/Services/WorkspacePaths";
 import { requireClientAttachmentsSupported } from "./Normalizer.attachments.ts";
+import * as ProviderModeNormalizer from "./Normalizer.providerModes.ts";
 
-export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
+export const normalizeDispatchCommand = (clientCommand: ClientOrchestrationCommand) =>
   Effect.gen(function* () {
+    const modeCommand = yield* ProviderModeNormalizer.normalizeModeCommand(clientCommand);
+    if (modeCommand) return modeCommand;
+    if (clientCommand.type === "thread.provider-modes.set")
+      return yield* ProviderModeNormalizer.normalizeProviderModesSetCommand(clientCommand);
+    const command = yield* ProviderModeNormalizer.withValidatedCreateModeSelection(clientCommand);
     const canHydrateWorkspacePaths = yield* requireClientAttachmentsSupported(command);
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -286,11 +297,9 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
           }
 
           if (attachment.type === "path") {
-            // Hydrate readable file path references into persisted file attachments
-            // so providers that skip "path" attachments (Claude, Copilot, OpenCode,
-            // and Codex's attachment resolver) still receive the file content.
-            // Directories, missing files, and unreadable files remain path references.
+            // Never hydrate another workspace's path from a matching local filename.
             if (
+              !attachment.workspace &&
               canHydrateWorkspacePaths &&
               path.isAbsolute(attachment.path) &&
               attachment.entryKind === "file"
@@ -313,7 +322,7 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
                     bytes,
                     attachment.path,
                   );
-                  return persistedAttachment;
+                  return withHydratedWorkspaceItem(persistedAttachment, attachment);
                 }
               }
             }
@@ -325,39 +334,11 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
               });
             }
 
-            return {
-              type: "path" as const,
-              id: attachmentId,
-              name: attachment.name,
-              mimeType: attachment.mimeType,
-              sizeBytes: attachment.sizeBytes,
-              path: attachment.path,
-              entryKind: attachment.entryKind,
-            };
+            return toNormalizedPathAttachment(attachment, attachmentId);
           }
 
-          if (attachment.type === "thread") {
-            const attachmentId = createNormalizedAttachmentId(command, index, attachment);
-            if (!attachmentId) {
-              return yield* new OrchestrationDispatchCommandError({
-                message: "Failed to create a safe attachment id.",
-              });
-            }
-
-            return {
-              type: "thread" as const,
-              id: attachmentId,
-              name: attachment.name,
-              mimeType: attachment.mimeType,
-              sizeBytes: attachment.sizeBytes,
-              threadId: attachment.threadId,
-              title: attachment.title,
-              ...(command.type === "thread.message.submit" &&
-              attachment.watchForCompletion !== undefined
-                ? { watchForCompletion: attachment.watchForCompletion }
-                : {}),
-            };
-          }
+          if (attachment.type === "thread" || attachment.type === "project")
+            return yield* normalizeReferenceAttachment(command, index, attachment);
 
           // ── File (base64 transport) ──────────────────────────────────────────
           const parsed = parseBase64DataUrl(attachment.dataUrl);

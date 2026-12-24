@@ -95,7 +95,7 @@ export function createCommands(projectId: ProjectId, threadIds: ReadonlyArray<Th
   return [
     {
       type: "project.create",
-      commandId: CommandId.makeUnsafe(`cmd-project-${projectId}`),
+      commandId: CommandId.make(`cmd-project-${projectId}`),
       projectId,
       title: "Recovery",
       workspaceRoot: null,
@@ -105,7 +105,7 @@ export function createCommands(projectId: ProjectId, threadIds: ReadonlyArray<Th
     ...threadIds.map(
       (threadId): OrchestrationCommand => ({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(`cmd-thread-${threadId}`),
+        commandId: CommandId.make(`cmd-thread-${threadId}`),
         threadId,
         projectId,
         title: `Thread ${threadId}`,

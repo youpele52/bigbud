@@ -56,7 +56,7 @@ export function resolveStartupRouteIntent(pathname: string): StartupRouteIntent 
   try {
     const value = decodeURIComponent(pathname.slice(1));
     return value.length > 0 && value.trim() === value
-      ? { kind: "explicit-thread", threadId: ThreadId.makeUnsafe(value) }
+      ? { kind: "explicit-thread", threadId: ThreadId.make(value) }
       : { kind: "non-thread" };
   } catch {
     return { kind: "non-thread" };

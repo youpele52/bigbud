@@ -8,7 +8,7 @@
  * @module workspaceMode.conversion
  */
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrchestrationReadModel } from "@bigbud/contracts";
 
 import type { TerminalManagerShape } from "../terminal/Services/Manager.ts";
@@ -120,7 +120,7 @@ export const convertBackendWorkspaceMode = Effect.fn("convertBackendWorkspaceMod
       const inspection = await store.inspect(root).catch(() => undefined);
       return inspection?.kind === "ready" ? inspection.identity.realpathSha256 : undefined;
     };
-    const services = yield* Effect.services<never>();
+    const services = yield* Effect.context<never>();
     const outcome = yield* Effect.tryPromise({
       try: async () => {
         const wanted = await realpathOf(input.workspaceRoot);

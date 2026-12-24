@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import { BuildScriptError, commandOutputOptions, runCommand, type BuildArch } from "./shared.ts";
 

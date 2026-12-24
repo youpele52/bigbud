@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadRetentionRepository } from "../Services/ThreadRetentionRepository.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -16,7 +16,7 @@ layer("thread retention active-slot ownership", (it) => {
     Effect.gen(function* () {
       const repository = yield* ThreadRetentionRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("stale-retention-thread");
+      const threadId = ThreadId.make("stale-retention-thread");
       const now = "2026-08-30T00:00:00.000Z";
       yield* repository.createOrGetActiveRun({
         runId: "stale-run",
@@ -66,7 +66,7 @@ layer("thread retention active-slot ownership", (it) => {
           runId: "stale-run",
           candidates: [
             {
-              threadId: ThreadId.makeUnsafe("legacy-stale-thread"),
+              threadId: ThreadId.make("legacy-stale-thread"),
               lastActivityAt: now,
               deletionCommandId: "retention:stale-run:legacy-stale-thread",
             },
@@ -80,7 +80,7 @@ layer("thread retention active-slot ownership", (it) => {
           runId: "stale-run",
           expectedStatus: "selecting",
           expectedCursor: cursor,
-          nextCursor: { ...cursor, threadId: ThreadId.makeUnsafe("later-thread") },
+          nextCursor: { ...cursor, threadId: ThreadId.make("later-thread") },
           candidates: [],
           createdAt: now,
         })).applied,

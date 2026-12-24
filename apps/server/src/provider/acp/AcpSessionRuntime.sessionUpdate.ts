@@ -35,9 +35,12 @@ export const handleSessionUpdate = ({
   Effect.gen(function* () {
     const parsed = parseSessionUpdateEvent(params);
     if (parsed.modeId) {
-      yield* Ref.update(modeStateRef, (current) =>
-        current === undefined ? current : updateModeState(current, parsed.modeId!),
+      // Some providers emit both config_option_update and current_mode_update.
+      const id = parsed.modeId;
+      const previous = yield* Ref.getAndUpdate(modeStateRef, (current) =>
+        current === undefined ? current : updateModeState(current, id),
       );
+      if (previous?.currentModeId === id) return;
     }
     for (const event of parsed.events) {
       if (event._tag === "ToolCallUpdated") {

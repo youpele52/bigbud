@@ -9,7 +9,7 @@ import { questionEvent, responseEvent } from "./ThreadCoordinationConfirmation.t
  * Answers as bigbud's docked question panel sends them for each provider's question tool:
  * Codex `request_user_input`, Pi `ask_user`, Devin `ask_user_question`, Claude `AskUserQuestion`.
  */
-const caller = ThreadId.makeUnsafe("caller-panel");
+const caller = ThreadId.make("caller-panel");
 const challenge = { code: "BB-7Q4KM2XZ", projectTitle: "Billing", streamSequenceFloor: 10 };
 const question = threadCoordinationQuestion({ ...challenge, targetIsRemote: false });
 

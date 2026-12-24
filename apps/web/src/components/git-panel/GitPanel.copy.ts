@@ -37,21 +37,21 @@ export async function showGitCommitCopyMenu(input: {
   const selectedText = readSelectedText();
   const action = await showCopyMenu<GitCommitCopyAction>(
     [
-      ...(selectedText ? [{ id: "copy-selected-text" as const, label: "Copy Selected Text" }] : []),
-      { id: "copy-subject", label: "Copy Subject" },
+      ...(selectedText ? [{ id: "copy-selected-text" as const, label: "Copy selected text" }] : []),
+      { id: "copy-subject", label: "Copy subject" },
       { id: "copy-sha", label: "Copy SHA" },
       {
         id: "copy-tags",
-        label: "Copy Tags",
+        label: "Copy tags",
         disabled: input.commit.tags.length === 0,
       },
       {
         id: "copy-author",
-        label: input.commit.authors.length > 1 ? "Copy Authors" : "Copy Author",
+        label: input.commit.authors.length > 1 ? "Copy authors" : "Copy author",
       },
       {
         id: "copy-body",
-        label: "Copy Body",
+        label: "Copy body",
         disabled: !(input.body ?? "").trim(),
       },
     ],

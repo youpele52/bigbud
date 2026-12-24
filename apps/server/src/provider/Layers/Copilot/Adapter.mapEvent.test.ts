@@ -1,15 +1,15 @@
 import { Effect } from "effect";
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
 import { describe, expect, it, vi } from "vitest";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 
 import { BIGBUD_PLAN_TRACKING_TOOL_NAME } from "../../../orchestration-tools/threadPlanTrackingTool.shared.ts";
 import { mapEvent, type MapEventDeps } from "./Adapter.mapEvent.ts";
 import type { ActiveCopilotSession } from "./Adapter.types.ts";
 
-const eventId = (value: string) => EventId.makeUnsafe(value);
-const threadId = (value: string) => ThreadId.makeUnsafe(value);
-const turnId = (value: string) => TurnId.makeUnsafe(value);
+const eventId = (value: string) => EventId.make(value);
+const threadId = (value: string) => ThreadId.make(value);
+const turnId = (value: string) => TurnId.make(value);
 
 function makeDeps(): MapEventDeps {
   return {

@@ -24,6 +24,17 @@ export function providerLeaseWireCases(
     [5, 1],
   ];
   return {
+    probe_provider_omp: request(80, [
+      [
+        1,
+        [
+          [1, 3],
+          [2, "probe-omp"],
+          [3, 9],
+          [4, "/srv/work"],
+        ],
+      ],
+    ]),
     probe_provider: request(80, [[1, pi]]),
     // U20: a Pi resume file and a Codex home, each re-checked on the target.
     probe_provider_resume: request(80, [[1, [...pi, [6, "/home/u/.pi/agent/sessions/w/s.jsonl"]]]]),
@@ -36,6 +47,20 @@ export function providerLeaseWireCases(
           [3, 7],
           [4, "/srv/work"],
           [7, "/home/u/.codex"],
+        ],
+      ],
+    ]),
+    provider_lease_open_omp: request(81, [
+      [1, lease],
+      [
+        2,
+        [
+          [1, 3],
+          [2, "thread-omp"],
+          [3, 9],
+          [4, "/srv/work"],
+          [6, "/home/u/.bigbud-omp/key/s.jsonl"],
+          [8, "write"],
         ],
       ],
     ]),

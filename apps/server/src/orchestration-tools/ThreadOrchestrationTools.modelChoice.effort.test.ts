@@ -17,6 +17,7 @@ const liveHigh: ModelCapabilities = {
 };
 
 const fields = {
+  antigravity: "reasoning",
   codex: "reasoningEffort",
   claudeAgent: "effort",
   cliProxy: "effort",
@@ -26,6 +27,7 @@ const fields = {
   muse: "reasoningEffort",
   opencodeV2: "variant",
   pi: "thinkingLevel",
+  ohMyPi: "thinkingLevel",
 } satisfies Record<(typeof SELECTABLE_PROVIDER_KINDS)[number], string>;
 
 const decide = (request: unknown, ctx: ReturnType<typeof context>) =>
@@ -43,6 +45,19 @@ const catalog = (caps: ModelCapabilities | null = liveHigh) =>
   context({ providers: [provider("codex", {}, [{ slug: "gpt-5", capabilities: caps }])] });
 
 describe("strict delegated model effort", () => {
+  it("delegates native max only when advertised by the selected oh-my-pi model", () => {
+    const selection = { provider: "ohMyPi", model: "exact", subProviderID: "one" } as const;
+    const capabilities = { ...liveHigh, reasoningEffortLevels: [{ value: "max", label: "Max" }] };
+    const ctx = context({
+      providers: [provider("ohMyPi", {}, [{ slug: "exact", subProviderID: "one", capabilities }])],
+    });
+    expect(decide({ ...selection, effort: "max" }, ctx)).toMatchObject({
+      resolved: { used: { ...selection, options: { thinkingLevel: "max" } } },
+    });
+    expect(decide({ ...selection, effort: "high" }, ctx)).toMatchObject({
+      resolved: { effort: { reason: "unsupported-effort" } },
+    });
+  });
   it.each(SELECTABLE_PROVIDER_KINDS)(
     "advertises and patches the verified native field for %s",
     (kind) => {
@@ -116,20 +131,20 @@ describe("strict delegated model effort", () => {
     });
   });
 
-  it.each(["codex", "pi"] as const)(
+  it.each(["codex", "pi", "ohMyPi"] as const)(
     "reports unknown on a remote %s runtime despite verified local support",
     (kind) => {
       const selection = {
         provider: kind,
         model: "exact",
-        ...(kind === "pi" ? { subProviderID: "upstream" } : {}),
+        ...(kind !== "codex" ? { subProviderID: "upstream" } : {}),
       };
       const ctx = context({
         providers: [
           provider(kind, {}, [
             {
               slug: "exact",
-              ...(kind === "pi" ? { subProviderID: "upstream" } : {}),
+              ...(kind !== "codex" ? { subProviderID: "upstream" } : {}),
               capabilities: liveHigh,
             },
           ]),
@@ -138,7 +153,14 @@ describe("strict delegated model effort", () => {
       expect(listDelegatedEffort(ctx, selection).status).toBe("supported");
       const remote = { ...ctx, target: { providerRuntimeExecutionTargetId: "ssh:elsewhere" } };
       expect(listDelegatedEffort(remote, selection)).toEqual({ status: "unknown", levels: [] });
-      expect(decide({ ...selection, effort: "high" }, remote)).toMatchObject({
+      const decision = decide({ ...selection, effort: "high" }, remote);
+      if (kind === "ohMyPi") {
+        expect(decision).toMatchObject({
+          resolved: { outcome: "fallback", reason: "unsupported-execution-target" },
+        });
+        return;
+      }
+      expect(decision).toMatchObject({
         resolved: {
           outcome: "requested",
           effort: { requested: "high", reason: "capabilities-unknown" },
@@ -183,25 +205,30 @@ describe("strict delegated model effort", () => {
     });
   });
 
-  it("keys model aliases and same slugs by exact upstream identity", () => {
-    const ctx = context({
-      providers: [
-        provider("pi", {}, [
-          { slug: "same", name: "Provider A", subProviderID: "a" },
-          { slug: "same", name: "Provider B", subProviderID: "b", capabilities: liveHigh },
-        ]),
-      ],
-    });
-    expect(decide({ provider: "pi", model: "Provider B", effort: "high" }, ctx)).toMatchObject({
-      resolved: { used: { model: "same", subProviderID: "b", options: { thinkingLevel: "high" } } },
-    });
-    expect(
-      decide({ provider: "pi", model: "same", subProviderID: "a", effort: "high" }, ctx),
-    ).toMatchObject({ resolved: { effort: { reason: "capabilities-unknown" } } });
-    expect(decide({ provider: "pi", model: "same", effort: "high" }, ctx)).toMatchObject({
-      resolved: { effort: { reason: "capabilities-unknown" } },
-    });
-  });
+  it.each(["pi", "ohMyPi"] as const)(
+    "keys %s model aliases and same slugs by exact upstream identity",
+    (kind) => {
+      const ctx = context({
+        providers: [
+          provider(kind, {}, [
+            { slug: "same", name: "Provider A", subProviderID: "a" },
+            { slug: "same", name: "Provider B", subProviderID: "b", capabilities: liveHigh },
+          ]),
+        ],
+      });
+      expect(decide({ provider: kind, model: "Provider B", effort: "high" }, ctx)).toMatchObject({
+        resolved: {
+          used: { model: "same", subProviderID: "b", options: { thinkingLevel: "high" } },
+        },
+      });
+      expect(
+        decide({ provider: kind, model: "same", subProviderID: "a", effort: "high" }, ctx),
+      ).toMatchObject({ resolved: { effort: { reason: "capabilities-unknown" } } });
+      expect(decide({ provider: kind, model: "same", effort: "high" }, ctx)).toMatchObject({
+        resolved: { effort: { reason: "capabilities-unknown" } },
+      });
+    },
+  );
 
   it("does not apply an OpenCode variant based on a different catalog directory", () => {
     const selection = { provider: "opencodeV2", model: "model", subProviderID: "gateway" } as const;

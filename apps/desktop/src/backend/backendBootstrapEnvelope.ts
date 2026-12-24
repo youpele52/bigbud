@@ -26,6 +26,10 @@ export interface BackendBootstrapEnvelopeInput {
   readonly startReason?: DesktopBackendStartReason | null;
   /** Child fd of the lifecycle hint pipe, when spawn opened it. The server reads only this. */
   readonly lifecycleHintFd?: number | null;
+  /** Private inherited cleanup channel; available only to the backend child this main process owns. */
+  readonly cleanupFd?: number | null;
+  /** Private Cua recovery pipe; only the descriptor number crosses, never endpoint or state. */
+  readonly cuaRecoveryFd?: number | null;
   readonly ownershipHandoff?: boolean;
 }
 
@@ -58,6 +62,8 @@ export function buildBackendBootstrapEnvelope(input: BackendBootstrapEnvelopeInp
     ...(input.otlpMetricsUrl ? { otlpMetricsUrl: input.otlpMetricsUrl } : {}),
     ...(input.startReason ? { startReason: input.startReason } : {}),
     ...(input.lifecycleHintFd != null ? { lifecycleHintFd: input.lifecycleHintFd } : {}),
+    ...(input.cleanupFd != null ? { cleanupFd: input.cleanupFd } : {}),
+    ...(input.cuaRecoveryFd != null ? { cuaRecoveryFd: input.cuaRecoveryFd } : {}),
   })}\n`;
 }
 

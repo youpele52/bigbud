@@ -32,7 +32,7 @@ it("V2 durable review preserves the cleanup operation across service wrapping so
   const error = await Effect.runPromise(
     reviews
       .run({
-        ownerThreadId: ThreadId.makeUnsafe("v2-cleanup-owner"),
+        ownerThreadId: ThreadId.make("v2-cleanup-owner"),
         jobId: "v2-cleanup-job",
         cwd: "/synthetic",
         input: "synthetic",

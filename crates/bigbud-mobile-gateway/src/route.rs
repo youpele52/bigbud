@@ -4,12 +4,11 @@
 
 use hyper::StatusCode as Status;
 
-const PAIRING_PREFIX: &str = "/api/mobile/pairing/";
-const EXCHANGE_SUFFIX: &str = "/exchange";
-const MOBILE_HANDSHAKE_PATH: &str = "/api/mobile/handshake";
-const MOBILE_WS_PATH: &str = "/mobile-ws";
+use bigbud_mobile_protocol::{
+    EXCHANGE_SUFFIX, MOBILE_HANDSHAKE_PATH, MOBILE_WS_PATH, PAIRING_PREFIX, is_pairing_id,
+};
+
 const MOBILE_ASSET_ROOT: &str = "/mobile";
-const MAX_PAIRING_ID_LEN: usize = 128;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Route {
@@ -49,14 +48,6 @@ fn is_safe_path(path: &str) -> bool {
             .split('/')
             .skip(1)
             .all(|segment| segment != "." && segment != "..")
-}
-
-fn is_pairing_id(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_PAIRING_ID_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 fn classify_pairing(method: &str, rest: &str, has_query: bool) -> Result<Route, Status> {

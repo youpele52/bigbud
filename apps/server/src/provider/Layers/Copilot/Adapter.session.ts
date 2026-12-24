@@ -12,7 +12,7 @@ import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts"
 import { randomUUID } from "node:crypto";
 
 import { type ProviderSession, type ProviderTurnStartResult, TurnId } from "@bigbud/contracts";
-import { type MessageOptions } from "@github/copilot-sdk";
+import { type MessageOptions } from "@microsoft/copilot-sdk";
 import { Effect } from "effect";
 
 import {
@@ -33,6 +33,7 @@ import {
 export { makeStartSession } from "./Adapter.session.start.ts";
 export type { SessionOpsDeps } from "./Adapter.session.start.ts";
 import { type SessionOpsDeps } from "./Adapter.session.start.ts";
+import { applyCopilotTurnMode } from "./Adapter.session.mode.ts";
 
 export const makeSendTurn =
   (deps: SessionOpsDeps): CopilotAdapterShape["sendTurn"] =>
@@ -101,6 +102,7 @@ export const makeSendTurn =
               if (isSessionNotFoundError(firstError)) {
                 const freshSession = await record.renewSession();
                 record.session = freshSession;
+                record.appliedMode = undefined;
                 await record.session.setModel(
                   copilotModelSelection.model,
                   copilotModelSelection.options?.reasoningEffort
@@ -122,6 +124,8 @@ export const makeSendTurn =
         });
       }
 
+      yield* applyCopilotTurnMode(record, input);
+
       const refusal = refusePendingInteractions({
         provider: PROVIDER,
         sessionEpoch: record.sessionEpoch,
@@ -129,7 +133,7 @@ export const makeSendTurn =
         userInputs: record.pendingUserInputs,
       });
       if (refusal) return yield* refusal;
-      const turnId = TurnId.makeUnsafe(`copilot-turn-${randomUUID()}`);
+      const turnId = TurnId.make(`copilot-turn-${randomUUID()}`);
       record.activeTurnId = turnId;
       record.planTrackingToolCallIds.clear();
       record.lastPlanFingerprint = undefined;
@@ -161,12 +165,18 @@ export const makeSendTurn =
       } satisfies ProviderTurnStartResult;
     });
 
+/**
+ * SDK v2 `session.abort` rejects with the runtime's JSON-RPC error. A failed abort while the turn is
+ * still active then follows the best-effort stop path, so the turn cannot keep running; the session
+ * exits recoverably and the next turn starts a new one from the saved resume cursor. If the turn
+ * already finished (Stop pressed as it completed), the session stays as it is.
+ */
 export const makeInterruptTurn =
   (deps: SessionOpsDeps): CopilotAdapterShape["interruptTurn"] =>
   (threadId) =>
     Effect.gen(function* () {
       const record = yield* deps.requireSession(threadId);
-      yield* Effect.tryPromise({
+      const abortError = yield* Effect.tryPromise({
         try: () => record.session.abort(),
         catch: (cause) =>
           new ProviderAdapterRequestError({
@@ -175,17 +185,61 @@ export const makeInterruptTurn =
             detail: toMessage(cause, "Failed to interrupt GitHub Copilot turn."),
             cause,
           }),
+      }).pipe(
+        Effect.as(undefined),
+        Effect.catch((error) => Effect.succeed(error)),
+      );
+      if (!abortError || !record.activeTurnId) return;
+      const exited = yield* deps.makeSyntheticEvent(threadId, "session.exited", {
+        reason: "GitHub Copilot could not interrupt the turn, so its session was stopped.",
+        recoverable: true,
+        exitKind: "error",
       });
+      // Teardown is best-effort; the record goes and the exit is emitted even if a step fails.
+      yield* Effect.ignore(stopSessionRecord(record));
+      if (deps.sessions.get(threadId) === record) deps.sessions.delete(threadId);
+      yield* deps.emit([exited]);
     });
 
-/** Disconnect and clean up a single session record. */
+/** Longer than a graceful SDK stop on a healthy runtime; a hung stop falls back to `forceStop`. */
+const CLIENT_STOP_TIMEOUT_MS = 15_000;
+
+/** Graceful, bounded client stop. A throw, reported cleanup errors or a hang force-stop it. */
+async function stopCopilotClient(client: ActiveCopilotSession["client"]): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), CLIENT_STOP_TIMEOUT_MS);
+  });
+  try {
+    const outcome = await Promise.race([client.stop(), timedOut]);
+    if (outcome !== "timeout" && outcome.length === 0) return;
+  } catch {
+    // Falls through to forceStop, which kills the process and releases the runtime lease.
+  } finally {
+    clearTimeout(timer);
+  }
+  await client.forceStop();
+}
+
+/**
+ * Disconnect and clean up a single session record. Each step runs even if an earlier one fails,
+ * so a dead connection cannot leak the runtime process; the first failure is still reported.
+ */
 export const stopSessionRecord = (
   record: ActiveCopilotSession,
 ): Effect.Effect<void, ProviderAdapterRequestError> =>
   Effect.tryPromise({
     try: async () => {
+      const failures: unknown[] = [];
+      const attempt = async (step: () => unknown) => {
+        try {
+          await step();
+        } catch (cause) {
+          failures.push(cause);
+        }
+      };
       record.stopped = true;
-      record.unsubscribe();
+      await attempt(() => record.unsubscribe());
       for (const pending of record.pendingApprovals.values()) {
         pending.resolve({ kind: "reject" });
       }
@@ -194,9 +248,10 @@ export const stopSessionRecord = (
       }
       record.pendingApprovals.clear();
       record.pendingUserInputs.clear();
-      await record.session.disconnect();
-      await record.client.stop();
-      await record.cleanupRemoteWorkspaceBridge?.();
+      await attempt(() => record.session.disconnect());
+      await attempt(() => stopCopilotClient(record.client));
+      await attempt(() => record.cleanupRemoteWorkspaceBridge?.());
+      if (failures.length > 0) throw failures[0];
     },
     catch: (cause) =>
       new ProviderAdapterRequestError({

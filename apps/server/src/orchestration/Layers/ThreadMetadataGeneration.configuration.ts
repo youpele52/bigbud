@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ServerSettings } from "@bigbud/contracts/core/settings.ts";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import { withMetadataTransaction } from "../../persistence/Layers/ThreadMetadataGeneration.transaction.ts";

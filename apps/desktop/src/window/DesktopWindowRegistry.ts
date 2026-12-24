@@ -21,14 +21,41 @@ export type DesktopWindowRole =
 export class DesktopWindowRegistry {
   readonly #windows = new Map<DesktopWindowRole, BrowserWindow>();
   readonly #rolesByWebContentsId = new Map<number, DesktopWindowRole>();
+  readonly #open = new Set<number>();
+  #checking = false;
+
+  constructor(private readonly onEmpty?: () => void) {}
+
+  // Dismissed floating windows are cached. Minimizing or hiding for a screenshot isn't dismissal.
+  setFloatingOpen(role: "mascot" | "compact-chat", open: boolean): void {
+    const window = this.get(role);
+    if (!window) return;
+    if (open) this.#open.add(window.webContents.id);
+    else if (this.#open.delete(window.webContents.id)) this.checkForExit();
+  }
+
+  isOpen(window: BrowserWindow): boolean {
+    return !window.isDestroyed() && this.#open.has(window.webContents.id);
+  }
+
+  checkForExit(): void {
+    if (!this.onEmpty || this.#checking || this.#open.size) return;
+    this.#checking = true;
+    setImmediate(() => {
+      this.#checking = false;
+      if (!this.#open.size) this.onEmpty?.();
+    });
+  }
 
   register(role: DesktopWindowRole, window: BrowserWindow): void {
     const webContentsId = window.webContents.id;
     if (role !== REMOTE_BACKEND_WINDOW_ROLE) this.#windows.set(role, window);
     this.#rolesByWebContentsId.set(webContentsId, role);
+    if (role !== COMPUTER_USE_SAFETY_ROLE) this.#open.add(webContentsId);
     window.once("closed", () => {
       if (this.#windows.get(role) === window) this.#windows.delete(role);
       this.#rolesByWebContentsId.delete(webContentsId);
+      if (this.#open.delete(webContentsId)) this.checkForExit();
     });
   }
 

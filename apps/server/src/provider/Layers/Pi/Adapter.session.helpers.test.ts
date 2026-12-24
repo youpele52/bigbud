@@ -11,7 +11,7 @@ function makeSession(
 ): ActivePiSession {
   return {
     process: { request },
-    threadId: ThreadId.makeUnsafe("pi-thinking-thread"),
+    threadId: ThreadId.make("pi-thinking-thread"),
     sessionEpoch: 0,
     model: "reasoning-model",
     providerID: "openai",

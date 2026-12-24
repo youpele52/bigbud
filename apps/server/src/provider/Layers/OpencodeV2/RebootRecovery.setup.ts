@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { randomBytes } from "node:crypto";
 import { applyV2RebootRecovery } from "./RebootRecovery.ts";
 import { readV2RebootCheckpoint, readV2RebootProof } from "./RebootRecovery.proof.ts";

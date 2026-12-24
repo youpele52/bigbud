@@ -13,6 +13,7 @@ import {
   type ComposerTerminalAnnotationAttachment,
 } from "../../../stores/composer/types.annotation.store";
 import { buildChatCitationPrompt } from "../../../lib/terminalContext.citations";
+import { joinWorkspaceEntryPath } from "../../files/filesPanel.dnd";
 
 const COMMENT_INSTRUCTION_LINE =
   "Use the selected content and the user's comment as context. If the comment asks for a change, make it. If it asks a question, answer it.";
@@ -38,6 +39,7 @@ export function buildCodeAnnotationPrompt(annotation: ComposerCodeAnnotationAtta
         : annotation.intent === "context"
           ? "Use the selected code as context when responding."
           : undefined;
+  const fullPath = joinWorkspaceEntryPath(annotation.file.cwd, annotation.file.relativePath);
   const lines = [
     "Code annotation",
     "",
@@ -48,6 +50,7 @@ export function buildCodeAnnotationPrompt(annotation: ComposerCodeAnnotationAtta
     ...(annotation.file.projectName ? [`Project: ${annotation.file.projectName}`] : []),
     `Workspace: ${annotation.file.cwd}`,
     `Path: ${annotation.file.relativePath}`,
+    `Full path: ${fullPath}`,
     lineLabel,
     "",
     "Selected code:",

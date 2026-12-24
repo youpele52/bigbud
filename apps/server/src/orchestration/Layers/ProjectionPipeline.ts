@@ -8,7 +8,7 @@
  */
 import { type OrchestrationEvent } from "@bigbud/contracts";
 import { Effect, FileSystem, Layer, Option, Path, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { isPersistenceError, toPersistenceSqlError } from "../../persistence/Errors.ts";
 import { orchestrationSequenceFrontierSql } from "../../persistence/OrchestrationSequenceFrontier.ts";

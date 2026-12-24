@@ -1,7 +1,7 @@
 import { RuntimeTaskId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadTaskRepository } from "../Services/ProjectionThreadTasks.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
@@ -13,7 +13,7 @@ const layer = it.layer(
 );
 
 const task = {
-  id: RuntimeTaskId.makeUnsafe("task-1"),
+  id: RuntimeTaskId.make("task-1"),
   status: "inProgress" as const,
   subject: "Durable task",
   source: "observed" as const,
@@ -31,7 +31,7 @@ layer("ProjectionThreadTaskRepository", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadTaskRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-1");
+      const threadId = ThreadId.make("thread-1");
       yield* insertProjectionThreadParent({ sql, threadId, createdAt: task.createdAt });
       yield* repository.upsert({ taskId: task.id, threadId, task });
       const loaded = yield* repository.getByTaskId({ taskId: task.id });
@@ -49,7 +49,7 @@ layer("ProjectionThreadTaskRepository", (it) => {
   it.effect("requires a projected thread before writing a task", () =>
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadTaskRepository;
-      const threadId = ThreadId.makeUnsafe("missing-thread");
+      const threadId = ThreadId.make("missing-thread");
 
       assert.equal(
         (yield* Effect.exit(repository.upsert({ taskId: task.id, threadId, task })))._tag,

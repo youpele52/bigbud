@@ -35,9 +35,9 @@ export const NotesListResult = Schema.Struct({
 });
 export type NotesListResult = typeof NotesListResult.Type;
 
-export class NotesListError extends Schema.TaggedErrorClass<NotesListError>()("NotesListError", {
+export class NotesListError extends Schema.TaggedError<NotesListError>()("NotesListError", {
   message: TrimmedNonEmptyString,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const NotesGetInput = Schema.Struct({
@@ -45,9 +45,9 @@ export const NotesGetInput = Schema.Struct({
 });
 export type NotesGetInput = typeof NotesGetInput.Type;
 
-export class NotesGetError extends Schema.TaggedErrorClass<NotesGetError>()("NotesGetError", {
+export class NotesGetError extends Schema.TaggedError<NotesGetError>()("NotesGetError", {
   message: TrimmedNonEmptyString,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const NotesCreateInput = Schema.Struct({
@@ -57,13 +57,10 @@ export const NotesCreateInput = Schema.Struct({
 });
 export type NotesCreateInput = typeof NotesCreateInput.Type;
 
-export class NotesCreateError extends Schema.TaggedErrorClass<NotesCreateError>()(
-  "NotesCreateError",
-  {
-    message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
-  },
-) {}
+export class NotesCreateError extends Schema.TaggedError<NotesCreateError>()("NotesCreateError", {
+  message: TrimmedNonEmptyString,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
 
 export const NotesUpdateInput = Schema.Struct({
   noteId: NoteId,
@@ -73,13 +70,10 @@ export const NotesUpdateInput = Schema.Struct({
 });
 export type NotesUpdateInput = typeof NotesUpdateInput.Type;
 
-export class NotesUpdateError extends Schema.TaggedErrorClass<NotesUpdateError>()(
-  "NotesUpdateError",
-  {
-    message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
-  },
-) {}
+export class NotesUpdateError extends Schema.TaggedError<NotesUpdateError>()("NotesUpdateError", {
+  message: TrimmedNonEmptyString,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
 
 export const NotesDeleteInput = Schema.Struct({
   noteId: NoteId,
@@ -91,10 +85,7 @@ export const NotesDeleteResult = Schema.Struct({
 });
 export type NotesDeleteResult = typeof NotesDeleteResult.Type;
 
-export class NotesDeleteError extends Schema.TaggedErrorClass<NotesDeleteError>()(
-  "NotesDeleteError",
-  {
-    message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
-  },
-) {}
+export class NotesDeleteError extends Schema.TaggedError<NotesDeleteError>()("NotesDeleteError", {
+  message: TrimmedNonEmptyString,
+  cause: Schema.optional(Schema.Defect()),
+}) {}

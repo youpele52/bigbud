@@ -8,7 +8,7 @@ it("rejects relative native Locations before reading profile storage or resolvin
       { config: { runtimeTargetId: "local", profileRoot: "/nonexistent-profile" } } as never,
       {
         provider: "opencodeV2",
-        threadId: ThreadId.makeUnsafe("folderless-chat"),
+        threadId: ThreadId.make("folderless-chat"),
         runtimeMode: "full-access",
         cwd: "relative-default",
       },

@@ -11,12 +11,15 @@ vi.mock("~/stores/browser/browserPanel.actions", () => ({
   openBrowserPanel: openBrowserPanelMock,
 }));
 
+import { useWhatsNewStore, resetWhatsNewStoreForTests } from "../../stores/ui/whatsNew.store";
+import { loadWhatsNewNotes } from "../whats-new/WhatsNewDialog.content";
 import { SidebarHelpMenu } from "./SidebarHelpMenu";
+
+vi.mock("../whats-new/WhatsNewDialog.content", { spy: true });
 
 const helpDestinations = [
   ["Getting started", "https://bigbud.app/docs/#getting-started"],
   ["Using bigbud", "https://bigbud.app/docs/#using-bigbud"],
-  ["What's new?", "https://bigbud.app/changelog/#whats-new"],
   ["Keyboard shortcuts", "https://bigbud.app/docs/#6-keyboard-shortcuts"],
   ["Tutorials", "https://www.youtube.com/@bigbudapp"],
   ["Follow bigbud on X", "https://x.com/bigbudapp"],
@@ -47,6 +50,7 @@ describe("SidebarHelpMenu", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     openBrowserPanelMock.mockReset();
+    resetWhatsNewStoreForTests();
   });
 
   it("opens each help destination in the in-app browser", async () => {
@@ -57,5 +61,28 @@ describe("SidebarHelpMenu", () => {
       await page.getByRole("menuitem", { name: label }).click();
       expect(openBrowserPanelMock).toHaveBeenLastCalledWith({ url });
     }
+  });
+
+  it("opens the bundled release notes in the What's new dialog", async () => {
+    await using _ = await mountHelpMenu();
+    await page.getByLabelText("Help").click();
+    await page.getByRole("menuitem", { name: "What's new?" }).click();
+    await vi.waitFor(() => expect(useWhatsNewStore.getState().open).toBe(true));
+    const { opening } = useWhatsNewStore.getState();
+    expect(opening).toMatchObject({ openedBy: "help", offerName: false });
+    expect(opening?.notes.highlights.length).toBeGreaterThan(0);
+    expect(openBrowserPanelMock).not.toHaveBeenCalled();
+  });
+
+  it("opens the website changelog when the build has no notes", async () => {
+    vi.mocked(loadWhatsNewNotes).mockResolvedValueOnce(null);
+    await using _ = await mountHelpMenu();
+    await page.getByLabelText("Help").click();
+    await page.getByRole("menuitem", { name: "What's new?" }).click();
+    await vi.waitFor(() =>
+      expect(openBrowserPanelMock).toHaveBeenCalledWith({
+        url: "https://bigbud.app/changelog/#whats-new",
+      }),
+    );
   });
 });

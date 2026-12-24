@@ -1,3 +1,4 @@
+import { WorkspaceTurn } from "../../../workspace-access/WorkspaceTurn.ts";
 import { randomUUID } from "node:crypto";
 
 import { Effect } from "effect";
@@ -20,18 +21,30 @@ export function makeCodexTurnControl(manager: CodexAppServerManager): Pick<
     });
 
   const steerTurn: NonNullable<CodexAdapterShape["steerTurn"]> = (threadId, input, turnId) =>
-    turnId === undefined
-      ? Effect.fail(toRequestError(threadId, "turn/steer", new Error("Expected turn is required.")))
-      : Effect.tryPromise({
-          try: () =>
-            manager.steerTurn({
+    Effect.flatMap(WorkspaceTurn, (workspace) =>
+      workspace || turnId === undefined
+        ? Effect.fail(
+            toRequestError(
               threadId,
-              input,
-              expectedTurnId: turnId,
-              clientUserMessageId: randomUUID(),
-            }),
-          catch: (cause) => toRequestError(threadId, "turn/steer", cause),
-        });
+              "turn/steer",
+              new Error(
+                workspace
+                  ? "Destination access requires a fresh turn."
+                  : "Expected turn is required.",
+              ),
+            ),
+          )
+        : Effect.tryPromise({
+            try: () =>
+              manager.steerTurn({
+                threadId,
+                input,
+                expectedTurnId: turnId,
+                clientUserMessageId: randomUUID(),
+              }),
+            catch: (cause) => toRequestError(threadId, "turn/steer", cause),
+          }),
+    );
 
   // A parent `turn/interrupt` does not stop child agent threads (live probe, codex-cli 0.163.0),
   // so thread Stop interrupts every running child thread, foreground or background.

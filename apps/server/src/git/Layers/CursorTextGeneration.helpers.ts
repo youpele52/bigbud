@@ -5,6 +5,10 @@
  * @module CursorTextGeneration.helpers
  */
 import { TextGenerationError, type CursorSettings } from "@bigbud/contracts";
+import type * as EffectAcpErrors from "effect-acp/errors";
+
+import { isAcpAuthenticateTimeoutError } from "../../provider/acp/AcpSessionRuntime.start.ts";
+import { GROK_BUILD_SIGN_IN_DETAIL } from "../../provider/Layers/Cursor/Adapter.startSession.errors.ts";
 
 export type CursorTextGenerationOperation =
   | "generateCommitMessage"
@@ -27,9 +31,15 @@ export function mapCursorTextGenerationError(
   detail: string,
   cause: unknown,
 ): TextGenerationError {
+  // A signed-out Grok Build never answers `authenticate`; say how to sign in, as sessions do.
+  const signedOut =
+    typeof cause === "object" &&
+    cause !== null &&
+    "_tag" in cause &&
+    isAcpAuthenticateTimeoutError(cause as EffectAcpErrors.AcpError);
   return new TextGenerationError({
     operation,
-    detail,
+    detail: signedOut ? GROK_BUILD_SIGN_IN_DETAIL : detail,
     ...(cause !== undefined ? { cause } : {}),
   });
 }

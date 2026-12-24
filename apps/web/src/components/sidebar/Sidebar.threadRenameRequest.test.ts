@@ -5,7 +5,7 @@ import {
   useThreadRenameRequest,
 } from "./Sidebar.threadRenameRequest";
 
-const threadId = ThreadId.makeUnsafe("rename-target");
+const threadId = ThreadId.make("rename-target");
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-11T10:00:00.000Z"));
@@ -44,7 +44,7 @@ it("a stale timer or consumer cannot erase a newer request for the same thread",
 it("only the current request can be consumed", () => {
   useThreadRenameRequest.getState().request(threadId);
   const oldId = useThreadRenameRequest.getState().requestId;
-  const other = ThreadId.makeUnsafe("another-target");
+  const other = ThreadId.make("another-target");
   useThreadRenameRequest.getState().request(other);
   useThreadRenameRequest.getState().consume(oldId);
   expect(useThreadRenameRequest.getState().threadId).toBe(other);

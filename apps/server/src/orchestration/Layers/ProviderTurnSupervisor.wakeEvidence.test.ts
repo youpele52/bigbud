@@ -37,7 +37,7 @@ const awaitApproval = (h: RecoveryHarness) =>
   h.patchThread({
     activities: [
       {
-        id: EventId.makeUnsafe("approval"),
+        id: EventId.make("approval"),
         tone: "approval",
         kind: "approval.requested",
         summary: "Run deploy?",

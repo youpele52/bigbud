@@ -62,7 +62,7 @@ it.each([
               });
               return yield* Effect.flip(
                 adapter.startSession({
-                  threadId: ThreadId.makeUnsafe(`diagnostic-${stage}`),
+                  threadId: ThreadId.make(`diagnostic-${stage}`),
                   cwd: directory,
                   runtimeMode: "approval-required",
                   modelSelection: {

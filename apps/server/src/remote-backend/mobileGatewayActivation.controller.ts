@@ -316,7 +316,7 @@ export const makeNativeMobileActivationController = Effect.fn(
   "makeNativeMobileActivationController",
 )(function* (inputs: RemoteMobileNativeInputsValue) {
   const run = Effect.runPromiseWith(
-    yield* Effect.services<
+    yield* Effect.context<
       | NativeMobileActivationServices
       | NativeMobileSuccessorServices
       | MobileRuntimeAssetsRepairServices

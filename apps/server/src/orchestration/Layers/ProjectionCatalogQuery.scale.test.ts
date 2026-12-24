@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { performance } from "node:perf_hooks";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -94,7 +94,7 @@ layer("ProjectionCatalogQuery historical-scale bounds", (it) => {
       const threadSummariesElapsedMs = performance.now() - threadSummariesStartedAt;
       const detailStartedAt = performance.now();
       const detail = yield* query.getSelectedThreadDetail({
-        threadId: ThreadId.makeUnsafe("history-thread-00000"),
+        threadId: ThreadId.make("history-thread-00000"),
         messageLimit: 999,
       });
       const detailElapsedMs = performance.now() - detailStartedAt;
@@ -109,7 +109,7 @@ layer("ProjectionCatalogQuery historical-scale bounds", (it) => {
       assert.isBelow(catalogPayloadBytes, 4 * 1024);
       assert.isBelow(threadPayloadBytes, 16 * 1024);
       assert.isBelow(detailPayloadBytes, 64 * 1024);
-      assert.equal(catalog.projects[0]?.id, ProjectId.makeUnsafe("history-project-000"));
+      assert.equal(catalog.projects[0]?.id, ProjectId.make("history-project-000"));
       if (process.env.BIGBUD_STARTUP_CATALOG_BENCHMARK === "1") {
         process.stdout.write(
           `${JSON.stringify({

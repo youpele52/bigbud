@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { insertProjectionThreadParent } from "../Layers/ProjectionThread.test.helpers.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -28,7 +28,7 @@ it.layer(Layer.mergeAll(NodeSqliteClient.layerMemory()))(
         `;
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe("new-thread"),
+          threadId: ThreadId.make("new-thread"),
           projectId: "project",
         });
         yield* sql`DELETE FROM projection_threads WHERE thread_id = 'new-thread'`;
@@ -79,7 +79,7 @@ it.layer(Layer.mergeAll(NodeSqliteClient.layerMemory()))(
     it.effect("preserves deletion evidence after the 093 identity cascade", () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("legacy-deleted-thread");
+        const threadId = ThreadId.make("legacy-deleted-thread");
         yield* runMigrations({ toMigrationInclusive: 92 });
         yield* insertProjectionThreadParent({ sql, threadId, projectId: "legacy-project" });
         yield* sql`

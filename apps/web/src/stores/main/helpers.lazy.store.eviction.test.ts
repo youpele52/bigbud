@@ -15,12 +15,12 @@ import { makeEvent, makeState, makeThread } from "./main.store.test.helpers";
 const AT = "2026-02-27T00:00:00.000Z";
 
 function loadedThread(index: number): Thread {
-  const id = ThreadId.makeUnsafe(`thread-${index}`);
+  const id = ThreadId.make(`thread-${index}`);
   return makeThread({
     id,
     messages: [
       {
-        id: MessageId.makeUnsafe(`message-${index}`),
+        id: MessageId.make(`message-${index}`),
         role: "user",
         text: "hi",
         createdAt: AT,
@@ -29,7 +29,7 @@ function loadedThread(index: number): Thread {
     ],
     activities: [
       {
-        id: EventId.makeUnsafe(`tool-${index}`),
+        id: EventId.make(`tool-${index}`),
         tone: "tool",
         kind: "tool.completed",
         summary: "Tool",
@@ -38,7 +38,7 @@ function loadedThread(index: number): Thread {
         createdAt: AT,
       },
       {
-        id: EventId.makeUnsafe(`approval-${index}`),
+        id: EventId.make(`approval-${index}`),
         tone: "approval",
         kind: "approval.requested",
         summary: "Approval",
@@ -78,7 +78,7 @@ function openThread(state: AppState, index: number): AppState {
 
 describe("hydrated thread eviction", () => {
   it("keeps full detail only for the most recently viewed threads", () => {
-    let state = makeState(makeThread({ id: ThreadId.makeUnsafe("thread-unrelated") }));
+    let state = makeState(makeThread({ id: ThreadId.make("thread-unrelated") }));
     for (let index = 0; index <= MAX_HYDRATED_THREADS + 1; index += 1) {
       state = openThread(state, index);
     }
@@ -102,11 +102,11 @@ describe("hydrated thread eviction", () => {
   });
 
   it("re-viewing a thread moves it to the front instead of evicting it", () => {
-    let state = makeState(makeThread({ id: ThreadId.makeUnsafe("thread-unrelated") }));
+    let state = makeState(makeThread({ id: ThreadId.make("thread-unrelated") }));
     for (let index = 0; index < MAX_HYDRATED_THREADS; index += 1) {
       state = openThread(state, index);
     }
-    state = markThreadViewed(state, ThreadId.makeUnsafe("thread-0"));
+    state = markThreadViewed(state, ThreadId.make("thread-0"));
     state = openThread(state, MAX_HYDRATED_THREADS);
 
     expect(state.threadHydrationById["thread-0"]).toEqual({ status: "complete" });
@@ -119,7 +119,7 @@ describe("hydrated thread eviction", () => {
       ...state,
       threadHydrationById: { ...state.threadHydrationById, "thread-1": { status: "loadingOlder" } },
     };
-    state = unloadHydratedThreads(state, ThreadId.makeUnsafe("thread-0"));
+    state = unloadHydratedThreads(state, ThreadId.make("thread-0"));
 
     expect(state.threadHydrationById["thread-1"]).toEqual({ status: "loadingOlder" });
     expect(threadAt(state, 1).messages).toHaveLength(1);
@@ -150,7 +150,7 @@ describe("hydrated thread eviction", () => {
   );
 
   it("marks every hydrated non-selected thread unloaded on a baseline reset", () => {
-    const state = unloadHydratedThreads(stateWithLoadedThreads(3), ThreadId.makeUnsafe("thread-1"));
+    const state = unloadHydratedThreads(stateWithLoadedThreads(3), ThreadId.make("thread-1"));
 
     expect(state.threadHydrationById["thread-0"]).toEqual({ status: "unloaded" });
     expect(state.threadHydrationById["thread-1"]).toEqual({ status: "complete" });
@@ -162,7 +162,7 @@ describe("hydrated thread eviction", () => {
 
 describe("live events for summary-only threads", () => {
   const summaryOnlyState = () => {
-    const thread = makeThread({ id: ThreadId.makeUnsafe("thread-1") });
+    const thread = makeThread({ id: ThreadId.make("thread-1") });
     const base = makeState(thread);
     return {
       ...base,
@@ -194,8 +194,8 @@ describe("live events for summary-only threads", () => {
     const state = applyOrchestrationEvent(
       summaryOnlyState(),
       makeEvent("thread.message-sent", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
-        messageId: MessageId.makeUnsafe("message-new"),
+        threadId: ThreadId.make("thread-1"),
+        messageId: MessageId.make("message-new"),
         role: "user",
         text: "a new message",
         turnId: null,
@@ -212,14 +212,14 @@ describe("live events for summary-only threads", () => {
   it("keeps pending-request activities but drops work-log activities", () => {
     const activity = (id: string, kind: string) =>
       makeEvent("thread.activity-appended", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         activity: {
-          id: EventId.makeUnsafe(id),
+          id: EventId.make(id),
           tone: "info",
           kind,
           summary: kind,
           payload: { requestId: "request-1" },
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           createdAt: AT,
         },
       });

@@ -1,9 +1,10 @@
-import type { CopilotClient } from "@github/copilot-sdk";
+import type { CopilotClient } from "@microsoft/copilot-sdk";
 import { copilotSdk, loadCopilotSdk } from "./copilotSdk.lazy.ts";
-import { makeCopilotClientOptions } from "./Adapter.types.cli.ts";
+import { makeCopilotClientOptions, makeCopilotClientSetup } from "./Adapter.types.cli.ts";
 import { copilotRuntimeRoot } from "@bigbud/shared/copilotRuntime.paths";
 import { acquireCopilotLease } from "@bigbud/shared/copilotRuntime.storage";
 import { prepareCopilotVendorCache } from "./Runtime.vendorCache.ts";
+import { startCopilotRuntimeChecked } from "./Runtime.compatibility.ts";
 
 /** Leases precede resolution so uninstall cannot race a new probe, title request, or session. */
 export async function createLeasedCopilotClient(
@@ -18,7 +19,11 @@ export async function createLeasedCopilotClient(
   const release = await acquireCopilotLease(root);
   try {
     await prepareCopilotVendorCache(root);
-    const client = new (copilotSdk().CopilotClient)(makeCopilotClientOptions(input));
+    const { options, invocation } = makeCopilotClientSetup(input);
+    const client = new (copilotSdk().CopilotClient)(options);
+    // The SDK's implicit start from createSession/resumeSession also calls `this.start()`.
+    const start = client.start.bind(client);
+    client.start = () => startCopilotRuntimeChecked(start, invocation.path);
     const stop = client.stop.bind(client);
     const forceStop = client.forceStop.bind(client);
     client.stop = async () => {

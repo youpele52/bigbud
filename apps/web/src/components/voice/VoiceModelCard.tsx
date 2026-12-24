@@ -1,0 +1,58 @@
+import { ExternalLinkIcon } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+export function VoiceModelCard({
+  children,
+  highlight = false,
+}: {
+  children: ReactNode;
+  highlight?: boolean;
+}) {
+  return (
+    <article
+      className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between ${highlight ? "rounded-xl border border-blue-500/30 bg-blue-500/5" : ""}`}
+    >
+      {children}
+    </article>
+  );
+}
+export function ModelBadge({ children, tone }: { children: string; tone: "blue" | "amber" }) {
+  const classes =
+    tone === "blue"
+      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+      : "bg-amber-500/10 text-amber-600 dark:text-amber-400";
+  return <span className={`rounded-full px-2 py-0.5 text-xs ${classes}`}>{children}</span>;
+}
+
+export function ModelSource({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+    >
+      Model source <ExternalLinkIcon className="size-3" />
+    </a>
+  );
+}
+export function ModelBrowser({
+  label,
+  open,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  children: ReactNode;
+}) {
+  const details = useRef<HTMLDetailsElement>(null);
+  // Reveal progress without hiding the next action when the download finishes.
+  useEffect(() => {
+    if (open && details.current) details.current.open = true;
+  }, [open]);
+  return (
+    <details ref={details} className="divide-y rounded-xl border">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{label}</summary>
+      {children}
+    </details>
+  );
+}

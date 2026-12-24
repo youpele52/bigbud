@@ -157,16 +157,22 @@ fn host_rss_stays_within_256_mib_at_24_ptys_with_two_snapshots_in_flight() {
                 .accepted
         );
     }
-    // Past the first memory sample (allocator relief) and with every screen full.
+    // Past the first memory sample (allocator relief) and with every screen full: the screen
+    // memory stops growing between two reports. A fixed size would tie the test to one engine.
+    let settle_deadline = Instant::now() + Duration::from_secs(120);
+    let mut previous = 0;
     let report = loop {
+        assert!(Instant::now() < settle_deadline, "screens never settled");
         let frame = client
             .recv(Duration::from_secs(20))
             .expect("resource report");
         if let Some(Payload::HostResourceReport(report)) = frame.payload
             && report.live_ptys == 24
-            && report.screen_model_bytes > 24 * 6 * 1024 * 1024
         {
-            break report;
+            if report.screen_model_bytes > 0 && report.screen_model_bytes == previous {
+                break report;
+            }
+            previous = report.screen_model_bytes;
         }
     };
     let idle_rss = host.rss_bytes();

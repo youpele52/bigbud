@@ -123,6 +123,11 @@ describe("createBuildConfig", () => {
         binaries: [
           "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
           "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+          "Contents/Resources/server/maintenance/bin/bigbud-maintenance",
+          "Contents/Resources/server/delivery/bin/bigbud-delivery",
+          "Contents/Resources/server/voice/bin/bigbud-voice",
+          "Contents/Resources/server/voice/bin/bigbud-voice-target",
+          "Contents/Resources/server/voice/bin/bigbud-voice-speech",
           // U4: both Mac architectures ship and sign the native SSH owner.
           "Contents/Resources/server/ssh-owner/bin/bigbud-ssh-owner",
         ],
@@ -165,13 +170,14 @@ describe("pickExternalDependencies", () => {
   it("keeps the exact Copilot CLI runtime alongside its SDK", () => {
     assert.deepEqual(
       pickExternalDependencies({
-        "@github/copilot": "1.0.73",
-        "@github/copilot-sdk": "1.0.7",
+        "@github/copilot": "1.0.129",
+        "@microsoft/copilot-sdk": "2.0.16",
+        "@github/copilot-sdk": "1.0.28",
         effect: "4.0.0-beta.43",
       }),
       {
-        "@github/copilot": "1.0.73",
-        "@github/copilot-sdk": "1.0.7",
+        "@github/copilot": "1.0.129",
+        "@microsoft/copilot-sdk": "2.0.16",
       },
     );
   });

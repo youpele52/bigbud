@@ -93,7 +93,7 @@ export async function pendingV2Interactions(
     }
     events.push({
       ...runtimeEventBase(session, `permission:${request.id}`),
-      requestId: RuntimeRequestId.makeUnsafe(request.id),
+      requestId: RuntimeRequestId.make(request.id),
       requestGeneration:
         nativeInteractionGeneration(session, "request.opened", request.id) ?? crypto.randomUUID(),
       type: "request.opened",
@@ -118,7 +118,7 @@ export async function pendingV2Interactions(
     }
     events.push({
       ...runtimeEventBase(session, `form:${form.id}`),
-      requestId: RuntimeRequestId.makeUnsafe(form.id),
+      requestId: RuntimeRequestId.make(form.id),
       requestGeneration:
         nativeInteractionGeneration(session, "user-input.requested", form.id) ??
         crypto.randomUUID(),
@@ -201,7 +201,7 @@ export async function replyV2Permission(
   );
   return {
     ...runtimeEventBase(session, `permission-resolved:${id}`),
-    requestId: RuntimeRequestId.makeUnsafe(id),
+    requestId: RuntimeRequestId.make(id),
     requestGeneration: nativeInteractionGeneration(session, "request.opened", id),
     type: "request.resolved" as const,
     payload: { requestType: permissionType(request.action), decision },
@@ -247,7 +247,7 @@ export async function replyV2Form(
   );
   return {
     ...runtimeEventBase(session, `form-resolved:${id}`),
-    requestId: RuntimeRequestId.makeUnsafe(id),
+    requestId: RuntimeRequestId.make(id),
     requestGeneration: nativeInteractionGeneration(session, "user-input.requested", id),
     type: "user-input.resolved" as const,
     payload: { answers: answer },

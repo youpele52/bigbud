@@ -48,7 +48,7 @@ it.each(["off", "on"])(
       <div className="flex flex-col" style={{ position: "fixed", inset: 0 }}>
         <div className="min-h-0 flex-1 overflow-hidden">
           <ThreadTerminalDrawer
-            threadId={ThreadId.makeUnsafe("reliability")}
+            threadId={ThreadId.make("reliability")}
             terminalBaseLabel="Chats"
             visible
             cwd="/synthetic"

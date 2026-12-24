@@ -161,7 +161,7 @@ export const consumeDesktopLifecycleHints = Effect.fn("consumeDesktopLifecycleHi
   const writeAck = options.writeAck ?? ((ack) => writeDesktopLifecycleHintAck(ack));
   const queue = yield* Queue.unbounded<HintItem, Cause.Done>();
   // Data callbacks and the SIGTERM drain run outside the fiber; quit lines apply synchronously.
-  const runSync = Effect.runSyncWith(yield* Effect.services<never>());
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>());
 
   const applyLine = (line: string) => {
     const parsed = parseDesktopLifecycleHintLine(line);

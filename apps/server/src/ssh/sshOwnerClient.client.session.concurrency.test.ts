@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SshOwnerClientOperation } from "./sshOwnerClient.codec.ts";

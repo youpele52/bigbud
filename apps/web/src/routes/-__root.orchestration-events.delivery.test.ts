@@ -25,9 +25,9 @@ vi.mock("../lib/orchestrationCommandRecovery", () => ({
   clearPersistedCommandsForCanonicalEvents: vi.fn(async () => undefined),
 }));
 
-const threadId = ThreadId.makeUnsafe("thread-streaming-prefix");
-const messageId = MessageId.makeUnsafe("assistant-streaming-prefix");
-const turnId = TurnId.makeUnsafe("turn-streaming-prefix");
+const threadId = ThreadId.make("thread-streaming-prefix");
+const messageId = MessageId.make("assistant-streaming-prefix");
+const turnId = TurnId.make("turn-streaming-prefix");
 const createdAt = "2026-09-28T11:58:12.423Z";
 
 function messageEvent(sequence: number, text: string, streaming: boolean) {

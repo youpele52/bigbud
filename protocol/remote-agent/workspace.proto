@@ -2,6 +2,68 @@ syntax = "proto3";
 
 package bigbud.remote_agent.v1;
 
+// Protocol 1.12, workspace.scoped-read 1.0. Only an authenticated coordinator
+// may bind. The opaque binding digest covers its verified grant and generation.
+// Identities are decimal device:inode:birthtimeNs. No general workspace registration.
+message ScopedReadBindRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string canonical_root = 3;
+  string root_identity = 4;
+  string relative_path = 5;
+  string leaf_identity = 6;
+  string binding_digest = 7;
+  uint64 revision = 8;
+  uint32 max_bytes = 9;
+}
+
+// Single use, on this session only, within 10 seconds. No path override.
+message ScopedReadRequest {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  uint64 revision = 4;
+}
+
+message ScopedReadResponse {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  bytes content = 4;
+  string sha256 = 5;
+  string error_code = 6;
+}
+
+// Protocol 1.12 workspace.scoped-create 1.0: an independently authorized,
+// absent, literal leaf only. Stage privately; no replacement or path override.
+message ScopedCreateStageRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string canonical_root = 3;
+  string root_identity = 4;
+  string leaf = 5;
+  string binding_digest = 6;
+  uint64 revision = 7;
+  bytes content = 8;
+  string sha256 = 9;
+}
+
+message ScopedCreatePublishRequest {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  uint64 revision = 4;
+}
+
+message ScopedCreateResponse {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  string sha256 = 4;
+  bool published = 5;
+  string error_code = 6;
+}
+
 message WorkspaceOpenRequest {
   string request_id = 1;
   string workspace_handle = 2;

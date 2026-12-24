@@ -35,7 +35,7 @@ export function providerSubagentTaskId(
   epoch: number | string,
   nativeId: string,
 ) {
-  return RuntimeTaskId.makeUnsafe(`${provider}:${threadId}:${epoch}:${nativeId}`);
+  return RuntimeTaskId.make(`${provider}:${threadId}:${epoch}:${nativeId}`);
 }
 
 export interface ProviderSubagentUpdate {

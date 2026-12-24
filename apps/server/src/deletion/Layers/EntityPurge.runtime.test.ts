@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
 import { CheckpointStoreLive } from "../../checkpointing/Layers/CheckpointStore.ts";
@@ -41,7 +41,7 @@ const seedDeletableThread = Effect.fn("seedDeletableRuntimeThread")(function* (i
   readonly worktreePath: string;
 }) {
   const sql = yield* SqlClient.SqlClient;
-  const projectId = ProjectId.makeUnsafe(`project-${input.threadId}`);
+  const projectId = ProjectId.make(`project-${input.threadId}`);
   yield* sql`
     INSERT INTO projection_projects (project_id, title, scripts_json, created_at, updated_at)
     VALUES (${projectId}, 'Project', '{}', ${NOW}, ${NOW})
@@ -104,7 +104,7 @@ it.layer(testLayer)("EntityPurge runtime quiescence", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const threadId = ThreadId.makeUnsafe("runtime-before-purge");
+      const threadId = ThreadId.make("runtime-before-purge");
       const worktreePath = `${config.worktreesDir}/runtime-before-purge`;
       yield* fs.makeDirectory(worktreePath);
       yield* seedDeletableThread({ threadId, worktreePath });
@@ -127,7 +127,7 @@ it.layer(testLayer)("EntityPurge runtime quiescence", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const threadId = ThreadId.makeUnsafe("runtime-during-purge");
+      const threadId = ThreadId.make("runtime-during-purge");
       const worktreePath = `${config.worktreesDir}/runtime-during-purge`;
       yield* fs.makeDirectory(worktreePath);
       yield* seedDeletableThread({ threadId, worktreePath });
@@ -186,7 +186,7 @@ it.layer(testLayer)("EntityPurge runtime quiescence", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const checkpointStore = yield* CheckpointStore;
       const config = yield* ServerConfig;
-      const threadId = ThreadId.makeUnsafe("runtime-before-files");
+      const threadId = ThreadId.make("runtime-before-files");
       const worktreePath = `${config.worktreesDir}/runtime-before-files`;
       yield* fs.makeDirectory(worktreePath);
       yield* initializeCheckpointRepository(worktreePath);
@@ -238,7 +238,7 @@ it.layer(testLayer)("EntityPurge runtime quiescence", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const threadId = ThreadId.makeUnsafe("runtime-before-root");
+      const threadId = ThreadId.make("runtime-before-root");
       const worktreePath = `${config.worktreesDir}/runtime-before-root`;
       yield* fs.makeDirectory(worktreePath);
       yield* seedDeletableThread({ threadId, worktreePath });

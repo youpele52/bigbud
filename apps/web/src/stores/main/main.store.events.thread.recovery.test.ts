@@ -12,7 +12,7 @@ const continuing: ThreadRecovery = {
   toolSummary: null,
   attempt: 1,
   provider: "codex",
-  messageId: MessageId.makeUnsafe("user-1"),
+  messageId: MessageId.make("user-1"),
   updatedAt: "2026-10-22T10:00:00.000Z",
 };
 const updated = (recovery: ThreadRecovery | null) =>

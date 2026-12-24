@@ -23,8 +23,8 @@ function makeHarness() {
   };
   const command = {
     type: "thread.archive" as const,
-    commandId: CommandId.makeUnsafe("recovery-idempotence"),
-    threadId: ThreadId.makeUnsafe("recovery-thread"),
+    commandId: CommandId.make("recovery-idempotence"),
+    threadId: ThreadId.make("recovery-thread"),
   };
   return { options, command, raw: () => values.get(ORCHESTRATION_COMMAND_LEDGER_KEY) };
 }

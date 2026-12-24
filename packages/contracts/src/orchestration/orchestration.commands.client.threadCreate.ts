@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   CommandId,
   ThreadId,
@@ -19,6 +19,7 @@ import {
   ParentThreadReference,
 } from "./orchestration.thread";
 import { WorktreeBinding } from "../workspace/worktreeBinding";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 
 export const ThreadCreateCommand = Schema.Struct({
   type: Schema.Literal("thread.create"),
@@ -33,8 +34,9 @@ export const ThreadCreateCommand = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   worktreeBinding: Schema.optional(WorktreeBinding),

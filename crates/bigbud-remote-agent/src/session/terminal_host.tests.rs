@@ -260,3 +260,6 @@ fn a_missing_host_or_bad_epoch_is_typed_and_never_inferred() {
         _ => panic!("expected retire response"),
     }
 }
+
+#[path = "terminal_host.helper.tests.rs"]
+mod terminal_helper;

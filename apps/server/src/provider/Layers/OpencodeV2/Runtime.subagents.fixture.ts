@@ -23,13 +23,13 @@ export async function startRunning(
   name: string,
   subagentCall = true,
 ) {
-  const threadId = ThreadId.makeUnsafe(name);
+  const threadId = ThreadId.make(name);
   http.autoComplete = false;
   await runtime.start({ threadId, cwd: directory, modelSelection, runtimeMode: "full-access" });
   await runtime.send({
     threadId,
     modelSelection,
-    requestMessageId: MessageId.makeUnsafe(`${name}-request`),
+    requestMessageId: MessageId.make(`${name}-request`),
     input: "synthetic",
   });
   const session = runtime.get(threadId);

@@ -40,7 +40,10 @@ describe("Settings search", () => {
         "Terminal font",
         "Terminal font size",
         "Default shell profile",
-        "Terminal history suggestions",
+        "Command suggestions from history",
+        "When your shell shows its own suggestions",
+        "AI command suggestions",
+        "Clear command history",
         "Terminal theme",
         "Terminal scroll speed",
         "Terminal fast scroll speed",
@@ -49,6 +52,7 @@ describe("Settings search", () => {
         "Clipboard requests from terminal programs",
         "Terminal ligatures",
         "Terminal inline images",
+        "Predictive typing",
         "Terminal GPU rendering",
         "Detect when terminal agents finish",
         "Terminal agent hooks",
@@ -71,3 +75,25 @@ describe("Settings search", () => {
     );
   });
 });
+
+it.each([
+  ["Floating assistant appearance", "/settings/ai"],
+  ["Enable floating assistant", "/settings/ai"],
+  ["Floating chat model", "/settings/ai"],
+])("routes %s only on desktop", (label, to) => {
+  expect(getSettingsSearchResults(label)).toEqual([]);
+  expect(getSettingsSearchResults(label, true)).toEqual([expect.objectContaining({ label, to })]);
+});
+
+it.each(["mascot", "floating assistant appearance", "matte black"])(
+  "routes %s to the floating assistant appearance in AI settings",
+  (query) => {
+    expect(getSettingsSearchResults(query, true)).toContainEqual(
+      expect.objectContaining({
+        label: "Floating assistant appearance",
+        section: "AI",
+        to: "/settings/ai",
+      }),
+    );
+  },
+);

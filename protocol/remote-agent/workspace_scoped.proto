@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package bigbud.remote_agent.v1;
+
+// Protocol 1.12 workspace.scoped-list 1.0. One verified directory, not a
+// workspace registration. The limit counts inspected names, including omissions.
+message ScopedListBindRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string canonical_root = 3;
+  string root_identity = 4;
+  string binding_digest = 5;
+  uint64 revision = 6;
+  uint32 max_entries = 7;
+}
+
+message ScopedListRequest {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  uint64 revision = 4;
+}
+
+// Metadata only, never additional authority. Links and special entries omitted.
+message ScopedListEntry {
+  string name = 1;
+  string kind = 2;
+  string identity = 3;
+}
+
+message ScopedListResponse {
+  string request_id = 1;
+  string handle = 2;
+  string binding_digest = 3;
+  repeated ScopedListEntry entries = 4;
+  bool truncated = 5;
+  string error_code = 6;
+}
+
+// Pinned Linux --scoped-workspace stdio only (workspace.scoped-only 1.0).
+// Empty scope/path means identity only. Generic stdio and supervisors never offer it.
+// A probe must pin the host/account observed on this same authenticated connection.
+message ScopedMetadataRequest {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string host_identity = 3;
+  string account_identity = 4;
+  string scope = 5;
+  string path = 6;
+  // workspace.scoped-metadata 1.1: only an existing exact file with both pins.
+  ScopedMeasure measure = 7;
+}
+
+message ScopedMeasure {
+  string root_identity = 1;
+  string leaf_identity = 2;
+}
+
+// Presence distinguishes an empty file from an unsupported observation.
+message ScopedMeasurement {
+  uint32 size_bytes = 1; // 0..65536 inclusive, from the same no-follow stat.
+}
+
+message ScopedMetadataResponse {
+  string request_id = 1;
+  string agent_epoch = 2;
+  string host_identity = 3;
+  string account_identity = 4;
+  string platform = 5;
+  string scope = 6;
+  string canonical_root = 7;
+  string root_identity = 8;
+  string leaf = 9;
+  string leaf_identity = 10;
+  bool absent = 11;
+  string error_code = 12;
+  ScopedMeasurement measurement = 13;
+}
+
+// workspace.scoped-create 1.1. Reclaim only the exact unpublished stage in this
+// session, including when stage acknowledgement was lost. Missing is success.
+// This request can never publish or remove a named file.
+message ScopedCreateReleaseRequest {
+  string request_id = 1;
+  string stage_request_id = 2;
+  string agent_epoch = 3;
+  string binding_digest = 4;
+  uint64 revision = 5;
+  string sha256 = 6;
+  string handle = 7; // Omitted only if staging acknowledgement was lost.
+}
+
+message ScopedCreateReleaseResponse {
+  string request_id = 1;
+  string stage_request_id = 2;
+  bool released = 3;
+  string error_code = 4;
+}

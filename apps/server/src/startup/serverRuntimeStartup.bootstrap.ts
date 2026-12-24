@@ -3,13 +3,13 @@ import {
   BUILT_IN_CHATS_PROJECT_TITLE,
   CommandId,
   DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   ModelSelection,
   type HistoricalModelSelection,
   PROVIDER_KINDS,
   ProjectId,
   ThreadId,
 } from "@bigbud/contracts";
+import { newThreadProviderModes } from "@bigbud/shared/providerModes";
 import { Effect, Option, Path, Schema } from "effect";
 
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine";
@@ -20,7 +20,7 @@ import { ServerConfig } from "./config";
 import { resolveDefaultChatCwd, ServerSettingsService } from "../ws/serverSettings";
 
 /** The one command that creates the built-in Chats project. */
-export const BUILT_IN_CHATS_PROJECT_COMMAND_ID = CommandId.makeUnsafe(
+export const BUILT_IN_CHATS_PROJECT_COMMAND_ID = CommandId.make(
   "server:bootstrap:built-in-chats-project",
 );
 
@@ -83,13 +83,13 @@ export const autoBootstrapWelcome = Effect.gen(function* () {
 
       if (Option.isNone(existingProject)) {
         const createdAt = new Date().toISOString();
-        nextProjectId = ProjectId.makeUnsafe(crypto.randomUUID());
+        nextProjectId = ProjectId.make(crypto.randomUUID());
         const bootstrapProjectTitle = path.basename(serverConfig.cwd) || "project";
         const bootstrapSelection = yield* resolveBootstrapModelSelection;
         nextProjectDefaultModelSelection = bootstrapSelection;
         yield* orchestrationEngine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe(crypto.randomUUID()),
+          commandId: CommandId.make(crypto.randomUUID()),
           projectId: nextProjectId,
           title: bootstrapProjectTitle,
           workspaceRoot: serverConfig.cwd,
@@ -110,11 +110,11 @@ export const autoBootstrapWelcome = Effect.gen(function* () {
           return;
         }
         const createdAt = new Date().toISOString();
-        const createdThreadId = ThreadId.makeUnsafe(crypto.randomUUID());
+        const createdThreadId = ThreadId.make(crypto.randomUUID());
         const targetProject = Option.getOrUndefined(existingProject);
         yield* orchestrationEngine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe(crypto.randomUUID()),
+          commandId: CommandId.make(crypto.randomUUID()),
           threadId: createdThreadId,
           projectId: nextProjectId,
           title: "New thread",
@@ -132,8 +132,10 @@ export const autoBootstrapWelcome = Effect.gen(function* () {
             ? { executionTargetId: targetProject.executionTargetId }
             : {}),
           modelSelection: nextProjectDefaultModelSelection,
-          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-          runtimeMode: "full-access",
+          ...newThreadProviderModes(nextProjectDefaultModelSelection.provider, {
+            providers: yield* (yield* ProviderRegistry).getProviders,
+            settings: yield* (yield* ServerSettingsService).getSettings,
+          }),
           branch: null,
           worktreePath: null,
           createdAt,

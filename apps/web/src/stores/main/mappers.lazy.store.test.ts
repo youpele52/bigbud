@@ -104,3 +104,20 @@ describe("mapThreadSummary latest turn", () => {
     expect(thread.latestTurn).toMatchObject({ startedAt: UPDATED_AT, completedAt: null });
   });
 });
+
+describe("mapThreadSummary parent access", () => {
+  it("carries the parent link and follow flag after a reload", () => {
+    const parentThread = { threadId: "parent-1" as ThreadId, title: "Parent" };
+    const thread = mapThreadSummary(summary({ parentThread, accessFollowsParent: false }));
+
+    expect(thread.parentThread).toEqual(parentThread);
+    expect(thread.accessFollowsParent).toBe(false);
+  });
+
+  it("leaves both out for a root thread", () => {
+    const thread = mapThreadSummary(summary({}));
+
+    expect(thread).not.toHaveProperty("parentThread");
+    expect(thread).not.toHaveProperty("accessFollowsParent");
+  });
+});

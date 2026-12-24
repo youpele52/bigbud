@@ -1,4 +1,4 @@
-import { ServiceMap, type Effect } from "effect";
+import { Context, type Effect } from "effect";
 import type {
   ServerOpencodeV2ThreadToolsSetupInput,
   ServerOpencodeV2ThreadToolsSetupResult,
@@ -9,7 +9,7 @@ export interface V2ThreadToolsSetupShape {
     input: ServerOpencodeV2ThreadToolsSetupInput,
   ) => Effect.Effect<ServerOpencodeV2ThreadToolsSetupResult>;
 }
-export class V2ThreadToolsSetup extends ServiceMap.Service<
+export class V2ThreadToolsSetup extends Context.Service<
   V2ThreadToolsSetup,
   V2ThreadToolsSetupShape
 >()("bigbud/provider/OpencodeV2/ThreadToolsSetup") {}

@@ -6,7 +6,7 @@
  *
  * @module PtyAdapter
  */
-import { Effect, Schema, ServiceMap } from "effect";
+import { Effect, Schema, Context } from "effect";
 import type { RemoteAgentShellLaunch } from "../../remote-agent/remoteAgentShellLaunch.ts";
 import type { ShellUnconfirmedLaunch } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type { ShellLaunchIdentity } from "@bigbud/contracts/workspace/terminalShell.ts";
@@ -16,10 +16,10 @@ import type { OwnedPtyHostControls, OwnedPtyRuntime } from "./OwnedPtyRuntime.ts
 /**
  * PtyError - Error type for PTY adapter operations.
  */
-export class PtySpawnError extends Schema.TaggedErrorClass<PtySpawnError>()("PtySpawnError", {
+export class PtySpawnError extends Schema.TaggedError<PtySpawnError>()("PtySpawnError", {
   adapter: Schema.String,
   message: Schema.String,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 /** Loss of the exact native SSH owner channel; never evidence of child exit. */
@@ -205,16 +205,27 @@ export interface PtyLifecycleControl {
   readonly onNotice: (callback: (notice: PtyHostLifecycleNotice) => void) => () => void;
   /**
    * Host-wide controls of the remote-agent host that carries this PTY, over its current
-   * connection (policy push, quit close-all, host events). Remote-agent PTYs only; a local host
+   * connection (policy push, targeted quit, host events). Remote-agent PTYs only; a local host
    * is driven through its runtime's generations instead.
    */
   readonly hostWide?: PtyHostWideControl;
 }
 
-export interface PtyHostWideControl extends Pick<
-  OwnedPtyHostControls,
-  "updatePolicy" | "closeAll"
-> {
+/** Immutable PTY reservation facts. Never use a connection or pane label as ownership. */
+export interface PtyQuitTarget {
+  /** Also match the live child when the process has confirmed a PID. */
+  readonly pid?: number;
+  readonly resourceId: string;
+  readonly epoch: string;
+  readonly digest: string;
+}
+
+export interface PtyHostWideControl extends Pick<OwnedPtyHostControls, "updatePolicy"> {
+  readonly quitTargets: ReadonlyArray<PtyQuitTarget>;
+  readonly closeOwned: (
+    targets: ReadonlyArray<PtyQuitTarget>,
+    signal?: AbortSignal,
+  ) => Promise<{ readonly closed: number; readonly incomplete: boolean }>;
   /** Identifies the connection that now carries the PTY; it changes on every reconnect. */
   readonly connectionKey: () => string;
   /** Host-wide events (notices of PTYs whose exit came first) on the current connection. */
@@ -270,6 +281,8 @@ export interface PtySpawnInput {
   readonly hostLifecycle?: PtySpawnHostLifecycle;
   /** Remote panes only: shell integration for hooks beside the PTY, if the host supports it. */
   readonly agentHookFiles?: ReadonlyArray<PtyAgentHookFile>;
+  /** Remote panes without hooks: only the prompt-marker scripts, for command suggestions. */
+  readonly shellIntegrationFiles?: ReadonlyArray<PtyAgentHookFile>;
 }
 
 /**
@@ -286,6 +299,6 @@ export interface PtyAdapterShape {
 /**
  * PtyAdapter - Service tag for PTY process integration.
  */
-export class PtyAdapter extends ServiceMap.Service<PtyAdapter, PtyAdapterShape>()(
+export class PtyAdapter extends Context.Service<PtyAdapter, PtyAdapterShape>()(
   "t3/terminal/Services/PTY/PtyAdapter",
 ) {}

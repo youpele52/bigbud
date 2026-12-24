@@ -10,6 +10,7 @@ import {
 } from "@bigbud/contracts";
 import { ensureInlineTerminalContextPlaceholders } from "../../lib/terminalContext";
 import {
+  PersistedComposerFileAttachment,
   type DraftThreadEnvMode,
   type LegacyPersistedComposerThreadDraftState,
   type PersistedComposerDraftStoreState,
@@ -187,6 +188,23 @@ export function normalizePersistedDraftsByThreadId(
           return normalized ? [normalized] : [];
         })
       : [];
+    // Only rehydrate metadata-only chips. A malformed host binding must never
+    // become a desktop upload sourced from a same-named local path.
+    const fileAttachments = Array.isArray(draftCandidate.fileAttachments)
+      ? draftCandidate.fileAttachments.filter(
+          (entry) =>
+            Schema.is(PersistedComposerFileAttachment)(entry) &&
+            entry.workspace &&
+            entry.attachmentMode === "path-reference" &&
+            entry.sizeBytes === 0 &&
+            entry.entryKind &&
+            !entry.threadId &&
+            !entry.projectId &&
+            entry.filePath &&
+            entry.name &&
+            entry.id,
+        )
+      : [];
     const terminalContexts = Array.isArray(draftCandidate.terminalContexts)
       ? draftCandidate.terminalContexts.flatMap((entry) => {
           const normalized = normalizePersistedTerminalContextDraft(entry);
@@ -285,6 +303,7 @@ export function normalizePersistedDraftsByThreadId(
     if (
       promptCandidate.length === 0 &&
       attachments.length === 0 &&
+      fileAttachments.length === 0 &&
       readDocuments.length === 0 &&
       annotations.length === 0 &&
       terminalContexts.length === 0 &&
@@ -302,6 +321,7 @@ export function normalizePersistedDraftsByThreadId(
       prompt,
       shellMode,
       attachments,
+      ...(fileAttachments.length ? { fileAttachments } : {}),
       ...(readDocuments.length > 0 ? { readDocuments } : {}),
       ...(annotations.length > 0 ? { annotations } : {}),
       ...(terminalContexts.length > 0 ? { terminalContexts } : {}),

@@ -6,7 +6,7 @@ import { partializeComposerDraftStoreState } from "./persistence.store.ts";
 import { useComposerDraftStore } from "./composer.store.ts";
 import { resetComposerDraftStore } from "./composer.store.test.utils.ts";
 
-const threadId = ThreadId.makeUnsafe("next-turn-workspace-store");
+const threadId = ThreadId.make("next-turn-workspace-store");
 const workspace: NextTurnWorkspace = {
   cwd: "/repo/worktrees/feature",
   name: "feature",
@@ -43,8 +43,8 @@ describe("composer next-turn workspace persistence", () => {
 
   it("moves a desired selection with a collided draft and clears it when that draft is removed", () => {
     resetComposerDraftStore();
-    const nextThreadId = ThreadId.makeUnsafe("replacement-thread");
-    const projectId = ProjectId.makeUnsafe("project");
+    const nextThreadId = ThreadId.make("replacement-thread");
+    const projectId = ProjectId.make("project");
     const store = useComposerDraftStore.getState();
     store.setProjectDraftThreadId(projectId, threadId);
     store.setNextTurnWorkspace(threadId, workspace);

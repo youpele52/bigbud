@@ -50,6 +50,7 @@ it("routes remote hook status for the current pane generation and completes once
   emit(status(1, "working"));
   emit(status(2, "needs-approval"));
   emit(status(3, "bogus"));
+  emit(status(3, "needs-input"));
   emit(status(4, "finished", 1));
   emit(status(5, "finished", 1));
   (session as { runtimeGeneration: string }).runtimeGeneration = "g2";
@@ -58,6 +59,7 @@ it("routes remote hook status for the current pane generation and completes once
   expect(statuses).toEqual([
     { runtimeGeneration: "g1", revision: "1", state: "working" },
     { runtimeGeneration: "g1", revision: "2", state: "needs-approval" },
+    { runtimeGeneration: "g1", revision: "3", state: "needs-input" },
     { runtimeGeneration: "g1", revision: "4", state: "finished" },
     { runtimeGeneration: "g1", revision: "5", state: "finished" },
   ]);

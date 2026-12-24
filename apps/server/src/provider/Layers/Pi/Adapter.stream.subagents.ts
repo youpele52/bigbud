@@ -103,7 +103,7 @@ export function mapPiSubagentResults(input: {
     const { detail } = result;
     return providerSubagentEvent(
       eventBase({
-        eventId: EventId.makeUnsafe(randomUUID()),
+        eventId: EventId.make(randomUUID()),
         createdAt: input.createdAt,
         threadId: session.threadId,
         sessionEpoch: session.sessionEpoch,

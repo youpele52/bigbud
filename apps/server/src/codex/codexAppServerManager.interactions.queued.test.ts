@@ -19,7 +19,7 @@ function harness() {
       callbacks.push(callback);
     },
   });
-  const threadId = ThreadId.makeUnsafe("ui");
+  const threadId = ThreadId.make("ui");
   const context = {
     session: { threadId, sessionEpoch: 3, status: "ready" },
     child: { stdin },

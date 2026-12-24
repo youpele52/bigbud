@@ -20,7 +20,7 @@
  */
 import { ThreadId } from "@bigbud/contracts";
 import { Cause, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { trimProvenThreadHistory } from "./CanonicalThreadCleanup.chunked.ts";
 import {
@@ -113,7 +113,7 @@ export const runDeferredCanonicalCleanupRetryTick = Effect.fn(
   let failed = 0;
   for (const candidate of candidates) {
     if (Date.now() >= deadlineMs) break;
-    const threadId = ThreadId.makeUnsafe(candidate.threadId);
+    const threadId = ThreadId.make(candidate.threadId);
     const exit = yield* Effect.gen(function* () {
       // Large histories go in short chunks first; an unfinished one resumes next tick.
       if (!(yield* trimProvenThreadHistory(sql, threadId, deadlineMs))) return false;

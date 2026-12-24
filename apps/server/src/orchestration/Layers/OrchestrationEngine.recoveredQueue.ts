@@ -7,7 +7,7 @@ import {
 } from "@bigbud/contracts";
 import { OrchestrationQueuedPrompt } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { requireThread } from "../commandInvariants.ts";
 import { requireActiveOpencodeIntegration } from "../decider.opencodePolicy.ts";
 import { withThreadTitleOwnership } from "../deciderThreads.titleOwnership.ts";
@@ -29,6 +29,7 @@ import {
 } from "../ThreadPromptAdmission.logic.ts";
 import { requireThreadAttachmentsSupported } from "../ThreadAttachmentAdmission.ts";
 import { OrchestrationCommandInvariantError } from "../Errors.ts";
+import { ProviderHold, turnProvider } from "../ProviderHold.ts";
 
 type RecoveredCommand = Extract<OrchestrationCommand, { type: "thread.queued-prompt.recovered" }>;
 const decodePrompt = Schema.decodeUnknownEffect(Schema.fromJsonString(OrchestrationQueuedPrompt));
@@ -55,7 +56,7 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
   if (thread.archivedAt != null) return yield* queueDecisionError("queue_unavailable");
   const { alreadySent: _, pendingInteractionGate: __, ...content } = stored;
   const createdAt = nowIso();
-  const prompt = { ...content, id: MessageId.makeUnsafe(randomUUID()), createdAt };
+  const prompt = { ...content, id: MessageId.make(randomUUID()), createdAt };
   const start = queuedPromptToTurnStartCommand({
     prompt,
     thread,
@@ -66,7 +67,12 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
   yield* requireThreadAttachmentsSupported(thread, start);
   const queue = thread.queuedPrompts ?? [];
   // The explicit send may release an empty hold, never a hold covering other queue entries.
-  if (queue.length === 0 && canAutoDispatchQueuedPrompts({ ...thread, queueHold: false })) {
+  const toolUpdating = (yield* ProviderHold)(turnProvider(thread, prompt));
+  if (
+    !toolUpdating &&
+    queue.length === 0 &&
+    canAutoDispatchQueuedPrompts({ ...thread, queueHold: false })
+  ) {
     const events = yield* decideThreadTurnStartCommand({ command: start, readModel });
     const released = thread.queueHold
       ? events.map((base) => {
@@ -83,7 +89,9 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
     return yield* queueDecisionError(
       hasActiveQueueReservation(thread) || thread.pendingInterruptFlushIntent
         ? "queue_reserved"
-        : "queue_busy",
+        : toolUpdating
+          ? "queue_tool_updating"
+          : "queue_busy",
     );
   }
   if (countedQueuedPrompts(queue) >= MAX_QUEUED_PROMPTS) {

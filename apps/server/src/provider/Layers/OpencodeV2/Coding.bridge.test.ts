@@ -17,7 +17,7 @@ it("real coding approvals persist native-independent requests, write once, and r
       enableLocalTools: true,
     });
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("coding-approval");
+    const threadId = ThreadId.make("coding-approval");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -33,7 +33,7 @@ it("real coding approvals persist native-independent requests, write once, and r
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("coding-request"),
+        requestMessageId: MessageId.make("coding-request"),
         input: "synthetic",
       });
       const owner = runtime.get(threadId);
@@ -102,7 +102,7 @@ it("queued canonical approval cannot bypass disable or stop; raw shell remains u
       },
     });
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("coding-revocation");
+    const threadId = ThreadId.make("coding-revocation");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -118,7 +118,7 @@ it("queued canonical approval cannot bypass disable or stop; raw shell remains u
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("coding-revoked"),
+        requestMessageId: MessageId.make("coding-revoked"),
         input: "synthetic",
       });
       const owner = runtime.get(threadId);

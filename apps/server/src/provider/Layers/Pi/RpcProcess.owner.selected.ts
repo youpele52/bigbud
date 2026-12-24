@@ -1,11 +1,11 @@
 import { Effect, Schema } from "effect";
 
 /** The production owner could not hand over its typed Pi port. */
-export class SelectedPiOwnerError extends Schema.TaggedErrorClass<SelectedPiOwnerError>()(
+export class SelectedPiOwnerError extends Schema.TaggedError<SelectedPiOwnerError>()(
   "SelectedPiOwnerError",
   {
     message: Schema.String,
-    cause: Schema.Defect,
+    cause: Schema.Defect(),
   },
 ) {}
 

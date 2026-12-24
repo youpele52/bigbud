@@ -31,6 +31,24 @@ const LOCAL_SSH: &str =
 const ECHO: &str = "BIGBUD_SSH_OWNER_PROOF_PTY_ECHO:";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+fn frame(payload: Payload) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    Endpoint::Client
+        .write_frame(&mut bytes, &encode_payload(payload))
+        .unwrap();
+    bytes
+}
+
+fn snapshot(writer: &str, disconnected: bool) -> Vec<u8> {
+    frame(Payload::ProofStorageSnapshot(StorageSnapshot {
+        target_id: TARGET.into(),
+        writer_epoch: writer.into(),
+        seq: 1,
+        disconnected,
+        error: 0,
+    }))
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -51,25 +69,12 @@ impl Fixture {
     }
 
     fn owner(&self) -> Owner {
-        let frame = |payload: Payload| {
-            let mut bytes = Vec::new();
-            Endpoint::Client
-                .write_frame(&mut bytes, &encode_payload(payload))
-                .unwrap();
-            bytes
-        };
         let mut input = frame(Payload::Hello(Hello {
             major: 1,
             profile_binding: vec![1],
             ..Hello::default()
         }));
-        input.extend(frame(Payload::ProofStorageSnapshot(StorageSnapshot {
-            target_id: TARGET.into(),
-            writer_epoch: "writer".into(),
-            seq: 1,
-            disconnected: false,
-            error: 0,
-        })));
+        input.extend(snapshot("writer", false));
         let config = TransportConfig {
             ssh: self.0.join("ssh"),
             keyscan: "/usr/bin/false".into(),
@@ -221,4 +226,45 @@ fn an_unconfirmed_close_fences_only_its_own_terminal() {
     assert!(!owner.lanes.terminals_unsettled());
     assert_eq!(owner.lanes.terminals.live_count(), 3);
     owner.revoke_terminal().unwrap();
+}
+
+#[test]
+fn a_connected_writer_rebind_keeps_the_pinned_targets_terminals_reachable() {
+    let fixture = Fixture::new();
+    let mut owner = fixture.owner();
+    let lease = owner.open_terminal(&[]).expect("terminal opens").lease;
+    let pid = owner.terminal_status(&lease).unwrap().pid;
+    // Twice: a terminal follows every rebind, not only the first.
+    for writer in ["writer-b", "writer-c"] {
+        let replaced = owner.generation;
+        owner.park();
+        owner
+            .rebind(&mut Pipe::new(
+                snapshot(writer, false).as_slice(),
+                Vec::new(),
+            ))
+            .unwrap();
+        assert_ne!(owner.generation, replaced);
+        let status = owner.terminal_status(&lease).unwrap();
+        assert!(status.live);
+        assert_eq!(status.pid, pid);
+    }
+    owner
+        .write_terminal_input(&lease, 1, b"after rebind\n")
+        .unwrap();
+    wait_for(&owner, &lease, &format!("{ECHO}after rebind"));
+
+    // A Disconnect committed before the rebind still reaps the terminal.
+    owner.park();
+    owner
+        .rebind(&mut Pipe::new(
+            snapshot("writer-d", true).as_slice(),
+            Vec::new(),
+        ))
+        .unwrap();
+    assert_eq!(owner.lanes.terminals.live_count(), 0);
+    assert_eq!(
+        owner.terminal_status(&lease).err(),
+        Some(ErrorCode::OperationDenied)
+    );
 }

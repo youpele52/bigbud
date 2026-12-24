@@ -43,7 +43,7 @@ export function resolveSelectedThreadIdFromPath(
   ) {
     return fallback;
   }
-  return ThreadId.makeUnsafe(decodeURIComponent(pathname.slice(1)));
+  return ThreadId.make(decodeURIComponent(pathname.slice(1)));
 }
 
 interface BootstrapInput {

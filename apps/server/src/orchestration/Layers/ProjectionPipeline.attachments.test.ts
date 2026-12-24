@@ -1,7 +1,7 @@
 import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -22,23 +22,23 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-base-")))(
         const now = new Date().toISOString();
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe("thread-attachments"),
+          threadId: ThreadId.make("thread-attachments"),
           createdAt: now,
         });
 
         yield* eventStore.append({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-attachments"),
+          eventId: EventId.make("evt-attachments"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-attachments"),
+          aggregateId: ThreadId.make("thread-attachments"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-attachments"),
+          commandId: CommandId.make("cmd-attachments"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-attachments"),
+          correlationId: CommandId.make("cmd-attachments"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-attachments"),
-            messageId: MessageId.makeUnsafe("message-attachments"),
+            threadId: ThreadId.make("thread-attachments"),
+            messageId: MessageId.make("message-attachments"),
             role: "user",
             text: "Inspect this",
             attachments: [
@@ -93,23 +93,23 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
         const now = new Date().toISOString();
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe("thread-attachments-safe"),
+          threadId: ThreadId.make("thread-attachments-safe"),
           createdAt: now,
         });
 
         yield* eventStore.append({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-attachments-safe"),
+          eventId: EventId.make("evt-attachments-safe"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-attachments-safe"),
+          aggregateId: ThreadId.make("thread-attachments-safe"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-attachments-safe"),
+          commandId: CommandId.make("cmd-attachments-safe"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-attachments-safe"),
+          correlationId: CommandId.make("cmd-attachments-safe"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-attachments-safe"),
-            messageId: MessageId.makeUnsafe("message-attachments-safe"),
+            threadId: ThreadId.make("thread-attachments-safe"),
+            messageId: MessageId.make("message-attachments-safe"),
             role: "user",
             text: "Inspect this",
             attachments: [
@@ -179,22 +179,22 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
         const later = new Date(Date.now() + 1_000).toISOString();
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe("thread-clear-attachments"),
+          threadId: ThreadId.make("thread-clear-attachments"),
           createdAt: now,
         });
 
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe("evt-clear-attachments-1"),
+          eventId: EventId.make("evt-clear-attachments-1"),
           aggregateKind: "project",
-          aggregateId: ProjectId.makeUnsafe("project-clear-attachments"),
+          aggregateId: ProjectId.make("project-clear-attachments"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-clear-attachments-1"),
+          commandId: CommandId.make("cmd-clear-attachments-1"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-clear-attachments-1"),
+          correlationId: CommandId.make("cmd-clear-attachments-1"),
           metadata: {},
           payload: {
-            projectId: ProjectId.makeUnsafe("project-clear-attachments"),
+            projectId: ProjectId.make("project-clear-attachments"),
             title: "Project Clear Attachments",
             workspaceRoot: "/tmp/project-clear-attachments",
             defaultModelSelection: null,
@@ -206,17 +206,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
         yield* eventStore.append({
           type: "thread.created",
-          eventId: EventId.makeUnsafe("evt-clear-attachments-2"),
+          eventId: EventId.make("evt-clear-attachments-2"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-clear-attachments"),
+          aggregateId: ThreadId.make("thread-clear-attachments"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-clear-attachments-2"),
+          commandId: CommandId.make("cmd-clear-attachments-2"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-clear-attachments-2"),
+          correlationId: CommandId.make("cmd-clear-attachments-2"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-clear-attachments"),
-            projectId: ProjectId.makeUnsafe("project-clear-attachments"),
+            threadId: ThreadId.make("thread-clear-attachments"),
+            projectId: ProjectId.make("project-clear-attachments"),
             title: "Thread Clear Attachments",
             modelSelection: {
               provider: "codex",
@@ -232,17 +232,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
         yield* eventStore.append({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-clear-attachments-3"),
+          eventId: EventId.make("evt-clear-attachments-3"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-clear-attachments"),
+          aggregateId: ThreadId.make("thread-clear-attachments"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-clear-attachments-3"),
+          commandId: CommandId.make("cmd-clear-attachments-3"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-clear-attachments-3"),
+          correlationId: CommandId.make("cmd-clear-attachments-3"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-clear-attachments"),
-            messageId: MessageId.makeUnsafe("message-clear-attachments"),
+            threadId: ThreadId.make("thread-clear-attachments"),
+            messageId: MessageId.make("message-clear-attachments"),
             role: "user",
             text: "Has attachments",
             attachments: [
@@ -263,17 +263,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
         yield* eventStore.append({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-clear-attachments-4"),
+          eventId: EventId.make("evt-clear-attachments-4"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-clear-attachments"),
+          aggregateId: ThreadId.make("thread-clear-attachments"),
           occurredAt: later,
-          commandId: CommandId.makeUnsafe("cmd-clear-attachments-4"),
+          commandId: CommandId.make("cmd-clear-attachments-4"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-clear-attachments-4"),
+          correlationId: CommandId.make("cmd-clear-attachments-4"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-clear-attachments"),
-            messageId: MessageId.makeUnsafe("message-clear-attachments"),
+            threadId: ThreadId.make("thread-clear-attachments"),
+            messageId: MessageId.make("message-clear-attachments"),
             role: "user",
             text: "",
             attachments: [],

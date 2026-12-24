@@ -6,14 +6,14 @@ import { scanLegacyMetadataSuccessfulModel } from "./ThreadMetadataGeneration.le
 import type { LegacyMetadataEvidence } from "./ThreadMetadataGeneration.legacy.ts";
 import { at } from "./ThreadMetadataGeneration.legacy.test-helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("legacy-model-proof");
+const threadId = ThreadId.make("legacy-model-proof");
 const model: LegacyMetadataEvidence = {
   key: "model",
   commandId: "model",
   witness: "accepted",
   sequence: 10,
   activity: {
-    id: EventId.makeUnsafe("model"),
+    id: EventId.make("model"),
     kind: "text-generation.model-succeeded",
     tone: "info",
     summary: "Historical success",

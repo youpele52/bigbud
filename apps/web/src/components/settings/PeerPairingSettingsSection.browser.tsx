@@ -79,6 +79,10 @@ describe("peer pairing settings", () => {
     await page.getByLabelText("SSH host").fill("w1.example.test");
     await page.getByLabelText("SSH user").fill("bigbud");
     await page.getByLabelText("Worker workspace root").fill("/srv/work");
+    await page.getByRole("combobox", { name: "Provider" }).click();
+    await page.getByRole("option", { name: "cliProxy" }).click();
+    await page.getByRole("combobox", { name: "Access mode ceiling" }).click();
+    await page.getByRole("option", { name: "auto-accept-edits" }).click();
     await page.getByRole("button", { name: "Scan host key" }).click();
     await expect.element(page.getByText("SHA256:abc")).toBeVisible();
     const save = page.getByRole("button", { name: "Save connection" });
@@ -86,7 +90,13 @@ describe("peer pairing settings", () => {
     await page.getByLabelText(/I confirm this fingerprint/).click();
     await save.click();
     expect(fixture.requests).toContainEqual(
-      expect.objectContaining({ action: "save", confirmPin: true, pinnedHostKey: PIN }),
+      expect.objectContaining({
+        action: "save",
+        confirmPin: true,
+        pinnedHostKey: PIN,
+        provider: "cliProxy",
+        runtimeMode: "auto-accept-edits",
+      }),
     );
     await expect.element(page.getByText(/bigbud peer grant --authority/)).toBeVisible();
   });

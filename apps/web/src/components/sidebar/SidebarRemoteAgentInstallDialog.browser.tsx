@@ -103,10 +103,12 @@ describe("SidebarRemoteAgentInstallDialog", () => {
       />,
     );
     await page.getByRole("button", { name: "Download update" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Checksum verification failed");
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("choose Direct SSH in Connection method to switch manually");
+      .toMatchTextContent("Checksum verification failed");
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent("choose Direct SSH in Connection method to switch manually");
     expect(installRemoteAgent).toHaveBeenCalledExactlyOnceWith({
       executionTargetId: request.executionTargetId,
     });
@@ -283,7 +285,7 @@ describe("SidebarRemoteAgentInstallDialog", () => {
     await expect.element(page.getByText("temporarily unreachable")).toBeVisible();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("choose Direct SSH in Connection method to switch manually");
+      .toMatchTextContent("choose Direct SSH in Connection method to switch manually");
     await page.getByRole("button", { name: "Connect new session" }).click();
     await vi.waitFor(() => expect(onInstalled).toHaveBeenCalledOnce());
     expect(connectRemoteAgent.mock.calls[0]?.[0].requestId).toBe(

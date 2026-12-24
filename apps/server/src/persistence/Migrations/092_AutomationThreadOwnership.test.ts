@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -15,7 +15,7 @@ layer("092_AutomationThreadOwnership", (it) => {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 90 });
       for (const threadId of ["delete", "keep"]) {
-        yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe(threadId) });
+        yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make(threadId) });
       }
       yield* sql`
         INSERT INTO automation_schedules

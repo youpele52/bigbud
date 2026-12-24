@@ -2,7 +2,7 @@ import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@bigbud/cont
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationCommandReceiptRepositoryLive } from "../../persistence/Layers/OrchestrationCommandReceipts.ts";
 import { OrchestrationEventStoreLive } from "../../persistence/Layers/OrchestrationEventStore.ts";
@@ -34,22 +34,22 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
       const now = new Date().toISOString();
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         createdAt: now,
       });
 
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-1"),
+        eventId: EventId.make("evt-1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-1"),
+        aggregateId: ProjectId.make("project-1"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-1"),
+        commandId: CommandId.make("cmd-1"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-1"),
+        correlationId: CommandId.make("cmd-1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-1"),
+          projectId: ProjectId.make("project-1"),
           title: "Project 1",
           workspaceRoot: "/tmp/project-1",
           defaultModelSelection: null,
@@ -61,17 +61,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-2"),
+        eventId: EventId.make("evt-2"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-2"),
+        commandId: CommandId.make("cmd-2"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-2"),
+        correlationId: CommandId.make("cmd-2"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
-          projectId: ProjectId.makeUnsafe("project-1"),
+          threadId: ThreadId.make("thread-1"),
+          projectId: ProjectId.make("project-1"),
           title: "Thread 1",
           modelSelection: {
             provider: "codex",
@@ -87,17 +87,17 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
 
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-3"),
+        eventId: EventId.make("evt-3"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-3"),
+        commandId: CommandId.make("cmd-3"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-3"),
+        correlationId: CommandId.make("cmd-3"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
-          messageId: MessageId.makeUnsafe("message-1"),
+          threadId: ThreadId.make("thread-1"),
+          messageId: MessageId.make("message-1"),
           role: "assistant",
           text: "hello",
           turnId: null,
@@ -194,27 +194,27 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-repl
         const now = new Date().toISOString();
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe("thread-replies"),
+          threadId: ThreadId.make("thread-replies"),
           createdAt: now,
         });
 
         yield* eventStore.append({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-reply-metadata"),
+          eventId: EventId.make("evt-reply-metadata"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-replies"),
+          aggregateId: ThreadId.make("thread-replies"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-reply-metadata"),
+          commandId: CommandId.make("cmd-reply-metadata"),
           causationEventId: null,
-          correlationId: CommandId.makeUnsafe("cmd-reply-metadata"),
+          correlationId: CommandId.make("cmd-reply-metadata"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-replies"),
-            messageId: MessageId.makeUnsafe("message-replies"),
+            threadId: ThreadId.make("thread-replies"),
+            messageId: MessageId.make("message-replies"),
             role: "user",
             text: "follow up",
             replyTo: {
-              messageId: MessageId.makeUnsafe("message-parent"),
+              messageId: MessageId.make("message-parent"),
               role: "assistant",
               createdAt: now,
               excerpt: "Earlier answer",
@@ -275,8 +275,8 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
 
       yield* engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-live-project"),
-        projectId: ProjectId.makeUnsafe("project-live"),
+        commandId: CommandId.make("cmd-live-project"),
+        projectId: ProjectId.make("project-live"),
         title: "Live Project",
         workspaceRoot: "/tmp/project-live",
         defaultModelSelection: {
@@ -313,8 +313,8 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
 
       yield* engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-scripts-project-create"),
-        projectId: ProjectId.makeUnsafe("project-scripts"),
+        commandId: CommandId.make("cmd-scripts-project-create"),
+        projectId: ProjectId.make("project-scripts"),
         title: "Scripts Project",
         workspaceRoot: "/tmp/project-scripts",
         defaultModelSelection: {
@@ -326,8 +326,8 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
 
       yield* engine.dispatch({
         type: "project.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-scripts-project-update"),
-        projectId: ProjectId.makeUnsafe("project-scripts"),
+        commandId: CommandId.make("cmd-scripts-project-update"),
+        projectId: ProjectId.make("project-scripts"),
         scripts: [
           {
             id: "script-1",

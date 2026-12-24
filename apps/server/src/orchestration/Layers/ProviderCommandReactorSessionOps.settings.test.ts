@@ -145,7 +145,7 @@ describe("captured provider execution settings", () => {
 
   it("resolves legacy defaults once across context-limit recovery", async () => {
     const h = makeSettingsHarness();
-    const requestMessageId = MessageId.makeUnsafe("context-retry-message");
+    const requestMessageId = MessageId.make("context-retry-message");
     h.sendTurn.mockImplementationOnce(() =>
       Effect.sync(() => {
         h.updateThread({
@@ -207,13 +207,50 @@ describe("captured provider execution settings", () => {
     });
   });
 
+  it("reconciles the exact stale running turn and sends only the current request once", async () => {
+    const h = makeSettingsHarness();
+    await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
+    const activeTurnId = TurnId.make("old-turn");
+    h.updateThread({ session: { ...h.thread.session!, status: "running", activeTurnId } });
+    await Effect.runPromise(
+      sendTurnForThread(h.services)({ threadId, createdAt, messageText: "only this request" }),
+    );
+    expect(h.setThreadSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedActiveTurnId: activeTurnId,
+        expectedSessionEpoch: 1,
+        session: expect.objectContaining({ status: "ready", activeTurnId: null }),
+      }),
+    );
+    expect(h.sendTurn).toHaveBeenCalledTimes(1);
+    expect(h.stopSession).not.toHaveBeenCalled();
+    expect(h.startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not heal from a stale idle snapshot or another session epoch", async () => {
+    const h = makeSettingsHarness();
+    await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
+    h.updateThread({
+      session: { ...h.thread.session!, status: "running", activeTurnId: TurnId.make("live") },
+    });
+    const live = h.activeSession!;
+    for (const patch of [{ sessionEpoch: 0 }, { updatedAt: "2025-01-01T00:00:00.000Z" }]) {
+      h.setActiveSession({ ...live, ...patch });
+      await expect(Effect.runPromise(sendTurnForThread(h.services)(turnInput))).rejects.toThrow(
+        /ongoing/,
+      );
+    }
+    expect(h.sendTurn).not.toHaveBeenCalled();
+    expect(h.stopSession).not.toHaveBeenCalled();
+  });
+
   it("does not stop ongoing provider work or send another turn", async () => {
     const h = makeSettingsHarness();
     await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
     h.setActiveSession({
       ...h.activeSession!,
       status: "running",
-      activeTurnId: TurnId.makeUnsafe("unrelated-turn"),
+      activeTurnId: TurnId.make("unrelated-turn"),
     });
     await expect(Effect.runPromise(sendTurnForThread(h.services)(turnInput))).rejects.toThrow(
       /ongoing/,
@@ -260,7 +297,7 @@ describe("captured provider execution settings", () => {
       h.setActiveSession({
         ...h.activeSession!,
         status: "running",
-        activeTurnId: TurnId.makeUnsafe("unrelated-turn"),
+        activeTurnId: TurnId.make("unrelated-turn"),
       });
       const options =
         setting === "runtime"

@@ -12,6 +12,8 @@ import {
   nowIso,
 } from "./orchestrationEngine.integration.shared.ts";
 
+const REAL_CODEX_MODEL = "gpt-6-luna";
+
 it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
   "keeps the same Codex provider thread across runtime mode switches",
   () =>
@@ -23,26 +25,26 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
 
           yield* harness.engine.dispatch({
             type: "project.create",
-            commandId: CommandId.makeUnsafe("cmd-project-create-real-codex"),
+            commandId: CommandId.make("cmd-project-create-real-codex"),
             projectId: PROJECT_ID,
             title: "Integration Project",
             workspaceRoot: harness.workspaceDir,
             defaultModelSelection: {
               provider: "codex",
-              model: "gpt-5.3-codex",
+              model: REAL_CODEX_MODEL,
             },
             createdAt,
           });
 
           yield* harness.engine.dispatch({
             type: "thread.create",
-            commandId: CommandId.makeUnsafe("cmd-thread-create-real-codex"),
+            commandId: CommandId.make("cmd-thread-create-real-codex"),
             threadId: THREAD_ID,
             projectId: PROJECT_ID,
             title: "Integration Thread",
             modelSelection: {
               provider: "codex",
-              model: "gpt-5.3-codex",
+              model: REAL_CODEX_MODEL,
             },
             interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
             runtimeMode: "full-access",
@@ -53,7 +55,7 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
 
           yield* harness.engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("cmd-turn-start-real-codex-1"),
+            commandId: CommandId.make("cmd-turn-start-real-codex-1"),
             threadId: THREAD_ID,
             message: {
               messageId: asMessageId("msg-real-codex-1"),
@@ -80,7 +82,7 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
 
           yield* harness.engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("cmd-turn-start-real-codex-2"),
+            commandId: CommandId.make("cmd-turn-start-real-codex-2"),
             threadId: THREAD_ID,
             message: {
               messageId: asMessageId("msg-real-codex-2"),

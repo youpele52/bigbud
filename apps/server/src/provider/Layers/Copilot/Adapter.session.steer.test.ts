@@ -9,7 +9,7 @@ import type {
   CopilotSession,
   PermissionRequest,
   SessionEvent,
-} from "@github/copilot-sdk";
+} from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { vi } from "vitest";
@@ -23,7 +23,7 @@ import { ServerSettingsService } from "../../../ws/serverSettings.ts";
 import { CopilotAdapter, type CopilotAdapterShape } from "../../Services/Copilot/Adapter.ts";
 import { makeCopilotAdapterLive } from "./Adapter.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("copilot-steer");
+const THREAD_ID = ThreadId.make("copilot-steer");
 
 function makeFakeSession(sessionId: string) {
   let handler: ((event: SessionEvent) => void) | undefined;
@@ -102,7 +102,7 @@ describe("CopilotAdapter turn control", () => {
     const { layer, sessions, start, getConfig } = setup();
     return Effect.gen(function* () {
       const adapter = yield* start;
-      const permission = getConfig()!.onPermissionRequest!(
+      const permission = getConfig()!.permissions!.onRequest!(
         { kind: "read" } as PermissionRequest,
         {} as never,
       );
@@ -121,7 +121,7 @@ describe("CopilotAdapter turn control", () => {
       );
       if (opened._tag !== "Some" || opened.value.requestId === undefined)
         throw new Error("Missing request");
-      const id = ApprovalRequestId.makeUnsafe(opened.value.requestId);
+      const id = ApprovalRequestId.make(opened.value.requestId);
       yield* adapter.respondToRequest(THREAD_ID, id, "decline");
       yield* Effect.promise(() => Promise.resolve(permission));
       const closed = yield* Stream.runHead(

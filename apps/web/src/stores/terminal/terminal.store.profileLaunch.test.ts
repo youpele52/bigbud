@@ -16,7 +16,7 @@ import { createSingleThreadTerminalState } from "./helpers.store";
 import { useTerminalStateStore } from "./terminal.store";
 import { terminalPersistenceOptions } from "./terminal.store.persistence";
 
-const threadId = ThreadId.makeUnsafe("profile-launch-test");
+const threadId = ThreadId.make("profile-launch-test");
 // Threads have no implicit pane: each case starts from one existing source pane per surface.
 const pane = "source-pane";
 const host = { kind: "ssh", hostId: "ssh:remote" } as const;

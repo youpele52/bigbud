@@ -2,8 +2,8 @@ import { ThreadId, ProjectId, type OrchestrationThread } from "@bigbud/contracts
 
 export function makeThread(overrides: Partial<OrchestrationThread> = {}): OrchestrationThread {
   return {
-    id: ThreadId.makeUnsafe("thread-1"),
-    projectId: ProjectId.makeUnsafe("project-1"),
+    id: ThreadId.make("thread-1"),
+    projectId: ProjectId.make("project-1"),
     title: "Thread",
     purpose: "standard",
     elevatorSummary: "Thread",

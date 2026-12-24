@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({ shellProfiles: vi.fn() }));
 vi.mock("../../rpc/nativeApi", () => ({
   readNativeApi: () => ({ terminal: { shellProfiles: mocks.shellProfiles } }),
 }));
-const threadId = ThreadId.makeUnsafe("automatic-browser");
+const threadId = ThreadId.make("automatic-browser");
 const host = { kind: "ssh", hostId: "remote" } as const;
 afterEach(() => {
   forgetTerminalLaunch(threadId, "failed");
@@ -31,9 +31,9 @@ it("offers explicit Automatic without session, inventory, or a successful snapsh
   );
   await screen.getByRole("button", { name: "Terminal actions" }).click();
   // A discovery failure is a non-fatal notice (amber status), not a red alert.
-  await expect.element(screen.getByRole("status")).toHaveTextContent("No server session");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("No server session");
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
-  await screen.getByRole("menuitem", { name: "Open Automatic terminal" }).click();
+  await screen.getByRole("menuitem", { name: "Open automatic terminal" }).click();
   expect(onNewTerminal).toHaveBeenCalledWith({
     shellSelection: { kind: "legacy-auto" },
     source: { terminalId: "failed", runtimeGeneration: undefined },
@@ -59,7 +59,7 @@ it("offers the default login shell under New terminal when discovery fails", asy
   await screen.getByRole("button", { name: "Terminal actions" }).click();
   await expect
     .element(screen.getByRole("status"))
-    .toHaveTextContent("Couldn't list the shells on dev-1 (the host did not answer in time).");
+    .toMatchTextContent("Couldn't list the shells on dev-1 (the host did not answer in time).");
   await expect.element(screen.getByText(/Refresh profiles and retry/)).not.toBeInTheDocument();
   const submenu = screen.getByRole("menuitem", { name: "New terminal", exact: true });
   await expect.element(submenu).toBeEnabled();
@@ -102,7 +102,7 @@ it.each([
     .toBeEnabled();
   await expect.element(screen.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
   await expect
-    .element(screen.getByRole("menuitem", { name: "Open Automatic terminal" }))
+    .element(screen.getByRole("menuitem", { name: "Open automatic terminal" }))
     .toBeEnabled();
   await screen.unmount();
 });

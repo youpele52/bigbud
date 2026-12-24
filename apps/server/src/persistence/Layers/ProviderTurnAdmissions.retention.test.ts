@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Exit } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { ProviderTurnAdmissions } from "../Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "./ProviderTurnAdmissions.ts";
@@ -19,20 +19,20 @@ it.layer(layer)("bounded retained admission evidence", (it) => {
         const other = admissionFixture("other-owner");
         yield* journal.reserve({
           ...other,
-          binding: { ...other.binding, threadId: ThreadId.makeUnsafe("other") },
+          binding: { ...other.binding, threadId: ThreadId.make("other") },
         });
         const first = yield* journal.listBoundPage({
-          threadId: ThreadId.makeUnsafe("owner-1"),
+          threadId: ThreadId.make("owner-1"),
           limit: 100,
         });
         yield* journal.transition(first.at(-1)!, "dispatch-intent", "2099-01-01T00:00:00.000Z");
         const second = yield* journal.listBoundPage({
-          threadId: ThreadId.makeUnsafe("owner-1"),
+          threadId: ThreadId.make("owner-1"),
           limit: 100,
           after: first.at(-1)!,
         });
         const third = yield* journal.listBoundPage({
-          threadId: ThreadId.makeUnsafe("owner-1"),
+          threadId: ThreadId.make("owner-1"),
           limit: 100,
           after: second.at(-1)!,
         });

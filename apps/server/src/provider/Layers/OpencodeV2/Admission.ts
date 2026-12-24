@@ -12,13 +12,13 @@ import {
 import { ProviderAdapterValidationError } from "../../Errors.ts";
 import { admissionCorrelation } from "./Admission.identity.ts";
 
-export class V2AdmissionUnconfirmed extends Schema.TaggedErrorClass<V2AdmissionUnconfirmed>()(
+export class V2AdmissionUnconfirmed extends Schema.TaggedError<V2AdmissionUnconfirmed>()(
   "V2AdmissionUnconfirmed",
   { detail: Schema.String },
 ) {}
 
 /** Only preparation before durable dispatch intent may carry this classification. */
-export class V2PreparationFailed extends Schema.TaggedErrorClass<V2PreparationFailed>()(
+export class V2PreparationFailed extends Schema.TaggedError<V2PreparationFailed>()(
   "V2PreparationFailed",
   { detail: Schema.String },
 ) {}

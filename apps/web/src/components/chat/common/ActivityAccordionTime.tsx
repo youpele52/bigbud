@@ -7,7 +7,10 @@ export function ActivityAccordionTime(props: {
   readonly timestampFormat: TimestampFormat;
 }) {
   return (
-    <time dateTime={props.dateTime} title={formatHumanReadableDate(props.dateTime, "date-time")}>
+    <time
+      dateTime={props.dateTime}
+      title={formatHumanReadableDate(props.dateTime, "date-time", props.timestampFormat)}
+    >
       {formatShortTimestamp(props.dateTime, props.timestampFormat)}
     </time>
   );

@@ -131,7 +131,7 @@ describe("Files panel create and delete", () => {
     await userEvent.keyboard("{Enter}");
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("README.md already exists here. Choose another name.");
+      .toMatchTextContent("README.md already exists here. Choose another name.");
     await expect.element(input).toBeVisible();
     expect(mocks.onOpenFile).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");

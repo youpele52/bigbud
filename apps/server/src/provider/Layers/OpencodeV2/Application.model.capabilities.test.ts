@@ -22,7 +22,7 @@ it("advertises the executing adapter's idle model switch through application reg
           const error = capturedModelSelectionError({
             activeSession: {
               provider: "opencodeV2",
-              threadId: ThreadId.makeUnsafe("captured-wrapper-model"),
+              threadId: ThreadId.make("captured-wrapper-model"),
               model: "big-pickle",
               status: "ready",
               runtimeMode: "full-access",
@@ -45,7 +45,7 @@ it("advertises the executing adapter's idle model switch through application reg
           );
           const disabled = yield* registered
             .startSession({
-              threadId: ThreadId.makeUnsafe("disabled-still-rejected"),
+              threadId: ThreadId.make("disabled-still-rejected"),
               runtimeMode: "full-access",
             })
             .pipe(Effect.result);

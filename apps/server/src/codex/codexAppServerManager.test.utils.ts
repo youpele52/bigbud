@@ -13,6 +13,7 @@ import { asThreadId } from "./codexAppServerManager.test.helpers";
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("classifyCodexStderrLine", () => {

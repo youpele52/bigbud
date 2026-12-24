@@ -1,6 +1,6 @@
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { Effect, Layer, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "vitest";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -14,7 +14,7 @@ it("atomically rejects a new visible tab after deletion ownership commits", asyn
     Effect.gen(function* () {
       const control = yield* VisibleBrowserControl;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("visible-browser-deleting-thread");
+      const threadId = ThreadId.make("visible-browser-deleting-thread");
       yield* Stream.runDrain(control.streamCommands("retention-renderer")).pipe(Effect.forkScoped);
       yield* Effect.yieldNow;
       yield* sql`
@@ -27,7 +27,7 @@ it("atomically rejects a new visible tab after deletion ownership commits", asyn
         (yield* Effect.exit(
           control.execute({
             threadId,
-            turnId: TurnId.makeUnsafe("visible-browser-deleting-turn"),
+            turnId: TurnId.make("visible-browser-deleting-turn"),
             action: { action: "capture", target: "visible" },
           }),
         ))._tag,

@@ -7,7 +7,7 @@ import type { TerminalSessionState } from "./Manager.types";
 import { threadPaneKeyMatcher } from "./Manager.session.shellOwners";
 
 export const directShellLaunchUnavailable =
-  "Exact SSH/WSL shell profiles are unavailable until safe shutdown is supported. Use Terminal actions → Open Automatic terminal for a new pane.";
+  "Exact SSH/WSL shell profiles are unavailable until safe shutdown is supported. Use Terminal actions → Open automatic terminal for a new pane.";
 
 /** Production gate; existing owners retain their original lifecycle and are never re-enrolled. */
 export function assertDirectShellProfileEnabled(): void {

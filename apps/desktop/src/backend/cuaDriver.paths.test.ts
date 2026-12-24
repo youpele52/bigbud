@@ -40,4 +40,15 @@ describe("resolveManagedPaths", () => {
       expect(Path.relative(managed.rootDir, managed.homeDir)).toBe("home");
     }
   });
+
+  it("names a generation by the explicit version, defaulting byte-for-byte to the pin", () => {
+    const base = "/home/user/.bigbud";
+    const platform = process.platform;
+    const pinned = resolveManagedVersionPaths(base, "g");
+    expect(pinned).toEqual(resolveManagedVersionPaths(base, "g", "0.38.0"));
+    expect(Path.basename(pinned.rootDir)).toBe(`0.38.0-${platform}-${process.arch}-g`);
+    const candidate = resolveManagedVersionPaths(base, "g", "0.76.3");
+    expect(Path.basename(candidate.rootDir)).toBe(`0.76.3-${platform}-${process.arch}-g`);
+    expect(Path.dirname(candidate.rootDir)).toBe(Path.dirname(pinned.rootDir));
+  });
 });

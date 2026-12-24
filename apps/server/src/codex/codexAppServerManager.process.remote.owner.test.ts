@@ -20,7 +20,7 @@ import type { CodexAppServerStartSessionInput } from "./codexAppServerManager.ty
 
 const target = "ssh:host=codex.invalid&user=dev&transport=direct-ssh";
 const input = {
-  threadId: ThreadId.makeUnsafe("thread-codex"),
+  threadId: ThreadId.make("thread-codex"),
   sessionEpoch: 7,
   provider: "codex",
   providerRuntimeExecutionTargetId: target,
@@ -152,6 +152,8 @@ describe("selected Codex SSH owner at the remote process boundary", () => {
       },
       detail: "direct SSH runtime",
     },
+    { patch: { isolatedEndpoint: "http://127.0.0.1:1234/v1" }, detail: "Isolated Codex" },
+    { patch: { resumeCursor: { isolatedCodex: true } }, detail: "Isolated Codex" },
     { patch: { cwd: "../other" }, detail: "Invalid Codex SSH owner operand" },
     { patch: { binaryPath: " -x" }, detail: "Invalid Codex SSH owner operand" },
     { patch: { homePath: "\0" }, detail: "Invalid Codex SSH owner operand" },

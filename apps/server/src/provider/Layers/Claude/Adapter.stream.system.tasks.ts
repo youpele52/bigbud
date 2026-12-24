@@ -121,7 +121,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.started",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             description: task.description,
             ...(task.taskType ? { taskType: task.taskType } : {}),
           },
@@ -144,7 +144,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.progress",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             description: task.description,
             ...(task.summary ? { summary: task.summary } : {}),
             ...(task.usage ? { usage: task.usage } : {}),
@@ -163,6 +163,9 @@ export function makeTaskSystemHandler(deps: {
           status: workerRestart ? "stopped" : task.status,
           result_summary: task.summary,
           ...(workerRestart ? { terminal_reason: "worker restarted" } : {}),
+          ...(task.reason === "unfinished_at_resume"
+            ? { terminal_reason: "unfinished at resume" }
+            : {}),
           ...(task.runId ? { run_id: task.runId } : {}),
           ...(task.ambient !== undefined ? { ambient: task.ambient } : {}),
           ...(task.usage ? { usage: task.usage, metrics: metrics(task.usage) } : {}),
@@ -171,7 +174,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.completed",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             status: task.status,
             summary: task.summary,
             ...(task.usage ? { usage: task.usage } : {}),

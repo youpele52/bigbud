@@ -39,7 +39,7 @@ describe("parseSnoozeDuration", () => {
 });
 
 describe("Snooze submenu", () => {
-  const threadId = ThreadId.makeUnsafe("thread-picker");
+  const threadId = ThreadId.make("thread-picker");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -59,6 +59,22 @@ describe("Snooze submenu", () => {
         "Done",
       ]);
     }
+  });
+
+  it.each(["12-hour", "24-hour"] as const)("shows the wake time in %s format", (format) => {
+    const date = new Date(2026, 10, 2, 20, 15);
+    const menu = buildInyosiraSnoozeMenuItem(
+      {
+        state: "later",
+        revision: 1,
+        changedAt: null,
+        snooze: { id: "one", until: date.toISOString() },
+      },
+      format,
+    );
+    expect(menu.children?.[0]?.label).toBe(
+      `Snoozed until ${date.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit", hour12: format === "12-hour" })}`,
+    );
   });
 
   it.each([false, true])("keeps menu IDs unique across all levels (snoozed=%s)", (snoozed) => {
@@ -124,7 +140,7 @@ describe("Snooze submenu", () => {
     expect(useInyosiraSnoozePickerStore.getState().threadId).toBe(threadId);
     useInyosiraSnoozePickerStore.getState().close();
     expect(await runInyosiraMenuAction(id, [])).toBe(false);
-    expect(await runInyosiraMenuAction(id, [threadId, ThreadId.makeUnsafe("other")])).toBe(false);
+    expect(await runInyosiraMenuAction(id, [threadId, ThreadId.make("other")])).toBe(false);
     expect(useInyosiraSnoozePickerStore.getState().threadId).toBe(null);
   });
 });

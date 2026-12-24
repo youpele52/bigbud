@@ -18,8 +18,8 @@ import { decideOrchestrationCommand } from "./decider.ts";
 import { projectEvent } from "./projector.ts";
 import { createEmptyReadModel } from "./projectorReadModel.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-title");
-const projectId = ProjectId.makeUnsafe("project-title");
+const threadId = ThreadId.make("thread-title");
+const projectId = ProjectId.make("project-title");
 const now = "2026-10-17T00:00:00.000Z";
 
 /** Exercise the actual decision/projector boundary, retaining events for restart checks. */
@@ -40,7 +40,7 @@ async function fixture(title = "New thread") {
   await Effect.runPromise(
     dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("create-project"),
+      commandId: CommandId.make("create-project"),
       projectId,
       title: "Project",
       workspaceRoot: "/fixture",
@@ -50,7 +50,7 @@ async function fixture(title = "New thread") {
   await Effect.runPromise(
     dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("create-thread"),
+      commandId: CommandId.make("create-thread"),
       threadId,
       projectId,
       title,
@@ -66,7 +66,7 @@ async function fixture(title = "New thread") {
     Effect.runPromise(
       dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe(id),
+        commandId: CommandId.make(id),
         threadId,
         title: value,
       }),
@@ -77,10 +77,10 @@ async function fixture(title = "New thread") {
     Effect.runPromise(
       dispatch({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe(`chat:${crypto.randomUUID()}`),
+        commandId: CommandId.make(`chat:${crypto.randomUUID()}`),
         threadId,
         message: {
-          messageId: MessageId.makeUnsafe(crypto.randomUUID()),
+          messageId: MessageId.make(crypto.randomUUID()),
           text: "Review authentication",
         },
         delivery: "queue",
@@ -164,7 +164,7 @@ describe("serialized terminal title ownership", () => {
     await Effect.runPromise(
       harness.dispatch({
         type: "thread.queued-prompt.remove",
-        commandId: CommandId.makeUnsafe("remove-queue"),
+        commandId: CommandId.make("remove-queue"),
         threadId,
         messageId,
         createdAt: now,
@@ -190,7 +190,7 @@ describe("serialized terminal title ownership", () => {
     await Effect.runPromise(
       harness.dispatch({
         type: "thread.archive",
-        commandId: CommandId.makeUnsafe("archive"),
+        commandId: CommandId.make("archive"),
         threadId,
       }),
     );
@@ -205,10 +205,10 @@ describe("serialized terminal title ownership", () => {
       await Effect.runPromise(
         harness.dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(`activity:${index}`),
+          commandId: CommandId.make(`activity:${index}`),
           threadId,
           activity: {
-            id: EventId.makeUnsafe(`activity:${index}`),
+            id: EventId.make(`activity:${index}`),
             kind: "test.activity",
             tone: "info",
             summary: "Activity",
@@ -232,7 +232,7 @@ describe("serialized terminal title ownership", () => {
     await Effect.runPromise(
       harness.dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("provider:thread-meta-update:metadata"),
+        commandId: CommandId.make("provider:thread-meta-update:metadata"),
         threadId,
         title: "Stale name",
         branch: "new-branch",

@@ -8,7 +8,7 @@ import { resetTerminalStore } from "../../stores/terminal/terminal.store.test.he
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import { isTerminalBusy, requestTerminalClose } from "./terminalCloseGuard";
 
-const thread = ThreadId.makeUnsafe("thread-1");
+const thread = ThreadId.make("thread-1");
 
 function setBusy(busy: boolean) {
   useTerminalLivenessStore.setState({

@@ -1,3 +1,8 @@
+import { TerminalAgentStatusState } from "@bigbud/contracts/workspace/terminal.activity.ts";
+import * as Schema from "effect/Schema";
+
+const isStatus = Schema.is(TerminalAgentStatusState);
+
 export const TERMINAL_HOOK_CONTROL_MAX_LINE_BYTES = 4_096;
 export const TERMINAL_HOOK_CONTROL_DEADLINE_MS = 500;
 export const STRUCTURED_MARKER_GRACE_MS = 5_000;
@@ -22,7 +27,7 @@ export type TerminalHookControlChildFactory = (
 
 export interface TerminalHookSnapshot {
   readonly revision: string;
-  readonly status: "unknown" | "idle" | "working" | "needs-approval" | "finished" | "error";
+  readonly status: TerminalAgentStatusState;
 }
 
 export interface TerminalHookUpdate {
@@ -49,10 +54,8 @@ export function boundedId(value: unknown): value is string {
 export function parseSnapshot(value: unknown): TerminalHookSnapshot {
   if (!isRecord(value) || !boundedId(value.revision))
     throw new TerminalHookControlError("Invalid hook snapshot");
-  const statuses = ["unknown", "idle", "working", "needs-approval", "finished", "error"] as const;
-  if (!statuses.includes(value.status as (typeof statuses)[number]))
-    throw new TerminalHookControlError("Invalid hook status");
-  return { revision: value.revision, status: value.status as TerminalHookSnapshot["status"] };
+  if (!isStatus(value.status)) throw new TerminalHookControlError("Invalid hook status");
+  return { revision: value.revision, status: value.status };
 }
 
 export function parseUpdate(value: unknown): TerminalHookUpdate | null {

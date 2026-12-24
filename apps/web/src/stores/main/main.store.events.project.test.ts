@@ -35,7 +35,7 @@ describe("incremental orchestration updates", () => {
   });
 
   it("updates the existing project title when project.meta-updated arrives", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const state = makeState(makeThread({ projectId }));
 
     const next = applyOrchestrationEvent(
@@ -53,7 +53,7 @@ describe("incremental orchestration updates", () => {
 
   it("records a watermark when project.meta-updated targets an unknown projectId", () => {
     const state = makeState(makeThread());
-    const projectId = ProjectId.makeUnsafe("project-missing");
+    const projectId = ProjectId.make("project-missing");
 
     const next = applyOrchestrationEvent(
       state,
@@ -75,7 +75,7 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("project.meta-updated", {
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         workspaceRoot: "/tmp/new-root",
         updatedAt: "2026-02-27T00:00:01.000Z",
       }),
@@ -87,8 +87,8 @@ describe("incremental orchestration updates", () => {
   });
 
   it("does not create a new state reference for an unrelated project when project.meta-updated targets a different project", () => {
-    const projectId1 = ProjectId.makeUnsafe("project-1");
-    const projectId2 = ProjectId.makeUnsafe("project-2");
+    const projectId1 = ProjectId.make("project-1");
+    const projectId2 = ProjectId.make("project-2");
     const state: AppState = {
       projects: [
         {
@@ -146,7 +146,7 @@ describe("incremental orchestration updates", () => {
   it("records a project-delete watermark while preserving no-op thread deletes", () => {
     const thread = makeThread();
     const state = makeState(thread);
-    const projectId = ProjectId.makeUnsafe("project-missing");
+    const projectId = ProjectId.make("project-missing");
 
     const nextAfterProjectDelete = applyOrchestrationEvent(
       state,
@@ -158,7 +158,7 @@ describe("incremental orchestration updates", () => {
     const nextAfterThreadDelete = applyOrchestrationEvent(
       state,
       makeEvent("thread.deleted", {
-        threadId: ThreadId.makeUnsafe("thread-missing"),
+        threadId: ThreadId.make("thread-missing"),
         deletedAt: "2026-02-27T00:00:01.000Z",
       }),
     );
@@ -169,8 +169,8 @@ describe("incremental orchestration updates", () => {
   });
 
   it("reuses an existing project row when project.created arrives with a new id for the same cwd", () => {
-    const originalProjectId = ProjectId.makeUnsafe("project-1");
-    const recreatedProjectId = ProjectId.makeUnsafe("project-2");
+    const originalProjectId = ProjectId.make("project-1");
+    const recreatedProjectId = ProjectId.make("project-2");
     const state: AppState = {
       projects: [
         {
@@ -224,8 +224,8 @@ describe("incremental orchestration updates", () => {
   });
 
   it("keeps local and remote projects distinct when they share the same cwd", () => {
-    const localProjectId = ProjectId.makeUnsafe("project-local");
-    const remoteProjectId = ProjectId.makeUnsafe("project-remote");
+    const localProjectId = ProjectId.make("project-local");
+    const remoteProjectId = ProjectId.make("project-remote");
     const state: AppState = {
       projects: [
         {
@@ -284,9 +284,9 @@ describe("incremental orchestration updates", () => {
   });
 
   it("removes stale project index entries when thread.created recreates a thread under a new project", () => {
-    const originalProjectId = ProjectId.makeUnsafe("project-1");
-    const recreatedProjectId = ProjectId.makeUnsafe("project-2");
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const originalProjectId = ProjectId.make("project-1");
+    const recreatedProjectId = ProjectId.make("project-2");
+    const threadId = ThreadId.make("thread-1");
     const thread = makeThread({
       id: threadId,
       projectId: originalProjectId,

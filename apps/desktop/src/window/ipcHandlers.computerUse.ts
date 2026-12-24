@@ -17,7 +17,15 @@ export interface ComputerUseIpcHandlerDeps {
   readonly requestComputerUsePermissions: (
     hostAccessibilityTrusted: boolean | null,
   ) => Promise<DesktopComputerUsePermissionsStatus>;
-  readonly installComputerUseRuntime: () => Promise<DesktopComputerUseInstallResult>;
+  /** Receives the raw renderer argument; the install service parses and guards it. */
+  readonly installComputerUseRuntime: (
+    request: unknown,
+  ) => Promise<DesktopComputerUseInstallResult>;
+  /**
+   * Whether a valid installed runtime may ask for consent now. Checked before the host
+   * Accessibility prompt, so an ineligible request has no side effect. Absent means eligible.
+   */
+  readonly isComputerUseAccessRequestEligible?: () => Promise<boolean>;
   readonly runComputerUseDoctor: () => Promise<DesktopComputerUseRuntimeStatus>;
 }
 
@@ -30,12 +38,20 @@ export function registerComputerUseIpcHandlers(deps: ComputerUseIpcHandlerDeps):
     deps.getComputerUsePermissionsStatus(),
   );
 
-  authorizedHandle(deps.REQUEST_COMPUTER_USE_PERMISSIONS_CHANNEL, BROAD_RENDERER_ROLES, () =>
-    deps.requestComputerUsePermissions(deps.requestHostAccessibilityPermission()),
+  authorizedHandle(
+    deps.REQUEST_COMPUTER_USE_PERMISSIONS_CHANNEL,
+    BROAD_RENDERER_ROLES,
+    async () => {
+      const eligible = (await deps.isComputerUseAccessRequestEligible?.()) ?? true;
+      if (!eligible) return deps.getComputerUsePermissionsStatus();
+      return deps.requestComputerUsePermissions(deps.requestHostAccessibilityPermission());
+    },
   );
 
-  authorizedHandle(deps.INSTALL_COMPUTER_USE_RUNTIME_CHANNEL, BROAD_RENDERER_ROLES, () =>
-    deps.installComputerUseRuntime(),
+  authorizedHandle(
+    deps.INSTALL_COMPUTER_USE_RUNTIME_CHANNEL,
+    BROAD_RENDERER_ROLES,
+    (_event, request: unknown) => deps.installComputerUseRuntime(request),
   );
 
   authorizedHandle(deps.RUN_COMPUTER_USE_DOCTOR_CHANNEL, BROAD_RENDERER_ROLES, () =>

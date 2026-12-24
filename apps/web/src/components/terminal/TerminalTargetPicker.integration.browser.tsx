@@ -101,14 +101,14 @@ it.each(["drawer", "panel"] as const)(
         .click();
       await expect
         .element(page.getByLabelText("Active terminal target"))
-        .toHaveTextContent("Ubuntu dev · alice (uid 1000)");
+        .toMatchTextContent("Ubuntu dev · alice (uid 1000)");
       await page.getByRole("menuitem", { name: "WSL: Ubuntu dev" }).click();
       await page
         .elementLocator(root!.querySelector<HTMLButtonElement>('[aria-label^="Split Terminal"]')!)
         .click();
       await page
         .getByRole("menuitem", {
-          name: mode === "drawer" ? "Split Bottom" : "Split Right",
+          name: mode === "drawer" ? "Split bottom" : "Split right",
           exact: true,
         })
         .click();

@@ -1,5 +1,5 @@
 import { ThreadOrganizationAutomaticMove } from "./orchestration.organization.native";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   CommandId,
@@ -55,7 +55,7 @@ export const DEFAULT_THREAD_ORGANIZATION: ThreadOrganization = {
 
 /** Read-model field: absent on snapshots and rows written before Inyosira existed. */
 export const ThreadOrganizationField = Schema.optional(ThreadOrganization).pipe(
-  Schema.withDecodingDefault(() => DEFAULT_THREAD_ORGANIZATION),
+  Schema.withDecodingDefault(Effect.sync(() => DEFAULT_THREAD_ORGANIZATION)),
 );
 
 /** Client command: move a thread to a state. Any move replaces an existing snooze. */
@@ -116,7 +116,7 @@ export const ThreadOrganizationIdleCommand = Schema.Struct({
   threadId: ThreadId,
   expectedRevision: NonNegativeInt,
   fromState: Schema.Literals(["present", "later"]).pipe(
-    Schema.withDecodingDefault(() => "present" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "present" as const)),
   ),
   destination: Schema.Literals(["done", "later"]),
   /** Captured rule cutoff, rechecked against server-owned terminal completion facts. */

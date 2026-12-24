@@ -85,7 +85,7 @@ describe("stale recovery intents are never resurrected", () => {
     provided(
       Effect.gen(function* () {
         const h = yield* makeRecoveryHarness();
-        const newer = MessageId.makeUnsafe("newer-message");
+        const newer = MessageId.make("newer-message");
         yield* h.intents.recordAccepted({
           threadId,
           messageId: newer,

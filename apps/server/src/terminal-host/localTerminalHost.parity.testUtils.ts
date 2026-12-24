@@ -36,6 +36,10 @@ import {
 import { probeLocalTerminalHost } from "./localTerminalHost.probe.ts";
 import type { LocalTerminalHostProcesses } from "./localTerminalHost.process.ts";
 import { makeLocalTerminalHostRegistry } from "./localTerminalHost.registry.ts";
+import {
+  localTerminalHostUpgradeEnabled,
+  upgradeLocalTerminalHost,
+} from "./localTerminalHost.upgrade.ts";
 
 /** A controller wired exactly like the layer, against the real staged binary. */
 export function realLocalTerminalHostController(
@@ -58,6 +62,9 @@ export function realLocalTerminalHostController(
     probe: (generation, proxyBinary) => probeLocalTerminalHost({ generation, proxyBinary }),
     prepareGeneration: (generation) => prepareLocalTerminalHostGeneration(paths.root, generation),
     launch: (input) => launchLocalTerminalHost(input),
+    ...(localTerminalHostUpgradeEnabled()
+      ? { upgrade: (input) => upgradeLocalTerminalHost(input) }
+      : {}),
   });
 }
 

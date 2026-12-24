@@ -11,9 +11,9 @@ import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../
 
 export function makeThread(overrides: Partial<Thread> = {}): Thread {
   return {
-    id: ThreadId.makeUnsafe("thread-1"),
+    id: ThreadId.make("thread-1"),
     codexThreadId: null,
-    projectId: ProjectId.makeUnsafe("project-1"),
+    projectId: ProjectId.make("project-1"),
     title: "Thread",
     elevatorSummary: "Thread",
     elevatorSummaryMessageCount: 0,
@@ -45,7 +45,7 @@ export function makeState(thread: Thread): AppState {
   return {
     projects: [
       {
-        id: ProjectId.makeUnsafe("project-1"),
+        id: ProjectId.make("project-1"),
         name: "Project",
         cwd: "/tmp/project",
         defaultModelSelection: {
@@ -81,14 +81,14 @@ export function makeEvent<T extends OrchestrationEvent["type"]>(
   const sequence = overrides.sequence ?? 1;
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-${sequence}`),
+    eventId: EventId.make(`event-${sequence}`),
     aggregateKind: "thread",
     aggregateId:
       "threadId" in payload
         ? payload.threadId
         : "projectId" in payload
           ? payload.projectId
-          : ProjectId.makeUnsafe("project-1"),
+          : ProjectId.make("project-1"),
     occurredAt: "2026-02-27T00:00:00.000Z",
     commandId: null,
     causationEventId: null,
@@ -102,8 +102,8 @@ export function makeEvent<T extends OrchestrationEvent["type"]>(
 
 export function makeReadModelThread(overrides: Partial<OrchestrationReadModel["threads"][number]>) {
   return {
-    id: ThreadId.makeUnsafe("thread-1"),
-    projectId: ProjectId.makeUnsafe("project-1"),
+    id: ThreadId.make("thread-1"),
+    projectId: ProjectId.make("project-1"),
     title: "Thread",
     elevatorSummary: "Thread",
     elevatorSummaryMessageCount: 0,
@@ -139,7 +139,7 @@ export function makeReadModel(
     updatedAt: "2026-02-27T00:00:00.000Z",
     projects: [
       {
-        id: ProjectId.makeUnsafe("project-1"),
+        id: ProjectId.make("project-1"),
         title: "Project",
         workspaceRoot: "/tmp/project",
         defaultModelSelection: {
@@ -161,7 +161,7 @@ export function makeReadModelProject(
   overrides: Partial<OrchestrationReadModel["projects"][number]>,
 ): OrchestrationReadModel["projects"][number] {
   return {
-    id: ProjectId.makeUnsafe("project-1"),
+    id: ProjectId.make("project-1"),
     title: "Project",
     workspaceRoot: "/tmp/project",
     defaultModelSelection: {

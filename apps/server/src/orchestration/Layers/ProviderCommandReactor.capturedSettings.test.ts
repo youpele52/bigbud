@@ -13,11 +13,11 @@ describe("ProviderCommandReactor captured event settings", () => {
 
   it("forwards the accepted runtime, model and interaction mode instead of thread defaults", async () => {
     const h = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     await Effect.runPromise(
       h.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("captured-runtime-turn"),
+        commandId: CommandId.make("captured-runtime-turn"),
         threadId,
         message: {
           messageId: asMessageId("captured-runtime-message"),

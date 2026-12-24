@@ -1,4 +1,4 @@
-import type { Tool, ToolResultObject } from "@github/copilot-sdk";
+import type { Tool, ToolResultObject } from "@microsoft/copilot-sdk";
 
 import type { AgentWorkspaceToolName } from "./AgentWorkspaceTools.ts";
 import { AGENT_WORKSPACE_TOOL_SPECS } from "./AgentWorkspaceToolSpecs.ts";

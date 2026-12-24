@@ -126,6 +126,52 @@ describe("Muse exact resume state and immediate callbacks", () => {
       );
     },
   );
+  it.each(["inline", "snapshot"])(
+    "restores subagent Stop from %s resume history and sends none for an unreported one",
+    async (mode) => {
+      const host = makeMuseTestHost();
+      const items = [
+        {
+          itemId: "item-sub-1",
+          kind: "subagent",
+          status: "inProgress",
+          revision: 2,
+          subagentId: "subagent-7",
+        },
+      ];
+      const original = host.transport.command;
+      host.transport.command = async (method, params, cid) => {
+        const raw = await original(method, params, cid);
+        if (method !== "session/resume") return raw;
+        return {
+          ...raw,
+          history:
+            mode === "inline"
+              ? { mode, items }
+              : {
+                  mode,
+                  snapshot: {
+                    viewCursor: "v",
+                    state: { activeTurn: null, queuedTurns: [], items },
+                  },
+                },
+        };
+      };
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const adapter = yield* host.adapter({ bindings });
+          yield* adapter.startSession(startInput);
+          const error = yield* Effect.flip(adapter.stopSubagent!(threadId, "item-unknown"));
+          expect(String(error.message)).toContain("no stop was sent");
+          yield* adapter.stopSubagent!(threadId, "item-sub-1");
+          expect(host.calls.filter((call) => call.method === "subagent/stop")).toMatchObject([
+            { params: { subagentId: "subagent-7" } },
+          ]);
+          yield* adapter.stopAll();
+        }),
+      );
+    },
+  );
   it("buffers an immediate resume approval and ordered lifecycle notifications until state is owned", async () => {
     const host = makeMuseTestHost();
     const original = host.transport.command;

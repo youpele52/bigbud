@@ -1,10 +1,11 @@
 import * as Schema from "effect/Schema";
 import { ShellHostId, ShellSelection } from "../workspace/terminalShell";
+import { closedRecord } from "./closedSchemas";
 
 export const TerminalShellSuggestionPolicy = Schema.Literals(["off", "qualified-history"]);
 export type TerminalShellSuggestionPolicy = typeof TerminalShellSuggestionPolicy.Type;
 
-const HostDefaults = Schema.Record(ShellHostId, ShellSelection).check(Schema.isMaxProperties(128));
+const HostDefaults = closedRecord(ShellHostId, ShellSelection).check(Schema.isMaxProperties(128));
 
 /** Version zero is uninitialized, never evidence that an installation is fresh. */
 export const TerminalShellSettings = Schema.Union([

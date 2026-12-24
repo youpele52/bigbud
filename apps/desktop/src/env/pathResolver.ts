@@ -8,10 +8,10 @@ import { BIGBUD_LINUX_EXECUTABLE_NAME } from "@bigbud/shared/platform";
 
 import {
   resolvePackagedBackendLauncherPlan,
-  resolvePackagedOpencodeBinaryPlan,
   resolvePackagedWorkspaceAgentPlan,
   resolvePackagedDesktopSupervisorPlan,
   resolvePackagedSshOwnerPlan,
+  resolvePackagedProviderSandboxPlan,
 } from "./pathResolver.platform";
 
 // ---------------------------------------------------------------------------
@@ -208,13 +208,6 @@ export function resolveBackendNodeExecutable(backendLauncherPath: string): strin
   return FS.existsSync(helperPath) ? helperPath : backendLauncherPath;
 }
 
-export function resolvePackagedOpencodeBinaryDir(): string | null {
-  if (!app.isPackaged) return null;
-
-  const plan = resolvePackagedOpencodeBinaryPlan(process.platform, process.resourcesPath);
-  return FS.existsSync(plan.binaryPath) ? plan.binDir : null;
-}
-
 export function resolvePackagedWorkspaceAgentBinary(): string | null {
   if (!app.isPackaged) return null;
 
@@ -227,6 +220,14 @@ export function resolvePackagedDesktopSupervisorBinary(): string | null {
 
   const plan = resolvePackagedDesktopSupervisorPlan(process.platform, process.resourcesPath);
   return FS.existsSync(plan.binaryPath) ? plan.binaryPath : null;
+}
+
+/** The staged provider sandbox launcher (Linux and Windows packaged builds only). */
+export function resolvePackagedProviderSandboxBinary(): string | null {
+  if (!app.isPackaged) return null;
+
+  const plan = resolvePackagedProviderSandboxPlan(process.platform, process.resourcesPath);
+  return plan && FS.existsSync(plan.binaryPath) ? plan.binaryPath : null;
 }
 
 export function resolvePackagedSshOwnerBinary(): string | null {

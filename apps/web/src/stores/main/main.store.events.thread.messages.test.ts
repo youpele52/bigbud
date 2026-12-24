@@ -7,20 +7,20 @@ import { makeEvent, makeState, makeThread } from "./main.store.test.helpers";
 describe("incremental orchestration updates", () => {
   it("updates only the affected thread for message events", () => {
     const thread1 = makeThread({
-      id: ThreadId.makeUnsafe("thread-1"),
+      id: ThreadId.make("thread-1"),
       messages: [
         {
-          id: MessageId.makeUnsafe("message-1"),
+          id: MessageId.make("message-1"),
           role: "assistant",
           text: "hello",
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           createdAt: "2026-02-27T00:00:00.000Z",
           completedAt: "2026-02-27T00:00:00.000Z",
           streaming: false,
         },
       ],
     });
-    const thread2 = makeThread({ id: ThreadId.makeUnsafe("thread-2") });
+    const thread2 = makeThread({ id: ThreadId.make("thread-2") });
     const state = {
       ...makeState(thread1),
       threads: [thread1, thread2],
@@ -30,10 +30,10 @@ describe("incremental orchestration updates", () => {
       state,
       makeEvent("thread.message-sent", {
         threadId: thread1.id,
-        messageId: MessageId.makeUnsafe("message-1"),
+        messageId: MessageId.make("message-1"),
         role: "assistant",
         text: " world",
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         streaming: true,
         createdAt: "2026-02-27T00:00:01.000Z",
         updatedAt: "2026-02-27T00:00:01.000Z",
@@ -49,10 +49,10 @@ describe("incremental orchestration updates", () => {
     const thread = makeThread({
       messages: [
         {
-          id: MessageId.makeUnsafe("message-1"),
+          id: MessageId.make("message-1"),
           role: "assistant",
           text: "hello",
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           createdAt: "2026-02-27T00:00:00.000Z",
           completedAt: "2026-02-27T00:00:00.000Z",
           streaming: false,
@@ -65,10 +65,10 @@ describe("incremental orchestration updates", () => {
       state,
       makeEvent("thread.message-sent", {
         threadId: thread.id,
-        messageId: MessageId.makeUnsafe("message-1"),
+        messageId: MessageId.make("message-1"),
         role: "assistant",
         text: "replacement",
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         replace: true,
         streaming: true,
         createdAt: "2026-02-27T00:00:01.000Z",
@@ -82,8 +82,8 @@ describe("incremental orchestration updates", () => {
 
   it("repairs an omitted live delta when the final authoritative message arrives", () => {
     const thread = makeThread();
-    const messageId = MessageId.makeUnsafe("message-reconciled");
-    const turnId = TurnId.makeUnsafe("turn-reconciled");
+    const messageId = MessageId.make("message-reconciled");
+    const turnId = TurnId.make("turn-reconciled");
     const at = "2026-02-27T00:00:00.000Z";
     const live = applyOrchestrationEvent(
       makeState(thread),
@@ -125,11 +125,11 @@ describe("incremental orchestration updates", () => {
       state,
       makeEvent("thread.message-sent", {
         threadId: thread.id,
-        messageId: MessageId.makeUnsafe("message-reply-1"),
+        messageId: MessageId.make("message-reply-1"),
         role: "user",
         text: "following up",
         replyTo: {
-          messageId: MessageId.makeUnsafe("message-parent-1"),
+          messageId: MessageId.make("message-parent-1"),
           role: "assistant",
           createdAt: "2026-02-27T00:00:00.000Z",
           excerpt: "Earlier answer",
@@ -142,7 +142,7 @@ describe("incremental orchestration updates", () => {
     );
 
     expect(next.threads[0]?.messages[0]?.replyTo).toEqual({
-      messageId: MessageId.makeUnsafe("message-parent-1"),
+      messageId: MessageId.make("message-parent-1"),
       role: "assistant",
       createdAt: "2026-02-27T00:00:00.000Z",
       excerpt: "Earlier answer",
@@ -150,7 +150,7 @@ describe("incremental orchestration updates", () => {
   });
 
   it("rebinds live turn diffs to the authoritative assistant message when it arrives later", () => {
-    const turnId = TurnId.makeUnsafe("turn-1");
+    const turnId = TurnId.make("turn-1");
     const state = makeState(
       makeThread({
         latestTurn: {
@@ -159,7 +159,7 @@ describe("incremental orchestration updates", () => {
           requestedAt: "2026-02-27T00:00:00.000Z",
           startedAt: "2026-02-27T00:00:00.000Z",
           completedAt: "2026-02-27T00:00:02.000Z",
-          assistantMessageId: MessageId.makeUnsafe("assistant:turn-1"),
+          assistantMessageId: MessageId.make("assistant:turn-1"),
         },
         turnDiffSummaries: [
           {
@@ -167,8 +167,8 @@ describe("incremental orchestration updates", () => {
             completedAt: "2026-02-27T00:00:02.000Z",
             status: "ready",
             checkpointTurnCount: 1,
-            checkpointRef: CheckpointRef.makeUnsafe("checkpoint-1"),
-            assistantMessageId: MessageId.makeUnsafe("assistant:turn-1"),
+            checkpointRef: CheckpointRef.make("checkpoint-1"),
+            assistantMessageId: MessageId.make("assistant:turn-1"),
             files: [{ path: "src/app.ts", additions: 1, deletions: 0 }],
           },
         ],
@@ -178,8 +178,8 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.message-sent", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
-        messageId: MessageId.makeUnsafe("assistant-real"),
+        threadId: ThreadId.make("thread-1"),
+        messageId: MessageId.make("assistant-real"),
         role: "assistant",
         text: "final answer",
         turnId,
@@ -190,10 +190,8 @@ describe("incremental orchestration updates", () => {
     );
 
     expect(next.threads[0]?.turnDiffSummaries[0]?.assistantMessageId).toBe(
-      MessageId.makeUnsafe("assistant-real"),
+      MessageId.make("assistant-real"),
     );
-    expect(next.threads[0]?.latestTurn?.assistantMessageId).toBe(
-      MessageId.makeUnsafe("assistant-real"),
-    );
+    expect(next.threads[0]?.latestTurn?.assistantMessageId).toBe(MessageId.make("assistant-real"));
   });
 });

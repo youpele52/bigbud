@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -10,7 +10,7 @@ import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
 const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
-const callerThreadId = ThreadId.makeUnsafe("caller");
+const callerThreadId = ThreadId.make("caller");
 
 const seed = Effect.fn("seedListThreadsCatalog")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -136,7 +136,7 @@ layer("ProjectionCatalogQuery listThreads", (it) => {
       const query = yield* ProjectionCatalogQuery;
       const other = yield* query.listThreads({
         callerThreadId,
-        projectId: ProjectId.makeUnsafe("project-other"),
+        projectId: ProjectId.make("project-other"),
         status: "active",
         limit: 20,
         includeExcerpt: false,
@@ -147,14 +147,14 @@ layer("ProjectionCatalogQuery listThreads", (it) => {
       );
       const missingProject = yield* query.listThreads({
         callerThreadId,
-        projectId: ProjectId.makeUnsafe("missing"),
+        projectId: ProjectId.make("missing"),
         status: "active",
         limit: 20,
         includeExcerpt: false,
       });
       assert.equal(missingProject.projectId, null);
       const missingCaller = yield* query.listThreads({
-        callerThreadId: ThreadId.makeUnsafe("missing"),
+        callerThreadId: ThreadId.make("missing"),
         status: "active",
         limit: 20,
         includeExcerpt: false,
@@ -165,7 +165,7 @@ layer("ProjectionCatalogQuery listThreads", (it) => {
       yield* sql`UPDATE projection_projects SET deleted_at = '2026-01-09' WHERE project_id = 'project-other'`;
       const deletedProject = yield* query.listThreads({
         callerThreadId,
-        projectId: ProjectId.makeUnsafe("project-other"),
+        projectId: ProjectId.make("project-other"),
         status: "active",
         limit: 20,
         includeExcerpt: false,

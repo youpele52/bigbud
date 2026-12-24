@@ -100,7 +100,6 @@ function automationOwnedThreadInput(input: {
   const { defaultChatCwd, modelSelection, projectId, project, providers } = input;
   const base = {
     modelSelection: modelSelection ?? getDefaultModelSelection(providers),
-    runtimeMode: "full-access" as const,
     interactionMode: "default" as const,
     branch: null,
   };

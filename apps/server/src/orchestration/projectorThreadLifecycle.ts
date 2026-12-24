@@ -11,6 +11,7 @@ import {
   type OrchestrationReadModel,
   OrchestrationThread,
 } from "@bigbud/contracts";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 import { Effect } from "effect";
 
 import type { OrchestrationProjectorDecodeError } from "./Errors.ts";
@@ -30,6 +31,7 @@ import {
 } from "./Schemas.ts";
 
 import { decodeForEvent, updateThread } from "./projectorHelpers.ts";
+import { legacyModeSelectionReset } from "./projectorThreadProviderModes.ts";
 
 function resolveSyncedElevatorSummaryUpdate(input: {
   readonly currentTitle: string;
@@ -96,6 +98,7 @@ export function projectThreadCreated(
         modelSelection: payload.modelSelection,
         runtimeMode: payload.runtimeMode,
         interactionMode: payload.interactionMode,
+        providerModeSelection: payload.providerModeSelection ?? null,
         branch: payload.branch,
         worktreePath: payload.worktreePath,
         latestTurn: null,
@@ -198,14 +201,17 @@ export function projectThreadTurnStartFailed(
             lastError: payload.detail,
             updatedAt: payload.createdAt,
           };
-      const latestTurn = thread.latestTurn
-        ? {
-            ...thread.latestTurn,
-            state: "error" as const,
-            startedAt: thread.latestTurn.startedAt ?? payload.createdAt,
-            completedAt: thread.latestTurn.completedAt ?? payload.createdAt,
-          }
-        : null;
+      const latestTurn =
+        payload.unboundRequestAt || thread.latestTurn?.terminalOutcome
+          ? thread.latestTurn
+          : thread.latestTurn
+            ? {
+                ...thread.latestTurn,
+                state: "error" as const,
+                startedAt: thread.latestTurn.startedAt ?? payload.createdAt,
+                completedAt: thread.latestTurn.completedAt ?? payload.createdAt,
+              }
+            : null;
 
       return {
         ...nextBase,
@@ -354,7 +360,11 @@ export function projectThreadRuntimeModeSet(
     Effect.map((payload) => ({
       ...nextBase,
       threads: updateThread(nextBase.threads, payload.threadId, {
+        ...legacyModeSelectionReset(nextBase.threads, payload.threadId, {
+          runtimeMode: payload.runtimeMode,
+        }),
         runtimeMode: payload.runtimeMode,
+        ...accessFollowsParentFor(payload.accessSource),
         updatedAt: payload.updatedAt,
       }),
     })),
@@ -370,6 +380,9 @@ export function projectThreadInteractionModeSet(
     Effect.map((payload) => ({
       ...nextBase,
       threads: updateThread(nextBase.threads, payload.threadId, {
+        ...legacyModeSelectionReset(nextBase.threads, payload.threadId, {
+          interactionMode: payload.interactionMode,
+        }),
         interactionMode: payload.interactionMode,
         updatedAt: payload.updatedAt,
       }),

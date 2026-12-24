@@ -3,6 +3,8 @@ import { buildBackendChildEnvironment } from "./backendEnv";
 import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
 import { resolvePackagedSshOwnerPlan } from "../env/pathResolver.platform";
 
+vi.mock("../logging/logging", () => ({ backendChildEnv: () => ({ ...process.env }) }));
+
 const packagedOwner =
   "/Applications/bigbud.app/Contents/Resources/server/ssh-owner/bin/bigbud-ssh-owner";
 
@@ -15,7 +17,6 @@ afterEach(() => {
 
 function backendEnv(isPackaged: boolean, packagedSshOwnerBinary: string | null = null) {
   return buildBackendChildEnvironment({
-    packagedOpencodeBinDir: null,
     packagedBundledSkillsDir: null,
     packagedBundledAgentsDir: null,
     packagedWorkspaceAgentBinary: null,

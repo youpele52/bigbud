@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { LOCAL_EXECUTION_TARGET_ID, type ProviderSession, type ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
 
@@ -17,6 +18,7 @@ export function makeUpsertSessionBinding(directory: ProviderSessionDirectoryShap
   session: ProviderSession,
   threadId: ThreadId,
   extra?: {
+    readonly providerModeSelection?: ProviderModeSelection | null | undefined;
     readonly modelSelection?: unknown;
     readonly lastRuntimeEvent?: string;
     readonly lastRuntimeEventAt?: string;
@@ -34,6 +36,7 @@ export function makeUpsertSessionBinding(directory: ProviderSessionDirectoryShap
         defaultWorkspaceExecutionTargetId: LOCAL_EXECUTION_TARGET_ID,
       }),
       runtimeMode: session.runtimeMode,
+      providerModeSelection: extra?.providerModeSelection,
       status: toRuntimeStatus(session),
       ...(session.resumeCursor !== undefined ? { resumeCursor: session.resumeCursor } : {}),
       runtimePayload: toRuntimePayloadFromSession(session, extra),

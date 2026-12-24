@@ -39,6 +39,8 @@ export interface PiAdapterModelSelection {
 export interface MutableTurnSnapshot {
   readonly id: TurnId;
   readonly items: Array<unknown>;
+  /** Started by Pi itself (no user message); closed by the next user send. */
+  readonly synthetic?: true;
 }
 
 export interface PendingPiUserInputRequest {
@@ -73,6 +75,12 @@ export interface ActivePiSession {
   pendingPromptQueueStarts?: Map<TurnId, number>;
   promptQueue?: import("./Adapter.stream.promptQueue.ts").PiPromptQueueState;
   settlingTurnIds?: Set<TurnId>;
+  /** Steered user turn Pi has not accepted yet; run-end events before that are stale. */
+  awaitingAcceptanceTurnId?: TurnId;
+  /** Pi answered the awaited prompt, so `get_state` now accounts for it. */
+  awaitingAcceptanceAcknowledged?: true;
+  /** A run-end event was ignored while awaiting acceptance. */
+  ignoredRunEnd?: true;
   pendingTurnEnd:
     | {
         readonly stamp: PiEventStamp;

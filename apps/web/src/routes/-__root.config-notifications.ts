@@ -17,10 +17,19 @@ export function useServerConfigNotifications(
     if (!notification || notification.id <= seenId.current) return;
     seenId.current = notification.id;
     if (notification.source !== "keybindingsUpdated") return;
+    if (notification.warning) {
+      toastManager.add({
+        type: "warning",
+        title: "Keybindings may be out of date",
+        description: notification.warning,
+      });
+      return;
+    }
     const issue = notification.payload.issues.find((entry) =>
       entry.kind.startsWith("keybindings."),
     );
     if (!issue) {
+      if (notification.keybindingsRevision === undefined) return;
       toastManager.add({
         type: "success",
         title: "Keybindings updated",

@@ -39,6 +39,7 @@ interface FilesPanelState {
   workspaceRootOverride: string | null;
   workspaceExecutionTargetIdOverride: ExecutionTargetId | null;
   previewPath: string | null;
+  previewDismissed: boolean;
   previewPosition: PathPosition | null;
   fileOpenRequest: {
     path: string;
@@ -160,6 +161,7 @@ export const useFilesPanelStore = create<FilesPanelState>()(
       workspaceRootOverride: null,
       workspaceExecutionTargetIdOverride: null,
       previewPath: null,
+      previewDismissed: false,
       previewPosition: null,
       fileOpenRequest: null,
       directoryNavigationRequest: null,
@@ -216,7 +218,12 @@ export const useFilesPanelStore = create<FilesPanelState>()(
             : state,
         ),
       setWorkspaceKey: (workspaceKey) =>
-        set({ workspaceKey, previewPath: null, previewPosition: null }),
+        set((state) => ({
+          workspaceKey,
+          previewPath: null,
+          previewPosition: null,
+          previewDismissed: state.workspaceKey === workspaceKey && state.previewDismissed,
+        })),
       recordRecentFolder: (workspaceKey, folder) =>
         set((state) => {
           if (!workspaceKey) return state;
@@ -244,17 +251,29 @@ export const useFilesPanelStore = create<FilesPanelState>()(
           if (!key) return state;
           const history = openFileInHistory(state.histories[key] ?? emptyFileHistory(), entry);
           return {
+            previewDismissed: false,
             previewPath: entry.path,
             previewPosition: entry.position,
             ...updateWorkspaceHistory(state, key, history),
           };
         }),
-      closePreview: () => set({ previewPath: null, previewPosition: null }),
+      closePreview: () =>
+        set((state) => ({
+          previewPath: null,
+          previewPosition: null,
+          previewDismissed: true,
+          // Invalidate pending history lookups even if the preview was null when they started.
+          directoryNavigationRevision: state.directoryNavigationRevision + 1,
+        })),
       showCurrentPreview: () =>
         set((state) => {
           const history = state.workspaceKey ? state.histories[state.workspaceKey] : undefined;
           const entry = history?.entries[history.index];
-          return { previewPath: entry?.path ?? null, previewPosition: entry?.position ?? null };
+          return {
+            previewDismissed: false,
+            previewPath: entry?.path ?? null,
+            previewPosition: entry?.position ?? null,
+          };
         }),
       moveHistory: (delta) =>
         set((state) => {
@@ -263,6 +282,7 @@ export const useFilesPanelStore = create<FilesPanelState>()(
           const history = moveFileHistory(state.histories[key] ?? emptyFileHistory(), delta);
           const entry = history.entries[history.index];
           return {
+            previewDismissed: false,
             previewPath: entry?.path ?? null,
             previewPosition: entry?.position ?? null,
             ...updateWorkspaceHistory(state, key, history),

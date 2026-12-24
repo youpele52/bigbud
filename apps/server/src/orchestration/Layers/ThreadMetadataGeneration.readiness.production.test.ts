@@ -7,7 +7,7 @@ import {
 } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "vitest";
 
 import type {
@@ -75,8 +75,8 @@ it.each(["title", "summary"] as const)(
       };
       try {
         let engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe(`slow-first-${operation}`);
-        for (const command of createCommands(ProjectId.makeUnsafe("slow-first"), [threadId])) {
+        const threadId = ThreadId.make(`slow-first-${operation}`);
+        for (const command of createCommands(ProjectId.make("slow-first"), [threadId])) {
           await runtime.runPromise(
             engine.dispatch(
               command.type === "thread.create"
@@ -90,10 +90,10 @@ it.each(["title", "summary"] as const)(
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("slow-user"),
+            commandId: CommandId.make("slow-user"),
             threadId,
             message: {
-              messageId: MessageId.makeUnsafe("slow-user"),
+              messageId: MessageId.make("slow-user"),
               role: "user",
               text: "Repair slow first-turn metadata",
               attachments: [],
@@ -109,9 +109,9 @@ it.each(["title", "summary"] as const)(
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.message.assistant.complete",
-              commandId: CommandId.makeUnsafe(`slow-assistant-${index}`),
+              commandId: CommandId.make(`slow-assistant-${index}`),
               threadId,
-              messageId: MessageId.makeUnsafe(`slow-assistant-${index}`),
+              messageId: MessageId.make(`slow-assistant-${index}`),
               text: `Progress ${index}`,
               createdAt: now(),
             }),
@@ -158,11 +158,11 @@ it.each(["title", "summary"] as const)(
               // Use the canonical production hook, not a direct successful-model SQL write.
               yield* engine.dispatch({
                 type: "thread.activity.append",
-                commandId: CommandId.makeUnsafe("slow-success"),
+                commandId: CommandId.make("slow-success"),
                 threadId,
                 createdAt: now(),
                 activity: {
-                  id: EventId.makeUnsafe("slow-success"),
+                  id: EventId.make("slow-success"),
                   kind: "text-generation.model-succeeded",
                   tone: "info",
                   turnId: null,

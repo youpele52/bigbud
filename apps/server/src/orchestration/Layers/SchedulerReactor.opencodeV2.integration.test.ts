@@ -58,13 +58,13 @@ it("scheduled Full access uses the real adapter once, retains waiting work throu
           h.startSession.mockImplementation((_thread, input) => adapter.startSession(input));
           h.sendTurn.mockImplementation((input) => adapter.sendTurn(input));
           Object.assign(h.services.providerService, { listSessions: adapter.listSessions });
-          const automationId = AutomationId.makeUnsafe("v2-scheduled-integration");
+          const automationId = AutomationId.make("v2-scheduled-integration");
           const run: AutomationRun = {
-            runId: AutomationRunId.makeUnsafe("scheduled-owned-run"),
+            runId: AutomationRunId.make("scheduled-owned-run"),
             automationId,
             threadId,
-            messageId: MessageId.makeUnsafe("scheduled-owned-message"),
-            commandId: CommandId.makeUnsafe("scheduled-owned-command"),
+            messageId: MessageId.make("scheduled-owned-message"),
+            commandId: CommandId.make("scheduled-owned-command"),
             triggerKind: "scheduled",
             scheduledFor: createdAt,
             startedAt: createdAt,
@@ -76,7 +76,7 @@ it("scheduled Full access uses the real adapter once, retains waiting work throu
           };
           yield* repository.create({
             automationId,
-            projectId: ProjectId.makeUnsafe("settings-project"),
+            projectId: ProjectId.make("settings-project"),
             targetThreadId: threadId,
             title: "Scheduled integration",
             prompt: "Synthetic scheduled execution",
@@ -145,7 +145,7 @@ it("scheduled Full access uses the real adapter once, retains waiting work throu
               adapter.sendTurn({
                 threadId,
                 modelSelection,
-                requestMessageId: MessageId.makeUnsafe("new-disabled"),
+                requestMessageId: MessageId.make("new-disabled"),
                 input: "must not run",
               }),
             );

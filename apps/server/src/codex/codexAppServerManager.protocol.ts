@@ -250,7 +250,7 @@ export function parseThreadSnapshot(method: string, response: unknown): CodexThr
     if (!turnIdRaw || seen.has(turnIdRaw))
       throw new Error(`${method} returned a malformed or duplicate turn id.`);
     seen.add(turnIdRaw);
-    const turnId = TurnId.makeUnsafe(turnIdRaw);
+    const turnId = TurnId.make(turnIdRaw);
     const items = readArray(turn, "items");
     if (!items) throw new Error(`${method} response did not include complete turn items.`);
     for (const item of items) {

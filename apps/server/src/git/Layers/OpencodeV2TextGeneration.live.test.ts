@@ -104,7 +104,6 @@ it.each(["disable", "revoke"] as const)(
         claude: { generateThreadTitle: fallback } as never,
         opencodeV2: native,
         serverSettingsService: settings,
-        opencodeServerManager: {} as never,
       });
       return yield* router.generateThreadTitle({
         cwd: "/fixture",

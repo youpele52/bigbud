@@ -65,19 +65,19 @@ export const ThreadBranchCopyAppendCommand = Schema.Struct({
 });
 export type ThreadBranchCopyAppendCommand = typeof ThreadBranchCopyAppendCommand.Type;
 
-export class OrchestrationStartThreadBranchError extends Schema.TaggedErrorClass<OrchestrationStartThreadBranchError>()(
+export class OrchestrationStartThreadBranchError extends Schema.TaggedError<OrchestrationStartThreadBranchError>()(
   "OrchestrationStartThreadBranchError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetThreadBranchCopyError extends Schema.TaggedErrorClass<OrchestrationGetThreadBranchCopyError>()(
+export class OrchestrationGetThreadBranchCopyError extends Schema.TaggedError<OrchestrationGetThreadBranchCopyError>()(
   "OrchestrationGetThreadBranchCopyError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 

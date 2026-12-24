@@ -48,7 +48,7 @@ export const reportSkippedActiveThreadDeletion = Effect.fn("reportSkippedActiveT
         commandId: serverCommandId("thread-delete-skipped-activity"),
         threadId: input.rootThreadId,
         activity: {
-          id: EventId.makeUnsafe(crypto.randomUUID()),
+          id: EventId.make(crypto.randomUUID()),
           tone: "info",
           kind: THREAD_DELETE_SKIPPED_ACTIVITY_KIND,
           summary: SKIPPED_ACTIVE_SUMMARY[input.reason],

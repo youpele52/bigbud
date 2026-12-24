@@ -1,6 +1,7 @@
 const {
   assertPackagedBundledSkills,
   assertPackagedDesktopSupervisor,
+  assertPackagedNativeSidecars,
   ensurePosixBackendModulesSymlink,
   resolvePackagedServerDir,
   shouldEnsurePosixBackendModulesSymlink,
@@ -23,6 +24,7 @@ module.exports = async function afterPack(context) {
 
   assertPackagedBundledSkills(serverDir);
   assertPackagedDesktopSupervisor(serverDir, platformName);
+  assertPackagedNativeSidecars(serverDir, platformName);
   assertCopilotRuntimePackaging(serverDir);
   console.log(`[afterPack] Verified bundled native skills at ${serverDir}.`);
 

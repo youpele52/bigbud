@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useExpandableText } from "../common/useExpandableText";
 import type { OrchestrationTask } from "@bigbud/contracts/orchestration/orchestration.thread.tasks.ts";
 
 import { cn } from "~/lib/utils";
@@ -141,30 +142,13 @@ function DetailSection(props: { label: string; action?: ReactNode; children: Rea
 
 /** Two-line prompt preview; the toggle appears only when the clamp actually hides text. */
 function PromptSection(props: { prompt: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
-  const textRef = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => {
-    const element = textRef.current;
-    if (!element || expanded) return;
-    const measure = () => setClamped(element.scrollHeight > element.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [props.prompt, expanded]);
+  const { textRef, expanded, canExpand, toggle } = useExpandableText(props.prompt);
   return (
     <DetailSection
       label="Prompt"
       action={
-        clamped || expanded ? (
-          <Button
-            size="xs"
-            variant="text"
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-          >
+        canExpand ? (
+          <Button size="xs" variant="text" type="button" aria-expanded={expanded} onClick={toggle}>
             {expanded ? "Hide full prompt" : "Show full prompt"}
           </Button>
         ) : null

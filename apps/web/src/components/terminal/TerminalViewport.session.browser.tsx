@@ -98,7 +98,7 @@ it("scoped stream preserves every numbered event in a 1000-event task while the 
       viewReceive(event);
     };
     const base = {
-      threadId: ThreadId.makeUnsafe("terminal-fixture"),
+      threadId: ThreadId.make("terminal-fixture"),
       terminalId: "synthetic",
       createdAt: "2026-10-10T00:00:01.000Z",
     };

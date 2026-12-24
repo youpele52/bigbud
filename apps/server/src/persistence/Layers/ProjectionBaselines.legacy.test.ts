@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   PROJECTION_BASELINE_TABLES,
@@ -65,7 +65,7 @@ layer("legacy projection baseline restore", (it) => {
       Effect.gen(function* () {
         const baselines = yield* ProjectionBaselineRepository;
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("legacy-valid-thread");
+        const threadId = ThreadId.make("legacy-valid-thread");
         yield* insertProjectionThreadParent({ sql, threadId });
         yield* sql`
         INSERT INTO projection_thread_sessions (thread_id, status, updated_at)
@@ -84,6 +84,8 @@ layer("legacy projection baseline restore", (it) => {
       `;
         assert.deepEqual(sessions, [{ threadId, status: "ready" }]);
 
+        // A restore resets this startup backfill, and candidates wait for it.
+        yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
         const candidate = yield* baselines.createCandidate([]);
         assert.isTrue(Option.isSome(candidate));
         if (Option.isSome(candidate)) {
@@ -98,8 +100,8 @@ layer("legacy projection baseline restore", (it) => {
       const baselines = yield* ProjectionBaselineRepository;
       const sql = yield* SqlClient.SqlClient;
       const projectId = "baseline-operational-project";
-      const threadId = ThreadId.makeUnsafe("baseline-operational-thread");
-      const childThreadId = ThreadId.makeUnsafe("baseline-operational-child");
+      const threadId = ThreadId.make("baseline-operational-thread");
+      const childThreadId = ThreadId.make("baseline-operational-child");
       const now = "2026-09-03T00:00:00.000Z";
       yield* sql`
         INSERT INTO projection_projects (
@@ -273,7 +275,7 @@ layer("legacy projection baseline restore", (it) => {
     Effect.gen(function* () {
       const baselines = yield* ProjectionBaselineRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("duplicate-session-thread");
+      const threadId = ThreadId.make("duplicate-session-thread");
       yield* insertProjectionThreadParent({ sql, threadId });
       yield* sql`
         INSERT INTO projection_thread_sessions (thread_id, status, updated_at)

@@ -4,17 +4,13 @@ import { describe, it, assert } from "@effect/vitest";
 import { Effect, Exit, Layer, Scope, Stream } from "effect";
 
 import { makeProviderRegistryLive } from "./ProviderRegistry";
-import { OpencodeServerManager } from "../Services/Opencode/ServerManager";
 import { PiProvider } from "../Services/Pi/Provider";
 import { ProviderRegistry } from "../Services/ProviderRegistry";
 import type { ProviderRegistration } from "../ProviderRegistration";
 import type { ServerProviderShape } from "../Services/ServerProvider";
 import { ServerConfig } from "../../startup/config.ts";
 import { ServerSettingsService } from "../../ws/serverSettings";
-import {
-  failingSpawnerLayer,
-  mockOpencodeServerManagerLayer,
-} from "./ProviderRegistry.test.helpers";
+import { failingSpawnerLayer } from "./ProviderRegistry.test.helpers";
 
 function snapshot(
   provider: ServerProvider["provider"],
@@ -60,7 +56,6 @@ const publishedProviders = (input: {
     }).pipe(
       Layer.provideMerge(Layer.succeed(ServerSettingsService, yield* ServerSettingsService)),
       Layer.provideMerge(Layer.succeed(ServerConfig, yield* ServerConfig)),
-      Layer.provideMerge(Layer.succeed(OpencodeServerManager, yield* OpencodeServerManager)),
       Layer.provideMerge(failingSpawnerLayer("spawn ENOENT")),
     );
     const services = yield* Layer.build(registryLayer).pipe(Scope.provide(scope));
@@ -76,7 +71,6 @@ it.layer(
   Layer.mergeAll(
     NodeServices.layer,
     ServerSettingsService.layerTest(),
-    mockOpencodeServerManagerLayer,
     ServerConfig.layerTest("/tmp", { prefix: "provider-registry-remote-workspace-" }).pipe(
       Layer.provide(NodeServices.layer),
     ),

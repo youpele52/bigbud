@@ -52,7 +52,7 @@ function setupMocks() {
     expect(process.env.BIGBUD_REMOTE_SERVICE_CONFIG).toBeUndefined();
     return { cli: {} };
   });
-  vi.doMock("effect/unstable/cli", async () => {
+  vi.doMock("effect/cli", async () => {
     const Effect = await import("effect/Effect");
     return {
       Command: {

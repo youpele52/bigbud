@@ -1,6 +1,7 @@
 import type { OrchestrationThread } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
+import { operation } from "../QueuedPromptPolicy.test.helpers.ts";
 import {
   makePeriodicReconciliationState,
   markPeriodicReconciliationTerminal,
@@ -67,11 +68,47 @@ describe("selectPeriodicReconciliationThreads", () => {
     expect(selectPeriodicReconciliationThreads([stale], state, observedAt)).toEqual([stale]);
   });
 
+  it("rechecks an errored start once per dirty signal without scanning every failed session", () => {
+    const state = makePeriodicReconciliationState();
+    const thread = runningThread("orphan");
+    const failed = {
+      ...thread,
+      session: {
+        ...thread.session!,
+        status: "error" as const,
+        activeTurnId: null,
+        reason: "provider-turn-start",
+      },
+    };
+    state.dirtyThreadIds.add(failed.id);
+    expect(selectPeriodicReconciliationThreads([failed], state)).toEqual([failed]);
+    expect(selectPeriodicReconciliationThreads([failed], state)).toEqual([]);
+  });
+
   it("does not schedule a reconciliation settled by the deleting-parent fence again", () => {
     const state = makePeriodicReconciliationState();
     const thread = runningThread("terminal-deleting-parent");
     expect(selectPeriodicReconciliationThreads([thread], state)).toEqual([thread]);
     markPeriodicReconciliationTerminal(state, thread.id);
     expect(selectPeriodicReconciliationThreads([thread], state)).toEqual([]);
+  });
+
+  it("polls an idle thread only while its turn-control operation is unfinished", () => {
+    const withOperation = (state: ReturnType<typeof operation>["state"]) =>
+      ({
+        ...runningThread(state),
+        session: { status: "stopped", activeTurnId: null },
+        pendingTurnControlOperation: operation({ state }),
+      }) as unknown as OrchestrationThread;
+    const selected = (state: ReturnType<typeof operation>["state"]) =>
+      selectPeriodicReconciliationThreads([withOperation(state)], makePeriodicReconciliationState())
+        .length;
+
+    expect(["completed", "failed", "cancelled"].map((s) => selected(s as never))).toEqual([
+      0, 0, 0,
+    ]);
+    expect(
+      ["requested", "waiting-for-settlement", "ambiguous"].map((s) => selected(s as never)),
+    ).toEqual([1, 1, 1]);
   });
 });

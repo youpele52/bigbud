@@ -1,4 +1,4 @@
-use bigbud_terminal_hooks::local_socket::{self, LocalListener, LocalStream, SocketIdentity};
+use bigbud_terminal::hooks::local_socket::{self, LocalListener, LocalStream, SocketIdentity};
 use serde_json::{Value, json};
 use std::io;
 use std::path::{Path, PathBuf};

@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { SidebarDownloads } from "./SidebarDownloads";
 import { SidebarCopilotRuntime } from "./SidebarCopilotRuntime";
 import { CopilotRuntimeSettings } from "../settings/CopilotRuntimeSettings";
 import { DownloadProgress } from "../common/DownloadProgress";
@@ -83,6 +84,24 @@ async function mount(children: ReactNode = <SidebarCopilotRuntime />) {
   );
   return { screen, client };
 }
+
+it("keeps Maintenance out of the sidebar download area on desktop", async () => {
+  state = { ...state, onboarding: false };
+  vi.stubGlobal("desktopBridge", { getWindowRole: () => "main", maintenance: vi.fn() });
+  try {
+    const { screen } = await mount(<SidebarDownloads />);
+    try {
+      await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledWith({ action: "status" }));
+      await expect
+        .element(page.getByRole("button", { name: "Maintenance" }))
+        .not.toBeInTheDocument();
+    } finally {
+      await screen.unmount();
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe("Copilot runtime setup and downloads", () => {
   it.each(["configured", "managed", "bundled-native", "existing", "sdk"] as const)(
@@ -163,7 +182,7 @@ describe("Copilot runtime setup and downloads", () => {
     try {
       await page.getByRole("button", { name: "Set up later", exact: true }).click();
       await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-      await expect.element(page.getByRole("alert")).toHaveTextContent("Could not remember");
+      await expect.element(page.getByRole("alert")).toMatchTextContent("Could not remember");
       await client.invalidateQueries({ queryKey: copilotRuntimeQueryKey });
       await vi.waitFor(() => expect(state.onboarding).toBe(false));
       await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();

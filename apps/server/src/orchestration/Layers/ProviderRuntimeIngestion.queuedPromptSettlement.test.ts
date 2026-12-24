@@ -32,7 +32,7 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
     "flushes a queued follow-up after %s settlement",
     async (status) => {
       const harness = await createHarness();
-      const threadId = ThreadId.makeUnsafe("thread-1");
+      const threadId = ThreadId.make("thread-1");
       const turnId = asTurnId(`turn-settlement-${status}`);
       const createdAt = new Date().toISOString();
 
@@ -52,10 +52,10 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe(`command-queue-${status}`),
+          commandId: CommandId.make(`command-queue-${status}`),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe(`message-queue-${status}`),
+            messageId: MessageId.make(`message-queue-${status}`),
             text: `Follow up after ${status}`,
           },
           delivery: "auto",
@@ -108,10 +108,10 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe(`supervisor-queue-${inspectionStatus}`),
+          commandId: CommandId.make(`supervisor-queue-${inspectionStatus}`),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe(`supervisor-message-${inspectionStatus}`),
+            messageId: MessageId.make(`supervisor-message-${inspectionStatus}`),
             text: `Supervisor follow-up ${inspectionStatus}`,
           },
           delivery: "auto",
@@ -185,7 +185,7 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
 
   it("reconciles historical legacy identity without flushing queued runtime work", async () => {
     const harness = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const projectedTurnId = asTurnId("turn-projected");
     const createdAt = new Date().toISOString();
 
@@ -205,10 +205,10 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe("command-queue-rejected-terminal"),
+        commandId: CommandId.make("command-queue-rejected-terminal"),
         threadId,
         message: {
-          messageId: MessageId.makeUnsafe("message-queue-rejected-terminal"),
+          messageId: MessageId.make("message-queue-rejected-terminal"),
           text: "Continue after reconciliation",
         },
         delivery: "queue",
@@ -245,7 +245,7 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
 
   it("preserves a newer live turn when an older provider terminal event arrives", async () => {
     const harness = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const projectedTurnId = asTurnId("turn-old");
     const liveTurnId = asTurnId("turn-new");
     const createdAt = new Date().toISOString();
@@ -291,7 +291,7 @@ describe("ProviderRuntimeIngestion queued prompt settlement", () => {
 
   it("rejects stale provider exit and error events while a newer live turn is active", async () => {
     const harness = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const projectedTurnId = asTurnId("turn-stale-provider");
     const liveTurnId = asTurnId("turn-current-provider");
     const createdAt = new Date().toISOString();

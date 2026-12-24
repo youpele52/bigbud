@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
-import { CopilotRuntimeInput, CopilotRuntimeJob } from "./copilotRuntime";
+import { CopilotRuntimeInput, CopilotRuntimeJob, CopilotRuntimeState } from "./copilotRuntime";
 
 describe("Copilot lifecycle contracts", () => {
   it("does not accept client release metadata or executable paths as installation authority", () => {
@@ -30,6 +30,36 @@ describe("Copilot lifecycle contracts", () => {
     expect(Schema.decodeUnknownSync(CopilotRuntimeJob)(job)).toEqual(job);
     expect(() =>
       Schema.decodeUnknownSync(CopilotRuntimeJob)({ ...job, phase: "unknown" }),
+    ).toThrow();
+  });
+  it("decodes runtime states from servers that predate compatibility reporting", () => {
+    const legacy = {
+      available: true,
+      source: "configured",
+      path: "/external/copilot",
+      version: "1.0.105",
+      installedSizeBytes: null,
+      managed: [],
+      activeLeases: 0,
+      onboarding: false,
+      pinnedVersion: "1.0.105",
+      job: null,
+      error: null,
+      diagnostic: null,
+    };
+    const decoded = Schema.decodeUnknownSync(CopilotRuntimeState)(legacy);
+    expect(decoded).toEqual(legacy);
+    expect(decoded.compatibility).toBeUndefined();
+    expect(decoded.configuredFromEnvironment).toBeUndefined();
+    expect(
+      Schema.decodeUnknownSync(CopilotRuntimeState)({
+        ...legacy,
+        compatibility: "incompatible",
+        configuredFromEnvironment: true,
+      }),
+    ).toMatchObject({ compatibility: "incompatible", configuredFromEnvironment: true });
+    expect(() =>
+      Schema.decodeUnknownSync(CopilotRuntimeState)({ ...legacy, compatibility: "maybe" }),
     ).toThrow();
   });
 });

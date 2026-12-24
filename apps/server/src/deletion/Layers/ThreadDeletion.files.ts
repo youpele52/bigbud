@@ -3,7 +3,7 @@ import * as nodeFs from "node:fs/promises";
 
 import { ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { threadAttachmentRelativePaths, type ThreadAssetRow } from "./EntityPurge.assets.ts";
 import { deleteResourceAtomically, resolvePurgeResource } from "./EntityPurge.resources.ts";

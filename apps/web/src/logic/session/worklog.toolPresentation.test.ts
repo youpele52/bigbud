@@ -36,7 +36,7 @@ it.each([
   "reads retained browser identity from provider metadata without rewriting raw activity: %j",
   (data) => {
     const activity: OrchestrationThreadActivity = {
-      id: EventId.makeUnsafe("tool-meta"),
+      id: EventId.make("tool-meta"),
       createdAt: "2026-10-17T12:00:00Z",
       tone: "tool",
       kind: "tool.updated",
@@ -67,7 +67,7 @@ it.each([
   { item: { type: "mcpToolCall", server: "other_bigbud_orchestration", tool: "browser" } },
 ])("does not infer ownership from arbitrary input or another MCP server: %j", (data) => {
   const activity: OrchestrationThreadActivity = {
-    id: EventId.makeUnsafe("tool-other"),
+    id: EventId.make("tool-other"),
     createdAt: "2026-10-17T12:00:00Z",
     tone: "tool",
     kind: "tool.updated",
@@ -84,7 +84,7 @@ it("keeps identity-free completed activities generic instead of guessing from to
   const entry = deriveWorkLogEntries(
     [
       {
-        id: EventId.makeUnsafe("no-identity"),
+        id: EventId.make("no-identity"),
         createdAt: "2026-10-17T12:00:00Z",
         tone: "tool",
         kind: "tool.completed",

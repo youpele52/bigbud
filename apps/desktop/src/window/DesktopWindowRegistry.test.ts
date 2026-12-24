@@ -21,6 +21,36 @@ function createWindow(id: number) {
 }
 
 describe("DesktopWindowRegistry", () => {
+  it("quits when the last workspace closes, regardless of auxiliary windows", async () => {
+    const quit = vi.fn();
+    const registry = new DesktopWindowRegistry(quit);
+    const main = createWindow(1);
+    const remote = createWindow(2);
+    const another = createWindow(3);
+    registry.register("main", main as never);
+    registry.register("remote-backend", remote as never);
+    registry.register("remote-backend", another as never);
+    registry.register(COMPUTER_USE_SAFETY_ROLE, createWindow(4) as never);
+    main.close();
+    remote.close();
+    await new Promise<void>((done) => setImmediate(done));
+    expect(quit).not.toHaveBeenCalled();
+    another.close();
+    await new Promise<void>((done) => setImmediate(done));
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it("does not quit if a replacement workspace opens during the same close event", async () => {
+    const quit = vi.fn();
+    const registry = new DesktopWindowRegistry(quit);
+    const main = createWindow(1);
+    registry.register("main", main as never);
+    main.close();
+    registry.register("main", createWindow(2) as never);
+    await new Promise<void>((done) => setImmediate(done));
+    expect(quit).not.toHaveBeenCalled();
+  });
+
   it("uses registered web contents identity and clears destroyed roles", () => {
     const registry = new DesktopWindowRegistry();
     const mascot = createWindow(42);

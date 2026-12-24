@@ -99,7 +99,7 @@ export type DatabaseCompactionStatus = typeof DatabaseCompactionStatus.Type;
 export const DatabaseCompactionEmptyInput = Schema.Struct({});
 export type DatabaseCompactionEmptyInput = typeof DatabaseCompactionEmptyInput.Type;
 
-export class ServerDatabaseCompactionError extends Schema.TaggedErrorClass<ServerDatabaseCompactionError>()(
+export class ServerDatabaseCompactionError extends Schema.TaggedError<ServerDatabaseCompactionError>()(
   "ServerDatabaseCompactionError",
   {
     code: Schema.Literals([

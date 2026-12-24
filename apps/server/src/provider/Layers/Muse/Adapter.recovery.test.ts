@@ -13,7 +13,7 @@ import {
   scanMuseJournal,
 } from "./Adapter.recovery.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-muse-recovery");
+const threadId = ThreadId.make("thread-muse-recovery");
 
 function row(input: {
   request: string;
@@ -25,7 +25,7 @@ function row(input: {
   return {
     namespace: "foreground",
     ownerThreadId: threadId,
-    requestMessageId: MessageId.makeUnsafe(input.request),
+    requestMessageId: MessageId.make(input.request),
     binding: {
       provider: "muse",
       threadId,
@@ -37,7 +37,7 @@ function row(input: {
     },
     fingerprint: "fp",
     nativeAdmissionId: input.turn,
-    turnId: TurnId.makeUnsafe(input.turn),
+    turnId: TurnId.make(input.turn),
     state: input.state ?? "accepted",
     revision: 1,
     createdAt: input.createdAt,
@@ -133,7 +133,7 @@ describe("Muse journal recovery scan (Phase 3.11)", () => {
           yield* journal.reserve({
             namespace: "foreground",
             ownerThreadId: threadId,
-            requestMessageId: MessageId.makeUnsafe(`real-${i}`),
+            requestMessageId: MessageId.make(`real-${i}`),
             binding: {
               provider: "muse",
               threadId,
@@ -145,14 +145,14 @@ describe("Muse journal recovery scan (Phase 3.11)", () => {
             },
             fingerprint: "fp",
             nativeAdmissionId: `turn-real-${i}`,
-            turnId: TurnId.makeUnsafe(`turn-real-${i}`),
+            turnId: TurnId.make(`turn-real-${i}`),
             createdAt: `2026-10-29T00:00:0${i}.000Z`,
           });
         }
         const first = yield* journal.reserve({
           namespace: "foreground",
           ownerThreadId: threadId,
-          requestMessageId: MessageId.makeUnsafe("real-1"),
+          requestMessageId: MessageId.make("real-1"),
           binding: {
             provider: "muse",
             threadId,
@@ -164,7 +164,7 @@ describe("Muse journal recovery scan (Phase 3.11)", () => {
           },
           fingerprint: "fp",
           nativeAdmissionId: "turn-real-1",
-          turnId: TurnId.makeUnsafe("turn-real-1"),
+          turnId: TurnId.make("turn-real-1"),
           createdAt: "2026-10-29T00:00:01.000Z",
         });
         const intent = yield* journal.transition(first, "dispatch-intent", first.createdAt);

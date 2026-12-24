@@ -64,7 +64,7 @@ it.skipIf(process.platform !== "darwin" || !sshOwnerClientOptedIn)(
           const attempts = fixture.connectionStarts();
           await rejectStartup(start(global), "ownerUnavailable");
           await link(global, anchorAlias);
-          await rejectStartup(start(anchorAlias), "ownerUnavailable");
+          await rejectStartup(start(anchorAlias), "configUnsupported");
           await unlink(anchorAlias);
           expect(fixture.connectionStarts()).toBe(attempts);
           const owner = await start(fixture.knownHosts);

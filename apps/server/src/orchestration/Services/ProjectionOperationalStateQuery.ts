@@ -1,5 +1,5 @@
 import type { OrchestrationReadModel, ProjectId, ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { ProjectionRepositoryError } from "../../persistence/Errors.ts";
@@ -41,7 +41,7 @@ export interface ProjectionOperationalStateQueryShape {
   ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionRepositoryError>;
 }
 
-export class ProjectionOperationalStateQuery extends ServiceMap.Service<
+export class ProjectionOperationalStateQuery extends Context.Service<
   ProjectionOperationalStateQuery,
   ProjectionOperationalStateQueryShape
 >()("bigbud/orchestration/Services/ProjectionOperationalStateQuery") {}

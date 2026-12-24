@@ -1,108 +1,34 @@
-# @bigbud/contracts
+# `@bigbud/contracts`
 
-Shared contracts, types, and constants for the bigbud application.
+Shared schemas, types and constants for bigbud clients, the desktop bridge and the server. Keep runtime behaviour in the owning application or `@bigbud/shared`.
 
-## Import Patterns
+## Import from the defining module
 
-This package supports **two import patterns**. Direct imports are recommended for new code.
+Prefer explicit package subpaths for new code. The [package export map](package.json) has both named aliases and wildcard paths. For wildcard entries that map directly into `src`, include the source extension.
 
-### ✅ Recommended: Direct Imports
-
-Import directly from source modules for explicit dependencies:
-
-```typescript
-// Constants
-import { PROVIDERS } from "@bigbud/contracts/constants/provider.constant";
-import { DEFAULT_MODEL } from "@bigbud/contracts/constants/model.constant";
-import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant";
-
-// Core types
-import { ModelSelection } from "@bigbud/contracts/core/model";
-import { ClientSettings } from "@bigbud/contracts/core/settings";
-
-// Orchestration
-import { ProviderKind } from "@bigbud/contracts/orchestration/provider";
-import { RuntimeMode } from "@bigbud/contracts/orchestration/orchestration";
-
-// Server
-import { RpcMethod } from "@bigbud/contracts/server/rpc";
-
-// Workspace
-import { GitStatus } from "@bigbud/contracts/workspace/git";
+```ts
+import { SELECTABLE_PROVIDER_KINDS } from "@bigbud/contracts/constants/provider.constant.ts";
+import { DEFAULT_MODEL } from "@bigbud/contracts/core/model";
+import type { ClientSettings } from "@bigbud/contracts/settings";
+import type {
+  ModelSelection,
+  ProviderKind,
+  RuntimeMode,
+} from "@bigbud/contracts/orchestration/orchestration.provider";
+import { WsRpcGroup } from "@bigbud/contracts/server/rpc.ts";
+import type { GitStatusResult } from "@bigbud/contracts/workspace/git.results.ts";
 ```
 
-**Benefits**:
+Use `SELECTABLE_PROVIDER_KINDS` for new choices, then check availability for the target. `PROVIDER_KINDS` also includes the retired `opencode` identifier so stored history remains readable. `DEFAULT_MODEL` is the Codex default, not a universal model for every provider. See [provider constants](src/constants/provider.constant.ts) and [model defaults](src/constants/model.constant.ts).
 
-- ✅ Explicit dependencies - clear which module exports what
-- ✅ Better IDE support - jump-to-definition goes directly to source
-- ✅ Faster builds - bundler only processes what you import
-- ✅ No maintenance overhead - no barrel file to update
+The legacy package root still resolves through [src/index.ts](src/index.ts) for types and ESM imports. CommonJS `require("@bigbud/contracts")` loads the built `dist/index.cjs`; run `bun run build:contracts` from the repository root when that output is needed. Avoid new barrel imports in the server and web apps.
 
-### Legacy: Barrel Import
+## Where to look
 
-The barrel export is still supported for backward compatibility:
+- [constants](src/constants/) and [core](src/core/): shared identifiers, settings, model definitions and base schemas.
+- [orchestration](src/orchestration/): provider selections, commands, events and orchestration state.
+- [server](src/server/): RPC groups, mobile contracts, IPC and keybindings.
+- [workspace](src/workspace/), [transfer](src/transfer/) and [terminal-owner](src/terminal-owner/): project files, Git, transfers and terminals.
+- [search](src/search/), [system-monitor](src/system-monitor/) and [voice](src/voice.ts): search, resource monitoring and desktop voice contracts.
 
-```typescript
-// Works, but not recommended for new code
-import { PROVIDERS, DEFAULT_MODEL, ProviderKind } from "@bigbud/contracts";
-```
-
-**Drawbacks**:
-
-- ❌ Unclear which module exports what
-- ❌ Requires maintaining barrel export file
-- ❌ Slower builds (processes entire barrel)
-
-## Folder Structure
-
-```
-packages/contracts/src/
-├── constants/       # Application constants
-│   ├── provider.constant.ts
-│   ├── model.constant.ts
-│   ├── websocket.constant.ts
-│   ├── runtime.constant.ts
-│   ├── terminal.constant.ts
-│   ├── settings.constant.ts
-│   ├── storage.constant.ts
-│   ├── git.constant.ts
-│   └── providerRuntime.constant.ts
-├── core/           # Core types and schemas
-│   ├── baseSchemas.ts
-│   ├── model.ts
-│   └── settings.ts
-├── orchestration/  # Orchestration types
-│   ├── provider.ts
-│   ├── providerRuntime.ts
-│   └── orchestration.ts
-├── server/         # Server-related types
-│   ├── ipc.ts
-│   ├── keybindings.ts
-│   ├── server.ts
-│   └── rpc.ts
-└── workspace/      # Workspace types
-    ├── terminal.ts
-    ├── git.ts
-    ├── editor.ts
-    └── project.ts
-```
-
-## Migration Guide
-
-When touching existing files, consider migrating from barrel to direct imports:
-
-**Before**:
-
-```typescript
-import { PROVIDERS, ProviderKind, ModelSelection } from "@bigbud/contracts";
-```
-
-**After**:
-
-```typescript
-import { PROVIDERS } from "@bigbud/contracts/constants/provider.constant";
-import { ProviderKind } from "@bigbud/contracts/orchestration/provider";
-import { ModelSelection } from "@bigbud/contracts/core/model";
-```
-
-This migration is **optional** and can be done incrementally as files are modified.
+Check the [command reference](../../docs/COMMANDS.md) for package checks and builds.

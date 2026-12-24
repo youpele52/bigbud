@@ -100,7 +100,7 @@ it("resolves an omitted Recent project after bootstrap elsewhere, coalescing con
       <Composer />
     </ThreadProjectGate>,
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
   await expect
     .element(screen.getByRole("button", { name: "Send", exact: true }))
     .not.toBeInTheDocument();
@@ -123,7 +123,7 @@ it("resolves an omitted Recent project after bootstrap elsewhere, coalescing con
   await screen.getByRole("button", { name: "Send", exact: true }).click();
   await expect
     .element(screen.getByTestId("prepared-prompt"))
-    .toHaveTextContent("Synthetic follow-up");
+    .toMatchTextContent("Synthetic follow-up");
   expect(useStore.getState().projectCatalogCursorByScope).toEqual(pagination);
   expect(
     useStore.getState().threads.find((thread) => thread.id === recentId)?.session
@@ -191,14 +191,14 @@ it("re-ensures a project evicted by bounded recovery without unmounting or clear
   useStore.setState((state) => ({
     projects: state.projects.filter((project) => project.id !== chatsId),
   }));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
   expect(useStore.getState().projects.some((project) => project.id === chatsId)).toBe(false);
   expect(useComposerDraftStore.getState().draftsByThreadId[recentId]?.prompt).toBe(
     "Keep this unsent edit",
   );
   expect(mocks.unmount).not.toHaveBeenCalled();
   pending.reject(new Error("Project lookup failed"));
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("Project lookup failed");
+  await expect.element(screen.getByRole("alert")).toMatchTextContent("Project lookup failed");
   orchestration.getStartupProjectCatalog.mockImplementation(original);
   await screen.getByRole("button", { name: "Retry loading project" }).click();
   await expect.element(screen.getByRole("textbox")).toHaveValue("Keep this unsent edit");
@@ -218,7 +218,7 @@ it("reports an unavailable project without retry loops, then permits an explicit
   const screen = await render(content);
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("The selected project is unavailable.");
+    .toMatchTextContent("The selected project is unavailable.");
   await screen.rerender(content);
   expect(orchestration.getStartupProjectCatalog).toHaveBeenCalledTimes(2);
   expect(useStore.getState().projects).toEqual([]);
@@ -239,7 +239,7 @@ it("offers retry when disconnected and loads after reconnect", async () => {
   );
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("bigbud is not connected to the server.");
+    .toMatchTextContent("bigbud is not connected to the server.");
   mocks.api = createProjectGateApi().api;
   await screen.getByRole("button", { name: "Retry loading project" }).click();
   await expect.element(screen.getByRole("textbox")).toHaveValue("Synthetic follow-up");
@@ -252,7 +252,7 @@ it.each(["success", "failure"] as const)(
     mocks.api = api;
     const first = deferredProjectPage();
     const second = deferredProjectPage();
-    const nextId = ProjectId.makeUnsafe("next-project");
+    const nextId = ProjectId.make("next-project");
     orchestration.getStartupProjectCatalog.mockImplementation(({ priorityProjectId }) =>
       priorityProjectId === chatsId ? first.promise : second.promise,
     );
@@ -269,7 +269,7 @@ it.each(["success", "failure"] as const)(
     if (outcome === "failure") first.reject(new Error("Stale project error"));
     else first.resolve(chatsPage);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
     await expect.element(screen.getByText("Next chat", { exact: true })).not.toBeInTheDocument();
     second.resolve({ ...chatsPage, projects: [{ ...chatsPage.projects[0]!, id: nextId }] });
@@ -283,7 +283,7 @@ it("keeps the previous route subtree mounted, hidden and inert while the next pr
   const { api, orchestration } = createProjectGateApi();
   mocks.api = api;
   await runBoundedBootstrap({ api, selectedThreadId: recentId, disposed: () => false });
-  const nextId = ProjectId.makeUnsafe("next-project");
+  const nextId = ProjectId.make("next-project");
   const pending = deferredProjectPage();
   const original = orchestration.getStartupProjectCatalog.getMockImplementation()!;
   orchestration.getStartupProjectCatalog.mockImplementation((input) =>
@@ -301,7 +301,7 @@ it("keeps the previous route subtree mounted, hidden and inert while the next pr
       <Composer />
     </ThreadProjectGate>,
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
   const retained = screen.container.querySelector("textarea")!;
   expect(retained.isConnected).toBe(true);
   expect(retained.closest<HTMLElement>("[inert]")?.hidden).toBe(true);

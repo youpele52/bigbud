@@ -153,7 +153,7 @@ export function createWindow(deps: CreateWindowDeps): BrowserWindow {
 
     if (params.mediaType === "image") {
       menuTemplate.push({
-        label: "Copy Image",
+        label: "Copy image",
         click: () => window.webContents.copyImageAt(params.x, params.y),
       });
       menuTemplate.push({ type: "separator" });
@@ -163,7 +163,7 @@ export function createWindow(deps: CreateWindowDeps): BrowserWindow {
       { role: "cut", enabled: params.editFlags.canCut },
       { role: "copy", enabled: params.editFlags.canCopy },
       { role: "paste", enabled: params.editFlags.canPaste },
-      { role: "selectAll", enabled: params.editFlags.canSelectAll },
+      { role: "selectAll", label: "Select all", enabled: params.editFlags.canSelectAll },
     );
 
     Menu.buildFromTemplate(menuTemplate).popup({ window });

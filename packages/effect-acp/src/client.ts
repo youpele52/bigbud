@@ -1,13 +1,13 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stdio from "effect/Stdio";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import * as RpcClient from "effect/unstable/rpc/RpcClient";
-import * as RpcServer from "effect/unstable/rpc/RpcServer";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcServer from "effect/rpc/RpcServer";
+import { ChildProcessSpawner } from "effect/process";
 
 import * as AcpError from "./errors.ts";
 import { makeClientHandlerRuntime, type AcpClientCoreRequestHandlers } from "./client.handlers.ts";
@@ -15,8 +15,9 @@ import * as AcpProtocol from "./protocol.ts";
 import * as AcpRpcs from "./rpc.ts";
 import * as AcpSchema from "./_generated/schema.gen.ts";
 import { AGENT_METHODS, CLIENT_METHODS } from "./_generated/meta.gen.ts";
-import { callRpc, runHandler } from "./_internal/shared.ts";
+import { callRpc, makeTypedRpcRequestIds, runHandler } from "./_internal/shared.ts";
 import { makeChildStdio, makeTerminationError } from "./_internal/stdio.ts";
+import type { SubagentUpdateNotification } from "./subagents.ts";
 
 export interface AcpClientOptions {
   readonly logIncoming?: boolean;
@@ -123,6 +124,14 @@ export interface AcpClientShape {
       notification: AcpSchema.SessionNotification,
     ) => Effect.Effect<void, AcpError.AcpError>,
   ) => Effect.Effect<void>;
+  /**
+   * ACP v1 `subagent_update` notifications (child announcements and state). Agents send them
+   * only after the client advertises `clientCapabilities.subagents`.
+   * @see https://agentclientprotocol.com/protocol/v1/subagents
+   */
+  readonly handleSubagentUpdate: (
+    handler: (notification: SubagentUpdateNotification) => Effect.Effect<void, AcpError.AcpError>,
+  ) => Effect.Effect<void>;
   readonly handleElicitationComplete: (
     handler: (
       notification: AcpSchema.ElicitationCompleteNotification,
@@ -146,7 +155,7 @@ export interface AcpClientShape {
   ) => Effect.Effect<void>;
 }
 
-export class AcpClient extends ServiceMap.Service<AcpClient, AcpClientShape>()(
+export class AcpClient extends Context.Service<AcpClient, AcpClientShape>()(
   "effect-acp/AcpClient",
 ) {}
 
@@ -212,9 +221,8 @@ export const make = Effect.fn("effect-acp/AcpClient.make")(function* (
     Effect.forkScoped,
   );
 
-  let nextRpcRequestId = 1n << 32n;
   const rpc = yield* RpcClient.make(AcpRpcs.AgentRpcs, {
-    generateRequestId: () => nextRpcRequestId++ as never,
+    generateRequestId: makeTypedRpcRequestIds(),
   }).pipe(Effect.provideService(RpcClient.Protocol, transport.clientProtocol));
 
   return {

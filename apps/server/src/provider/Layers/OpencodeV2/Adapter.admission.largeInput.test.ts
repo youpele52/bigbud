@@ -8,10 +8,10 @@ import { V2RuntimeHttpFixture } from "./Runtime.fixture.ts";
 
 const row: ProviderTurnAdmission = {
   namespace: "foreground",
-  ownerThreadId: ThreadId.makeUnsafe("owner"),
-  requestMessageId: MessageId.makeUnsafe("request"),
+  ownerThreadId: ThreadId.make("owner"),
+  requestMessageId: MessageId.make("request"),
   nativeAdmissionId: "msg_request",
-  turnId: TurnId.makeUnsafe("turn"),
+  turnId: TurnId.make("turn"),
   fingerprint: "fixture",
   state: "accepted",
   revision: 2,
@@ -20,7 +20,7 @@ const row: ProviderTurnAdmission = {
   finalText: null,
   binding: {
     provider: "opencodeV2",
-    threadId: ThreadId.makeUnsafe("owner"),
+    threadId: ThreadId.make("owner"),
     nativeSessionId: "ses_fixture",
     location: "/synthetic",
     runtimeTargetId: "local",

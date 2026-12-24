@@ -118,6 +118,12 @@ it.skipIf(!sshOwnerClientOptedIn)(
                   sizeBytes: Buffer.byteLength(text),
                   truncated: false,
                   sha256: createHash("sha256").update(text).digest("hex"),
+                  textFormat: {
+                    encoding: "utf-8",
+                    bom: true,
+                    lineEnding: "crlf",
+                    lossless: true,
+                  },
                 });
                 expect(
                   yield* workspace.readFileRange({
@@ -162,9 +168,15 @@ it.skipIf(!sshOwnerClientOptedIn)(
                 const huge = yield* Effect.result(
                   workspace.readFilePreview({ ...base, relativePath: "oversize.txt" }),
                 );
+                // Above the complete-read limit only a bounded sample is read; this one is binary.
                 expect(huge).toMatchObject({
-                  _tag: "Failure",
-                  failure: { cause: { code: "workspaceFileTooLarge" } },
+                  _tag: "Success",
+                  success: {
+                    contents: "",
+                    sizeBytes: WORKSPACE_FILE_PREVIEW_MAX_BYTES + 1,
+                    truncated: true,
+                    edit: { mode: "readOnly", reason: "binary" },
+                  },
                 });
                 const outside = yield* Effect.result(
                   workspace.readFilePreview({

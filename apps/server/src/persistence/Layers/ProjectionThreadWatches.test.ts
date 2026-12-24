@@ -1,7 +1,7 @@
 import { MessageId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadWatchRepository } from "../Services/ProjectionThreadWatches.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -20,14 +20,14 @@ layer("ProjectionThreadWatchRepository", (it) => {
       for (const threadId of ["watcher", "watched", "watched-2"]) {
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe(threadId),
+          threadId: ThreadId.make(threadId),
         });
       }
       const input = {
-        watcherThreadId: ThreadId.makeUnsafe("watcher"),
-        watchedThreadId: ThreadId.makeUnsafe("watched"),
+        watcherThreadId: ThreadId.make("watcher"),
+        watchedThreadId: ThreadId.make("watched"),
         watchedThreadTitle: "Watched thread",
-        sourceMessageId: MessageId.makeUnsafe("source"),
+        sourceMessageId: MessageId.make("source"),
         createdAt: "2026-07-29T00:00:00.000Z",
       };
 
@@ -35,7 +35,7 @@ layer("ProjectionThreadWatchRepository", (it) => {
       yield* repository.addActiveWatch(input);
       yield* repository.addActiveWatch({
         ...input,
-        watchedThreadId: ThreadId.makeUnsafe("watched-2"),
+        watchedThreadId: ThreadId.make("watched-2"),
       });
 
       const watches = yield* repository.listActiveByWatcherAndMessage({

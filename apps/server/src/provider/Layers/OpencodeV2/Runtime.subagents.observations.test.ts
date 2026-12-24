@@ -48,7 +48,7 @@ it("retains the original child turn while a newer parent turn is current", async
     const original = session.row!;
     expect(taskEvents(events).at(-1)?.payload.turnId).toBe(original.turnId);
     assistant.content = []; // The next turn no longer projects the original native launch call.
-    session.row = { ...original, turnId: TurnId.makeUnsafe("newer-parent-turn") };
+    session.row = { ...original, turnId: TurnId.make("newer-parent-turn") };
     addChild(http, session, { title: "Still doing the original assignment" });
     await runtime.reconcile(session);
     expect(taskEvents(events).at(-1)?.payload.turnId).toBe(original.turnId);
@@ -83,7 +83,7 @@ it("does not invent turn B attribution when turn A child discovery failed and B 
     const turnA = session.row!.turnId;
     await runtime.send({
       threadId: session.threadId,
-      requestMessageId: MessageId.makeUnsafe("delayed-child-turn-B"),
+      requestMessageId: MessageId.make("delayed-child-turn-B"),
       input: "Unrelated second turn",
     });
     expect(session.row!.turnId).not.toBe(turnA);

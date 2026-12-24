@@ -1,7 +1,7 @@
 /**
  * Transport-neutral workspace discovery and content search.
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type {
@@ -26,6 +26,6 @@ export interface WorkspaceSearchShape {
   >;
 }
 
-export class WorkspaceSearch extends ServiceMap.Service<WorkspaceSearch, WorkspaceSearchShape>()(
+export class WorkspaceSearch extends Context.Service<WorkspaceSearch, WorkspaceSearchShape>()(
   "bigbud/workspace-runtime/Services/WorkspaceSearch",
 ) {}

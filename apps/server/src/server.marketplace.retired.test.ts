@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { WsRpcGroup } from "@bigbud/contracts/server/rpc.ts";
 import { Effect } from "effect";
-import { HttpClient } from "effect/unstable/http";
+import { HttpClient } from "effect/http";
 
 import { buildAppUnderTest, serverTestLayer } from "./server.test.helpers.ts";
 import { serverHttpTestLayer } from "./server.test.http.ts";

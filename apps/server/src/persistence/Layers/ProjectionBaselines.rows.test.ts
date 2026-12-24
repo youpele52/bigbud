@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   BASELINE_PAYLOAD_PAGE_ROWS,
@@ -12,9 +12,13 @@ import {
   type BaselinePayloadSource,
   ProjectionBaselineRepository,
 } from "../Services/ProjectionBaselines.ts";
+import type { BaselinePayload } from "./ProjectionBaselines.payload.ts";
+import { MAX_INSERT_VALUES } from "./ProjectionBaselines.restoreRows.ts";
 import { ProjectionBaselineRepositoryLive } from "./ProjectionBaselines.ts";
 import {
+  captureBaselinePayloadJson,
   insertCapturedBaseline,
+  jsonBaselinePayloadSource,
   materializeBaselinePayloadJson,
 } from "./ProjectionBaselines.test.helpers.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -131,6 +135,72 @@ it.effect("restores a multi-page baseline without reading more than one page at 
     assert.equal(seen.largestPage, BASELINE_PAYLOAD_PAGE_ROWS);
     // Two passes over three pages of projects, plus one empty read per other table and pass.
     assert.isAtLeast(seen.pages, 6);
+  }).pipe(Effect.provide(freshRepository())),
+);
+
+it.effect("restores rows of one page that lack a column with that column's default", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const baselines = yield* ProjectionBaselineRepository;
+    yield* insertProjects(["project-a", "project-b", "project-c"]);
+    yield* sql`UPDATE projection_projects SET execution_target_id = 'remote'`;
+    const payload = JSON.parse(yield* captureBaselinePayloadJson) as BaselinePayload;
+    // As in a baseline from before the column existed.
+    delete payload.tables.projection_projects![1]!.execution_target_id;
+    const restore = () =>
+      baselines.restorePayload(jsonBaselinePayloadSource(JSON.stringify(payload)), 0, []);
+    const targets = sql`SELECT execution_target_id AS target FROM projection_projects
+      WHERE project_id <> '__chats__' ORDER BY project_id`;
+    yield* restore();
+    const expected = [{ target: "remote" }, { target: "local" }, { target: "remote" }];
+    assert.deepEqual(yield* targets, expected);
+
+    // One bad row undoes the whole restore, including the good rows batched with it.
+    payload.tables.projection_projects![0]!.title = "Changed";
+    payload.tables.projection_projects![2]!.unknown_column = 1;
+    assert.equal((yield* Effect.exit(restore()))._tag, "Failure");
+    assert.deepEqual(yield* targets, expected);
+    assert.deepEqual(yield* sql`SELECT 1 FROM projection_projects WHERE title = 'Changed'`, []);
+  }).pipe(Effect.provide(freshRepository())),
+);
+
+it.effect("restores a page of wide rows that needs more than one statement", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const baselines = yield* ProjectionBaselineRepository;
+    yield* insertProjects(["project-a"]);
+    yield* sql`
+      WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n
+        WHERE value < ${BASELINE_PAYLOAD_PAGE_ROWS})
+      INSERT INTO projection_threads (thread_id, project_id, title, model_selection_json,
+        created_at, updated_at)
+      SELECT 'thread-' || value, 'project-a', 'Thread ' || value, '{}', ${NOW}, ${NOW} FROM n`;
+    const columns = yield* sql`PRAGMA table_info(projection_threads)`;
+    assert.isAbove(columns.length * BASELINE_PAYLOAD_PAGE_ROWS, MAX_INSERT_VALUES);
+    const stored = yield* insertCapturedBaseline({
+      sequence: 4,
+      status: "verified",
+      createdAt: NOW,
+    });
+    yield* sql`DELETE FROM projection_threads WHERE thread_id LIKE 'thread-1%'`;
+    yield* sql`UPDATE projection_threads SET title = 'Changed'`;
+    const unsafe = sql.unsafe;
+    let inserts = 0;
+    Object.assign(sql, {
+      unsafe: ((statement, params) => {
+        if (statement.startsWith("INSERT INTO projection_threads ")) inserts += 1;
+        return unsafe(statement, params);
+      }) as typeof unsafe,
+    });
+    yield* baselines.restorePayload(
+      storedBaselinePayloadSource(sql, stored.baselineId, stored.payloadHash),
+      4,
+      [],
+    );
+    const rowsPerInsert = Math.floor(MAX_INSERT_VALUES / columns.length);
+    assert.equal(inserts, Math.ceil(BASELINE_PAYLOAD_PAGE_ROWS / rowsPerInsert));
+    assert.isAbove(inserts, 1);
+    assert.equal(yield* baselines.captureDigest(), stored.payloadHash);
   }).pipe(Effect.provide(freshRepository())),
 );
 

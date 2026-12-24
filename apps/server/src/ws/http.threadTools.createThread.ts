@@ -4,7 +4,7 @@
  */
 import { MessageId, ProjectId, type ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
+import { HttpServerResponse } from "effect/http";
 
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { ThreadToolRequestError, type ThreadToolRequest } from "./http.threadTools.schema.ts";
@@ -44,11 +44,11 @@ export const handleCreateThreadAction = Effect.fn("handleCreateThreadAction")(fu
   const result = yield* dispatcher
     .createThread({
       callerThreadId: input.callerThreadId,
-      sourceMessageId: MessageId.makeUnsafe(sourceMessageId),
+      sourceMessageId: MessageId.make(sourceMessageId),
       invocationId,
       title: body.title ?? "",
       task: body.task ?? "",
-      ...(body.projectId?.trim() ? { projectId: ProjectId.makeUnsafe(body.projectId.trim()) } : {}),
+      ...(body.projectId?.trim() ? { projectId: ProjectId.make(body.projectId.trim()) } : {}),
       watchForCompletion: body.watchForCompletion === true,
       // Raw and validated server-side: an unusable request falls back, it never fails (Goal 11).
       ...(body.modelSelection !== undefined ? { modelSelection: body.modelSelection } : {}),

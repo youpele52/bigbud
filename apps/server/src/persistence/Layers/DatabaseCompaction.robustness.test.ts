@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import { DatabaseCompactionStatus } from "@bigbud/contracts/server/databaseCompaction.ts";
 import { Effect, Exit, Fiber, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeDatabaseCompaction } from "./DatabaseCompaction.ts";
 import { detectSqliteExecution } from "./DatabaseCompaction.execution.ts";

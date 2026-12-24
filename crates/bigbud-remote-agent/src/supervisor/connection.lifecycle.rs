@@ -14,6 +14,10 @@ use std::io;
 use std::sync::{Arc, Mutex};
 
 pub(super) fn is_offloaded(payload: &v1::frame::Payload) -> bool {
+    #[cfg(unix)]
+    if matches!(payload, v1::frame::Payload::SupervisorUpgradeRequest(_)) {
+        return true;
+    }
     matches!(
         payload,
         v1::frame::Payload::PtyScreenSnapshotRequest(_) | v1::frame::Payload::PtyCloseAllRequest(_)
@@ -32,6 +36,10 @@ pub(super) fn handle(
         }
         Some(v1::frame::Payload::PtyCloseAllRequest(request)) => {
             close_all(sessions, writer, request)
+        }
+        #[cfg(unix)]
+        Some(v1::frame::Payload::SupervisorUpgradeRequest(request)) => {
+            super::upgrade::handle(sessions, runtime, writer, &request)
         }
         _ => Ok(()),
     }

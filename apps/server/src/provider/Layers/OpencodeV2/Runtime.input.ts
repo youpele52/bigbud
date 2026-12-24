@@ -13,7 +13,7 @@ export function validateV2TurnInput(
     (input.attachments?.length ?? 0) > PROVIDER_SEND_TURN_MAX_ATTACHMENTS
   )
     throw new Error("V2 prompt bounds rejected.");
-  if (input.interactionMode && input.interactionMode !== "default")
+  if (input.interactionMode === "plan" && input.providerModeSelection?.agent?.option !== "plan")
     throw new Error("V2 non-default interaction mode is not verified.");
   if (input.sessionEpoch !== undefined && input.sessionEpoch !== session.epoch)
     throw new Error("V2 epoch fence rejected.");

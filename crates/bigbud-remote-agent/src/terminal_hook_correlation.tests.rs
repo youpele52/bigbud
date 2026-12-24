@@ -70,7 +70,7 @@ fn failure_and_exit_do_not_reopen_the_launch() {
 
 #[test]
 fn correlation_capacity_marks_observation_unknown_without_completion() {
-    use bigbud_terminal_hooks::{Observation, Status};
+    use bigbud_terminal::hooks::{Observation, Status};
     let mut correlation = Correlation::default();
     let mut pane = Observation::new(1);
     let start = correlation.accept(event(Kind::SessionStart, "root", None));
@@ -104,7 +104,7 @@ fn correlation_capacity_marks_observation_unknown_without_completion() {
 #[test]
 fn sanitized_payloads_drive_one_completion_without_preserving_content() {
     use super::super::terminal_hook_claude::normalize;
-    use bigbud_terminal_hooks::{Observation, Status};
+    use bigbud_terminal::hooks::{Observation, Status};
 
     let mut correlation = Correlation::default();
     let mut pane = Observation::new(1);
@@ -154,7 +154,7 @@ fn approval_is_bound_to_the_active_prompt_and_resolves_once() {
         Some(Correlated::ApprovalResolved(1, 1))
     );
     assert_eq!(state.accept(event(Kind::ToolDone, "root", Some("p"))), None);
-    // A denied dialog emits no hook; the next prompt starts a fresh turn and drops it.
+    // Older clients without Interrupt recover on the next prompt.
     state.accept(event(Kind::ApprovalShown, "root", Some("p")));
     assert_eq!(
         state.accept(event(Kind::TurnStart, "root", Some("q"))),
@@ -165,11 +165,11 @@ fn approval_is_bound_to_the_active_prompt_and_resolves_once() {
 
 #[test]
 fn approval_facts_drive_the_reducer() {
-    use bigbud_terminal_hooks::{Fact, Observation, Status};
+    use bigbud_terminal::hooks::{Fact, Observation, Status};
     let mut pane = Observation::new(1);
     pane.apply(1, Fact::Observed);
     pane.apply(1, Correlated::Started(1).into());
-    let status = |update: Option<bigbud_terminal_hooks::Update>| update.map(|u| u.snapshot.status);
+    let status = |update: Option<bigbud_terminal::hooks::Update>| update.map(|u| u.snapshot.status);
     assert_eq!(
         status(pane.apply(1, Correlated::ApprovalRequested(1, 1).into())),
         Some(Status::NeedsApproval)
@@ -260,4 +260,23 @@ fn keyless_turns_bind_only_to_a_keyless_active_turn() {
     // A keyed turn is never closed by a keyless event.
     state.accept(event(Kind::TurnStart, "s", Some("p")));
     assert_eq!(state.accept(event(Kind::TurnFinished, "s", None)), None);
+}
+
+#[test]
+fn mixed_candidates_require_a_fresh_display_after_a_sibling_finishes() {
+    for (done, expected) in [
+        (Kind::ToolDone, Correlated::QuestionRequested(1, 1)),
+        (Kind::QuestionDone, Correlated::ApprovalRequested(1, 1)),
+    ] {
+        let mut state = Correlation::default();
+        state.accept(event(Kind::SessionStart, "root", None));
+        let mut apply = |kind| state.accept(event(kind, "root", Some("p")));
+        assert_eq!(apply(Kind::TurnStart), Some(Correlated::Started(1)));
+        assert_eq!(apply(Kind::ClaudeApprovalCandidate), None);
+        assert_eq!(apply(Kind::ClaudeQuestionCandidate), None);
+        assert_eq!(apply(Kind::ApprovalShown), None);
+        assert_eq!(apply(done), None);
+        assert_eq!(apply(Kind::ApprovalShown), Some(expected));
+        assert_eq!(apply(Kind::ApprovalShown), None);
+    }
 }

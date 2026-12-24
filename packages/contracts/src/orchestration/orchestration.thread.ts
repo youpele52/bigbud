@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   CheckpointRef,
   CommandId,
@@ -29,6 +29,7 @@ import { ThreadRecovery } from "./orchestration.recovery";
 import { ThreadOrganizationField } from "./orchestration.organization";
 import { PendingInteractionGate } from "./orchestration.pendingInteractionGate";
 import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 
 export const ELEVATOR_SUMMARY_MAX_CHARS = 150;
 export const ElevatorSummary = TrimmedNonEmptyString.check(
@@ -71,8 +72,12 @@ export const OrchestrationProposedPlan = Schema.Struct({
   id: OrchestrationProposedPlanId,
   turnId: Schema.NullOr(TurnId),
   planMarkdown: TrimmedNonEmptyString,
-  implementedAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(() => null)),
-  implementationThreadId: Schema.NullOr(ThreadId).pipe(Schema.withDecodingDefault(() => null)),
+  implementedAt: Schema.NullOr(IsoDateTime).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
+  implementationThreadId: Schema.NullOr(ThreadId).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -114,12 +119,14 @@ export const OrchestrationSession = Schema.Struct({
   threadId: ThreadId,
   status: OrchestrationSessionStatus,
   providerName: Schema.NullOr(TrimmedNonEmptyString),
-  runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(() => DEFAULT_RUNTIME_MODE)),
+  runtimeMode: RuntimeMode.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_RUNTIME_MODE)),
+  ),
   activeTurnId: Schema.NullOr(TurnId),
   /** bigbud-owned provider-session incarnation fence. Legacy sessions decode as epoch zero. */
   sessionEpoch: Schema.optional(NonNegativeInt),
   reason: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
   lastError: Schema.NullOr(TrimmedNonEmptyString),
   updatedAt: IsoDateTime,
@@ -207,6 +214,7 @@ export const OrchestrationQueuedPrompt = Schema.Struct({
   replyTo: Schema.optional(OrchestrationMessageReply),
   modelSelection: Schema.optional(HistoricalModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
@@ -292,58 +300,73 @@ export const OrchestrationThread = Schema.Struct({
   projectId: ProjectId,
   title: TrimmedNonEmptyString,
   purpose: Schema.optional(OrchestrationThreadPurpose),
-  elevatorSummary: Schema.NullOr(ElevatorSummary).pipe(Schema.withDecodingDefault(() => null)),
-  elevatorSummaryMessageCount: NonNegativeInt.pipe(Schema.withDecodingDefault(() => 0)),
+  elevatorSummary: Schema.NullOr(ElevatorSummary).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
+  elevatorSummaryMessageCount: NonNegativeInt.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => 0)),
+  ),
   providerRuntimeExecutionTargetId: Schema.optional(ExecutionTargetId),
   workspaceExecutionTargetId: Schema.optional(ExecutionTargetId),
   executionTargetId: Schema.optional(ExecutionTargetId),
   modelSelection: HistoricalModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
+  /** Null or absent: derive the selection from the two legacy values. */
+  providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  /** Whether a child's access follows its parent. Absent means true (the default). */
+  accessFollowsParent: Schema.optional(Schema.Boolean),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   latestTurn: Schema.NullOr(OrchestrationLatestTurn),
   queuedPrompts: Schema.optional(Schema.Array(OrchestrationQueuedPrompt)).pipe(
-    Schema.withDecodingDefault(() => []),
+    Schema.withDecodingDefault(Effect.sync(() => [])),
   ),
   pendingInterruptFlushIntent: Schema.optional(
     Schema.NullOr(OrchestrationPendingInterruptFlushIntent),
-  ).pipe(Schema.withDecodingDefault(() => null)),
+  ).pipe(Schema.withDecodingDefault(Effect.sync(() => null))),
   pendingTurnControlOperation: Schema.optional(
     Schema.NullOr(OrchestrationTurnControlOperation),
-  ).pipe(Schema.withDecodingDefault(() => null)),
-  queueHold: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
+  ).pipe(Schema.withDecodingDefault(Effect.sync(() => null))),
+  queueHold: Schema.optional(Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
   pendingTurnStart: Schema.optional(Schema.NullOr(OrchestrationPendingTurnStart)).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
   /** Sleep and wake recovery notice. Absent on snapshots written before recovery existed. */
   recovery: Schema.optional(Schema.NullOr(ThreadRecovery)).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
   /** Inyosira organization. Absent on snapshots written before organization existed. */
   organization: ThreadOrganizationField,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
-  archivedAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(() => null)),
+  archivedAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(Effect.sync(() => null))),
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
   deletingAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   deletedAt: Schema.NullOr(IsoDateTime),
   parentThread: Schema.optional(ParentThreadReference),
   forkOrigin: Schema.optional(ThreadForkOrigin),
   messages: Schema.Array(OrchestrationMessage),
-  proposedPlans: Schema.Array(OrchestrationProposedPlan).pipe(Schema.withDecodingDefault(() => [])),
+  proposedPlans: Schema.Array(OrchestrationProposedPlan).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => [])),
+  ),
   // Optional for snapshots created before durable task projection was introduced.
   tasks: Schema.optional(Schema.Array(OrchestrationTask)).pipe(
-    Schema.withDecodingDefault(() => []),
+    Schema.withDecodingDefault(Effect.sync(() => [])),
   ),
   activities: Schema.Array(OrchestrationThreadActivity),
   checkpoints: Schema.Array(OrchestrationCheckpointSummary),
   session: Schema.NullOr(OrchestrationSession),
-  watchingThreads: Schema.Array(WatchingThreadReference).pipe(Schema.withDecodingDefault(() => [])),
+  watchingThreads: Schema.Array(WatchingThreadReference).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => [])),
+  ),
 });
 export type OrchestrationThread = typeof OrchestrationThread.Type;
 

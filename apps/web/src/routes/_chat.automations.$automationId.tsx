@@ -10,5 +10,5 @@ export const Route = createFileRoute("/_chat/automations/$automationId")({
 function RouteComponent() {
   const { automationId } = Route.useParams();
 
-  return <AutomationDetailPage automationId={AutomationId.makeUnsafe(automationId)} />;
+  return <AutomationDetailPage automationId={AutomationId.make(automationId)} />;
 }

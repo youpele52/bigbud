@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { threadSubtreeHasLiveActiveRuntime } from "./ThreadDeletion.preflight.ts";
 
-const threadId = ThreadId.makeUnsafe("preflight-thread");
+const threadId = ThreadId.make("preflight-thread");
 
 describe("threadSubtreeHasLiveActiveRuntime", () => {
   it("ignores a stale projected running session when no live provider session is active", () => {

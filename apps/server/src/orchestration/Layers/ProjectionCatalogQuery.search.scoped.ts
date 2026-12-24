@@ -1,7 +1,7 @@
 import { IsoDateTime, MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 /** Joins and visibility rules shared by every saved-message search query (alias `m`). */
 export function searchVisibleMessageSql(sql: SqlClient.SqlClient) {

@@ -15,8 +15,8 @@ import { decideThreadTurnStartCommand } from "./deciderThreads.turn.start.ts";
 import { projectEvent } from "./projector.ts";
 
 const now = "2026-08-01T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-admission");
-const replyId = MessageId.makeUnsafe("reply-source");
+const threadId = ThreadId.make("thread-admission");
+const replyId = MessageId.make("reply-source");
 
 function readModel(): OrchestrationReadModel {
   return {
@@ -26,7 +26,7 @@ function readModel(): OrchestrationReadModel {
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project-admission"),
+        projectId: ProjectId.make("project-admission"),
         title: "Admission",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -85,10 +85,10 @@ function readModel(): OrchestrationReadModel {
 
 const promptCommand = {
   type: "thread.turn.start" as const,
-  commandId: CommandId.makeUnsafe("direct-admission"),
+  commandId: CommandId.make("direct-admission"),
   threadId,
   message: {
-    messageId: MessageId.makeUnsafe("queued-metadata"),
+    messageId: MessageId.make("queued-metadata"),
     role: "user" as const,
     text: "Retain every field",
     attachments: [
@@ -106,7 +106,7 @@ const promptCommand = {
   titleSeed: "Admission title",
   runtimeMode: "approval-required" as const,
   interactionMode: "plan" as const,
-  bootstrapSourceThreadId: ThreadId.makeUnsafe("bootstrap-source"),
+  bootstrapSourceThreadId: ThreadId.make("bootstrap-source"),
   sourceProposedPlan: { threadId, planId: "plan-admission" },
   createdAt: now,
 };
@@ -154,10 +154,10 @@ describe("direct prompt admission", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("flush-admission"),
+          commandId: CommandId.make("flush-admission"),
           threadId,
-          messageIds: [MessageId.makeUnsafe("queued-metadata")],
-          messageId: MessageId.makeUnsafe("synthetic-flush-message"),
+          messageIds: [MessageId.make("queued-metadata")],
+          messageId: MessageId.make("synthetic-flush-message"),
           createdAt: now,
         },
         readModel: idle,

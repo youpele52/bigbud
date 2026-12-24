@@ -24,12 +24,12 @@ describe("staged title startup recovery", () => {
   useTitleMetadataFixture();
   it("does not lose verified success persisted before a deferred initial title's handler could run", async () => {
     const harness = await createHarness({ startReactor: false });
-    const threadId = ThreadId.makeUnsafe("thread-1"),
+    const threadId = ThreadId.make("thread-1"),
       createdAt = new Date().toISOString();
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("fixture:deferred-first-user"),
+        commandId: CommandId.make("fixture:deferred-first-user"),
         threadId,
         message: {
           messageId: asMessageId("fixture:deferred-user"),
@@ -51,10 +51,10 @@ describe("staged title startup recovery", () => {
       harness.engine.dispatch({
         type: "thread.activity.append",
         threadId,
-        commandId: CommandId.makeUnsafe("fixture:success-before-startup"),
+        commandId: CommandId.make("fixture:success-before-startup"),
         createdAt,
         activity: {
-          id: EventId.makeUnsafe("fixture:success-before-startup"),
+          id: EventId.make("fixture:success-before-startup"),
           kind: "text-generation.model-succeeded",
           tone: "info",
           summary: "Verified success",
@@ -87,11 +87,11 @@ describe("staged title startup recovery", () => {
         textGenerationModelSelection: { provider: "codex", model: "explicit-model" },
       },
     });
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("fixture:legacy-title-first-user"),
+        commandId: CommandId.make("fixture:legacy-title-first-user"),
         threadId,
         message: {
           messageId: asMessageId("fixture:legacy-title-user"),
@@ -162,11 +162,11 @@ describe("staged title startup recovery", () => {
         textGenerationModelSelection: { provider: "codex", model: "explicit-model" },
       },
     });
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("fixture:before-restart"),
+        commandId: CommandId.make("fixture:before-restart"),
         threadId,
         message: {
           messageId: asMessageId("fixture:first-user"),

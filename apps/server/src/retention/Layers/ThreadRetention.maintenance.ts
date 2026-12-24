@@ -14,7 +14,7 @@
  * @module ThreadRetention.maintenance
  */
 import { Cause, type Duration, Effect, Option, Schedule } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runDeferredCanonicalCleanupRetryTick } from "../../deletion/Layers/CanonicalThreadCleanup.retry.ts";
 import { runSoftDeletedThreadPurgeTick } from "../../deletion/Layers/SoftDeletedThreadPurge.ts";

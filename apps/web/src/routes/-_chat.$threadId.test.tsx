@@ -14,7 +14,7 @@ const routeState = vi.hoisted(() => ({
     | "complete"
     | "failed",
 }));
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute:

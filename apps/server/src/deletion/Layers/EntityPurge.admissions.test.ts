@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts";
 import { ProviderTurnAdmissions } from "../../persistence/Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "../../persistence/Layers/ProviderTurnAdmissions.ts";
@@ -30,7 +30,7 @@ it.layer(layer)("explicit purge admission ownership", (it) => {
           const jobs = yield* PurgeJobRepository;
           const config = yield* ServerConfig;
           const sql = yield* SqlClient.SqlClient;
-          const threadId = ThreadId.makeUnsafe(`purge-admission-${first}`);
+          const threadId = ThreadId.make(`purge-admission-${first}`);
           yield* insertProjectionThreadParent({ sql, threadId });
           const input = {
             ...admissionFixture(threadId),

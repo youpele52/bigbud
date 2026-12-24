@@ -29,7 +29,7 @@ import { V2_DEAD_BACKEND_MESSAGES } from "../../provider/Layers/OpencodeV2/Orche
 import { requirePiSession } from "../../provider/Layers/Pi/Adapter.methods.session.ts";
 import { classifyTurnStartFailure } from "./ProviderTurnFailureClassification.ts";
 
-const THREAD = ThreadId.makeUnsafe("thread-1");
+const THREAD = ThreadId.make("thread-1");
 const classify = classifyTurnStartFailure;
 /** Builds the error exactly as the OpenCode V2 adapter's `call` wrapper does. */
 const v2Error = (cause: unknown) => {

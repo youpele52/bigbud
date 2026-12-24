@@ -3,7 +3,7 @@ import {
   HttpServerRequest,
   HttpServerResponse,
   type HttpServerResponse as HttpServerResponseType,
-} from "effect/unstable/http";
+} from "effect/http";
 
 interface CorsMiddlewareOptions {
   readonly allowedMethods: readonly string[];

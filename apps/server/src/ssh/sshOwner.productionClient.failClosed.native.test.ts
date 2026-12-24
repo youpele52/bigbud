@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { makeSqlitePersistenceLive } from "../persistence/Layers/Sqlite.ts";

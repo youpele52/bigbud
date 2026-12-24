@@ -60,7 +60,7 @@ it.each(["same", "ancestor", "inside", "alias", "repository"])(
       const acquire = vi.spyOn(runtime.options.manager, "acquire");
       await expect(
         runtime.start({
-          threadId: ThreadId.makeUnsafe(`boundary-${kind}`),
+          threadId: ThreadId.make(`boundary-${kind}`),
           cwd,
           runtimeMode: "approval-required",
           modelSelection: {

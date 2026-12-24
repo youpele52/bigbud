@@ -1,14 +1,14 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import { insertProjectionThreadParent } from "../persistence/Layers/ProjectionThread.test.helpers.ts";
 import { makeOrganizationFactStore } from "./organizationFacts.store.ts";
 import type { OrganizationOwnerFacts } from "./organizationFacts.build.ts";
 
-const id = ThreadId.makeUnsafe("facts-thread");
+const id = ThreadId.make("facts-thread");
 const OLD = "2026-10-01T00:00:00.000Z";
 const setup = Effect.gen(function* () {
   yield* runMigrations();

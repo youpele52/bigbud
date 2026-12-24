@@ -18,6 +18,14 @@ export const terminalTurnControlStates = new Set([
   "cancelled",
 ]);
 
+/** A finished operation stays on the thread as history; `ambiguous` still counts as active. */
+export function hasActiveTurnControlOperation(
+  thread: Pick<OrchestrationThread, "pendingTurnControlOperation">,
+): boolean {
+  const operation = thread.pendingTurnControlOperation;
+  return operation != null && !terminalTurnControlStates.has(operation.state);
+}
+
 export function hasActiveQueueReservation(thread: OrchestrationThread): boolean {
   const operation = thread.pendingTurnControlOperation;
   return Boolean(
@@ -78,12 +86,13 @@ export function exactQueuedPrefix(thread: OrchestrationThread, ids: ReadonlyArra
 
 type QueueOptions = Pick<
   OrchestrationQueuedPrompt,
-  "modelSelection" | "runtimeMode" | "interactionMode"
+  "modelSelection" | "runtimeMode" | "interactionMode" | "providerModeSelection"
 >;
 
 export function sameQueuedPromptOptions(left: QueueOptions, right: QueueOptions): boolean {
   return (
     Equal.equals(left.modelSelection, right.modelSelection) &&
+    Equal.equals(left.providerModeSelection, right.providerModeSelection) &&
     left.runtimeMode === right.runtimeMode &&
     left.interactionMode === right.interactionMode
   );
@@ -121,6 +130,7 @@ export function queuedPrefixExecutionOptions(
 ) {
   return {
     ...(first.modelSelection !== undefined ? { modelSelection: first.modelSelection } : {}),
+    ...(first.providerModeSelection ? { providerModeSelection: first.providerModeSelection } : {}),
     runtimeMode: first.runtimeMode ?? thread.runtimeMode,
     interactionMode: first.interactionMode ?? thread.interactionMode,
   };
@@ -136,6 +146,7 @@ export function canNativelySteerQueuedPrefix(
     prompts.every(
       (prompt) =>
         prompt.modelSelection === undefined &&
+        prompt.providerModeSelection === undefined &&
         prompt.runtimeMode === undefined &&
         prompt.interactionMode === undefined &&
         !hasNonCombinableQueuedPromptMetadata(prompt),

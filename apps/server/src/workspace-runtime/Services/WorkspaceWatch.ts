@@ -4,7 +4,7 @@
  * Watch streams are deliberately lossy. Consumers must rescan after a
  * resubscribe, generation change, or rescan-required event.
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 import type {
@@ -32,6 +32,6 @@ export const workspaceWatchFromExistingService = (input: {
   watchDirectory: input.watchDirectory,
 });
 
-export class WorkspaceWatch extends ServiceMap.Service<WorkspaceWatch, WorkspaceWatchShape>()(
+export class WorkspaceWatch extends Context.Service<WorkspaceWatch, WorkspaceWatchShape>()(
   "bigbud/workspace-runtime/Services/WorkspaceWatch",
 ) {}

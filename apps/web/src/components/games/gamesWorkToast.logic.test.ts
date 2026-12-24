@@ -15,9 +15,9 @@ function summary(
   state: "running" | "completed" | "error" | "interrupted" = "running",
 ): SidebarThreadSummary {
   return {
-    id: ThreadId.makeUnsafe("thread-1"),
-    session: { status: "running", activeTurnId: TurnId.makeUnsafe(turnId), reason: null },
-    latestTurn: { turnId: TurnId.makeUnsafe(turnId), state, startedAt },
+    id: ThreadId.make("thread-1"),
+    session: { status: "running", activeTurnId: TurnId.make(turnId), reason: null },
+    latestTurn: { turnId: TurnId.make(turnId), state, startedAt },
   } as SidebarThreadSummary;
 }
 

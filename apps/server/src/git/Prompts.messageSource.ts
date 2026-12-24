@@ -14,7 +14,7 @@ export function prepareMessageSource(input: {
   // Do not map/join unbounded attachment names or allocate an entire metadata section first.
   let metadata = "";
   for (const attachment of input.attachments ?? []) {
-    if (attachment.type === "thread") continue;
+    if (attachment.type === "thread" || attachment.type === "project") continue;
     const parts = [
       metadata ? "\n- " : "- ",
       attachment.name,

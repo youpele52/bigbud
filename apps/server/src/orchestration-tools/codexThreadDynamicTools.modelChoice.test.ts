@@ -57,8 +57,8 @@ describe("Codex dynamic tools: delegated model choice", () => {
         return Effect.succeed({
           accepted: true as const,
           replayed: false as const,
-          childThreadId: ThreadId.makeUnsafe("child"),
-          childTurnId: TurnId.makeUnsafe("child-turn"),
+          childThreadId: ThreadId.make("child"),
+          childTurnId: TurnId.make("child-turn"),
           createSequence: 1,
           turnSequence: 2,
           watchForCompletion: false,
@@ -71,7 +71,7 @@ describe("Codex dynamic tools: delegated model choice", () => {
       },
     };
     setThreadOrchestrationToolDispatcher(dispatcher as ThreadOrchestrationToolDispatcherShape);
-    const handler = createCodexThreadOrchestrationDynamicToolHandler(ThreadId.makeUnsafe("parent"));
+    const handler = createCodexThreadOrchestrationDynamicToolHandler(ThreadId.make("parent"));
 
     // Malformed requests reach the server untouched; it falls back instead of failing.
     const modelSelection = { provider: 42, model: "claude-sonnet", effort: "high" };

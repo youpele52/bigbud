@@ -7,8 +7,11 @@
 import { createHash } from "node:crypto";
 
 import { CommandId, MessageId, type OrchestrationMessage, type ThreadId } from "@bigbud/contracts";
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
+import { Option, Schema } from "effect";
 
 import type { ProjectionThreadMessage } from "../persistence/Services/ProjectionThreadMessages.ts";
+import { inheritedProviderModeSelection } from "./providerModeCommand.ts";
 
 /**
  * One batch is one `thread.branch-copy.append` command and so one engine transaction. The
@@ -31,7 +34,7 @@ export const BRANCH_COPY_FAILED_TITLE_SUFFIX = " (incomplete copy)";
  */
 export function branchCopyMessageId(branchThreadId: ThreadId, sourceMessageId: string): MessageId {
   const prefix = createHash("sha256").update(branchThreadId).digest("hex").slice(0, 16);
-  return MessageId.makeUnsafe(`message-branch-${prefix}-${sourceMessageId}`);
+  return MessageId.make(`message-branch-${prefix}-${sourceMessageId}`);
 }
 
 /** Deterministic per batch: a retried batch hits the engine's command receipt. */
@@ -39,7 +42,7 @@ export function branchCopyCommandId(
   branchThreadId: ThreadId,
   step: "create" | "fail" | number,
 ): CommandId {
-  return CommandId.makeUnsafe(`branch-copy:${branchThreadId}:${step}`);
+  return CommandId.make(`branch-copy:${branchThreadId}:${step}`);
 }
 
 /** How many of the next rows form one batch: always at least one, then within both bounds. */
@@ -91,4 +94,36 @@ export function failedBranchTitle(title: string): string {
   return title.endsWith(BRANCH_COPY_FAILED_TITLE_SUFFIX)
     ? title
     : `${title}${BRANCH_COPY_FAILED_TITLE_SUFFIX}`;
+}
+
+const decodeStoredSelection = Schema.decodeUnknownOption(
+  Schema.fromJsonString(ProviderModeSelection),
+);
+
+/** The branch's inherited selection (`inheritedProviderModeSelection`), from the stored JSON. */
+export function branchProviderModeSelection(
+  source: {
+    readonly provider: string | null;
+    readonly runtimeMode: string;
+    readonly interactionMode: string;
+    readonly providerModeSelectionJson: string | null;
+  },
+  target: {
+    readonly provider: string;
+    readonly runtimeMode: string;
+    readonly interactionMode: string;
+  },
+): ProviderModeSelection | null {
+  if (source.provider === null || source.providerModeSelectionJson === null) return null;
+  return inheritedProviderModeSelection({
+    source: {
+      provider: source.provider,
+      runtimeMode: source.runtimeMode,
+      interactionMode: source.interactionMode,
+      providerModeSelection: Option.getOrNull(
+        decodeStoredSelection(source.providerModeSelectionJson),
+      ),
+    },
+    target,
+  });
 }

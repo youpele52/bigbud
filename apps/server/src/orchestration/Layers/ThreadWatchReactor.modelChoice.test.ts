@@ -11,7 +11,7 @@ import { TestClock } from "effect/testing";
 import { requestedPayload } from "../deciderThreads.delegationModelChoice.test.helpers.ts";
 import { startDelegatedModelChoiceSupervision } from "./ThreadWatchReactor.modelChoice.ts";
 
-const threadId = ThreadId.makeUnsafe("child-thread");
+const threadId = ThreadId.make("child-thread");
 const deadlineAt = (ms: number) => new Date(ms).toISOString();
 const payload = (choiceId: string, deadlineMs: number) => ({
   ...requestedPayload,
@@ -24,7 +24,7 @@ const activityEvent = (kind: string, activityPayload: unknown) =>
     payload: {
       threadId,
       activity: {
-        id: EventId.makeUnsafe(`${kind}-activity`),
+        id: EventId.make(`${kind}-activity`),
         tone: "info",
         kind,
         summary: kind,
@@ -65,7 +65,7 @@ const harness = (input: {
             const all = (yield* Ref.get(rows)).map((row, index) => ({
               threadId: row.threadId,
               payload: row.payload,
-              activityId: EventId.makeUnsafe(`row-${String(index).padStart(4, "0")}`),
+              activityId: EventId.make(`row-${String(index).padStart(4, "0")}`),
               createdAt: deadlineAt(0),
             }));
             const start =

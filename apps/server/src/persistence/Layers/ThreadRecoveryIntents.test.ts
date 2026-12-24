@@ -1,7 +1,7 @@
 import { MessageId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderDispatchAttemptRepository } from "../Services/ProviderDispatchAttempts.ts";
 import { ThreadRecoveryIntentRepository } from "../Services/ThreadRecoveryIntents.ts";
@@ -15,13 +15,13 @@ const layer = Layer.mergeAll(
 ).pipe(Layer.provideMerge(SqlitePersistenceMemory));
 
 const at = (minute: number) => `2026-10-22T10:${String(minute).padStart(2, "0")}:00.000Z`;
-const message = (id: string) => MessageId.makeUnsafe(id);
+const message = (id: string) => MessageId.make(id);
 
 it.layer(layer)("thread recovery intents", (it) => {
   it.effect("records one active intent per accepted turn; a pre-seeded row wins", () =>
     Effect.gen(function* () {
       const intents = yield* ThreadRecoveryIntentRepository;
-      const threadId = ThreadId.makeUnsafe("intent-seed");
+      const threadId = ThreadId.make("intent-seed");
       yield* intents.recordAccepted({
         threadId,
         messageId: message("c"),
@@ -47,7 +47,7 @@ it.layer(layer)("thread recovery intents", (it) => {
   it.effect("a new turn settles older intents except the one it continues", () =>
     Effect.gen(function* () {
       const intents = yield* ThreadRecoveryIntentRepository;
-      const threadId = ThreadId.makeUnsafe("intent-supersede");
+      const threadId = ThreadId.make("intent-supersede");
       for (const id of ["a", "b"]) {
         yield* intents.recordAccepted({
           threadId,
@@ -76,8 +76,8 @@ it.layer(layer)("thread recovery intents", (it) => {
   it.effect("Stop revokes, stopAll suspends, and CAS refuses a stale revision", () =>
     Effect.gen(function* () {
       const intents = yield* ThreadRecoveryIntentRepository;
-      const stopped = ThreadId.makeUnsafe("intent-stopped");
-      const exiting = ThreadId.makeUnsafe("intent-exiting");
+      const stopped = ThreadId.make("intent-stopped");
+      const exiting = ThreadId.make("intent-exiting");
       for (const threadId of [stopped, exiting]) {
         yield* intents.recordAccepted({
           threadId,
@@ -113,7 +113,7 @@ it.layer(layer)("thread recovery intents", (it) => {
       const intents = yield* ThreadRecoveryIntentRepository;
       const attempts = yield* ProviderDispatchAttemptRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("attempt-open");
+      const threadId = ThreadId.make("attempt-open");
       const untracked = yield* attempts.markMayHaveBeenSent({
         threadId,
         messageId: message("no-intent"),
@@ -164,8 +164,8 @@ it.layer(layer)("thread recovery intents", (it) => {
     Effect.gen(function* () {
       const intents = yield* ThreadRecoveryIntentRepository;
       const attempts = yield* ProviderDispatchAttemptRepository;
-      const threadId = ThreadId.makeUnsafe("attempt-ack");
-      const turnId = TurnId.makeUnsafe("turn-ack");
+      const threadId = ThreadId.make("attempt-ack");
+      const turnId = TurnId.make("turn-ack");
       yield* intents.recordAccepted({
         threadId,
         messageId: message("m"),
@@ -216,7 +216,7 @@ it.layer(layer)("thread recovery intents", (it) => {
       yield* owned("shell-unknown", "outcome-unknown");
       yield* owned("shell-done", "terminal");
       yield* owned("shell-prepared", "prepared");
-      const check = (id: string) => intents.hasUncertainRemoteShell(ThreadId.makeUnsafe(id));
+      const check = (id: string) => intents.hasUncertainRemoteShell(ThreadId.make(id));
       assert.isTrue(yield* check("shell-sent"));
       assert.isTrue(yield* check("shell-unknown"));
       assert.isFalse(yield* check("shell-done"));

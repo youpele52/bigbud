@@ -43,7 +43,8 @@ export interface MuseAdapterContext {
 export interface MusePendingApproval {
   readonly approvalId: string;
   readonly sessionId: string;
-  readonly turnId: string;
+  /** Undefined for a child approval raised while the parent has no turn. */
+  readonly turnId: string | undefined;
   readonly requirementId: { readonly approvalId: string; readonly sourceIndex: number };
   readonly choices: MuseApprovalRequestParams["availableChoices"];
   readonly requestId: string;
@@ -58,6 +59,14 @@ export interface MusePendingUserInput {
 export interface MuseLiveItem {
   readonly kind: string;
   readonly turnId: string | undefined;
+}
+
+/** A subagent item the parent session reported, keyed by its stable `itemId`. */
+export interface MuseSubagentRecord {
+  readonly subagentId: string | undefined;
+  readonly label: string;
+  readonly running: boolean;
+  readonly revision: number;
 }
 
 export interface MuseSessionState {
@@ -78,6 +87,8 @@ export interface MuseSessionState {
   lastSettledTurnId: string | undefined;
   /** Live items by native itemId: `item/delta` carries neither the turn nor the item kind. */
   readonly items: Map<string, MuseLiveItem>;
+  /** Bounded subagent index for Stop (`subagent/stop`) and approval labels; created on first use. */
+  subagents?: Map<string, MuseSubagentRecord>;
   /** Queued submissions by native turnId; original submission commandId is the journal identity. */
   readonly queuedTurns: Map<string, { readonly commandId: string }>;
   /** SDK root queue entries lack turn IDs; preserve busy state without inventing identities. */

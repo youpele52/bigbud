@@ -63,3 +63,20 @@ message TerminalHostRetireSshSpawnResponse {
   string error_code = 6;
   string error_message = 7;
 }
+
+// In-place upgrade (`supervisor.in-place-upgrade` 1.0). The host replaces its
+// own program with `binary_path` and keeps every terminal. Success has no
+// response: the connection closes, and the next hello shows the new build with
+// the same epoch. A response always means the host did not change.
+message SupervisorUpgradeRequest {
+  string request_id = 1;
+  string expected_epoch = 2;
+  string binary_path = 3;
+  string expected_build_digest = 4;
+}
+
+message SupervisorUpgradeRefusal {
+  string request_id = 1;
+  // A short stable code such as `transfer-active`.
+  string reason = 2;
+}

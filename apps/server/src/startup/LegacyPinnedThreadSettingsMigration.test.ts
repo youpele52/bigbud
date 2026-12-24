@@ -65,14 +65,14 @@ const legacyPinsMigrationLayer = Layer.mergeAll(
     makeMigrationEngine({
       threads: [
         {
-          id: ThreadId.makeUnsafe("thread-newest"),
+          id: ThreadId.make("thread-newest"),
           archivedAt: null,
           deletedAt: null,
           deletingAt: null,
           pinnedAt: null,
         },
         {
-          id: ThreadId.makeUnsafe("thread-oldest"),
+          id: ThreadId.make("thread-oldest"),
           archivedAt: null,
           deletedAt: null,
           deletingAt: null,

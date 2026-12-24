@@ -19,7 +19,7 @@ import { openInput } from "./Manager.test.helpers.ts";
 /** One remote host connection: what was pushed, closed and subscribed over it. */
 class FakeRemoteConnection {
   readonly policies: RemoteAgentHostPolicy[] = [];
-  readonly closeAllCalls: Array<{ reason: string; managedOnly: boolean }> = [];
+  readonly closeAllCalls: string[][] = [];
   listener: ((event: OwnedPtyHostEvent) => void) | undefined;
   closeAllFails = false;
   constructor(readonly key: string) {}
@@ -63,11 +63,12 @@ class FakeRemoteAdapter extends FakeHostAdapter {
               current().policies.push(policy);
               return policy;
             },
-            closeAll: async (closeInput) => {
+            quitTargets: [{ resourceId: host.remoteResourceId, epoch: "e", digest: "d" }],
+            closeOwned: async (targets) => {
               const connection = current();
-              connection.closeAllCalls.push(closeInput);
+              connection.closeAllCalls.push(targets.map((target) => target.resourceId));
               if (connection.closeAllFails) throw new Error("unreachable");
-              return 1;
+              return { closed: targets.length, incomplete: false };
             },
             subscribe: async (listener) => {
               const connection = current();
@@ -158,12 +159,7 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("remote-agent termin
 
   for (const [label, keep, reason, expected] of [
     ["quit with the default setting closes managed terminals", false, "quit", "quit"],
-    [
-      "an update with the default setting closes them with reason update",
-      false,
-      "update",
-      "update",
-    ],
+    ["an update with the default setting closes only owned PTYs", false, "update", "update"],
     ["quit in keep mode leaves them running", true, "quit", undefined],
   ] as const)
     it.effect(`remote hosts: ${label}, on every connection`, () =>
@@ -184,9 +180,8 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("remote-agent termin
           }),
         );
         const calls = (key: string) => adapter.connection(key).closeAllCalls;
-        const want = expected ? [{ reason: expected, managedOnly: true }] : [];
-        expect(calls("remote-a")).toEqual(want);
-        expect(calls("remote-b")).toEqual(want);
+        expect(calls("remote-a")).toEqual(expected ? [["pty-1"]] : []);
+        expect(calls("remote-b")).toEqual(expected ? [["pty-2", "pty-3"]] : []);
         // The backend never kills a remote PTY itself; sessions only detach.
         expect(adapter.processes.every((process) => !process.killed)).toBe(true);
       }),

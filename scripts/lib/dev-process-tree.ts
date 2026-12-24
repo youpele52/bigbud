@@ -6,6 +6,7 @@
  * A PID can be reused after its process exits. The listing carries each process's start time so
  * callers that hold a snapshot for a while can check a PID still names the same process.
  */
+import { readlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 export interface ProcessEntry {
@@ -14,12 +15,29 @@ export interface ProcessEntry {
   readonly started: string;
   /** Exited but not yet reaped by its parent (`stat` Z). It holds no resources but its PID. */
   readonly zombie: boolean;
+  readonly detachedTerminalHost?: true;
 }
 
 /** PID to parent and start time. Empty where unavailable (Windows) or when `ps` fails. */
 export type ProcessTable = ReadonlyMap<number, ProcessEntry>;
 
-/** Parse `ps -A -o pid=,ppid=,stat=,lstart=` output. */
+// setsid separates signals, not parentage. The backend owns terminal quit policy;
+// neither the rolling Electron snapshot nor the outer dev runner may reap that tree.
+function isTerminalHost(pid: number, image: string): boolean {
+  // Linux comm is truncated to 15 bytes. Resolve only candidate group leaders.
+  if (process.platform === "linux" && image === "bigbud-remote-a") {
+    try {
+      image = readlinkSync(`/proc/${pid}/exe`);
+    } catch {
+      return false;
+    }
+  }
+  return /\/terminal-host\/runtimes\/[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}\/bigbud-remote-agent$/.test(
+    image,
+  );
+}
+
+/** Parse pid, parent, status, start time and optional process group and image. */
 export function parseProcessListing(listing: string): Map<number, ProcessEntry> {
   const table = new Map<number, ProcessEntry>();
   for (const line of listing.split("\n")) {
@@ -27,9 +45,13 @@ export function parseProcessListing(listing: string): Map<number, ProcessEntry> 
     if (!match) continue;
     const pid = Number(match[1]);
     if (pid <= 0) continue;
+    const details = /^(.+?\d{2}:\d{2}:\d{2}\s+\d{4})\s+(\d+)\s+(.+)$/.exec(match[4]!.trim());
     table.set(pid, {
+      ...(details && Number(details[2]) === pid && isTerminalHost(pid, details[3]!)
+        ? { detachedTerminalHost: true as const }
+        : {}),
       ppid: Number(match[2]),
-      started: match[4]!.trim(),
+      started: details?.[1] ?? match[4]!.trim(),
       zombie: match[3]!.startsWith("Z"),
     });
   }
@@ -39,7 +61,9 @@ export function parseProcessListing(listing: string): Map<number, ProcessEntry> 
 /** Parent PID to child PIDs. */
 export function childrenByParent(table: ProcessTable): Map<number, number[]> {
   const children = new Map<number, number[]>();
-  for (const [pid, { ppid }] of table) children.set(ppid, [...(children.get(ppid) ?? []), pid]);
+  for (const [pid, { ppid, detachedTerminalHost }] of table) {
+    if (!detachedTerminalHost) children.set(ppid, [...(children.get(ppid) ?? []), pid]);
+  }
   return children;
 }
 
@@ -64,8 +88,10 @@ export function collectDescendants(
 /** The whole process table. Windows has no cheap parent listing; callers use `taskkill /T`. */
 export function listProcesses(platform: NodeJS.Platform = process.platform): ProcessTable {
   if (platform === "win32") return new Map();
-  const listing = spawnSync("ps", ["-A", "-o", "pid=,ppid=,stat=,lstart="], {
+  const listing = spawnSync("ps", ["-A", "-ww", "-o", "pid=,ppid=,stat=,lstart=,pgid=,comm="], {
     encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" },
   });
   if (listing.status !== 0 || typeof listing.stdout !== "string") return new Map();
   return parseProcessListing(listing.stdout);

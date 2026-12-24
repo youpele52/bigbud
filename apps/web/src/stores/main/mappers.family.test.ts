@@ -6,7 +6,7 @@ import { hasOwnedV2DescendantWork } from "../../components/chat/view/ChatView.su
 it("hydration maps canonical retained-family control independently of child cards and root status", () => {
   for (const retainedFamily of [true, false]) {
     const session = mapSession({
-      threadId: ThreadId.makeUnsafe("retained-family"),
+      threadId: ThreadId.make("retained-family"),
       providerName: "opencodeV2",
       status: "ready",
       runtimeMode: "full-access",

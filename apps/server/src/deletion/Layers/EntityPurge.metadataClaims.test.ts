@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { calculateCommandPayloadDigest } from "../../orchestration/commandDigest.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -18,7 +18,7 @@ it.layer(SqlitePersistenceMemory)("purged metadata command claims", (it) => {
   it.effect("project claims follow verified receipt coverage, never an unverified marker", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("purged-project-claims");
+      const projectId = ProjectId.make("purged-project-claims");
       yield* sql`INSERT INTO projection_baselines
         (sequence, format_version, payload_json, payload_hash, verification_status, created_at)
         VALUES (10, 1, '{}', 'test', 'candidate', ${at})`;

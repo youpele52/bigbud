@@ -331,10 +331,11 @@ export function ProvidersSettingsSection({
               })
             }
             onOpenSetupGuide={() => {
+              if (!card.setupUrl) return;
               void ensureNativeApi()
-                .shell.openExternal("https://help.router-for.me/introduction/quick-start.html")
+                .shell.openExternal(card.setupUrl)
                 .catch((error: unknown) =>
-                  console.warn("Failed to open CLIProxyAPI setup guide", error),
+                  console.warn(`Failed to open ${card.title} setup guide`, error),
                 );
             }}
             onHomePathChange={(value) =>

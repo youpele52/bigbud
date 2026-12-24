@@ -1,15 +1,17 @@
-import type * as RpcMessage from "effect/unstable/rpc/RpcMessage";
+import type * as RpcMessage from "effect/rpc/RpcMessage";
 
 /**
- * JSON-RPC lets a peer use string request ids (for example UUIDs). Effect RPC
- * keeps request ids as decimal `bigint`s: the server does `BigInt(id)` and the
- * ndjson encoder writes `Number(requestId)`, so a non-numeric id from the agent
- * crashed the client's RPC server and could never be answered.
+ * JSON-RPC lets a peer use string request ids (for example UUIDs). Before Effect
+ * 4.2, Effect RPC kept request ids as decimal `bigint`s (`BigInt(id)` on the
+ * server, `Number(requestId)` in the ndjson encoder), so a non-numeric id from
+ * the agent crashed the client's RPC server. Effect 4.2 passes `string | number`
+ * ids through unchanged; the remap is kept as a guarantee that responses carry
+ * the agent's exact original id.
  *
  * Incoming agent requests with a non-decimal id get a synthetic decimal id above
  * the exact-integer JSON range, which an agent's numeric ids cannot reach. The
  * response encoded for that synthetic id is rewritten to carry the agent's exact
- * original string id. Decimal ids are untouched (previous behaviour).
+ * original string id. Numeric and decimal-string ids are untouched.
  */
 const SYNTHETIC_BASE = 2n ** 53n + 1n;
 const DECIMAL = /^\d+$/;
@@ -42,8 +44,9 @@ export function makeAcpRequestIdMap(): AcpRequestIdMap {
   return {
     incoming: (message) => {
       if (message._tag !== "Request") return message;
-      const id = String((message as { id: unknown }).id);
-      if (id === "" || DECIMAL.test(id)) return message;
+      const id = (message as { id: unknown }).id;
+      // Effect 4.2 keeps numeric ids (including -1 and 1.5) exact; only strings need the remap.
+      if (typeof id !== "string" || id === "" || DECIMAL.test(id)) return message;
       const synthetic = String(next);
       next += 1n;
       originals.set(synthetic, id);

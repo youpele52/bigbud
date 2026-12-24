@@ -1,6 +1,6 @@
 import { DEFAULT_SERVER_SETTINGS, type OrchestrationReadModel } from "@bigbud/contracts";
 import { Effect, Layer, Option, Stream } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 
 import { CheckpointDiffQuery } from "./checkpointing/Services/CheckpointDiffQuery.ts";
 import {
@@ -60,6 +60,7 @@ export const buildAppUnderTest = (options?: BuildAppUnderTestOptions) =>
       Layer.provide(
         Layer.mock(Keybindings)({
           streamChanges: Stream.empty,
+          openChanges: Effect.succeed(Stream.empty),
           ...options?.layers?.keybindings,
         }),
       ),

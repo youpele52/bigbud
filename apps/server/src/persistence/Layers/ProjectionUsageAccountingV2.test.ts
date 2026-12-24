@@ -1,7 +1,7 @@
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProjectionThreadActivityRepositoryLive } from "./ProjectionThreadActivities.ts";
 import { ProjectionThreadActivityRepository } from "../Services/ProjectionThreadActivities.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -19,7 +19,7 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
         Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           const repository = yield* ProjectionThreadActivityRepository;
-          const threadId = ThreadId.makeUnsafe("estimate-thread");
+          const threadId = ThreadId.make("estimate-thread");
           yield* insertProjectionThreadParent({ sql, threadId });
           yield* sql`INSERT INTO projection_turns (thread_id, turn_id, pending_message_id, state, requested_at, started_at, completed_at, checkpoint_files_json,
       usage_provider, usage_model, usage_interaction_mode, usage_attribution_source)
@@ -37,9 +37,9 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
           assert.equal(estimated[0]!.source, "estimated");
           yield* repository.upsertUsageContribution({
             contributionId: "cursor:estimate-thread:turn:turn",
-            activityId: EventId.makeUnsafe("official"),
+            activityId: EventId.make("official"),
             threadId,
-            turnId: TurnId.makeUnsafe("turn"),
+            turnId: TurnId.make("turn"),
             provider: "cursor",
             model: "actual-model",
             interactionMode: "default",
@@ -65,13 +65,13 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const repository = yield* ProjectionThreadActivityRepository;
-        const threadId = ThreadId.makeUnsafe("authority-thread");
+        const threadId = ThreadId.make("authority-thread");
         yield* insertProjectionThreadParent({ sql, threadId });
         const row = {
           contributionId: "codex:authority-thread:turn:turn",
-          activityId: EventId.makeUnsafe("authority"),
+          activityId: EventId.make("authority"),
           threadId,
-          turnId: TurnId.makeUnsafe("turn"),
+          turnId: TurnId.make("turn"),
           provider: "codex",
           model: "model",
           interactionMode: "default" as const,
@@ -108,7 +108,7 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
         Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           const repository = yield* ProjectionThreadActivityRepository;
-          const threadId = ThreadId.makeUnsafe("codex-durable");
+          const threadId = ThreadId.make("codex-durable");
           yield* insertProjectionThreadParent({ sql, threadId });
           yield* sql`INSERT INTO projection_turns (thread_id, turn_id, state, requested_at, started_at, checkpoint_files_json)
           VALUES (${threadId}, 'turn', 'running', '2026-10-02T00:00:00.000Z', '2026-10-02T00:00:00.000Z', '[]'),
@@ -122,9 +122,9 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
             })!;
           const contribution = (sequence: number, total: number, last: number) => ({
             contributionId: "codex:codex-durable:turn:turn",
-            activityId: EventId.makeUnsafe(`codex-${sequence}`),
+            activityId: EventId.make(`codex-${sequence}`),
             threadId,
-            turnId: TurnId.makeUnsafe("turn"),
+            turnId: TurnId.make("turn"),
             provider: "codex",
             model: "model",
             interactionMode: "default" as const,
@@ -148,7 +148,7 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
           yield* repository.upsertUsageContribution({
             ...contribution(3, 999, 20),
             contributionId: "codex:codex-durable:turn:old",
-            turnId: TurnId.makeUnsafe("old"),
+            turnId: TurnId.make("old"),
           });
           yield* repository.upsertUsageContribution(contribution(3, 120, 20));
           yield* repository.upsertUsageContribution(contribution(3, 110, 10));
@@ -181,7 +181,7 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
           yield* repository.upsertUsageContribution({
             ...contribution(8, 999, 794),
             contributionId: "codex:codex-durable:turn:retired-0",
-            turnId: TurnId.makeUnsafe("retired-0"),
+            turnId: TurnId.make("retired-0"),
           });
           yield* repository.upsertUsageContribution(contribution(8, 999, 794));
           rows = yield* sql<{

@@ -62,7 +62,7 @@ export async function probePiSettlementSupport(
   }
   const selected = resolvePiInvocation(options.binaryPath);
   if (selected.bundledCliPath) {
-    const version = "1.4.0";
+    const version = "1.10.0";
     return { version, capabilities: piVersionCapabilities(version) };
   }
   const invocation = { command: selected.command, args: [...selected.args, "--version"] };

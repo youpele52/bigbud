@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { makeOwnedClient } from "./Client.ts";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
 import type { OwnedV2Process } from "./ServerManager.child.ts";
-import { FixtureEvents, deferred, flushMicrotasks } from "./Test.fixtures.ts";
+import {
+  FixtureEvents,
+  deferred,
+  fixtureEventSubscription,
+  flushMicrotasks,
+} from "./Test.fixtures.ts";
 
 const config = {
   runtimeTargetId: "local",
@@ -29,7 +34,7 @@ function fakeProcess() {
     client: {
       ...makeOwnedClient({ endpoint: "http://127.0.0.1:4000", password: "synthetic" }),
       event: {
-        subscribe: (options) => source.subscribe(options?.signal ?? new AbortController().signal),
+        subscribe: fixtureEventSubscription(source),
       },
     },
     isRunning: () => running,

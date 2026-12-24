@@ -13,16 +13,16 @@ import {
   organizationReactionForEvent,
 } from "./ThreadOrganizationReactor.logic.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-inyosira");
+const threadId = ThreadId.make("thread-inyosira");
 const event = (type: string, payload: Record<string, unknown>) =>
   ({ type, payload: { threadId, ...payload } }) as unknown as OrchestrationEvent;
 const activity = (kind: string, payload: unknown, id = `${kind}-activity`) =>
   event("thread.activity-appended", {
-    activity: { id: EventId.makeUnsafe(id), kind, payload, tone: "approval", turnId: null },
+    activity: { id: EventId.make(id), kind, payload, tone: "approval", turnId: null },
   });
 const message = (overrides: Record<string, unknown>) =>
   event("thread.message-sent", {
-    messageId: MessageId.makeUnsafe("message-1"),
+    messageId: MessageId.make("message-1"),
     role: "user",
     text: "hi",
     streaming: false,
@@ -51,7 +51,7 @@ describe("organizationReactionForEvent", () => {
   });
 
   it("returns the thread to Present when the user responds", () => {
-    const requestId = ApprovalRequestId.makeUnsafe("r1");
+    const requestId = ApprovalRequestId.make("r1");
     expect(
       organizationReactionForEvent(event("thread.approval-response-requested", { requestId })),
     ).toEqual({ threadId, state: "present", key: "response:r1" });
@@ -84,7 +84,7 @@ describe("organizationReactionForEvent", () => {
 
 describe("queued prompts", () => {
   const queued = (prompt: Record<string, unknown>) =>
-    event("thread.prompt-queued", { prompt: { id: MessageId.makeUnsafe("message-1"), ...prompt } });
+    event("thread.prompt-queued", { prompt: { id: MessageId.make("message-1"), ...prompt } });
 
   it("shares the sent message's key so a flush cannot replay the move", () => {
     expect(organizationReactionForEvent(queued({}))).toEqual({

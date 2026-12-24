@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, ManagedRuntime } from "effect";
-import { RpcClient } from "effect/unstable/rpc";
+import { RpcClient } from "effect/rpc";
 
 export type MobileRpcRuntime = Pick<
   ManagedRuntime.ManagedRuntime<RpcClient.Protocol, never>,

@@ -57,9 +57,18 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 
 **SSH is Rust-only.** Every build runs SSH through the Rust SSH owner (`crates/bigbud-ssh-owner`); there is no TypeScript `ssh`/`ssh-keygen`/`ssh-keyscan`/`scp`/`rsync` launcher, no fallback and no environment switch that turns the owner off. The former `BIGBUD_SSH_OWNER_ACTIVATION` / `BIGBUD_SSH_OWNER_ACTIVATION_LOCAL_BUILD` overrides and the `BIGBUD_SSH_OWNER=1` disposable-fixture dev mode are gone. If the owner is missing or fails verification, local work keeps running and SSH refuses with a typed `sshOwnerUnavailable` reason.
 
+### Disposable maintenance qualification
+
+- `bun run qualify:maintenance --tool <name> --home <folder> --launcher <path>` or `just qualify-maintenance …` builds the maintenance worker with locked, offline Cargo dependencies and runs a real update of one tool in a disposable home folder. `--mode quit` kills the worker mid-update, `--mode fail` cuts the installer off the network, and `--watch <file>` checks that a file stays the same. It refuses your real home folder. See [testing an update route](MAINTENANCE.md#testing-an-update-route).
+- `gh workflow run 455778557 --ref dev -f installer=windows-handoff` runs only the unsigned Windows installer checks through the registered [maintenance workflow](../.github/workflows/maintenance-qualification.yml). Verify the reviewed `dev` revision first. See [hosted qualification](MAINTENANCE.md#github-hosted-qualification) for scope and exclusions.
+
+### Verify native voice results
+
+Run `bun run verify:voice-matrix <evidence.json>` or `just verify-voice-matrix <evidence.json>` against the reviewed [voice qualification matrix](plans/2026-12-14-bigbud-voice-plan.md#first-release-qualification-matrix). The input is a JSON array (≤1 MiB) with one record per target and model. See [the checker and synthetic test fixture](../crates/bigbud-voice/examples/verify_matrix.rs) for field names. Record actual pinned artifact and signed package hashes, native CPU and fixture results, and required Metal/Vulkan results. Do not include transcripts, audio or user identifiers. This checks coverage and consistency, not report authenticity, and does not replace browser, ranking or Apple Speech qualification.
+
 ### Test the Rust-only SSH build locally
 
-Development (source run). Needs a Rust toolchain; Cargo builds the owner first.
+Development (source run). Needs a Rust toolchain; Cargo builds the owner first. Desktop development also builds the local voice service with `cargo build --locked --release --package bigbud-voice`. Install CMake and a C++ compiler, the ALSA development headers on Linux, and the Swift compiler with the macOS 26 SDK or newer on Mac. This build does not download speech weights.
 
 1. `bun install` (or `just install`).
 2. `bun run dev` (`just dev`) for server + web, or `bun run dev:desktop` (`just dev-desktop`) for Electron. The dev runner runs `cargo build --locked --package bigbud-ssh-owner --bin bigbud-ssh-owner` and passes the absolute artifact path to the backend as `BIGBUD_SSH_OWNER_BIN`. `bun run dev:server` does the same; `bun run dev:web` starts no backend and builds nothing.
@@ -96,6 +105,11 @@ Known Rust-only limits in this build (typed refusals, never a TypeScript fallbac
 | `bun run build:contracts`            | `just build-contracts`            |
 | `bun run build:workspace-agent`      | `just build-workspace-agent`      |
 | `bun run build:desktop-supervisor`   | `just build-desktop-supervisor`   |
+| `bun run build:maintenance`          | `just build-maintenance`          |
+
+Build the Rust delivery and maintenance workers before testing [Maintenance](./MAINTENANCE.md) in desktop development. `BIGBUD_MAINTENANCE_NATIVE_TEST=1 bun run --cwd apps/server vitest run src/delivery/dispatcher.integration.test.ts` exercises both locally built workers against disposable SQLite state; it does not install updates.
+
+Cua Driver recovery qualification (macOS, opt-in): `BIGBUD_TEST_CUA_NATIVE_BASE=<disposable base> bun run --cwd apps/server vitest run src/computer-use/Layers/CuaDriver.recovery.native.test.ts` runs the real server driver against real 0.76.3 daemons. The base must hold an installed, checksum-verified 0.76.3 managed runtime (`runtime/cua-driver/active.json`); the test only calls `check_permissions` without a prompt, and is skipped without the variable.
 
 ### Optional mobile artifact producer
 
@@ -301,6 +315,7 @@ local experiments.
 | ---------------------------------------------- | ------------------------------------------- |
 | `bun run smoke:desktop-supervisor`             | `just smoke-desktop-supervisor`             |
 | `bun run verify:packaged-desktop-supervisor`   | `just verify-packaged-desktop-supervisor`   |
+| `bun run verify:cua-driver-contract`           | `just verify-cua-driver-contract`           |
 | `bun run dist:desktop:artifact`                | `just dist-desktop-artifact`                |
 | `bun run dist:desktop:dmg`                     | `just dist-desktop-dmg`                     |
 | `bun run dist:desktop:dmg:arm64`               | `just dist-desktop-dmg-arm64`               |
@@ -435,6 +450,7 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | `bun run --cwd apps/server thread-tools:manifest:check`               | `just server-thread-tools-manifest-check`               |
 | `bun run --cwd apps/server thread-tools:native-qualification:check`   | `just server-thread-tools-native-qualification-check`   |
 | `bun run --cwd apps/server thread-tools:native-qualification:prepare` | `just server-thread-tools-native-qualification-prepare` |
+| `bun run --cwd apps/server antigravity:qualify`                       | `just server-antigravity-qualify`                       |
 | `bun run --cwd apps/server start`                                     | `just server-start`                                     |
 | `bun run --cwd apps/server prepare`                                   | `just server-prepare`                                   |
 | `bun run --cwd apps/server prepack`                                   | `just server-prepack`                                   |
@@ -447,6 +463,18 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | `bun run --cwd apps/server benchmark:mobile-recovery-memory`          | `just server-benchmark-mobile-recovery-memory`          |
 | `bun run --cwd apps/server benchmark:terminal-host`                   | `just server-benchmark-terminal-host`                   |
 | `bun run --cwd apps/server soak:terminal-host`                        | `just server-soak-terminal-host`                        |
+
+### Antigravity ACP qualification
+
+`bun run --cwd apps/server antigravity:qualify` or `just server-antigravity-qualify` runs the
+[Antigravity plan's](plans/2026-12-18-antigravity-acp-provider-plan.md) Phase 0 checks against the
+installed `agy` over ACP. It works only in throwaway profiles under `/tmp/agy-qual` (override with
+`AGY_QUAL_ROOT`; `AGY_BIN` picks the binary), never reads credentials, never writes into `~/.gemini`,
+and deletes that root after writing evidence to an `--out` file outside it (unless `--keep`). Without flags it sends no prompt and is free.
+`--billable` adds the four prompt steps (permissions, MCP, resume, cancel, kill); `--only a,b` runs
+only the named steps, and `--billable --only billablePrompt` runs the single question/MCP/file-write
+prompt. `--out <file>` writes the JSON evidence elsewhere. The user must be signed in with `agy login`.
+Record results in `docs/validation/antigravity-acp-qualification-<date>.md`.
 
 ### Terminal host qualification (Q1)
 
@@ -482,6 +510,53 @@ screen ingest rate (target ≥ 50 MiB/s) and snapshot serialisation, and the R5/
 PTYs with two snapshots in flight (target ≤ 256 MiB; macOS runs use `MallocMaxMagazines=1` like
 the shipped host). Close other apps first; the report records the load average.
 
+Read `criteria.qualified` separately from the exit code: a successful diagnostic run only means
+its requested measurements passed. Qualification requires at least three complete passing runs,
+RSS included, and idle load before and after compilation. A failed subprocess, missing metric,
+or mixed or dense snapshot p95 above 15 ms fails the measurements even if the median ingest
+rate looks healthy. The current 50 MiB/s check remains in force pending idle calibration;
+a busy-machine run is not evidence for lowering it.
+
+**Idle calibration (not qualification).** Once the release targets are built and the machine has
+settled, run `bun run --cwd apps/server benchmark:terminal-host -- --calibrate --runs 3`
+(or `just server-benchmark-terminal-host --calibrate --runs 3`). The same workload runs with
+CPU, snapshot, subprocess and RSS checks intact, recording `criteria.referenceMiBps` only for
+complete, idle measurements. The one-minute load must remain below one quarter of the logical
+CPU count before and after the build and at each ingest sample boundary. Screen samples run
+before the 24-PTY stress tests so those tests do not inflate subsequent ingest loads. Exit 2
+indicates an initial idle check or build failure; exit 1 indicates an unsuccessful measurement.
+Exit 0 in calibration mode means a reference was collected, **not** that the host passed the
+50 MiB/s gate. Calibration always reports `qualified: false`, never writes a target and never
+changes the desktop default. Record a reviewed target separately and verify it independently.
+
+**Terminal-only helper (Unix development preview).** The existing `bigbud-remote-agent` executable accepts `--terminal-server` (foreground owner) or `--terminal-proxy` (framed stdin/stdout, not an interactive shell). Neither accepts extra arguments or `BIGBUD_AGENT_STATE_DIR`. Use a private, user-owned home; the proxy connects to the existing owner and never creates a replacement. Run the server independently of a proxy. The supervisor retires after a minute with no connections or running PTYs. Idle policy still applies. Terminating the server ends its processes. This is not a sandbox: terminal access grants shell access as the launching user. Manual invocation never installs software.
+
+**Direct SSH preview.** From a trusted local connection, open Settings → Terminal → Persistent Direct SSH terminals and choose **Install & start** on a connected, verified target. This explicitly authorizes staging the signed bigbud release on that Linux account. Matching managed or inbox bytes are reused. The SSH owner checks the executable and `terminal-helper=1`, starts the independent server only when needed, and verifies a dedicated proxy handshake before the preference is saved. The host needs Linux procfs and, for cold starts, Python 3 at `/usr/bin/python3` with descriptor-based execution. No Python packages are installed. Older releases without the marker cannot start a helper.
+
+New default-shell panes may restart an idle helper after setup. Recovering a pane only attaches to the recorded server and shell; it never starts a replacement. **Retry start** checks setup again. Removing the preference does not uninstall software or stop existing panes. Close a pane explicitly to end its shell. Quit detaches these panes independently of the local host preference. File and Git transport are unchanged. Each connected pane uses one of eight shared SSH proxy slots per target; leave capacity for recovery and other operations. This is not a Windows backend or a guarantee of persistence through logout, reboot or supervisor loss.
+
+The disposable test below starts its own helper and uses a temporary home. It does not need a running supervisor or an SSH target. Run from the checkout root:
+
+```sh
+cargo build --locked -p bigbud-remote-agent --bin bigbud-remote-agent
+BIGBUD_TERMINAL_HELPER_BINARY="$PWD/target/debug/bigbud-remote-agent" \
+  bun run --cwd apps/server vitest run src/terminal-host/terminalHelper.
+cargo test --locked -p bigbud-remote-agent --test terminal_helper
+```
+
+**Windows local terminal preview (native Windows only).** Set `BIGBUD_WINDOWS_TERMINAL_HOST_PREVIEW=1` in the environment that starts the backend. In Settings → Terminal enable the background host and restart; alternatively set `BIGBUD_TERMINAL_HOST=1` in that same environment. Enable **Keep terminals running after quitting** to retain eligible shells on an intentional quit. Leave the preview flag in place when turning off new launches to allow existing panes to reattach. The host requires a private local NTFS state directory, ConPTY and permission to launch independently of the desktop job. Unsupported launches use the in-process adapter before dispatch. No disk spool, reboot or logout persistence is promised. This does not change remote SSH setup.
+
+Run the native checks from the checkout root in PowerShell. Use a disposable user profile with no sensitive shell startup scripts. The integration case opens a real Command Prompt, retains a variable across adapter and SQLite re-open, verifies the same PID and reservation, closes the PTY and waits for host self-exit. A skip is not proof.
+
+```powershell
+cargo build --locked -p bigbud-remote-agent --bin bigbud-remote-agent
+cargo test --locked -p bigbud-terminal --lib -- pty::core::child::tests
+cargo test --locked -p bigbud-remote-agent --lib -- supervisor::core::windows::tests windows_terminal_desktop_role
+$env:BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY = (Resolve-Path .\target\debug\bigbud-remote-agent.exe).Path
+$env:BIGBUD_TERMINAL_HOST_IT = '1'
+bun run --cwd apps/server vitest run src/terminal-host/windowsPersistence.it.test.ts
+```
+
 **End-to-end tests** (real binary, opt-in):
 
 ```sh
@@ -496,6 +571,28 @@ through the `BIGBUD_DEBUG_TERMINAL_*` environment: `BIGBUD_DEBUG_TERMINAL_IDLE_M
 timeout; the warning comes at half of it), `BIGBUD_DEBUG_TERMINAL_HOST_SELF_EXIT_MS` (orphaned
 empty host exit) and `BIGBUD_DEBUG_TERMINAL_PRESSURE` (`normal`, `low` or `critical`).
 
+**In-place host upgrades (macOS and Linux, opt-in).** With `BIGBUD_TERMINAL_HOST_UPGRADE=1`, an app
+that starts with another host build asks the running local host to become that build without ending
+its shells. The app does this itself; the command underneath is
+`bigbud-remote-agent --upgrade-supervisor`, with `BIGBUD_AGENT_STATE_DIR` naming the host. It prints
+`upgrade-complete`, `upgrade-current`, `upgrade-unsupported` or `upgrade-refused` with a reason. A
+refusal leaves the old host running, and its `supervisor.log` holds the reason.
+
+Development builds all carry the same build id, so a test needs a second binary with its own id:
+
+```sh
+cargo build --locked -p bigbud-remote-agent
+BIGBUD_AGENT_BUILD_DIGEST=upgrade-test-b CARGO_TARGET_DIR=/tmp/bigbud-upgrade-target \
+  cargo build --locked -p bigbud-remote-agent
+BIGBUD_TERMINAL_HOST_IT=1 \
+  BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY="$PWD/target/debug/bigbud-remote-agent" \
+  BIGBUD_TERMINAL_HOST_UPGRADE_BINARY=/tmp/bigbud-upgrade-target/debug/bigbud-remote-agent \
+  bun run --cwd apps/server vitest run src/terminal-host/localTerminalHost.e2e.upgrade.it.test.ts
+BBTH_UPGRADES=100 cargo test --locked -p bigbud-remote-agent --test terminal_host_upgrade
+```
+
+`BBTH_UPGRADES` sets the rounds of the load test (default 8; the release check is 100).
+
 **Cross-engine fidelity.** `bun run --cwd apps/server vitest run
 src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts` restores every R1 screen golden in
 `@xterm/headless`. To add randomized streams, export them from the crate and point the test at
@@ -503,7 +600,7 @@ them:
 
 ```sh
 BIGBUD_SCREEN_EXPORT_RANDOM=/tmp/screen-random BIGBUD_SCREEN_EXPORT_COUNT=1000 \
-  cargo test -p bigbud-remote-agent --locked terminal_screen::tests::goldens::export_random_stream_goldens
+  cargo test -p bigbud-terminal --locked terminal_screen::tests::goldens::export_random_stream_goldens
 BIGBUD_SCREEN_GOLDENS_RANDOM_DIR=/tmp/screen-random bun run --cwd apps/server vitest run \
   src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts
 ```
@@ -581,6 +678,15 @@ These are additional invocation patterns, not extra named package scripts. Recip
 | Format one file                       | `bun run fmt apps/web/src/example.ts`                           | `just fmt apps/web/src/example.ts`                |
 
 Test paths above are placeholders. Web browser tests require the configured Playwright browser to be installed. Never pass an empty intended file list to the formatter: it can expand the scope to the whole repository.
+
+### Cua Driver contract harness
+
+`bun run verify:cua-driver-contract --version <0.9.1|0.38.0|0.76.3>` or `just verify-cua-driver-contract --version <version>` **downloads and executes the native Cua Driver** for that release on this host. Agents need explicit approval for every run. `--version` is required and must be a known release; it selects that release's shared policy profile (v1 for 0.9.1/0.38.0, v2 for the 0.76.3 candidate). It runs the Driver with private state in a disposable 0700 directory. Both the daemon and the MCP proxy are stopped and joined before that directory is removed.
+
+- Default (compare-only): the run compares its sanitised captures with `scripts/fixtures/cua-driver/<version>/<platform>-<arch>/` and prints `OK`, `MISMATCH` or `MISSING BASELINE` for each file. It writes nothing to the repository and exits 1 on any mismatch or missing baseline.
+- `--record`: creates those files in that folder only. The run fails before downloading if any target file already exists, and it never overwrites the historical files directly under `scripts/fixtures/cua-driver/<version>/`.
+
+The harness never calls `get_session_state` and checks that `start_session` and `end_session` return non-error results. It sends the production no-target `kill_app` policy probe (arguments `{}`) and accepts only the exact explicit-denial text. Synthetic tests: `bun run --cwd scripts vitest run verify-cua-driver-contract` (no Driver is started).
 
 ## Maintaining this reference
 
@@ -691,6 +797,83 @@ continues. Start launches the staged backend for this session without enabling b
 changing lingering; the backend then starts its Rust unit. Stop ends both units, including Rust
 terminals, and keeps configuration, data and boot policy. A partial setup must be preserved for inspection; repeating its request does not repair or
 overwrite it. These are installed CLI subcommands, with no separate Bun script or just recipe.
+
+### Paired read-only review grants
+
+`bigbud peer grant --review-project-id <project-id>` is an explicit worker-owner operation, not a general delegation grant. It requires the existing authenticated owner socket, one registered local Codex project, one workspace and approval-required mode. Example with illustrative absolute paths on the worker:
+
+```sh
+bigbud peer grant --authority <worker-authority-id> --coordinator <coordinator-authority-id> \
+  --public-key /srv/peer-setup/coordinator.pub --workspace /srv/projects/example \
+  --provider codex --review-project-id <project-id>
+```
+
+Optional review profile flags (migration 211) are fixed at issuance and cannot be changed later; a different focus or file needs another fresh grant:
+
+- `--review-focus error-handling|correctness|test-coverage` selects the single static objective. The default is `error-handling`, which is also what every pre-211 review enrollment keeps.
+- `--review-file <project-relative path>` restricts the grant to one exact file such as `src/api/client.ts` (at most 16 segments, no `..`, hidden first characters or absolute paths). A nested file is reviewable **only** with this flag; without it, only a top-level file named in the request is eligible. Existing legacy grants are never widened to nested files.
+
+```sh
+bigbud peer grant --authority <worker-authority-id> --coordinator <coordinator-authority-id> \
+  --public-key /srv/peer-setup/coordinator.pub --workspace /srv/projects/example \
+  --provider codex --review-project-id <project-id> \
+  --review-focus test-coverage --review-file src/api/client.ts
+```
+
+The coordinator user then asks, for example, “ask a worker to review src/api/client.ts in Example on peer worker-one for test coverage”. The focus phrase must be the last words of the request (`for error handling`, `for correctness` or `for test coverage`) and must match the enrolled focus; a mismatched focus or file is refused, not downgraded to a byte count. Each focus returns only one of its fixed codes, `no-obvious-issue` or `needs-context`: error handling (`empty-catch`, `unhandled-rejection`, `unchecked-response`, `unhandled-parse`), correctness (`boundary-condition`, `stale-state`, `missing-validation`), test coverage (`missing-assertion`, `untested-failure`, `untested-boundary`).
+
+This issues a **new grant** and supersedes the previous active grant for that coordinator. It does not upgrade a metadata grant or install SSH keys. The operator must separately authorize the dedicated forced command for that exact new grant, record the grant on the paired coordinator, and configure the worker's inspection enrollment and private review runtime. The only permitted actions are delegate, status and cancel. See the [paired inspection limits and configuration](/Users/youpele/DevWorld/bigbud/docs/plans/2026-12-19-cross-workspace-thread-access-plan.md#m6-authenticated-paired-metadata-and-read-only-review-2026-12-20). This is an installed CLI flag, not a new Bun script or just recipe.
+
+### Linux provider sandbox launcher (phase L1)
+
+`bigbud-linux-sandbox` ([crate](/Users/youpele/DevWorld/bigbud/crates/bigbud-linux-sandbox)) launches one program from a read-only payload in unprivileged namespaces with Landlock (ABI 3 or newer), seccomp, no new privileges and a loopback-only model channel. Its `probe` mode checks the plan's fifteen expectations from inside and prints a JSON verdict (exit 0 when qualified, 3 when not). On Linux the backend runs the probe once at start when `BIGBUD_LINUX_SANDBOX_BINARY` names the installed launcher. A failed probe refuses the direct route with `sandbox-probe-failed`, and the project-thread fallback applies. These are focused cargo and Vitest invocations, not new Bun scripts or just recipes.
+
+```sh
+# Crate-scoped checks (host); Linux layer tests run inside a Linux container or runner.
+cargo fmt -p bigbud-linux-sandbox --check
+cargo clippy --locked -p bigbud-linux-sandbox --all-targets -- -D warnings
+cargo test --locked -p bigbud-linux-sandbox
+
+# Static Linux build from macOS (offline, needs cargo-zigbuild and zig).
+cargo zigbuild --release -p bigbud-linux-sandbox --target aarch64-unknown-linux-musl
+
+# Probe inside a network-free FROM-scratch container, both qualified and restricted.
+BIGBUD_TEST_LINUX_SANDBOX_BINARY=/Users/youpele/DevWorld/bigbud/target/aarch64-unknown-linux-musl/release/bigbud-linux-sandbox \
+  bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.linux.native.test.ts
+```
+
+The sandboxed program gets a fresh procfs mounted with `subset=pid` (Linux 5.8 or newer) and `nosuid,nodev,noexec`: it lists only the sandbox's own processes, has no `/proc/sys` or other global entries, and Landlock grants it no access, so nothing under it can be opened, listed or written; lookups and links such as `/proc/self/exe` still resolve. A kernel that refuses this mount refuses the launch with `proc-unavailable`; there is no fallback to a full `/proc`. Verified in the network-free Docker container above (arm64, kernel 7.2), where Docker's partly masked `/proc` did not block the mount.
+
+Hosted qualification on Ubuntu x64 and arm64, including the AppArmor opt-in for hosts that restrict unprivileged user namespaces, is [linux-sandbox-qualification.yml](/Users/youpele/DevWorld/bigbud/.github/workflows/linux-sandbox-qualification.yml). The administrator opt-in will be documented here once that workflow has run green; until then, restricted hosts use the fallback.
+
+#### Packaged Linux launcher
+
+Linux desktop artifacts build the launcher with `cargo build --locked --release --package bigbud-linux-sandbox` (plus `--target` when cross-building) and stage it at `<resources>/server/provider-sandbox/bin/bigbud-linux-sandbox`, with a size and SHA-256 `artifact-manifest.json` beside it ([sandboxLauncher.ts](/Users/youpele/DevWorld/bigbud/scripts/lib/desktop-artifact/sandboxLauncher.ts)); the unpacked and AppImage artifact checks verify both. A packaged desktop always clears any inherited `BIGBUD_LINUX_SANDBOX_BINARY` and `BIGBUD_WINDOWS_SANDBOX_BINARY`, then sets `BIGBUD_LINUX_SANDBOX_BINARY` to the staged launcher when it exists ([backendEnv.providerSandbox.ts](/Users/youpele/DevWorld/bigbud/apps/desktop/src/backend/backendEnv.providerSandbox.ts)). In development the desktop keeps an explicitly exported value, so a local Cargo build can be probed. macOS artifacts stage no launcher and never set either variable.
+
+### Windows workspace owner and provider sandbox (phases W1 and W3)
+
+The Windows scoped owner lives in `crates/bigbud-remote-agent/src/workspace/scoped.windows*.rs`. `bigbud-windows-sandbox` ([crate](/Users/youpele/DevWorld/bigbud/crates/bigbud-windows-sandbox)) launches one program in a capability-free AppContainer inside a kill-on-close job object. Its `probe` mode checks nine expectations and prints a JSON verdict (exit 0 when qualified, 3 when not). On Windows the backend runs the probe once at start when `BIGBUD_WINDOWS_SANDBOX_BINARY` names the installed launcher. From macOS or Linux these can only be compile-checked; native runs are in [windows-workspace-qualification.yml](/Users/youpele/DevWorld/bigbud/.github/workflows/windows-workspace-qualification.yml).
+
+```sh
+# Launcher: crate-scoped checks on the host, then compile checks for both Windows targets.
+cargo fmt -p bigbud-windows-sandbox --check
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets -- -D warnings
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets --target aarch64-pc-windows-msvc -- -D warnings
+cargo test --locked -p bigbud-windows-sandbox
+
+# Owner: name rules run on any host; the NTFS tests run only on Windows.
+cargo test --locked -p bigbud-remote-agent --lib workspace::core::scoped_windows_names
+cargo clippy --locked -p bigbud-remote-agent --all-targets --target x86_64-pc-windows-msvc
+
+# Server route and path tests.
+bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.windows.test.ts \
+  src/workspace-access/WorkspaceDestination.paths.windows.test.ts
+```
+
+#### Packaged Windows launcher
+
+Windows desktop artifacts build `bigbud-windows-sandbox` the same way as the Linux launcher and stage it at `<resources>/server/provider-sandbox/bin/bigbud-windows-sandbox.exe` with its `artifact-manifest.json`. A packaged desktop clears both inherited sandbox variables and sets `BIGBUD_WINDOWS_SANDBOX_BINARY` to the staged launcher when it exists; development keeps an explicitly exported value.
 
 ## Offline database commands
 

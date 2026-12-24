@@ -13,7 +13,8 @@ import { buildServerProvider } from "./providerSnapshot.ts";
 const providerRoot = path.dirname(fileURLToPath(import.meta.url));
 
 /** Production adapter file that declares each provider's capability literal. */
-const ADAPTER_CAPABILITY_FILES: { readonly [Provider in ProviderKind]: string } = {
+const ADAPTER_CAPABILITY_FILES: Partial<Record<ProviderKind, string>> = {
+  antigravity: "Layers/Antigravity/Adapter.ts",
   claudeAgent: "Layers/Claude/Adapter.ts",
   cliProxy: "Layers/CliProxy/Adapter.ts",
   codex: "Layers/Codex/Adapter.session.ts",
@@ -21,8 +22,8 @@ const ADAPTER_CAPABILITY_FILES: { readonly [Provider in ProviderKind]: string } 
   cursor: "Layers/Cursor/Adapter.ts",
   devin: "Layers/Devin/Adapter.ts",
   muse: "Layers/Muse/Adapter.ts",
-  opencode: "Layers/Opencode/Adapter.ts",
   opencodeV2: "Layers/OpencodeV2/Adapter.capabilities.ts",
+  ohMyPi: "Layers/OhMyPi/Adapter.ts",
   pi: "Layers/Pi/Adapter.ts",
 };
 
@@ -38,10 +39,13 @@ const snapshot = (provider: ProviderKind) =>
 describe("provider session model-switch capability", () => {
   it("mirrors every production adapter's declared capability", () => {
     for (const provider of PROVIDER_KINDS) {
-      const source = readFileSync(
-        path.join(providerRoot, ADAPTER_CAPABILITY_FILES[provider]),
-        "utf8",
-      );
+      const adapterFile = ADAPTER_CAPABILITY_FILES[provider];
+      if (!adapterFile) {
+        expect(provider).toBe("opencode");
+        expect(PROVIDER_SESSION_MODEL_SWITCH[provider]).toBe("unsupported");
+        continue;
+      }
+      const source = readFileSync(path.join(providerRoot, adapterFile), "utf8");
       const literals = [...source.matchAll(/\bsessionModelSwitch:\s*"([a-z-]+)"/g)].map(
         (match) => match[1],
       );
@@ -52,7 +56,8 @@ describe("provider session model-switch capability", () => {
   it("publishes the capability in every built snapshot", () => {
     expect(snapshot("cliProxy").sessionModelSwitch).toBe("unsupported");
     expect(snapshot("copilot").sessionModelSwitch).toBe("restart-session");
-    for (const provider of ["claudeAgent", "codex", "opencode", "opencodeV2", "pi"] as const) {
+    expect(snapshot("opencode").sessionModelSwitch).toBe("unsupported");
+    for (const provider of ["antigravity", "claudeAgent", "codex", "opencodeV2", "pi"] as const) {
       expect(snapshot(provider).sessionModelSwitch, provider).toBe("in-session");
     }
   });

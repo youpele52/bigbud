@@ -20,6 +20,12 @@ pub(super) struct HostRuntime {
     pub host: Arc<HostLifecycle>,
     pub snapshots: SnapshotWorker,
     owners: Mutex<Vec<Owner>>,
+    /// Held during one policy tick. An in-place upgrade takes it so no checkpoint is written
+    /// while the terminals are saved.
+    pub policy_tick: Mutex<()>,
+    /// Set once by the local desktop host's startup; without it upgrades are refused.
+    #[cfg(unix)]
+    pub upgrade: std::sync::OnceLock<super::upgrade::UpgradeContext>,
 }
 
 impl HostRuntime {
@@ -28,6 +34,9 @@ impl HostRuntime {
             host: Arc::clone(&host),
             snapshots: SnapshotWorker::start()?,
             owners: Mutex::new(Vec::new()),
+            policy_tick: Mutex::new(()),
+            #[cfg(unix)]
+            upgrade: std::sync::OnceLock::new(),
         });
         let weak = Arc::downgrade(&runtime);
         host.set_sink(Arc::new(move |frame: &v1::Frame| {

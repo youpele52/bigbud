@@ -22,7 +22,7 @@ export function deriveAnsweredUserInputs(
       const questions = parseUserInputQuestions(payload);
       if (questions) {
         requests.set(requestId, {
-          requestId: ApprovalRequestId.makeUnsafe(requestId),
+          requestId: ApprovalRequestId.make(requestId),
           createdAt: activity.createdAt,
           questions,
         });

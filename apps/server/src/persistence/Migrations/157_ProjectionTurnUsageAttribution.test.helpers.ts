@@ -8,14 +8,14 @@ import {
   TurnId,
 } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { captureBaselineRows } from "../Layers/ProjectionBaselines.capture.ts";
 import { BASELINE_SCRATCH_ID } from "../ProjectionBaselineRows.ts";
 import type { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
 
-export const projectId = ProjectId.makeUnsafe("usage-baseline-project");
-export const threadId = ThreadId.makeUnsafe("usage-baseline-thread");
+export const projectId = ProjectId.make("usage-baseline-project");
+export const threadId = ThreadId.make("usage-baseline-thread");
 export const at = (second: number) =>
   `2026-09-01T12:${String(Math.floor(second / 60)).padStart(2, "0")}:${String(second % 60).padStart(2, "0")}.000Z`;
 
@@ -26,11 +26,11 @@ export const event = (type: string, payload: Record<string, unknown>, second: nu
   eventCount += 1;
   return {
     type,
-    eventId: EventId.makeUnsafe(`usage-baseline-event-${eventCount}`),
+    eventId: EventId.make(`usage-baseline-event-${eventCount}`),
     aggregateKind: type.startsWith("project.") ? "project" : "thread",
     aggregateId: type.startsWith("project.") ? projectId : threadId,
     occurredAt: at(second),
-    commandId: CommandId.makeUnsafe(`usage-baseline-command-${eventCount}`),
+    commandId: CommandId.make(`usage-baseline-command-${eventCount}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},
@@ -79,7 +79,7 @@ export const legacyRequest = (
     "thread.turn-start-requested",
     {
       threadId,
-      messageId: MessageId.makeUnsafe(`legacy-prompt-${turn}`),
+      messageId: MessageId.make(`legacy-prompt-${turn}`),
       modelSelection: { provider: "codex", model },
       runtimeMode: "full-access",
       ...extra,
@@ -90,7 +90,7 @@ export const legacyRequest = (
 
 /** Starts and completes the turn of `legacyRequest(turn)`. */
 export const legacyTurnRun = (turn: number) => {
-  const turnId = TurnId.makeUnsafe(`legacy-turn-${turn}`);
+  const turnId = TurnId.make(`legacy-turn-${turn}`);
   const second = turn * 10;
   return [
     event(
@@ -115,10 +115,10 @@ export const legacyTurnRun = (turn: number) => {
         threadId,
         turnId,
         checkpointTurnCount: turn,
-        checkpointRef: CheckpointRef.makeUnsafe(`refs/t3/checkpoints/${threadId}/turn/${turn}`),
+        checkpointRef: CheckpointRef.make(`refs/t3/checkpoints/${threadId}/turn/${turn}`),
         status: "ready",
         files: [],
-        assistantMessageId: MessageId.makeUnsafe(`legacy-answer-${turn}`),
+        assistantMessageId: MessageId.make(`legacy-answer-${turn}`),
         completedAt: at(second + 2),
       },
       second + 2,

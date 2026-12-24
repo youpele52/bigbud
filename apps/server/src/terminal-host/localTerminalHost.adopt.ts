@@ -135,6 +135,20 @@ function helloIdentity(
   return {};
 }
 
+/** What an upgraded host was launched with, or `undefined` while it runs that same build. */
+function launchedAs(
+  hello: LocalTerminalHostHello,
+  record: LocalTerminalHostRecord | undefined,
+): LocalTerminalHostRecord["launchedAs"] {
+  // Another epoch is another host: nothing it was launched with is known here.
+  if (!record || record.epoch !== hello.agentEpoch) return undefined;
+  if (record.launchedAs) return record.launchedAs;
+  const { agentVersion, buildDigest, binaryPath } = record;
+  return agentVersion && buildDigest && binaryPath && buildDigest !== hello.buildDigest
+    ? { agentVersion, buildDigest, binaryPath }
+    : undefined;
+}
+
 /** Adoption never launches and never uses `--prepare-supervisor` (plan §7.3 items 4 to 6). */
 export async function adoptLocalTerminalHosts(
   deps: LocalTerminalHostAdoptionDeps,
@@ -177,10 +191,34 @@ export async function adoptLocalTerminalHosts(
     }
     if (probe.kind === "hello") {
       const hello = probe.hello;
-      const binaryPath = record?.binaryPath || deps.binaryPathFor(hello.buildDigest);
+      if (
+        process.platform === "win32" &&
+        (hello.os !== "windows" ||
+          !hello.processId ||
+          !hello.processStartTimeMs ||
+          (record?.epoch &&
+            (record.epoch !== hello.agentEpoch ||
+              record.pid !== hello.processId ||
+              record.pidStartTime !== hello.processStartTimeMs ||
+              record.buildDigest !== hello.buildDigest)))
+      ) {
+        deps.log("Refusing a Windows host whose recorded identity changed.", {
+          generation: generation.name,
+        });
+        continue;
+      }
+      const launched = launchedAs(hello, record);
+      const binaryPath =
+        (record?.buildDigest === undefined || record.buildDigest === hello.buildDigest
+          ? record?.binaryPath
+          : undefined) || deps.binaryPathFor(hello.buildDigest);
       let binding: RemoteAgentRuntimeBinding | undefined;
       try {
-        binding = localTerminalHostBinding(generation, hello, binaryPath);
+        binding = localTerminalHostBinding(
+          generation,
+          { ...hello, ...launched },
+          launched?.binaryPath ?? binaryPath,
+        );
       } catch (cause) {
         deps.log("Local terminal host identity is not representable.", {
           generation: generation.name,
@@ -193,6 +231,9 @@ export async function adoptLocalTerminalHosts(
           generation: number,
           state: "running",
           binaryPath,
+          ...(record?.binarySha256 && record.buildDigest === hello.buildDigest
+            ? { binarySha256: record.binarySha256 }
+            : {}),
           agentVersion: hello.agentVersion,
           buildDigest: hello.buildDigest,
           protocolMajor: hello.protocolMajor,
@@ -201,6 +242,7 @@ export async function adoptLocalTerminalHosts(
           epoch: hello.agentEpoch,
           ...identity,
           launchedAt: record?.launchedAt ?? now(),
+          ...(launched ? { launchedAs: launched } : {}),
           // The offline notice replay resumes after the last notice any backend saw.
           ...(record?.noticeCursor ? { noticeCursor: record.noticeCursor } : {}),
         };
@@ -240,7 +282,27 @@ export async function adoptLocalTerminalHosts(
       writes.set(record.generation, null);
       continue;
     }
+    if (
+      process.platform === "win32" &&
+      !entry.capable &&
+      record.pid &&
+      record.pidStartTime &&
+      record.epoch &&
+      record.binarySha256
+    ) {
+      notices.push({
+        generation: record.generation,
+        reason: "incompatible",
+        firstTime: !record.drainingNoticeRaised,
+        canClose: supportsLocalTerminalHostCapabilities(entry.hello, [
+          "terminal.local-launch",
+          "terminal.lifecycle",
+          "supervisor.shutdown",
+        ]),
+      });
+    }
     writes.set(record.generation, {
+      ...(process.platform === "win32" && !entry.capable ? { drainingNoticeRaised: true } : {}),
       ...record,
       state: entry === admitted ? "running" : "draining",
     });

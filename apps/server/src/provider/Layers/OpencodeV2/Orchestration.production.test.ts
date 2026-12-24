@@ -7,12 +7,12 @@ it("shared enrolled executors route create/send/status/list through actual canon
   await withV2ProductionThreadTools(async ({ runtime, source, canonical, invoke }) => {
     const snapshot = await canonical.run(canonical.engine.getReadModel());
     const parent = snapshot.threads.find((thread) => thread.id === source.threadId)!;
-    const target = ThreadId.makeUnsafe("other-provider-target");
+    const target = ThreadId.make("other-provider-target");
     const selected = { provider: "codex", model: "unrelated-model" } as const;
     await canonical.run(
       canonical.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("target-create"),
+        commandId: CommandId.make("target-create"),
         threadId: target,
         projectId: parent.projectId,
         title: "Target",

@@ -36,12 +36,12 @@ export function readChatCitationSelection(
   ) {
     source = {
       kind: "question",
-      requestId: ApprovalRequestId.makeUnsafe(requestId),
+      requestId: ApprovalRequestId.make(requestId),
       questionId,
       region,
     };
   } else if (messageId && (role === "user" || role === "assistant")) {
-    source = { messageId: MessageId.makeUnsafe(messageId), role };
+    source = { messageId: MessageId.make(messageId), role };
   } else return null;
   for (const excluded of content.querySelectorAll(
     "button,input,textarea,[contenteditable=true],[data-chat-cite-exclude]",

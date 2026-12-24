@@ -13,13 +13,13 @@ export function TerminalAgentStatusNotifications() {
         toastManager.add({
           ...toast,
           timeout: toast.type === "warning" ? 0 : 8_000,
-          data: { threadId: ThreadId.makeUnsafe(threadId), hideOnActiveThread: false },
+          data: { threadId: ThreadId.make(threadId), hideOnActiveThread: false },
         }),
       update: (id, { threadId, ...toast }) =>
         toastManager.update(id, {
           ...toast,
           timeout: 0,
-          data: { threadId: ThreadId.makeUnsafe(threadId), hideOnActiveThread: false },
+          data: { threadId: ThreadId.make(threadId), hideOnActiveThread: false },
         }),
       close: (id) => toastManager.close(id),
     });

@@ -26,8 +26,8 @@ for (const completed of [true, false])
       );
       const review = makeV2LearningReview(runtime);
       const prompts: string[] = [];
-      const ownerThreadId = ThreadId.makeUnsafe(`skill-edit-${completed}`);
-      const projectId = ProjectId.makeUnsafe("synthetic-project");
+      const ownerThreadId = ThreadId.make(`skill-edit-${completed}`);
+      const projectId = ProjectId.make("synthetic-project");
       const jobId = "same-durable-job";
       const run = (content: string) =>
         reviewAndUpdateMemory({

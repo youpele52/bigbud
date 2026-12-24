@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, vi } from "vitest";
 
 import { runMigrations } from "../persistence/Migrations.ts";
@@ -56,7 +56,7 @@ it.effect("round-trips an owner-less claiming stage and resumes with the assigne
   Effect.gen(function* () {
     yield* runMigrations({ toMigrationInclusive: 190 });
     const sql = yield* SqlClient.SqlClient;
-    const runSqlEffect = Effect.runPromiseWith(yield* Effect.services());
+    const runSqlEffect = Effect.runPromiseWith(yield* Effect.context());
     yield* Effect.promise(async () => {
       const bytes = Uint8Array.from({ length: 120_000 }, (_, index) => index % 251);
       const mock = makeUploadOwner(bytes);

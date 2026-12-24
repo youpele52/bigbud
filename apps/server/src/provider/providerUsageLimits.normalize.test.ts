@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeCodexUsageLimits } from "./Layers/Codex/Provider.usageLimits.ts";
 import { normalizeCursorUsageLimits } from "./Layers/Cursor/Provider.usageLimits.normalize.ts";
-import { normalizeOpencodeGoUsageLimits } from "./Layers/Opencode/Provider.usageLimits.normalize.ts";
 
 const checkedAt = "2026-10-08T12:00:00.000Z";
 
@@ -91,37 +90,6 @@ describe("provider subscription usage normalization", () => {
     }
   });
 
-  it("keeps Go fractional percentages in percentage units and unknown resets absent", () => {
-    const result = normalizeOpencodeGoUsageLimits(
-      {
-        usage: {
-          rolling: { percent: 0.5, resetInSec: 3600 },
-          weekly: { percent: 1, resetsAt: "2026-10-15T12:00:00Z" },
-          monthly: { percent: 65 },
-        },
-      },
-      checkedAt,
-    );
-    expect(result.windows.map((window) => window.utilization)).toEqual([0.5, 1, 65]);
-    expect(result.windows[0]?.resetAt).toBe("2026-10-08T13:00:00.000Z");
-    expect(result.windows[1]?.resetAt).toBe("2026-10-15T12:00:00.000Z");
-    expect(result.windows[2]).not.toHaveProperty("resetAt");
-  });
-
-  it("accepts the Go API's usagePercent and used/limit encodings without rescaling", () => {
-    const result = normalizeOpencodeGoUsageLimits(
-      {
-        usage: {
-          rolling: { usagePercent: 0.5 },
-          weekly: { used: 1, limit: 100 },
-          monthly: { used: 1, limit: 200 },
-        },
-      },
-      checkedAt,
-    );
-    expect(result.windows.map((window) => window.utilization)).toEqual([0.5, 1, 0.5]);
-  });
-
   it.each([NaN, Infinity, -1, "42"])(
     "rejects invalid percentages instead of publishing zero: %s",
     (percent) => {
@@ -134,16 +102,6 @@ describe("provider subscription usage normalization", () => {
           checkedAt,
         ),
       ).toThrow();
-      expect(() =>
-        normalizeOpencodeGoUsageLimits({ usage: { rolling: { percent } } }, checkedAt),
-      ).toThrow();
     },
   );
-
-  it("saturates over-quota progress bars without rejecting authoritative usage", () => {
-    expect(
-      normalizeOpencodeGoUsageLimits({ usage: { rolling: { percent: 110 } } }, checkedAt).windows[0]
-        ?.utilization,
-    ).toBe(100);
-  });
 });

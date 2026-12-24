@@ -5,7 +5,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 it("binds canonical completion evidence to the correlated native assistant's actual model", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("actual-model-fixture");
+    const threadId = ThreadId.make("actual-model-fixture");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -18,7 +18,7 @@ it("binds canonical completion evidence to the correlated native assistant's act
     });
     const sent = await runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("request-A"),
+      requestMessageId: MessageId.make("request-A"),
       input: "Fixture only",
     });
     const session = runtime.get(threadId);

@@ -26,7 +26,7 @@ it("startup setup-wait leaves binding intent absent and namespace queue availabl
       },
     };
     const runtime = new OpencodeV2Runtime(options),
-      threadId = ThreadId.makeUnsafe("waiting-start");
+      threadId = ThreadId.make("waiting-start");
     const pending = runtime.start({
       threadId,
       cwd: directory,
@@ -69,8 +69,8 @@ it("new-turn setup-wait owns neither admissionInFlight nor the session queue and
       },
     };
     const runtime = new OpencodeV2Runtime(options),
-      threadId = ThreadId.makeUnsafe("waiting-send"),
-      messageId = MessageId.makeUnsafe("waiting-message");
+      threadId = ThreadId.make("waiting-send"),
+      messageId = MessageId.make("waiting-message");
     try {
       await runtime.start({
         threadId,

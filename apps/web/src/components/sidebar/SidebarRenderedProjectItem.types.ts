@@ -26,6 +26,7 @@ export interface RenderedProjectData {
     cwd: string;
     workspaceKind?: "managed" | "external";
     executionTargetId?: string | undefined;
+    deletingAt?: string | null | undefined;
     expanded: boolean;
   };
   projectStatus: ProjectStatusIndicator | null;

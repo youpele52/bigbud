@@ -12,6 +12,10 @@ import {
   ThreadId,
 } from "@bigbud/contracts";
 import { CodexReasoningEffort } from "@bigbud/contracts/core/model";
+import {
+  type WorkspaceItemReference,
+  WorkspaceReference,
+} from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import * as Schema from "effect/Schema";
 import { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
 import {
@@ -55,8 +59,10 @@ export interface ComposerImageAttachment extends Omit<ChatImageAttachment, "prev
 
 /** In-memory representation of a non-image file attachment. */
 export interface ComposerFileAttachment extends ChatFileAttachment {
+  workspace?: WorkspaceReference;
+  workspaceItem?: WorkspaceItemReference;
   entryKind?: "file" | "directory";
-  attachmentMode?: "upload" | "path-reference" | "thread-reference";
+  attachmentMode?: "upload" | "path-reference" | "thread-reference" | "project-reference";
   /** Absolute filesystem path — available on desktop (Electron). On web, this is empty string. */
   filePath: string;
   /** The original File object — used on web fallback (base64 transport). Null on desktop. */
@@ -66,6 +72,8 @@ export interface ComposerFileAttachment extends ChatFileAttachment {
   threadId?: ThreadId;
   threadTitle?: string;
   watchForCompletion?: boolean;
+  /** A dropped project: identity only, the server resolves its host, path and threads. */
+  projectId?: ProjectId;
 }
 
 export interface RemovedComposerThreadReferenceFiles {
@@ -79,11 +87,13 @@ export const PersistedComposerFileAttachment = Schema.Struct({
   mimeType: Schema.String,
   sizeBytes: Schema.Number,
   filePath: Schema.String,
+  workspace: Schema.optional(WorkspaceReference),
   entryKind: Schema.optional(Schema.Literals(["file", "directory"])),
   attachmentMode: Schema.optional(
-    Schema.Literals(["upload", "path-reference", "thread-reference"]),
+    Schema.Literals(["upload", "path-reference", "thread-reference", "project-reference"]),
   ),
   threadId: Schema.optional(ThreadId),
+  projectId: Schema.optional(ProjectId),
   threadTitle: Schema.optional(Schema.String),
   watchForCompletion: Schema.optional(Schema.Boolean),
 });

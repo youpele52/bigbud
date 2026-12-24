@@ -1,4 +1,4 @@
-import type { CopilotClient } from "@github/copilot-sdk";
+import type { CopilotClient } from "@microsoft/copilot-sdk";
 import { copilotSdk, loadCopilotSdk } from "../../provider/Layers/Copilot/copilotSdk.lazy.ts";
 import type { ServerSettings } from "@bigbud/contracts/core/settings.ts";
 import type { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
@@ -12,8 +12,7 @@ import {
   resolveCopilotRuntimeInvocation,
   type CopilotRuntimeInvocation,
 } from "../../provider/Layers/Copilot/Adapter.types.cli.ts";
-import { copilotNativePackageName } from "../../provider/Layers/Copilot/Runtime.release.ts";
-import { sdkCopilotExecutable } from "../../provider/Layers/Copilot/Runtime.executable.ts";
+import { startCopilotRuntimeChecked } from "../../provider/Layers/Copilot/Runtime.compatibility.ts";
 import {
   copilotRuntimeEnvironment,
   prepareCopilotVendorCache,
@@ -23,19 +22,10 @@ import { closeMetadataRuntime, metadataAbortable } from "./ThreadMetadataGenerat
 
 /** Resolve explicitly; SDK implicit transport/environment selection is not execution authority. */
 export function copilotMetadataRuntime(binary: string, environment: NodeJS.ProcessEnv) {
+  // Outside Electron the resolver already ends with the SDK's own runtime over stdio.
   const invocation = resolveCopilotRuntimeInvocation(binary, { env: environment });
-  if (invocation) return invocation;
-  const name = copilotNativePackageName({
-    platform: process.platform,
-    arch: process.arch,
-    isMusl:
-      process.platform === "linux" &&
-      !(process.report?.getReport() as { header?: { glibcVersionRuntime?: string } })?.header
-        ?.glibcVersionRuntime,
-  });
-  const path = name && sdkCopilotExecutable(name.slice("@github/copilot-".length));
-  if (!path) throw new Error("Copilot metadata runtime is unavailable.");
-  return { path, args: [], source: "sdk" as const };
+  if (!invocation) throw new Error("Copilot metadata runtime is unavailable.");
+  return invocation;
 }
 
 /** Empty mode disables keytar: interactive/keychain-only authentication is not qualified. */
@@ -92,7 +82,7 @@ export function makeMetadataCopilotClient(
 ): CopilotClient {
   const { CopilotClient, RuntimeConnection } = copilotSdk();
   return new CopilotClient({
-    connection: RuntimeConnection.forStdio({
+    runtime: RuntimeConnection.forSpawnedStdio({
       path: invocation.path,
       args: [...invocation.args],
       env:
@@ -102,12 +92,12 @@ export function makeMetadataCopilotClient(
             (entry): entry is [string, string] => entry[1] !== undefined,
           ),
         ),
+      // Process cwd is a real empty directory; session paths are memory-only.
+      workingDirectory: cwd,
     }),
     mode: "empty",
-    // Process cwd is a real empty directory; session paths are memory-only.
-    workingDirectory: cwd,
     sessionFs: { initialCwd: "/metadata", sessionStatePath: "/state", conventions: "posix" },
-    logLevel: "none",
+    observability: { logLevel: "none" },
   });
 }
 
@@ -166,7 +156,10 @@ export async function probeMetadataCopilotAccount(
   const runtime = await create(binary, environment);
   try {
     signal.throwIfAborted();
-    await metadataCopilotAbortable(runtime.client.start(), signal);
+    await metadataCopilotAbortable(
+      startCopilotRuntimeChecked(() => runtime.client.start(), runtime.invocation.path),
+      signal,
+    );
     return copilotMetadataAccount(
       await metadataCopilotAbortable(runtime.client.getAuthStatus(), signal),
     );

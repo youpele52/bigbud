@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type { BackendInstance } from "../startup/backendInstance.ts";
 import type { RemoteBackendIdentityService } from "./identity.service.ts";
@@ -38,7 +38,7 @@ export interface RemoteMobileGatewayOwnerShape {
 }
 
 /** Constructed before runtime; run later under the actual backend's scoped dependencies. */
-export class RemoteMobileGatewayOwner extends ServiceMap.Service<
+export class RemoteMobileGatewayOwner extends Context.Service<
   RemoteMobileGatewayOwner,
   RemoteMobileGatewayOwnerShape
 >()("bigbud/remote-backend/MobileGatewayOwner") {}

@@ -18,7 +18,7 @@ import { COMPUTER_USE_V2_PARAMETERS } from "./orchestrationComputerUseTool.v2.ts
 function v2DesktopFieldNames(): Set<string> {
   const names = new Set<string>();
   for (const member of ComputerUseDesktopV2Action.members) {
-    for (const name of Object.keys(member.fields)) names.add(name);
+    for (const name of Object.keys(member.schema.fields)) names.add(name);
   }
   names.delete("pid");
   names.delete("windowId");

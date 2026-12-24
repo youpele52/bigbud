@@ -9,7 +9,7 @@ export const opencodeV2Recipe: ProviderRecipe = {
     bundledComponent({
       id: "opencode-client",
       description: "OpenCode v2 client, inlined into the server bundle",
-      packages: ["@opencode/client", "@opencode-ai/sdk"],
+      packages: ["@opencode/client"],
     }),
     userExecutable({
       id: "opencode-shared-service",

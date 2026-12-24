@@ -48,7 +48,7 @@ it.effect("routes bounded saved-message search to the projection query", () =>
 
 it.effect("routes selected-thread detail RPCs to the catalog query service", () =>
   Effect.gen(function* () {
-    const threadId = ThreadId.makeUnsafe("thread-rpc");
+    const threadId = ThreadId.make("thread-rpc");
     let receivedThreadId: string | null = null;
     const context = {
       projectionCatalogQuery: {
@@ -57,7 +57,7 @@ it.effect("routes selected-thread detail RPCs to the catalog query service", () 
           return Effect.succeed({
             projectionSequence: 7,
             threadId,
-            projectId: ProjectId.makeUnsafe("project-rpc"),
+            projectId: ProjectId.make("project-rpc"),
             activityTurnId: null,
             messages: [],
             messageWindow: {
@@ -94,7 +94,7 @@ it.effect("routes selected-thread detail RPCs to the catalog query service", () 
 
 it.effect("routes typed thread ownership RPCs to the orchestration engine", () =>
   Effect.gen(function* () {
-    const threadId = ThreadId.makeUnsafe("thread-ownership-rpc");
+    const threadId = ThreadId.make("thread-ownership-rpc");
     const context = {
       orchestrationEngine: {
         resolveThreadOwnership: (receivedThreadId: ThreadId) =>
@@ -112,7 +112,7 @@ it.effect("routes typed thread ownership RPCs to the orchestration engine", () =
 
     assert.deepStrictEqual(yield* handler({ threadId }), {
       threadId,
-      projectId: ProjectId.makeUnsafe("project-rpc"),
+      projectId: ProjectId.make("project-rpc"),
       status: "archived",
       serverEpoch: "server-rpc",
       canonicalRevision: 9,
@@ -122,7 +122,7 @@ it.effect("routes typed thread ownership RPCs to the orchestration engine", () =
 
 it.effect("routes command outcome RPCs without exposing receipt errors", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-outcome-rpc");
+    const commandId = CommandId.make("command-outcome-rpc");
     const context = {
       orchestrationEngine: {
         getCommandOutcome: (receivedCommandId: CommandId) =>
@@ -130,7 +130,7 @@ it.effect("routes command outcome RPCs without exposing receipt errors", () =>
             commandId: receivedCommandId,
             status: "rejected" as const,
             aggregateKind: "project" as const,
-            aggregateId: ProjectId.makeUnsafe("project-rpc"),
+            aggregateId: ProjectId.make("project-rpc"),
             rejectedAt: "2026-08-26T12:00:00.000Z",
             reason: "thread_already_exists" as const,
             resultSequence: 9,
@@ -147,7 +147,7 @@ it.effect("routes command outcome RPCs without exposing receipt errors", () =>
         commandId,
         status: "rejected",
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-rpc"),
+        aggregateId: ProjectId.make("project-rpc"),
         rejectedAt: "2026-08-26T12:00:00.000Z",
         reason: "thread_already_exists",
         resultSequence: 9,

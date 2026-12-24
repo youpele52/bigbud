@@ -3,7 +3,7 @@ import { ThreadId, MessageId } from "@bigbud/contracts/core/baseSchemas";
 import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 import { V2IsolatedMcp } from "./Runtime.mcp.ts";
 
-const threadId = ThreadId.makeUnsafe("mcp-uncertain");
+const threadId = ThreadId.make("mcp-uncertain");
 const modelSelection = {
   provider: "opencodeV2",
   model: "synthetic-model",
@@ -70,7 +70,7 @@ for (const operation of ["add", "connect"] as const)
         runtime.send({
           threadId,
           modelSelection,
-          requestMessageId: MessageId.makeUnsafe("blocked-mcp-prompt"),
+          requestMessageId: MessageId.make("blocked-mcp-prompt"),
           input: "must not run",
         }),
       ).rejects.toThrow("quarantined");
@@ -110,7 +110,7 @@ for (const operation of ["add", "connect"] as const)
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("safe-mcp-prompt"),
+        requestMessageId: MessageId.make("safe-mcp-prompt"),
         input: "synthetic safe prompt",
       });
       expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(1);
@@ -136,7 +136,7 @@ it("retains rejected/unconfirmed MCP operations and storage namespace across log
     await runtime.stop(threadId);
     await expect(
       runtime.start({
-        threadId: ThreadId.makeUnsafe("successor"),
+        threadId: ThreadId.make("successor"),
         modelSelection,
         cwd: directory,
         runtimeMode: "approval-required",

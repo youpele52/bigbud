@@ -76,6 +76,41 @@ function collect(source: () => TerminalScreenSource, acceptScreen = true, waitFo
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("host output ledger", () => {
+  it("looks up wrapped sequences and the latest equal offset after multiple evictions", () => {
+    const ledger = new TerminalHostOutputLedger();
+    expect(ledger.charsThrough(0)).toBe(0);
+    expect(ledger.sequenceAtChars(0)).toBeUndefined();
+    const history: { sequence: number; chars: number }[] = [];
+    let chars = 0;
+    for (let i = 1; i <= 20003; i++) {
+      const text = i % 4 === 0 ? "🌱" : "";
+      ledger.noteData(text);
+      chars += text.length;
+      const sequence = i * 3;
+      ledger.noteSequence(sequence);
+      ledger.noteSequence(sequence - 1);
+      history.push({ sequence, chars });
+    }
+    const kept = history.slice(-8192);
+    for (const index of [0, 1, 2, 4000, 4572, 4573, 4574, 8190, 8191]) {
+      const row = kept[index]!;
+      for (const delta of [-1, 0, 1]) {
+        const seq = row.sequence + delta;
+        expect(ledger.charsThrough(seq)).toBe(
+          seq > ledger.sequence
+            ? undefined
+            : (kept.findLast((entry) => entry.sequence <= seq)?.chars ?? 0),
+        );
+        const offset = row.chars + delta;
+        expect(ledger.sequenceAtChars(offset)).toBe(
+          kept.findLast((entry) => entry.chars <= offset)?.sequence,
+        );
+      }
+    }
+    ledger.noteData("unsequenced");
+    expect(ledger.charsThrough(ledger.sequence)).toBe(chars);
+  });
+
   it("maps sequences to char offsets and back", () => {
     const h = host();
     h.arrive("ab");

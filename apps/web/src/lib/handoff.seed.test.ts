@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHandoffSeedMessage } from "./handoff";
+import { buildHandoffSeedMessage } from "./handoff.seed";
 
 describe("buildHandoffSeedMessage", () => {
   it("builds a user seed message that tells the next branch to read the handoff file", () => {

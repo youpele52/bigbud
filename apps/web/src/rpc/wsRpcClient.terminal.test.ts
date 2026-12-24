@@ -168,3 +168,42 @@ it("sends keep open and setup retries through their lifecycle endpoints", async 
   await expect(client.retrySetup(retry)).resolves.toEqual({ status: "no-script" });
   expect(retrySetup).toHaveBeenCalledExactlyOnceWith(retry);
 });
+
+it("sends command history calls through their endpoints and the AI signal to the transport", async () => {
+  const list = vi.fn(async () => ({ scopeKey: "local", revision: "1", full: ["ls"] }));
+  const record = vi.fn(async () => ({ accepted: true }));
+  const clear = vi.fn(async () => ({ deleted: 3 }));
+  const ai = vi.fn(async () => ({ suffix: "tus" }));
+  const transport = {
+    request: vi.fn((connect: (client: unknown) => unknown) =>
+      connect({
+        [WS_METHODS.terminalCommandHistoryList]: list,
+        [WS_METHODS.terminalCommandHistoryRecord]: record,
+        [WS_METHODS.terminalCommandHistoryClear]: clear,
+        [WS_METHODS.terminalCommandSuggestionAi]: ai,
+      }),
+    ),
+  } as unknown as WsTransport;
+  const client = createTerminalRpcClient(transport);
+  const pane = { threadId: "t", terminalId: "a" };
+  await expect(client.commandHistoryList({ ...pane, knownRevision: "0" })).resolves.toEqual({
+    scopeKey: "local",
+    revision: "1",
+    full: ["ls"],
+  });
+  expect(list).toHaveBeenCalledExactlyOnceWith({ ...pane, knownRevision: "0" });
+  await expect(client.commandHistoryRecord({ ...pane, command: "ls" })).resolves.toEqual({
+    accepted: true,
+  });
+  expect(record).toHaveBeenCalledExactlyOnceWith({ ...pane, command: "ls" });
+  await expect(client.commandHistoryClear()).resolves.toEqual({ deleted: 3 });
+  expect(clear).toHaveBeenCalledExactlyOnceWith({});
+
+  const signal = new AbortController().signal;
+  const aiInput = { ...pane, line: "git sta", requestId: "r-1" };
+  await expect(client.commandSuggestionAi(aiInput, { signal })).resolves.toEqual({
+    suffix: "tus",
+  });
+  expect(ai).toHaveBeenCalledExactlyOnceWith(aiInput);
+  expect(transport.request).toHaveBeenLastCalledWith(expect.any(Function), { signal });
+});

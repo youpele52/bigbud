@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
-import type { CopilotClient, SessionEvent } from "@github/copilot-sdk";
+import type { CopilotClient, SessionEvent } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
@@ -15,7 +15,7 @@ import { makeCopilotAdapterLive } from "./Adapter.ts";
 import { mapCopilotSubagentEvent } from "./Adapter.mapEvent.subagents.ts";
 import type { ActiveCopilotSession } from "./Adapter.types.ts";
 
-const threadId = ThreadId.makeUnsafe("copilot-child-lifecycle");
+const threadId = ThreadId.make("copilot-child-lifecycle");
 const nativeEvent = (type: string, data: object, agentId?: string) =>
   ({
     type,
@@ -90,7 +90,7 @@ describe("Copilot child lifecycle isolation", () => {
       const session = {
         threadId,
         sessionEpoch: 1,
-        activeTurnId: TurnId.makeUnsafe("root-1"),
+        activeTurnId: TurnId.make("root-1"),
       } as ActiveCopilotSession;
       const data = {
         toolCallId: "call",
@@ -101,13 +101,13 @@ describe("Copilot child lifecycle isolation", () => {
       mapCopilotSubagentEvent(
         session,
         nativeEvent("subagent.started", data, "child"),
-        EventId.makeUnsafe("start"),
+        EventId.make("start"),
       );
-      session.activeTurnId = TurnId.makeUnsafe("root-2");
+      session.activeTurnId = TurnId.make("root-2");
       const done = mapCopilotSubagentEvent(
         session,
         nativeEvent("subagent.completed", data, agentId),
-        EventId.makeUnsafe("done"),
+        EventId.make("done"),
       );
       expect(done).toMatchObject([
         {

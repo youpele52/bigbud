@@ -1,6 +1,6 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 export function makeProjectDeletionSql(sql: SqlClient.SqlClient) {
   const rejectSharedScheduleTargetsForThreads = ({

@@ -8,9 +8,12 @@ import { InyosiraIdleSettingsPatchFields } from "./settings.inyosira";
 import { TerminalActivitySettingsPatchFields } from "./settings.terminalActivity";
 import { TerminalPasteSettingsPatchFields } from "./settings.terminalPaste";
 import { TerminalLifecycleSettingsPatchFields } from "./settings.terminalLifecycle";
+import { TerminalCommandSuggestionSettingsPatchFields } from "./settings.terminalSuggestions";
 import { SearchSettingsPatchFields } from "./settings.search";
+import { AgentAccessSettingsPatchFields } from "./settings.agentAccess";
 import { OpencodeV2NativeServiceTrust, OpencodeV2PluginConfigRoot } from "./settings.opencodeV2";
 import {
+  AntigravityModelOptions,
   ClaudeModelOptions,
   CodexModelOptions,
   CopilotModelOptions,
@@ -18,6 +21,7 @@ import {
   DevinModelOptions,
   MuseModelOptions,
   OpencodeModelOptions,
+  OhMyPiModelOptions,
   PiModelOptions,
 } from "./model";
 import {
@@ -72,6 +76,10 @@ const DevinModelOptionsPatch = Schema.Struct({
   thinking: Schema.optionalKey(DevinModelOptions.fields.thinking),
 });
 
+const AntigravityModelOptionsPatch = Schema.Struct({
+  reasoning: Schema.optionalKey(AntigravityModelOptions.fields.reasoning),
+});
+
 const ModelSelectionPatch = Schema.Union([
   Schema.Struct({
     provider: Schema.optionalKey(Schema.Literal("codex")),
@@ -108,6 +116,14 @@ const ModelSelectionPatch = Schema.Union([
     options: Schema.optionalKey(PiModelOptionsPatch),
   }),
   Schema.Struct({
+    provider: Schema.optionalKey(Schema.Literal("ohMyPi")),
+    model: Schema.optionalKey(TrimmedNonEmptyString),
+    options: Schema.optionalKey(
+      Schema.Struct({ thinkingLevel: Schema.optionalKey(OhMyPiModelOptions.fields.thinkingLevel) }),
+    ),
+    subProviderID: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  Schema.Struct({
     provider: Schema.optionalKey(Schema.Literal("cursor")),
     model: Schema.optionalKey(TrimmedNonEmptyString),
     options: Schema.optionalKey(CursorModelOptionsPatch),
@@ -123,6 +139,11 @@ const ModelSelectionPatch = Schema.Union([
     options: Schema.optionalKey(MuseModelOptionsPatch),
     subProviderID: Schema.optionalKey(TrimmedNonEmptyString),
   }),
+  Schema.Struct({
+    provider: Schema.optionalKey(Schema.Literal("antigravity")),
+    model: Schema.optionalKey(TrimmedNonEmptyString),
+    options: Schema.optionalKey(AntigravityModelOptionsPatch),
+  }),
 ]);
 
 const ProviderSettingsPatch = Schema.Struct({
@@ -137,6 +158,7 @@ export const ServerSettingsPatch = Schema.Struct({
   enableThinkingStreaming: Schema.optionalKey(Schema.Boolean),
   promptSuggestions: Schema.optionalKey(Schema.Boolean),
   generatedPromptSuggestions: Schema.optionalKey(Schema.Boolean),
+  workspaceFallbackThreads: Schema.optionalKey(Schema.Boolean),
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   defaultChatCwd: Schema.optionalKey(Schema.String),
   terminalShells: Schema.optionalKey(TerminalShellSettingsPatch),
@@ -162,7 +184,9 @@ export const ServerSettingsPatch = Schema.Struct({
   ...TerminalActivitySettingsPatchFields,
   ...TerminalPasteSettingsPatchFields,
   ...TerminalLifecycleSettingsPatchFields,
+  ...TerminalCommandSuggestionSettingsPatchFields,
   ...SearchSettingsPatchFields,
+  ...AgentAccessSettingsPatchFields,
   providers: Schema.optionalKey(
     Schema.Struct({
       codex: Schema.optionalKey(
@@ -209,6 +233,7 @@ export const ServerSettingsPatch = Schema.Struct({
         }),
       ),
       pi: Schema.optionalKey(ProviderSettingsPatch),
+      ohMyPi: Schema.optionalKey(ProviderSettingsPatch),
       cursor: Schema.optionalKey(
         Schema.Struct({
           ...ProviderSettingsPatch.fields,
@@ -217,6 +242,12 @@ export const ServerSettingsPatch = Schema.Struct({
       ),
       devin: Schema.optionalKey(ProviderSettingsPatch),
       muse: Schema.optionalKey(
+        Schema.Struct({
+          enabled: Schema.optionalKey(Schema.Boolean),
+          binaryPath: Schema.optionalKey(Schema.String),
+        }),
+      ),
+      antigravity: Schema.optionalKey(
         Schema.Struct({
           enabled: Schema.optionalKey(Schema.Boolean),
           binaryPath: Schema.optionalKey(Schema.String),

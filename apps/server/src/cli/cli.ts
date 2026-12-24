@@ -3,8 +3,8 @@ import { peerCommand } from "./cli.peer.ts";
 import { backendCommand } from "./cli.backend.ts";
 import { APP_SERVER_NAME } from "@bigbud/contracts";
 import { Effect, Layer, Option, Schema } from "effect";
-import { Argument, Command, Flag, GlobalFlag } from "effect/unstable/cli";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig, RuntimeMode } from "../startup/config";
 import {
@@ -29,67 +29,67 @@ import { writeStartupStatus } from "../startup/startupStatus";
 
 export { resolveServerConfig } from "./cli.config.ts";
 
-const modeFlag = Flag.choice("mode", RuntimeMode.literals).pipe(
+const modeFlag = Flag.Literals("mode", RuntimeMode.literals).pipe(
   Flag.withDescription("Runtime mode. `desktop` keeps loopback defaults unless overridden."),
   Flag.optional,
 );
-const portFlag = Flag.integer("port").pipe(
+const portFlag = Flag.Int("port").pipe(
   Flag.withSchema(PortSchema),
   Flag.withDescription("Port for the HTTP/WebSocket server."),
   Flag.optional,
 );
-const hostFlag = Flag.string("host").pipe(
+const hostFlag = Flag.String("host").pipe(
   Flag.withDescription("Host/interface to bind (for example 127.0.0.1, 0.0.0.0, or a Tailnet IP)."),
   Flag.optional,
 );
-const baseDirFlag = Flag.string("base-dir").pipe(
+const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription("Base directory path (equivalent to BIGBUD_HOME)."),
   Flag.optional,
 );
-const devUrlFlag = Flag.string("dev-url").pipe(
+const devUrlFlag = Flag.String("dev-url").pipe(
   Flag.withSchema(Schema.URLFromString),
   Flag.withDescription("Dev web URL to proxy/redirect to (equivalent to VITE_DEV_SERVER_URL)."),
   Flag.optional,
 );
-const noBrowserFlag = Flag.boolean("no-browser").pipe(
+const noBrowserFlag = Flag.Boolean("no-browser").pipe(
   Flag.withDescription("Disable automatic browser opening."),
   Flag.optional,
 );
-const authTokenFlag = Flag.string("auth-token").pipe(
+const authTokenFlag = Flag.String("auth-token").pipe(
   Flag.withDescription("Auth token required for WebSocket connections."),
   Flag.withAlias("token"),
   Flag.optional,
 );
-const bootstrapFdFlag = Flag.integer("bootstrap-fd").pipe(
+const bootstrapFdFlag = Flag.Int("bootstrap-fd").pipe(
   Flag.withSchema(Schema.Int),
   Flag.withDescription("Read one-time bootstrap secrets from the given file descriptor."),
   Flag.optional,
 );
-const autoBootstrapProjectFromCwdFlag = Flag.boolean("auto-bootstrap-project-from-cwd").pipe(
+const autoBootstrapProjectFromCwdFlag = Flag.Boolean("auto-bootstrap-project-from-cwd").pipe(
   Flag.withDescription(
     "Create a project for the current working directory on startup when missing.",
   ),
   Flag.optional,
 );
-const logWebSocketEventsFlag = Flag.boolean("log-websocket-events").pipe(
+const logWebSocketEventsFlag = Flag.Boolean("log-websocket-events").pipe(
   Flag.withDescription(
     "Emit server-side logs for outbound WebSocket push traffic (equivalent to BIGBUD_LOG_WS_EVENTS).",
   ),
   Flag.withAlias("log-ws-events"),
   Flag.optional,
 );
-const cleanupLimitFlag = Flag.integer("limit").pipe(
+const cleanupLimitFlag = Flag.Int("limit").pipe(
   Flag.withSchema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: CANONICAL_THREAD_CLEANUP_LIMIT })),
   ),
   Flag.withDescription("Maximum number of deferred roots to inspect or clean up."),
 );
-const compactionBatchFlag = Flag.integer("batch-size").pipe(
+const compactionBatchFlag = Flag.Int("batch-size").pipe(
   Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10_000 }))),
   Flag.withDescription("Maximum canonical events to compact in one transaction."),
   Flag.optional,
 );
-const compactionPassesFlag = Flag.integer("passes").pipe(
+const compactionPassesFlag = Flag.Int("passes").pipe(
   Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
   Flag.withDescription("Maximum bounded compaction transactions to run."),
   Flag.optional,
@@ -100,7 +100,7 @@ const commandFlags = {
   port: portFlag,
   host: hostFlag,
   baseDir: baseDirFlag,
-  cwd: Argument.string("cwd").pipe(
+  cwd: Argument.String("cwd").pipe(
     Argument.withDescription(
       "Working directory for provider sessions (defaults to the current directory).",
     ),
@@ -117,11 +117,11 @@ const commandFlags = {
 const canonicalThreadCleanupCommand = Command.make("canonical-thread-cleanup", {
   ...commandFlags,
   limit: cleanupLimitFlag,
-  apply: Flag.boolean("apply").pipe(
+  apply: Flag.Boolean("apply").pipe(
     Flag.optional,
     Flag.withDescription("Apply canonical cleanup. Without this flag, the command is read-only."),
   ),
-  serverStopped: Flag.boolean("server-stopped").pipe(
+  serverStopped: Flag.Boolean("server-stopped").pipe(
     Flag.optional,
     Flag.withDescription("Confirm the bigbud desktop app and server are stopped before applying."),
   ),
@@ -174,13 +174,13 @@ const canonicalEventCompactionCommand = Command.make("canonical-event-compaction
   ...commandFlags,
   batchSize: compactionBatchFlag,
   passes: compactionPassesFlag,
-  apply: Flag.boolean("apply").pipe(
+  apply: Flag.Boolean("apply").pipe(
     Flag.optional,
     Flag.withDescription(
       "Apply verified-prefix compaction. Without this flag, the command is read-only.",
     ),
   ),
-  serverStopped: Flag.boolean("server-stopped").pipe(
+  serverStopped: Flag.Boolean("server-stopped").pipe(
     Flag.optional,
     Flag.withDescription("Accepted for compatibility; --apply now checks the backend lock."),
   ),
@@ -297,13 +297,13 @@ const canonicalEventCompactionCommand = Command.make("canonical-event-compaction
 
 const legacyOrphanRecoveryCommand = Command.make("legacy-orphan-recovery", {
   ...commandFlags,
-  apply: Flag.boolean("apply").pipe(
+  apply: Flag.Boolean("apply").pipe(
     Flag.optional,
     Flag.withDescription(
       "Apply manifest-recorded orphan cleanup. Without this flag, the command is read-only.",
     ),
   ),
-  serverStopped: Flag.boolean("server-stopped").pipe(
+  serverStopped: Flag.Boolean("server-stopped").pipe(
     Flag.optional,
     Flag.withDescription("Confirm the bigbud desktop app and server are stopped before applying."),
   ),

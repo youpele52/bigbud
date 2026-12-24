@@ -28,7 +28,7 @@ export async function withV2SettlementFixture(
         awaitReady: async () => ({ gate, stamp }),
       },
     });
-    const threadId = ThreadId.makeUnsafe("settlement-thread");
+    const threadId = ThreadId.make("settlement-thread");
     let active = false;
     const activeSpy = vi
       .spyOn(http.client.session, "active")
@@ -67,7 +67,7 @@ export async function withV2SettlementFixture(
           send: (id) =>
             runtime.send({
               threadId,
-              requestMessageId: MessageId.makeUnsafe(id),
+              requestMessageId: MessageId.make(id),
               input: "Synthetic fixture only",
             }),
         });

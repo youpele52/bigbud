@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import Migration0181 from "../Migrations/181_SshOwnerTransitions.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import { createRemoteExecutionTargetDisconnectsTable } from "../RemoteExecutionTargetDisconnects.schema.ts";

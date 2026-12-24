@@ -1,6 +1,6 @@
 import { utimes } from "node:fs/promises";
 import { Effect, FileSystem, Layer, Option, Path, Semaphore } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { NoteId, ProjectId } from "@bigbud/contracts";
 import { ServerConfig } from "../../startup/config.ts";
 import {
@@ -59,7 +59,7 @@ const makeProjectionNoteRepository = Effect.gen(function* () {
   const projectIdFromNoteId = (noteId: NoteId): ProjectId | null => {
     const segments = noteId.split("/");
     if (segments.length !== 3 || segments[0] !== NOTES_DIR_SEGMENT) return null;
-    return segments[1] === "global" ? null : ProjectId.makeUnsafe(segments[1]!);
+    return segments[1] === "global" ? null : ProjectId.make(segments[1]!);
   };
 
   const ensureNoteProjectIsActive = (noteId: NoteId, forMutation = false) => {

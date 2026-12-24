@@ -3,6 +3,16 @@ import {
   type TerminalFinishedSource,
   type TerminalAgentCompletion,
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
+import {
+  shellMarkParams,
+  taggedShellMark,
+  TERMINAL_CONTROL_CHARACTER,
+  TERMINAL_SHELL_MARK_MAX_BODY,
+  TerminalShellMarkSequence,
+  type TerminalShellMark,
+} from "@bigbud/shared/terminalShellMarks";
+
+export type { TerminalShellMark };
 
 /** A finished piece of terminal work, before the attention policy decides anything. */
 export interface TerminalFinishedCandidate {
@@ -15,21 +25,35 @@ export interface TerminalFinishedCandidate {
 }
 
 /** OSC bodies longer than this are ignored without buffering more (a `cmdline_url` is cut). */
-const MAX_OSC_BODY = 4096;
+const MAX_OSC_BODY = TERMINAL_SHELL_MARK_MAX_BODY;
 const AGENT_DONE_BODY = "777;bigbud;done";
 
-// oxlint-disable-next-line no-control-regex -- Removing control characters is the purpose.
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
+const CONTROL_CHARACTERS = new RegExp(`${TERMINAL_CONTROL_CHARACTER.source}+`, "gu");
+
+/**
+ * Percent-decodes a value a shell may have cut mid-character: up to three trailing escapes of an
+ * incomplete UTF-8 sequence are dropped. Anything else malformed is rejected.
+ */
+export function decodeCutTerminalValue(value: string): string | undefined {
+  let end = value.length;
+  for (let dropped = 0; dropped <= 3; dropped++) {
+    try {
+      return decodeURIComponent(value.slice(0, end));
+    } catch {
+      if (!/%[89A-Fa-f][0-9A-Fa-f]$/.test(value.slice(0, end))) return undefined;
+      end -= 3;
+    }
+  }
+  return undefined;
+}
 
 /** Untrusted command text: decoded, single-line, control-free, bounded. */
 export function sanitizeTerminalCommand(value: string, encoded: boolean): string | undefined {
   let text = value;
   if (encoded) {
-    try {
-      text = decodeURIComponent(value);
-    } catch {
-      return undefined;
-    }
+    const decoded = decodeCutTerminalValue(value);
+    if (decoded === undefined) return undefined;
+    text = decoded;
   }
   const clean = text.replace(CONTROL_CHARACTERS, " ").replace(/\s+/g, " ").trim();
   return clean ? clean.slice(0, TERMINAL_FINISHED_COMMAND_MAX_CHARS) : undefined;
@@ -55,8 +79,15 @@ export class TerminalWorkSignalReader {
   private started: { atMs: number; command?: string } | null = null;
   /** True once any OSC 133 marker was seen: the process-poll fallback then stays silent. */
   shellIntegrationSeen = false;
+  /** True once a tagged (`bb=1`) bigbud marker was seen; foreign integrations never set it. */
+  bigbudMarked = false;
+  private readonly sequence = new TerminalShellMarkSequence();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  /** `onShellMark` receives tagged prompt and command marks; finished candidates are unchanged. */
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly onShellMark?: (mark: TerminalShellMark) => void,
+  ) {}
 
   receive(data: string): TerminalFinishedCandidate[] {
     const signals: TerminalFinishedCandidate[] = [];
@@ -121,7 +152,8 @@ export class TerminalWorkSignalReader {
       return;
     }
     if (!body.startsWith("133;")) return;
-    const [kind, ...params] = body.slice(4).split(";");
+    const [kind = "", ...params] = body.slice(4).split(";");
+    this.reportShellMark(kind, params);
     if (kind === "A" || kind === "B") {
       this.shellIntegrationSeen = true;
       return;
@@ -147,5 +179,14 @@ export class TerminalWorkSignalReader {
       durationMs: Math.max(0, atMs - started.atMs),
       source: "shell-integration",
     });
+  }
+
+  /** Every OSC 133 kind feeds the sequence, so output cannot start a command on its own. */
+  private reportShellMark(kind: string, params: readonly string[]) {
+    const tagged = params.some((param) => param === "bb=1");
+    if (tagged) this.bigbudMarked = true;
+    const mark = tagged ? taggedShellMark(kind, shellMarkParams(params)) : undefined;
+    const trusted = this.sequence.accept(kind, mark);
+    if (trusted) this.onShellMark?.(trusted);
   }
 }

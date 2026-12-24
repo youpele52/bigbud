@@ -180,7 +180,7 @@ describe("Usage provider source charts", () => {
     expect(getUsageSummary).toHaveBeenCalledTimes(2);
     await expect
       .element(page.getByRole("region", { name: "Providers & models" }))
-      .not.toHaveTextContent("Claude");
+      .not.toMatchTextContent("Claude");
   });
 
   it("renders staged local data and receives desktop progress without requesting the next batch", async () => {
@@ -237,7 +237,7 @@ describe("Usage provider source charts", () => {
     await expect.element(page.getByText(/Local history could not be loaded/)).toBeVisible();
     await expect
       .element(page.getByRole("region", { name: "Overview" }))
-      .not.toHaveTextContent("1,000");
+      .not.toMatchTextContent("1,000");
     expect(getUsageSummary).toHaveBeenCalledTimes(1);
     await userEvent.click(page.getByRole("button", { name: "Refresh local history" }));
     await expect.element(page.getByText(/Local history could not be loaded/)).toBeVisible();
@@ -352,7 +352,7 @@ describe("Usage provider source charts", () => {
       .toBeVisible();
     await expect
       .element(page.getByRole("region", { name: "Overview" }))
-      .not.toHaveTextContent("No local token total is available");
+      .not.toMatchTextContent("No local token total is available");
   });
 
   it("distinguishes empty coverage from a reported zero and requires consent before reads", async () => {

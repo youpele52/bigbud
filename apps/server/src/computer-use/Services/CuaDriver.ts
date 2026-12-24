@@ -1,4 +1,4 @@
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 import type { Effect } from "effect";
 
 export interface CuaDriverCallResult {
@@ -17,6 +17,11 @@ export class CuaDriverError extends Data.TaggedError("CuaDriverError")<{
 }> {}
 
 export interface CuaDriverShape {
+  /**
+   * Driver tools the selected release profile's policy allows. Absent on drivers that predate
+   * release profiles, which serve the legacy (policy v1) tool set.
+   */
+  readonly allowedTools?: ReadonlySet<string>;
   readonly callTool: (
     name: string,
     args: Record<string, unknown>,
@@ -30,10 +35,15 @@ export interface CuaDriverShape {
    * no driver was running. Absent on drivers that predate it.
    */
   readonly stopAllActivity?: (reason: string) => Effect.Effect<"reset" | "idle", CuaDriverError>;
+  /**
+   * Operation epoch, bumped whenever a daemon generation retires or is replaced. Thread targets
+   * and observations from an older epoch are never reused. Absent on drivers without recovery.
+   */
+  readonly generation?: () => number;
   readonly withExclusiveAccess: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   readonly dispose: Effect.Effect<void, never>;
 }
 
-export class CuaDriver extends ServiceMap.Service<CuaDriver, CuaDriverShape>()(
+export class CuaDriver extends Context.Service<CuaDriver, CuaDriverShape>()(
   "t3/computer-use/Services/CuaDriver",
 ) {}

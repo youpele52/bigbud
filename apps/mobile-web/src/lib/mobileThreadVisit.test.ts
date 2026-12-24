@@ -27,7 +27,7 @@ describe("mobileThreadVisit", () => {
   });
 
   it("records and reads the last visited timestamp for a thread", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     markThreadVisited(threadId, "2026-06-24T12:00:00.000Z");
     expect(getThreadLastVisitedAt(threadId)).toBe("2026-06-24T12:00:00.000Z");
   });

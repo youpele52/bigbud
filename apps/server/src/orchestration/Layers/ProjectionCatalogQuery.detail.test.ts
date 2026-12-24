@@ -1,7 +1,7 @@
 import { MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import {
@@ -188,7 +188,7 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
       `;
 
       const first = yield* query.getSelectedThreadDetail({
-        threadId: ThreadId.makeUnsafe("detail-thread"),
+        threadId: ThreadId.make("detail-thread"),
         messageLimit: 2,
         activityLimit: 1,
         approvalLimit: 1,
@@ -234,9 +234,9 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
       assert.equal(first.recentAgents?.[0]?.activityFresh, false);
       assert.deepEqual(first.delegatedChildren, [
         {
-          threadId: ThreadId.makeUnsafe("delegated-child"),
+          threadId: ThreadId.make("delegated-child"),
           title: "Delegated child",
-          projectId: ProjectId.makeUnsafe("other-project"),
+          projectId: ProjectId.make("other-project"),
           workflowState: "working",
           updatedAt: "2026-01-05",
         },
@@ -248,7 +248,7 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
       assert.equal(first.checkpointsTruncated, true);
 
       const second = yield* query.getSelectedThreadDetail({
-        threadId: ThreadId.makeUnsafe("detail-thread"),
+        threadId: ThreadId.make("detail-thread"),
         messageLimit: 2,
         messageCursor: first.messageWindow.nextCursor ?? undefined,
       });
@@ -258,8 +258,8 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
       );
       assert.equal(second.messageWindow.hasOlder, false);
       const anchored = yield* query.getSelectedThreadDetail({
-        threadId: ThreadId.makeUnsafe("detail-thread"),
-        messageAnchorId: MessageId.makeUnsafe("message-c"),
+        threadId: ThreadId.make("detail-thread"),
+        messageAnchorId: MessageId.make("message-c"),
         messageLimit: 1,
       });
       assert.deepEqual(
@@ -273,7 +273,7 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
     Effect.gen(function* () {
       const query = yield* ProjectionCatalogQuery;
       const error = yield* Effect.flip(
-        query.getSelectedThreadDetail({ threadId: ThreadId.makeUnsafe("missing-thread") }),
+        query.getSelectedThreadDetail({ threadId: ThreadId.make("missing-thread") }),
       );
       assert.equal(error._tag, "ProjectionThreadDetailNotFoundError");
       assert.equal(ProjectionThreadDetailNotFoundError.fields.threadId !== undefined, true);
@@ -315,7 +315,7 @@ layer("ProjectionCatalogQuery selected thread detail", (it) => {
       `;
 
       const result = yield* query.getSelectedThreadDetail({
-        threadId: ThreadId.makeUnsafe("bounded-thread"),
+        threadId: ThreadId.make("bounded-thread"),
         messageLimit: 999,
       });
       assert.equal(result.messages.length, 200);

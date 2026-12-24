@@ -26,6 +26,8 @@ export interface SessionPreparationDependencies {
   };
   readonly getProviderCapabilities: ProviderCapabilitiesResolver;
   readonly isProviderComposed: (provider: ProviderSession["provider"]) => boolean;
+  /** True while Maintenance replaces this provider's tool; the queue normally prevents this. */
+  readonly isToolUpdating?: ((provider: ProviderSession["provider"]) => boolean) | undefined;
 }
 
 export const prepareProviderSession = Effect.fn("prepareProviderSession")(function* (
@@ -62,6 +64,13 @@ export const prepareProviderSession = Effect.fn("prepareProviderSession")(functi
     return yield* toValidationError(
       "ProviderService.startSession",
       `Provider '${provider}' is unavailable in this bigbud build.`,
+    );
+  }
+
+  if (input.isToolUpdating?.(provider)) {
+    return yield* toValidationError(
+      "ProviderService.startSession",
+      `Provider '${provider}' cannot start while its tool is being updated. Try again shortly.`,
     );
   }
 

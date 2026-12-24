@@ -102,6 +102,7 @@ fn helper_for(
     None
 }
 
+#[cfg(unix)]
 fn find_program(name: &str, env: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let paths = env("PATH")?;
     std::env::split_paths(&paths)

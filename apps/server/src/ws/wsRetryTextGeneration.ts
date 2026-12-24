@@ -2,7 +2,7 @@ import { CommandId, EventId, TextGenerationError } from "@bigbud/contracts";
 import type { RetryThreadTextGenerationInput } from "@bigbud/contracts/server/rpc.textGeneration.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { hasTextGenerationUncertainty } from "@bigbud/shared/internalTextGeneration";
 import {
   ensureOrchestrationThreadState,
@@ -45,7 +45,7 @@ export function requestTextGenerationRetry(
           "A new generation requires explicit cost acknowledgement and a stable request identity.",
       });
     const sourceIdentity = input.newRequestId ?? input.sourceActivityId!;
-    const requestId = EventId.makeUnsafe(
+    const requestId = EventId.make(
       `${input.acknowledgeHistoricalUncertainty ? "text-generation-recovery" : "text-generation-retry"}:${sourceIdentity}`,
     );
     const thread = yield* ensureOrchestrationThreadState(engine, input.threadId, "history");
@@ -168,7 +168,7 @@ export function requestTextGenerationRetry(
     yield* engine
       .dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(`server:${requestId}`),
+        commandId: CommandId.make(`server:${requestId}`),
         threadId: input.threadId,
         createdAt,
         activity: {

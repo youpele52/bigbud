@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
+import { detectProviderVersion } from "./sleep-wake-probe.sources.ts";
+
+vi.mock("node:child_process", () => ({ spawnSync: vi.fn() }));
 
 import { analyzeProbeRun } from "./sleep-wake-probe.analyze.ts";
 import { detectSleepWindow, makeTraceClock } from "./sleep-wake-probe.clock.ts";
@@ -253,4 +257,16 @@ describe("analyzeProbeRun", () => {
     const cells = formatTableRow(row).slice(2, -2).split(" | ");
     expect(cells).toHaveLength(RESULTS_TABLE_HEADER.length);
   });
+});
+
+it("never launches a CLI to identify an archived OpenCode provider", () => {
+  expect(
+    detectProviderVersion({
+      provider: "opencode",
+      stateDir: "unused",
+      repoRoot: "unused",
+      providerLog: null,
+    }),
+  ).toEqual({ provider: "opencode", version: null, source: "unavailable" });
+  expect(spawnSync).not.toHaveBeenCalled();
 });

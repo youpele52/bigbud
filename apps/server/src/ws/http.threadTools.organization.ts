@@ -1,6 +1,6 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
+import { HttpServerResponse } from "effect/http";
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { ThreadToolRequestError, type ThreadToolRequest } from "./http.threadTools.schema.ts";
 
@@ -34,7 +34,7 @@ export const handleOrganizationThreadAction = Effect.fn("handleOrganizationThrea
     const shared = {
       threadId: callerThreadId,
       ...(body.targetThreadId !== undefined
-        ? { targetThreadId: ThreadId.makeUnsafe(body.targetThreadId.trim()) }
+        ? { targetThreadId: ThreadId.make(body.targetThreadId.trim()) }
         : {}),
       ...(body.invocationId !== undefined ? { invocationId: body.invocationId } : {}),
     };

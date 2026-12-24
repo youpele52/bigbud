@@ -3,7 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TerminalManager } from "../terminal/Services/Manager.ts";
 import { BackendInstance } from "../startup/backendInstance.ts";
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";

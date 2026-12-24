@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 
 import { Data, Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { DirectResourceCleanupRepositoryShape } from "../Services/DirectResourceCleanupRepository.ts";
 import {
   PurgeResource,
   type PurgeResource as PurgeResourceType,
 } from "../Services/PurgeJobRepository.ts";
+import { toErrorWithSqlCause } from "../Errors.ts";
 
 class WorktreeManifestDecodeError extends Data.TaggedError("WorktreeManifestDecodeError")<{
   readonly cause: unknown;
@@ -106,7 +107,7 @@ export function makeDirectResourceCleanupWorktrees(
             return candidates;
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
     completeWorktree: (input) =>
       sql`
         UPDATE direct_resource_cleanup_worktrees
@@ -117,7 +118,7 @@ export function makeDirectResourceCleanupWorktrees(
         RETURNING resource_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     retryWorktree: (input) =>
       sql`
@@ -130,7 +131,7 @@ export function makeDirectResourceCleanupWorktrees(
         RETURNING resource_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     blockWorktree: (input) =>
       sql`
@@ -142,7 +143,7 @@ export function makeDirectResourceCleanupWorktrees(
         RETURNING resource_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
   };
 }

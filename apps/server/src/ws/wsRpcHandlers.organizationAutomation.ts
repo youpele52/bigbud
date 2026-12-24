@@ -9,6 +9,7 @@ import { updateOrganizationEngagement } from "../thread-organization/organizatio
 import { organizationOwner } from "../thread-organization/organizationOwner.ts";
 import { sshMonitorCallerId } from "../ssh/sshMonitor.connections.ts";
 import type { WsRpcContext } from "./wsRpcContext.ts";
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 export function makeOrganizationAutomationHandlers(context: WsRpcContext) {
   return {
     [ORGANIZATION_AUTOMATION_METHODS.status]: () =>
@@ -29,11 +30,11 @@ export function makeOrganizationAutomationHandlers(context: WsRpcContext) {
       ),
     [ORGANIZATION_AUTOMATION_METHODS.engagement]: (
       input: OrganizationEngagementInput,
-      options?: { clientId: number },
+      options?: WsRpcCallOptions,
     ) =>
       Effect.gen(function* () {
         const sql = context.worktreeSql;
-        const caller = sshMonitorCallerId(context.monitorInstanceId, options?.clientId);
+        const caller = sshMonitorCallerId(context.monitorInstanceId, options?.client.id);
         if (!sql || !caller) return yield* Effect.fail("Organisation caller unavailable");
         const [thread] =
           yield* sql`SELECT 1 FROM projection_threads WHERE thread_id = ${input.threadId} AND purpose = 'standard' AND archived_at IS NULL AND deleting_at IS NULL AND deleted_at IS NULL`;

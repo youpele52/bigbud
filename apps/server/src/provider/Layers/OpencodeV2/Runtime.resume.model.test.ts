@@ -4,7 +4,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 
 it("reattaches the saved model after restart, then switches only a new idle turn without replacing history", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("resume-model");
+    const threadId = ThreadId.make("resume-model");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -20,7 +20,7 @@ it("reattaches the saved model after restart, then switches only a new idle turn
     const original = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("original"),
+      requestMessageId: MessageId.make("original"),
       input: "first",
     };
     const first = await runtime.send(original);
@@ -43,7 +43,7 @@ it("reattaches the saved model after restart, then switches only a new idle turn
       expect((await runtime.send(original)).turnId).toBe(first.turnId);
       await runtime.send({
         ...original,
-        requestMessageId: MessageId.makeUnsafe("next"),
+        requestMessageId: MessageId.make("next"),
         input: "second",
         modelSelection: next,
       });

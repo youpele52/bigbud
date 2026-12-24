@@ -45,6 +45,7 @@ export function createWsNativeApi(): NativeApi {
   const consumerId = resolveDeliveryConsumerId();
   instance = createWsNativeApiContext({
     rpcClient,
+    localDesktop: typeof window !== "undefined" && Boolean(window.desktopBridge),
     deliveryCursor: {
       consumerId,
       read: () => readPersistedDeliveryCursor(consumerId),
@@ -60,11 +61,13 @@ export function createWsNativeApi(): NativeApi {
  * This factory neither selects a backend nor establishes trust or activates remote UI state. */
 export function createWsNativeApiContext({
   rpcClient,
+  localDesktop = false,
   deliveryCursor,
   onDeliveryLifecycle = () => {},
   onDeliveryCatchUp = () => {},
 }: {
   readonly rpcClient: WsRpcClient;
+  readonly localDesktop?: boolean;
   readonly deliveryCursor: NativeDeliveryCursor;
   readonly onDeliveryLifecycle?: (event: OrchestrationDeliveryLifecycle) => void;
   readonly onDeliveryCatchUp?: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
@@ -187,6 +190,7 @@ export function createWsNativeApiContext({
       listSshConfigHosts: rpcClient.server.listSshConfigHosts,
       listRemoteFolders: rpcClient.server.listRemoteFolders,
       probeRemoteHostProviders: rpcClient.server.probeRemoteHostProviders,
+      setupTerminalHelper: rpcClient.server.setupTerminalHelper,
       installRemoteAgent: rpcClient.server.installRemoteAgent,
       getRemoteAgentManualInstall: rpcClient.server.getRemoteAgentManualInstall,
       removeRemoteAgent: rpcClient.server.removeRemoteAgent,
@@ -203,6 +207,8 @@ export function createWsNativeApiContext({
       sshKeyboardInteractive: rpcClient.server.sshKeyboardInteractive,
       approveSshProxyCommand: rpcClient.server.approveSshProxyCommand,
       upsertKeybinding: rpcClient.server.upsertKeybinding,
+      getEditableKeybindings: rpcClient.server.getEditableKeybindings,
+      editKeybindings: rpcClient.server.editKeybindings,
       getSettings: rpcClient.server.getSettings,
       updateSettings: rpcClient.server.updateSettings,
       getDatabaseCompactionStatus: rpcClient.server.getDatabaseCompactionStatus,
@@ -249,6 +255,9 @@ export function createWsNativeApiContext({
       providerControls: rpcClient.server.providerControls,
     },
     orchestration: {
+      ...(localDesktop && rpcClient.orchestration.workspaceAccess
+        ? { workspaceAccess: rpcClient.orchestration.workspaceAccess }
+        : {}),
       getSidebarThreadCatalog: () => rpcClient.orchestration.getSidebarThreadCatalog({}),
       getStartupProjectCatalog: rpcClient.orchestration.getStartupProjectCatalog,
       searchConversationMessages: rpcClient.orchestration.searchConversationMessages,

@@ -7,12 +7,12 @@ import { resolveAutomationDefaultProjectId } from "./AutomationWorkspace";
 
 describe("resolveAutomationDefaultProjectId", () => {
   const documentsProject = {
-    id: ProjectId.makeUnsafe("project-documents"),
+    id: ProjectId.make("project-documents"),
     name: "Documents",
     cwd: "/Users/test/Documents",
   } as Project;
   const workProject = {
-    id: ProjectId.makeUnsafe("project-work"),
+    id: ProjectId.make("project-work"),
     name: "Work",
     cwd: "/Users/test/Work",
   } as Project;

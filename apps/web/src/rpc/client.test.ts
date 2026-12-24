@@ -1,6 +1,6 @@
 import { DEFAULT_SERVER_SETTINGS, WS_METHODS } from "@bigbud/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AsyncResult, AtomRegistry } from "effect/unstable/reactivity";
+import { AsyncResult, AtomRegistry } from "effect/reactivity";
 
 import { __resetWsRpcAtomClientForTests, runRpc, WsRpcAtomClient } from "./client";
 
@@ -134,6 +134,7 @@ describe("WsRpcAtomClient", () => {
           ...DEFAULT_SERVER_SETTINGS.providers.claudeAgent,
           enabled: false,
         },
+        antigravity: DEFAULT_SERVER_SETTINGS.providers.antigravity,
         cliProxy: DEFAULT_SERVER_SETTINGS.providers.cliProxy,
         copilot: DEFAULT_SERVER_SETTINGS.providers.copilot,
         cursor: DEFAULT_SERVER_SETTINGS.providers.cursor,
@@ -142,6 +143,7 @@ describe("WsRpcAtomClient", () => {
         opencode: DEFAULT_SERVER_SETTINGS.providers.opencode,
         opencodeV2: DEFAULT_SERVER_SETTINGS.providers.opencodeV2,
         pi: DEFAULT_SERVER_SETTINGS.providers.pi,
+        ohMyPi: DEFAULT_SERVER_SETTINGS.providers.ohMyPi,
       },
     };
     const requestPromise = runRpc((client) => client(WS_METHODS.serverGetSettings, {}));
@@ -192,6 +194,7 @@ describe("WsRpcAtomClient", () => {
           ...DEFAULT_SERVER_SETTINGS.providers.claudeAgent,
           enabled: false,
         },
+        antigravity: DEFAULT_SERVER_SETTINGS.providers.antigravity,
         cliProxy: DEFAULT_SERVER_SETTINGS.providers.cliProxy,
         copilot: DEFAULT_SERVER_SETTINGS.providers.copilot,
         cursor: DEFAULT_SERVER_SETTINGS.providers.cursor,
@@ -200,6 +203,7 @@ describe("WsRpcAtomClient", () => {
         opencode: DEFAULT_SERVER_SETTINGS.providers.opencode,
         opencodeV2: DEFAULT_SERVER_SETTINGS.providers.opencodeV2,
         pi: DEFAULT_SERVER_SETTINGS.providers.pi,
+        ohMyPi: DEFAULT_SERVER_SETTINGS.providers.ohMyPi,
       },
     };
     const registry = AtomRegistry.make();

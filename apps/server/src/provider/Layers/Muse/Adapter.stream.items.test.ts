@@ -6,7 +6,7 @@ import { trackMuseItem } from "./Adapter.stream.items.ts";
 import type { MuseLiveItem } from "./Adapter.types.ts";
 import type { MuseNotification } from "./Client.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-muse-stream");
+const threadId = ThreadId.make("thread-muse-stream");
 const turnId = "01a18788-806d-7000-8fed-4aeb3cc8233d";
 
 /** Feeds notifications through the mapper exactly as the host callbacks do. */

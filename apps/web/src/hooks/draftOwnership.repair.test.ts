@@ -6,13 +6,13 @@ import { resolveProjectDraftOwnership } from "./useHandleNewThread.ownership";
 import { useComposerDraftStore } from "../stores/composer";
 import { resetComposerDraftStore } from "../stores/composer/composer.store.test.utils";
 
-const projectId = ProjectId.makeUnsafe("project-repair");
+const projectId = ProjectId.make("project-repair");
 const ids = {
-  active: ThreadId.makeUnsafe("thread-active"),
-  archived: ThreadId.makeUnsafe("thread-archived"),
-  deleted: ThreadId.makeUnsafe("thread-deleted"),
-  absent: ThreadId.makeUnsafe("thread-absent"),
-  unavailable: ThreadId.makeUnsafe("thread-unavailable"),
+  active: ThreadId.make("thread-active"),
+  archived: ThreadId.make("thread-archived"),
+  deleted: ThreadId.make("thread-deleted"),
+  absent: ThreadId.make("thread-absent"),
+  unavailable: ThreadId.make("thread-unavailable"),
 };
 
 describe("repairPersistedDraftOwnership", () => {
@@ -20,8 +20,8 @@ describe("repairPersistedDraftOwnership", () => {
     const reconcileCanonical = vi.fn();
     const replaceCollision = vi.fn();
     const replacementIds = {
-      [ids.archived]: ThreadId.makeUnsafe("replacement-archived"),
-      [ids.deleted]: ThreadId.makeUnsafe("replacement-deleted"),
+      [ids.archived]: ThreadId.make("replacement-archived"),
+      [ids.deleted]: ThreadId.make("replacement-deleted"),
     };
     const summary = await repairPersistedDraftOwnership({
       api: {
@@ -130,7 +130,7 @@ describe("repairPersistedDraftOwnership", () => {
 
   it("repairs an archived promoted draft before New Thread reuses its project mapping", async () => {
     resetComposerDraftStore();
-    const replacementThreadId = ThreadId.makeUnsafe("replacement-after-restart");
+    const replacementThreadId = ThreadId.make("replacement-after-restart");
     const store = useComposerDraftStore.getState();
     store.setProjectDraftThreadId(projectId, ids.archived);
     store.setPrompt(ids.archived, "preserve after restart");
@@ -173,7 +173,7 @@ describe("repairPersistedDraftOwnership", () => {
         },
         draft: repaired,
         projectId,
-        createThreadId: () => ThreadId.makeUnsafe("unused"),
+        createThreadId: () => ThreadId.make("unused"),
         now: () => "2026-08-26T20:00:00.000Z",
         replaceCollidingDraftThread: vi.fn(),
       }),

@@ -8,10 +8,10 @@ import { ClaudeAdapter, ClaudeAdapterShape } from "../Services/Claude/Adapter.ts
 import type { CliProxyAdapterShape } from "../Services/CliProxy/Adapter.ts";
 import { CopilotAdapter, CopilotAdapterShape } from "../Services/Copilot/Adapter.ts";
 import { CodexAdapter, CodexAdapterShape } from "../Services/Codex/Adapter.ts";
-import { OpencodeAdapter, OpencodeAdapterShape } from "../Services/Opencode/Adapter.ts";
 import { PiAdapter, PiAdapterShape } from "../Services/Pi/Adapter.ts";
 import { CursorAdapter, CursorAdapterShape } from "../Services/Cursor/Adapter.ts";
 import { DevinAdapter, DevinAdapterShape } from "../Services/Devin/Adapter.ts";
+import type { AntigravityAdapterShape } from "../Services/Antigravity/Adapter.ts";
 import { ProviderAdapterRegistry } from "../Services/ProviderAdapterRegistry.ts";
 import {
   ProviderAdapterRegistryLive,
@@ -81,24 +81,6 @@ const fakeCopilotAdapter: CopilotAdapterShape = {
   streamEvents: Stream.empty,
 };
 
-const fakeOpencodeAdapter: OpencodeAdapterShape = {
-  provider: "opencode",
-  capabilities: { sessionModelSwitch: "in-session" },
-  startSession: vi.fn(),
-  sendTurn: vi.fn(),
-  interruptTurn: vi.fn(),
-  inspectActiveTurn,
-  respondToRequest: vi.fn(),
-  respondToUserInput: vi.fn(),
-  stopSession: vi.fn(),
-  listSessions: vi.fn(),
-  hasSession: vi.fn(),
-  readThread: vi.fn(),
-  rollbackThread: vi.fn(),
-  stopAll: vi.fn(),
-  streamEvents: Stream.empty,
-};
-
 const fakePiAdapter: PiAdapterShape = {
   provider: "pi",
   capabilities: { sessionModelSwitch: "in-session" },
@@ -153,17 +135,24 @@ const fakeDevinAdapter: DevinAdapterShape = {
   streamEvents: Stream.empty,
 };
 
+const fakeAntigravityAdapter: AntigravityAdapterShape = {
+  ...fakeDevinAdapter,
+  provider: "antigravity",
+};
+
 const layer = it.layer(
   Layer.mergeAll(
     Layer.provide(
       makeProviderAdapterRegistryLive({
-        optionalRegistrations: [{ provider: "cliProxy", service: fakeCliProxyAdapter }],
+        optionalRegistrations: [
+          { provider: "cliProxy", service: fakeCliProxyAdapter },
+          { provider: "antigravity", service: fakeAntigravityAdapter },
+        ],
       }),
       Layer.mergeAll(
         Layer.succeed(CodexAdapter, fakeCodexAdapter),
         Layer.succeed(ClaudeAdapter, fakeClaudeAdapter),
         Layer.succeed(CopilotAdapter, fakeCopilotAdapter),
-        Layer.succeed(OpencodeAdapter, fakeOpencodeAdapter),
         Layer.succeed(PiAdapter, fakePiAdapter),
         Layer.succeed(CursorAdapter, fakeCursorAdapter),
         Layer.succeed(DevinAdapter, fakeDevinAdapter),
@@ -187,6 +176,8 @@ layer("ProviderAdapterRegistryLive", (it) => {
         .pipe(Effect.result);
       assertFailure(kilocode, new ProviderUnsupportedError({ provider: "kilocode" }));
       const pi = yield* registry.getByProvider("pi");
+      const antigravity = yield* registry.getByProvider("antigravity");
+      assert.equal(antigravity, fakeAntigravityAdapter);
       assert.equal(codex, fakeCodexAdapter);
       assert.equal(claude, fakeClaudeAdapter);
       assert.equal(cliProxy, fakeCliProxyAdapter);
@@ -199,6 +190,7 @@ layer("ProviderAdapterRegistryLive", (it) => {
         "codex",
         "claudeAgent",
         "cliProxy",
+        "antigravity",
         "copilot",
         "cursor",
         "devin",
@@ -224,7 +216,6 @@ const withoutCliProxyLayer = it.layer(
         Layer.succeed(CodexAdapter, fakeCodexAdapter),
         Layer.succeed(ClaudeAdapter, fakeClaudeAdapter),
         Layer.succeed(CopilotAdapter, fakeCopilotAdapter),
-        Layer.succeed(OpencodeAdapter, fakeOpencodeAdapter),
         Layer.succeed(PiAdapter, fakePiAdapter),
         Layer.succeed(CursorAdapter, fakeCursorAdapter),
         Layer.succeed(DevinAdapter, fakeDevinAdapter),

@@ -15,6 +15,7 @@ bigbud is an AI workspace for knowledge work, from researching an idea to writin
   - [Desktop App](#desktop-app)
   - [From Source](#from-source)
 - [Provider Setup](#provider-setup)
+- [Maintenance](#maintenance)
 - [Orchestra and Agent Coordination](#orchestra-and-agent-coordination)
 - [Search and Quick Open](#search-and-quick-open)
 - [Remote Projects](#remote-projects)
@@ -82,7 +83,7 @@ bun install
 bun dev
 ```
 
-Open [`http://localhost:5733`](http://localhost:5733) in your browser.
+Open the web URL printed by the dev runner. The default is [`http://localhost:5733`](http://localhost:5733), but the runner can shift ports if one is busy.
 
 For desktop development:
 
@@ -98,6 +99,10 @@ bun dev:desktop
 
 You only need one provider to get started. Copilot setup can reuse an existing runtime or install one for you. Pi is included; connect the model provider you want to use.
 
+## Maintenance
+
+In the main desktop window, open **Settings → Maintenance** to set the check interval, choose a download window, update the tools bigbud uses, or opt individual installations into background updates. Only eligible desktop builds default to automatic updates. [See supported tools, recovery and what happens when an update fails](docs/MAINTENANCE.md).
+
 ## Orchestra and Agent Coordination
 
 Open **Quick actions → Orchestrate** to split a task between agents, run them in parallel, or pass work from one to the next. From a chat, you can also ask a supported agent to start or message a chat in another project. Replies come back to the conversation that asked, and bigbud asks for permission when the agent needs access you haven’t granted.
@@ -109,11 +114,13 @@ When starting a new chat through an agent, you can ask for a specific model and 
 - **`Cmd/Ctrl+F`** searches conversations, projects, recent terminal output, and files. It can include your computer and already connected remote hosts, depending on your file access settings. When a terminal is focused, it searches that terminal instead.
 - **`Cmd/Ctrl+P`** opens the command palette and finds files by name in your projects and across permitted local and connected remote locations.
 
+Open **Settings → Keybindings** to search actions, record shortcuts, check for conflicts or restore defaults. The desktop voice shortcut is a separate device preference. See [editing shortcuts](docs/KEYBINDINGS.md#editing-shortcuts) for conditional rules and older servers.
+
 ## Remote Projects
 
 Open a folder on another machine from **Remote Workspaces** in the sidebar without moving your whole bigbud setup there. Pick a saved SSH host or add one, then choose the folder you want to work in.
 
-**Direct SSH** is the default for new workspaces and needs no bigbud agent on the host. Choose the **bigbud remote agent** when you want remote terminals that can reattach after a disconnect or to edit remote files from the Files panel. Existing workspaces keep their saved connection method.
+**Direct SSH** is the default for new workspaces and needs no bigbud agent on the host. Both connection methods can edit supported text files. Choose the **bigbud remote agent** for reattachable remote terminals or larger, resumable transfers. Existing workspaces keep their saved connection method.
 
 ## Remote Backends
 
@@ -123,7 +130,7 @@ When connected to a remote backend, use **Settings → Remote → Peer hosts** t
 
 ## Mobile Companion
 
-Open **Settings → Remote → Mobile Remote Control** and pair your phone using the QR code or link. On your phone, you can check chats, send prompts, answer questions and approvals, and review diffs. Use [the Tailscale pairing guide](https://github.com/youpele52/bigbud/blob/main/docs/REMOTE_ACCESS.md#mobile-companion) to connect away from your local network. The companion controls an existing backend; it doesn’t run agents on your phone.
+Open **Settings → Remote → Mobile Remote**, enable mobile remote control and choose **Create pairing link**. Scan the QR code or open the private link on your phone. On your phone, you can check chats, send prompts, answer questions and approvals, and review diffs. Use [the Tailscale pairing guide](https://github.com/youpele52/bigbud/blob/main/docs/REMOTE_ACCESS.md#mobile-companion) to connect away from your local network. The companion controls an existing backend; it doesn’t run agents on your phone.
 
 ## Scheduled Tasks
 
@@ -133,8 +140,9 @@ Open **Scheduled** in the sidebar to set up recurring agent work. Describe what 
 
 Open the right-panel launcher to keep the tools you need next to your chat:
 
-- **Browser and Files** — Browse and annotate pages, preview files (including video where the codec is supported), and edit supported text files in local and remote-agent workspaces. Direct SSH file previews are read-only.
-- **Git and Diff** — Review changes and history, annotate diffs, and manage branches and worktrees in Git projects.
+- **Browser and Files** — Browse and annotate pages, reopen recent files and folders, preview media, and edit text locally or over SSH. A file can be read-only if the host can’t safely save it, the preview is incomplete, or the size, encoding or permissions prevent editing.
+- **Transfers** — Open **Quick actions → Transfers** to follow copies between your computer and a remote workspace. Pause, resume or cancel where supported. See [transfer routes and limits](docs/reports/REMOTE_FILE_TRANSFERS.md#supported-routes-and-limits).
+- **Git and Diff** — Review changes and history, annotate diffs, and switch a chat between worktrees. A running turn stays in its original checkout; new and queued prompts use the selected checkout.
 - **Notes and Kanban** — Save decisions and drafts, track tasks, and let supported agents read or update notes and cards.
 
 In chat, attach files or another thread for context, or select a passage and choose **Cite** to point your agent to the exact words. Use **Quick actions** to open **Sidecar** for a temporary second conversation or **Tasks** to follow a plan. Supported agents can also show interactive tables and diagrams directly in chat. Use `Cmd/Ctrl+W` to close the active right-panel tab when the terminal isn’t focused.
@@ -155,7 +163,25 @@ Capturing or inspecting the desktop does not require Full access, but actions th
 
 ## Speech to Text
 
-Add your OpenAI API key in **Settings → AI → Speech to Text** and choose **Save & Verify**. In the composer, click the microphone once to start dictating and again to stop. The transcript goes into your draft so you can review it before sending. Audio streams directly to OpenAI, not through the bigbud server.
+In desktop builds with **bigbud voice**, click the composer microphone or open **Settings → Voice** to set up dictation. Choose a compatible speech model already on your computer or download one. Speech recognition runs locally. No speech weights ship with the app, and no OpenAI API key is required. Review the resulting draft before sending it.
+
+For dictation in other apps, use **Practice shortcut** to check your device shortcut without recording. On supported macOS and Windows systems, hold **Option+V** or **Alt+V**, respectively, and release V to finish. Choose **Tap to toggle** in **Settings → Voice** or **Settings → Keybindings** to press once to start and again to finish. Linux does not support global hold-to-talk; X11 supports global toggle after successful practice, while native Wayland has no global registration. The microphone button remains click-to-toggle. See [voice shortcut limits](docs/KEYBINDINGS.md#voice-shortcuts).
+
+If direct insertion is unavailable, choose **Copy** and paste the result yourself. Standalone web does not include desktop dictation. Removing old speech credentials from local storage does not revoke the key at OpenAI.
+
+Cleanup is off by default. Offline rules can remove English hesitations and restarts. If your text generation model uses Codex with local Ollama, you can separately allow it to check possible repeats in final English text. Dictation in other apps requires separate consent. Audio never goes to the text model.
+
+**Reply readback (in development):** In desktop builds that include readback, activating bigbud voice can also turn on spoken replies. Review **Settings → Voice** before using it in a shared space. You can turn off readback independently of dictation. **Summary** is the default reading mode. It waits for each reply to finish and reads replies of 50 words or fewer directly. **Full** reads replies as they arrive. Your saved mode is preserved.
+
+Readback includes inline code, paths and URLs by default, but skips fenced code blocks. You can change each option separately under **Settings → Voice → Reading options**. Existing choices are preserved.
+
+Use **Preview voice** to hear a sample without sharing chat text or enabling the microphone. If your selected voice disappears, use **Refresh voices** or choose another installed voice. In **Full** mode you can replay a completed reply, including a long reply shown as a preview. If text that has already been spoken changes, playback stops so you can replay the corrected reply.
+
+In supported **development builds**, **Optional neural voice packs** offers Kokoro and the smaller Kitten Nano for English readback. The first download includes a shared runtime. Select **Use**, then pick a speaker under **Voice**. Downloading alone doesn’t switch voices. To remove an active pack, select another voice first. **Choose model folder** can also discover matching verified files in a local folder; bigbud never deletes these external files. Packaged builds continue to use system voices.
+
+For longer replies, **Summary** first tries the local Ollama model selected through Codex in **Settings → AI → Text generation model**. **Use chat model as fallback** is on by default. If local summarization is unavailable, bigbud can send the completed assistant reply (not your chat history) to the same provider and model that answered. This separate request can count toward usage limits or incur charges. Turn off fallback in **Settings → Voice** to keep summaries local.
+
+Fallback supports verified CLIProxy connections, local Ollama, and supported direct Codex or Claude API-key connections. Subscription-only sessions and remote provider runtimes aren’t supported. If bigbud can’t verify the route or generate a recap, choose **Read full response** to hear the reply instead. It won’t play the full long reply automatically.
 
 On macOS, allow microphone access when prompted. If you previously denied it, you can restore it in **System Settings → Privacy & Security → Microphone**.
 
@@ -189,6 +215,8 @@ You can also select a connected Linux SSH workspace in **System Monitor** or the
 ## Usage Dashboard
 
 Open **Usage** from the sidebar to see where your tokens go. Track usage over time and compare providers and models using activity stored on your device. For supported providers, you can also see how much of your subscription allowance remains and when it resets.
+
+On desktop, switch to **Local history** to include activity recorded in supported providers’ local session files. bigbud asks before reading those files. Switch back to **bigbud** for activity recorded by the workspace itself. These are different views, not totals to add together.
 
 ![Usage dashboard showing the token breakdown by provider and model](https://assets.bigbud.app/content/Screenshot%202026-07-08%20at%2022.46.04.png)
 

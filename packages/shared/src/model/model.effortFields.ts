@@ -1,4 +1,5 @@
 import type {
+  AntigravityModelOptions,
   ClaudeModelOptions,
   CopilotModelOptions,
   CodexModelOptions,
@@ -13,6 +14,13 @@ import type {
 import { trimOrNull } from "./model.strings";
 
 type ProviderOptions = ProviderModelOptions[ProviderKind];
+
+/** ACP providers whose effort is stored as `reasoning` but may arrive as legacy `reasoningEffort`. */
+export function usesAcpReasoningOption(
+  provider: ProviderKind,
+): provider is "cursor" | "devin" | "antigravity" {
+  return provider === "cursor" || provider === "devin" || provider === "antigravity";
+}
 
 export type ProviderEffortField =
   | "reasoningEffort"
@@ -35,7 +43,9 @@ export function getProviderEffortField(provider: ProviderKind): ProviderEffortFi
       return "effort";
     case "cursor":
     case "devin":
+    case "antigravity":
       return "reasoning";
+    case "ohMyPi":
     case "pi":
       return "thinkingLevel";
   }
@@ -48,9 +58,10 @@ export function getRawProviderEffort(
   if (!modelOptions) return null;
   const field = getProviderEffortField(provider);
   if (field === null) return null;
-  if (provider === "cursor" || provider === "devin") {
+  if (usesAcpReasoningOption(provider)) {
     const options = modelOptions as CursorModelOptions &
-      DevinModelOptions & { reasoningEffort?: string };
+      DevinModelOptions &
+      AntigravityModelOptions & { reasoningEffort?: string };
     return trimOrNull(options.reasoning) ?? trimOrNull(options.reasoningEffort);
   }
   return trimOrNull((modelOptions as Record<string, unknown>)[field] as string | undefined);
@@ -63,7 +74,7 @@ export function patchProviderEffort(
 ): ProviderOptions | undefined {
   const field = getProviderEffortField(provider);
   const next: Record<string, unknown> = modelOptions ? { ...modelOptions } : {};
-  if (provider === "cursor" || provider === "devin") {
+  if (usesAcpReasoningOption(provider)) {
     delete next.reasoningEffort;
   }
   if (!field) {
@@ -83,7 +94,7 @@ export function buildNextProviderOptions(
   patch: Record<string, unknown>,
 ): ProviderOptions {
   const merged = { ...(modelOptions as Record<string, unknown> | undefined), ...patch };
-  if ("reasoningEffort" in patch && (provider === "cursor" || provider === "devin")) {
+  if ("reasoningEffort" in patch && usesAcpReasoningOption(provider)) {
     delete merged.reasoningEffort;
     merged.reasoning = patch.reasoningEffort;
   }
@@ -96,12 +107,16 @@ export function buildNextProviderOptions(
       return merged as CopilotModelOptions;
     case "opencode":
       return merged as OpencodeModelOptions;
+    case "ohMyPi":
+      return merged as ProviderModelOptions["ohMyPi"];
     case "pi":
       return merged as PiModelOptions;
     case "cursor":
       return merged as CursorModelOptions;
     case "devin":
       return merged as DevinModelOptions;
+    case "antigravity":
+      return merged as AntigravityModelOptions;
     case "claudeAgent":
       return merged as ClaudeModelOptions;
     case "muse":

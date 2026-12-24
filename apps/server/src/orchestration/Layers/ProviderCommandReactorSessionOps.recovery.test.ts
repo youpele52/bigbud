@@ -46,7 +46,7 @@ describe("ProviderCommandReactorSessionOps recovery", () => {
       provider: "cliProxy",
       status: "ready",
       runtimeMode: "full-access",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       createdAt: "2026-08-04T00:00:00.000Z",
       updatedAt: "2026-08-04T00:00:00.000Z",
     } satisfies ProviderSession;

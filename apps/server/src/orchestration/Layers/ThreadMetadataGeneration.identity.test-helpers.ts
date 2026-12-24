@@ -17,14 +17,14 @@ export function evidenceFixture(operation: "title" | "summary" = "title") {
   };
   const base = {
     version: 1 as const,
-    threadId: ThreadId.makeUnsafe("metadata-fixture-thread"),
+    threadId: ThreadId.make("metadata-fixture-thread"),
     expectedRevision: 0,
     configEpoch: "fixture-epoch",
     configuredPrimary: true,
     primaryPath: path,
     threadPath: null,
     workspace: {
-      projectId: ProjectId.makeUnsafe("metadata-fixture-project"),
+      projectId: ProjectId.make("metadata-fixture-project"),
       worktreePath: null,
       branch: null,
       executionTarget: "local",

@@ -239,7 +239,7 @@ const inspectTerminalAgentProcesses = (): Effect.Effect<
       const processes = windows
         ? parseWindowsAgentProcesses(result.stdout)
         : parsePosixAgentProcesses(result.stdout);
-      const platform = windows ? "windows" : "posix";
+      const platform: TerminalAgentProcessSnapshot["platform"] = windows ? "windows" : "posix";
       return { processes, platform };
     },
     catch: (cause) =>

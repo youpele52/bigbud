@@ -1,5 +1,5 @@
 import { KanbanCardId, ProjectId } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
@@ -94,7 +94,7 @@ export interface ProjectionKanbanRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionKanbanRepository extends ServiceMap.Service<
+export class ProjectionKanbanRepository extends Context.Service<
   ProjectionKanbanRepository,
   ProjectionKanbanRepositoryShape
 >()("t3/persistence/Services/ProjectionKanban/ProjectionKanbanRepository") {}

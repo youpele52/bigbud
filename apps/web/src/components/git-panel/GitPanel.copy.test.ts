@@ -51,11 +51,11 @@ describe("GitPanel.copy", () => {
 
     expect(contextMenuShowMock).toHaveBeenCalledWith(
       [
-        { id: "copy-subject", label: "Copy Subject" },
+        { id: "copy-subject", label: "Copy subject" },
         { id: "copy-sha", label: "Copy SHA" },
-        { id: "copy-tags", label: "Copy Tags", disabled: false },
-        { id: "copy-author", label: "Copy Authors" },
-        { id: "copy-body", label: "Copy Body", disabled: true },
+        { id: "copy-tags", label: "Copy tags", disabled: false },
+        { id: "copy-author", label: "Copy authors" },
+        { id: "copy-body", label: "Copy body", disabled: true },
       ],
       { x: 24, y: 32 },
     );
@@ -87,7 +87,7 @@ describe("GitPanel.copy", () => {
     });
 
     expect(contextMenuShowMock).toHaveBeenCalledWith(
-      expect.arrayContaining([{ id: "copy-selected-text", label: "Copy Selected Text" }]),
+      expect.arrayContaining([{ id: "copy-selected-text", label: "Copy selected text" }]),
       { x: 11, y: 12 },
     );
     expect(copyTextToClipboardMock).toHaveBeenCalledWith("selected body text");
@@ -128,8 +128,8 @@ describe("GitPanel.copy", () => {
 
     expect(contextMenuShowMock).toHaveBeenCalledWith(
       [
-        { id: "copy-path", label: "Copy Path" },
-        { id: "copy-filename", label: "Copy Filename" },
+        { id: "copy-path", label: "Copy path" },
+        { id: "copy-filename", label: "Copy filename" },
         { id: "separator-discard", label: "", separator: true },
         { id: "discard-file", label: "Discard changes" },
         { id: "discard-all", label: "Discard all changes" },

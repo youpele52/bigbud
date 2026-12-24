@@ -1,4 +1,4 @@
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 import type { RemoteAgentRuntimeBinding } from "./remoteAgentConnectionPool.ts";
 import { remoteAgentOwners } from "./remoteAgentOwners.ts";
 import { remoteAgentAdmission } from "./remoteAgentAdmission.ts";
@@ -10,7 +10,7 @@ import { currentRemoteAgentController } from "./remoteAgentController.ts";
 import { reclaimDeadPreparedOwner } from "./remoteAgentOwners.ts";
 import { scheduleRemoteAgentCleanup } from "./remoteAgentInstall.maintenance.ts";
 
-export class RemoteAgentGitActionBinding extends ServiceMap.Service<
+export class RemoteAgentGitActionBinding extends Context.Service<
   RemoteAgentGitActionBinding,
   RemoteAgentRuntimeBinding
 >()("bigbud/remote-agent/GitActionBinding") {}

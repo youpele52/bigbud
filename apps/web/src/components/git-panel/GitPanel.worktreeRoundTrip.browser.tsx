@@ -98,8 +98,8 @@ vi.mock("~/rpc/nativeApi", () => ({
 
 import { GitPanelContent } from "./GitPanel";
 
-const projectId = ProjectId.makeUnsafe("round-trip-project");
-const threadId = ThreadId.makeUnsafe("round-trip-live-thread");
+const projectId = ProjectId.make("round-trip-project");
+const threadId = ThreadId.make("round-trip-live-thread");
 
 function actualInventory(selectedPath?: string): WorktreeInventory {
   return {

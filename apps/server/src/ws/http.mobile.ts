@@ -4,7 +4,7 @@ import {
   MobilePairingStatus,
 } from "@bigbud/contracts/server/mobile";
 import { Effect, Layer, Option, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { rejectWithoutMobileGatewayCredential } from "../mobile/mobileGatewayCredential";
 import { MobileRemoteControl } from "../mobile/Services/MobileRemoteControl";
@@ -111,8 +111,7 @@ export const mobilePairingExchangeRouteLayer = HttpRouter.add(
       return HttpServerResponse.text("Unauthorized", { status: 401 });
     }
 
-    const websocketProtocol = url.value.protocol === "https:" ? "wss:" : "ws:";
-    const websocketUrl = `${websocketProtocol}//${url.value.host}/mobile-ws?token=${encodeURIComponent(session.token)}`;
+    const websocketUrl = `${session.websocketOrigin}/mobile-ws?token=${encodeURIComponent(session.token)}`;
     return yield* HttpServerResponse.json(
       Schema.encodeSync(MobilePairingExchangeResponse)({
         sessionId: session.sessionId,

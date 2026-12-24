@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { recoverV2RebootForSetup } from "./RebootRecovery.setup.ts";
 import path from "node:path";
 import { realpath } from "node:fs/promises";

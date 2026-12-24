@@ -86,7 +86,7 @@ export async function respondToRequest(
   if (!(await writeInteractionResponse(context, pendingRequest, { decision }, ops))) return;
   pendingRequest.uiClosed = true;
   ops.emitEvent({
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind: "notification",
     provider: "codex",
     threadId: context.session.threadId,
@@ -118,7 +118,7 @@ export async function respondToUserInput(
     return;
   pendingRequest.uiClosed = true;
   ops.emitEvent({
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind: "notification",
     provider: "codex",
     threadId: context.session.threadId,

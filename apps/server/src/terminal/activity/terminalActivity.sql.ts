@@ -1,6 +1,6 @@
 import type { TerminalFinishedItem } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** Monotonic: an older coalesced write never moves recency backwards. */
 export const writeTerminalRecency = (sql: SqlClient.SqlClient, threadId: string, at: string) =>

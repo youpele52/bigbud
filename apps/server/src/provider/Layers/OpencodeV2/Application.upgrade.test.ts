@@ -40,7 +40,7 @@ vi.mock("./Catalog.public.ts", async (original) => ({
 
 it("production refresh rotates the generation and reenrolls idle canonical ownership without replay or cancellation", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
-    const threadId = ThreadId.makeUnsafe("production-upgrade");
+    const threadId = ThreadId.make("production-upgrade");
     const adapter = f.registration.adapterService;
     await Effect.runPromise(
       adapter.startSession({
@@ -57,7 +57,7 @@ it("production refresh rotates the generation and reenrolls idle canonical owner
     await Effect.runPromise(
       adapter.sendTurn({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("before-upgrade"),
+        requestMessageId: MessageId.make("before-upgrade"),
         input: "before",
       }),
     );
@@ -76,7 +76,7 @@ it("production refresh rotates the generation and reenrolls idle canonical owner
     await Effect.runPromise(
       adapter.sendTurn({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("after-upgrade"),
+        requestMessageId: MessageId.make("after-upgrade"),
         input: "after",
       }),
     );
@@ -86,7 +86,7 @@ it("production refresh rotates the generation and reenrolls idle canonical owner
     await Effect.runPromise(
       adapter.sendTurn({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("second-upgrade"),
+        requestMessageId: MessageId.make("second-upgrade"),
         input: "third explicit input",
       }),
     );
@@ -97,8 +97,8 @@ it("production refresh rotates the generation and reenrolls idle canonical owner
 
 it("production refresh repairs accepted output after an upgrade without replaying or interrupting its admission", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
-    const threadId = ThreadId.makeUnsafe("production-active-upgrade");
-    const requestMessageId = MessageId.makeUnsafe("active-upgrade-input");
+    const threadId = ThreadId.make("production-active-upgrade");
+    const requestMessageId = MessageId.make("active-upgrade-input");
     const adapter = f.registration.adapterService;
     const seen: { type: string; eventId: string }[] = [];
     const watching = Effect.runFork(
@@ -154,7 +154,7 @@ it("production refresh repairs accepted output after an upgrade without replayin
         .some((call) => /prompt|interrupt|\/stop|\/delete/.test(call.pathname)),
     ).toBe(false);
     await Effect.runPromise(
-      adapter.respondToRequest(threadId, ApprovalRequestId.makeUnsafe("per_upgrade"), "accept"),
+      adapter.respondToRequest(threadId, ApprovalRequestId.make("per_upgrade"), "accept"),
     );
     f.http.permissions.set(native.id, []);
     f.http.complete(native.id, "completed while detached");
@@ -181,8 +181,8 @@ it("production refresh repairs accepted output after an upgrade without replayin
 it("keeps healthy facade sends and approvals available when another retained owner cannot recover", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
     const adapter = f.registration.adapterService;
-    const blocked = ThreadId.makeUnsafe("blocked-upgrade-owner");
-    const healthy = ThreadId.makeUnsafe("healthy-upgrade-owner");
+    const blocked = ThreadId.make("blocked-upgrade-owner");
+    const healthy = ThreadId.make("healthy-upgrade-owner");
     for (const threadId of [blocked, healthy]) {
       await Effect.runPromise(
         adapter.startSession({
@@ -200,7 +200,7 @@ it("keeps healthy facade sends and approvals available when another retained own
       await Effect.runPromise(
         adapter.sendTurn({
           threadId,
-          requestMessageId: MessageId.makeUnsafe(`${threadId}-input`),
+          requestMessageId: MessageId.make(`${threadId}-input`),
           input: "original input",
         }),
       );
@@ -228,17 +228,13 @@ it("keeps healthy facade sends and approvals available when another retained own
         Effect.runPromise(
           adapter.sendTurn({
             threadId: blocked,
-            requestMessageId: MessageId.makeUnsafe("blocked-retry"),
+            requestMessageId: MessageId.make("blocked-retry"),
             input: "must not dispatch",
           }),
         ),
       ).rejects.toThrow();
       await Effect.runPromise(
-        adapter.respondToRequest(
-          healthy,
-          ApprovalRequestId.makeUnsafe("per_healthy_upgrade"),
-          "accept",
-        ),
+        adapter.respondToRequest(healthy, ApprovalRequestId.make("per_healthy_upgrade"), "accept"),
       );
       f.http.permissions.set(b!.id, []);
       f.http.complete(b!.id);
@@ -247,7 +243,7 @@ it("keeps healthy facade sends and approvals available when another retained own
       await Effect.runPromise(
         adapter.sendTurn({
           threadId: healthy,
-          requestMessageId: MessageId.makeUnsafe("healthy-next-input"),
+          requestMessageId: MessageId.make("healthy-next-input"),
           input: "explicit next input",
         }),
       );
@@ -264,13 +260,18 @@ it("keeps healthy facade sends and approvals available when another retained own
     } finally {
       f.http.sessions.set(a!.id, a!);
       // Restore the synthetic identity and await its local retry before fixture shutdown.
+      // The retry waits out the generation reconnect backoff (at least 1 s after a failure), so
+      // the poll must outlast it rather than race the default 1 s poll timeout.
       await expect
-        .poll(async () => {
-          await Effect.runPromise(f.registration.providerService.refresh);
-          return (await Effect.runPromise(adapter.listSessions())).find(
-            (session) => session.threadId === blocked,
-          )?.lastError;
-        })
+        .poll(
+          async () => {
+            await Effect.runPromise(f.registration.providerService.refresh);
+            return (await Effect.runPromise(adapter.listSessions())).find(
+              (session) => session.threadId === blocked,
+            )?.lastError;
+          },
+          { timeout: 5_000 },
+        )
         .toBeUndefined();
     }
   });
@@ -278,7 +279,7 @@ it("keeps healthy facade sends and approvals available when another retained own
 
 it("rejects a late upgrade candidate after consent revocation without cancelling native execution", async () => {
   await withV2FacadeCancellationFixture(wire, async (f) => {
-    const threadId = ThreadId.makeUnsafe("production-upgrade-race");
+    const threadId = ThreadId.make("production-upgrade-race");
     const adapter = f.registration.adapterService;
     await Effect.runPromise(
       adapter.startSession({

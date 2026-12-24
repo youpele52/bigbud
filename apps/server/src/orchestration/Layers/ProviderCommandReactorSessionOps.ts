@@ -1,3 +1,4 @@
+import { makeSendTurnForThread } from "./ProviderCommandReactorSessionOps.turn.ts";
 import { isRoutableProviderSelection } from "../../provider/providerSelectionCompatibility.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -6,7 +7,6 @@ import {
   ThreadId,
 } from "@bigbud/contracts";
 import { Effect, Equal, Schema } from "effect";
-import { providerAttachmentIssue } from "@bigbud/shared/providerAttachments";
 import {
   isReadOnlyProviderThread,
   getProviderReadOnlyMessage,
@@ -20,19 +20,14 @@ import { resolveDefaultChatCwd } from "../../ws/serverSettings.ts";
 import { mapProviderSessionStatusToOrchestrationStatus } from "./ProviderCommandReactorHelpers.ts";
 import { startProviderSession } from "./ProviderCommandReactorSessionOps.start.ts";
 import { assertActiveV2SessionLocation } from "./ProviderCommandReactorSessionOps.activeLocation.ts";
+import { canonicalLocalSessionCwd } from "./ProviderCommandReactorSessionOps.canonicalCwd.ts";
 import {
   ongoingProviderWorkError,
   capturedModelSelectionError,
-  resolveTurnExecutionSettings,
   type EnsureSessionOptions,
 } from "./ProviderCommandReactorSessionOps.settings.ts";
-import type {
-  SendTurnForThreadInput,
-  SessionOpServices,
-} from "./ProviderCommandReactorSessionOps.types.ts";
+import type { SessionOpServices } from "./ProviderCommandReactorSessionOps.types.ts";
 
-import { sendTurnAttempt } from "./ProviderCommandReactorSessionOps.send.ts";
-import { withTurnStartRecovery } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import { getOrchestrationThreadWithReadModel } from "../Services/OrchestrationEngine.ts";
 
 export const ensureSessionForThread = (services: SessionOpServices) =>
@@ -93,7 +88,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
     const serverSettings = yield* services.serverSettingsService.getSettings.pipe(
       Effect.catch(() => Effect.succeed(DEFAULT_SERVER_SETTINGS)),
     );
-    const effectiveCwd =
+    const requestedCwd =
       options?.workspaceCwd ??
       resolveThreadWorkspaceCwd({
         thread,
@@ -102,7 +97,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       }) ??
       (preferredProvider === "opencodeV2" ? undefined : resolveDefaultChatCwd(serverSettings));
     if (
-      !effectiveCwd ||
+      !requestedCwd ||
       (preferredProvider === "opencodeV2" &&
         !readModel.projects.some(
           (project) => project.id === thread.projectId && !project.deletedAt,
@@ -158,6 +153,14 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       });
 
     const activeSession = yield* resolveActiveSession(threadId);
+    // An explicit dispatch workspace is already canonical; thread defaults may be aliases.
+    const effectiveCwd =
+      options?.workspaceCwd !== undefined
+        ? requestedCwd
+        : yield* canonicalLocalSessionCwd(
+            requestedCwd,
+            resolveProviderSessionExecutionTargets(thread),
+          );
     yield* assertActiveV2SessionLocation(activeSession, effectiveCwd, {
       ...resolveProviderSessionExecutionTargets(thread),
       stateDir: services.serverConfig.stateDir,
@@ -202,19 +205,37 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
         !Equal.equals(previousModelSelection, requestedModelSelection);
 
       if (
-        !runtimeModeChanged &&
         !workspaceChanged &&
         !providerChanged &&
         !shouldRestartForModelChange &&
         !shouldRestartForModelSelectionChange
       ) {
-        // The synchronous start projection uses thread defaults. Reconcile it
-        // with the reused live runtime without advancing the session epoch.
-        if (activeSession && thread.session?.runtimeMode !== desiredRuntimeMode) {
-          if (ongoingWorkError) return yield* ongoingWorkError;
-          yield* bindSessionToThread(activeSession);
+        if (runtimeModeChanged && activeSession && providerService.setProviderModes) {
+          const busy = ongoingProviderWorkError(thread, activeSession);
+          if (busy) return yield* busy;
+          const updated = yield* providerService.setProviderModes(activeSession, {
+            runtimeMode: desiredRuntimeMode,
+            interactionMode: thread.interactionMode,
+            ...(!thread.pendingSelection &&
+            thread.providerModeSelection &&
+            thread.runtimeMode === desiredRuntimeMode
+              ? { providerModeSelection: thread.providerModeSelection }
+              : {}),
+          });
+          if (updated) {
+            yield* bindSessionToThread(updated);
+            return existingSessionThreadId;
+          }
         }
-        return existingSessionThreadId;
+        if (!runtimeModeChanged) {
+          // The synchronous start projection uses thread defaults. Reconcile it
+          // with the reused live runtime without advancing the session epoch.
+          if (activeSession && thread.session?.runtimeMode !== desiredRuntimeMode) {
+            if (ongoingWorkError) return yield* ongoingWorkError;
+            yield* bindSessionToThread(activeSession);
+          }
+          return existingSessionThreadId;
+        }
       }
 
       if (ongoingWorkError) return yield* ongoingWorkError;
@@ -267,40 +288,6 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
     return startedSession.threadId;
   });
 
-export const sendTurnForThread = (services: SessionOpServices) =>
-  Effect.fn("sendTurnForThread")(function* (input: SendTurnForThreadInput) {
-    const thread = yield* services.resolveThread(input.threadId);
-    if (!thread) return;
-    if (isReadOnlyProviderThread(thread)) {
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue: getProviderReadOnlyMessage(getReadOnlyThreadProvider(thread)),
-      });
-    }
-    const effectiveInput = { ...input, ...resolveTurnExecutionSettings(thread, input) };
-    const attachmentIssue =
-      providerAttachmentIssue(
-        thread.session?.providerName ?? effectiveInput.modelSelection.provider,
-        input.attachments,
-      ) ?? providerAttachmentIssue(effectiveInput.modelSelection.provider, input.attachments);
-    if (attachmentIssue)
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue: attachmentIssue,
-      });
-    yield* withTurnStartRecovery({
-      threadId: input.threadId,
-      provider: effectiveInput.modelSelection.provider,
-      providerService: services.providerService,
-      orchestrationEngine: services.orchestrationEngine,
-      states: services.capabilityContextStates,
-      attempt: (recovery, dispatch) =>
-        sendTurnAttempt(
-          services,
-          ensureSessionForThread(services),
-        )({ ...effectiveInput, ...(recovery ? { recovery } : {}), dispatch }),
-    });
-  });
-
+export const sendTurnForThread = makeSendTurnForThread(ensureSessionForThread);
 export { maybeGenerateAndRenameWorktreeBranchForFirstTurn } from "./ProviderCommandReactorSessionOps.firstTurn.ts";
 export { maybeGenerateThreadTitleForFirstTurn } from "./ProviderCommandReactorSessionOps.title.ts";

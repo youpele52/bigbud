@@ -1,7 +1,7 @@
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/ProjectionTurns.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -10,8 +10,8 @@ import { makeEvent } from "../projector.test.helpers.ts";
 import { makeThreadTurnsProjector } from "./ProjectionPipeline.projector.threadTurns.ts";
 
 const now = "2026-11-11T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("native-settlement");
-const turnId = TurnId.makeUnsafe("native-turn");
+const threadId = ThreadId.make("native-settlement");
+const turnId = TurnId.make("native-turn");
 it.layer(ProjectionTurnRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)))(
   "turn settlement persistence",
   (it) => {

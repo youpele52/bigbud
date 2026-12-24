@@ -30,7 +30,7 @@ function seedCommands(workspaceDir: string): ReadonlyArray<OrchestrationCommand>
   return [
     {
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-resume-project"),
+      commandId: CommandId.make("cmd-resume-project"),
       projectId: PROJECT_ID,
       title: "Resume Project",
       workspaceRoot: workspaceDir,
@@ -39,7 +39,7 @@ function seedCommands(workspaceDir: string): ReadonlyArray<OrchestrationCommand>
     },
     {
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-resume-thread"),
+      commandId: CommandId.make("cmd-resume-thread"),
       threadId: THREAD_ID,
       projectId: PROJECT_ID,
       title: "Resume Thread",
@@ -53,10 +53,10 @@ function seedCommands(workspaceDir: string): ReadonlyArray<OrchestrationCommand>
     {
       // The turn is requested and gated when the backend dies: mid-turn from the user's view.
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("cmd-resume-send"),
+      commandId: CommandId.make("cmd-resume-send"),
       threadId: THREAD_ID,
       message: {
-        messageId: MessageId.makeUnsafe("resume-first"),
+        messageId: MessageId.make("resume-first"),
         role: "user",
         text: "first",
         attachments: [],

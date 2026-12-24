@@ -4,9 +4,9 @@ import path from "node:path";
 import { WS_METHODS, WsRpcGroup } from "@bigbud/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer } from "effect";
-import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
-import * as RpcTest from "effect/unstable/rpc/RpcTest";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcTest from "effect/rpc/RpcTest";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect } from "vitest";
 
 import { makeSqlitePersistenceLive } from "../persistence/Layers/Sqlite.ts";

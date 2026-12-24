@@ -1,3 +1,5 @@
+import { useComposerProviderModeSelection } from "./chat-view-runtime.providerModes";
+import type { ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
 import type { ProviderInteractionMode, RuntimeMode } from "@bigbud/contracts";
 import { useCallback, useState } from "react";
 
@@ -7,13 +9,17 @@ import type { ChatViewThreadDerivedState } from "./chat-view-thread-derived.hook
 /** Owns user-initiated access and interaction mode changes in the composer. */
 export function useChatViewRuntimeComposerModes({
   base,
+  composer,
   thread,
   scheduleComposerFocus,
 }: {
   base: ChatViewBaseState;
+  composer: ChatViewComposerDerivedState;
   thread: ChatViewThreadDerivedState;
   scheduleComposerFocus: () => void;
 }) {
+  const { providerModeSelection, onProviderModeSelectionChange, selectInteraction } =
+    useComposerProviderModeSelection(base, composer, scheduleComposerFocus);
   const [accessModeChangeId, setAccessModeChangeId] = useState(0);
 
   const handleRuntimeModeChange = useCallback(
@@ -31,14 +37,14 @@ export function useChatViewRuntimeComposerModes({
 
   const handleInteractionModeChange = useCallback(
     (mode: ProviderInteractionMode) => {
-      if (mode === base.interactionMode) return;
+      if (mode === base.interactionMode || selectInteraction(mode)) return;
       base.setComposerDraftInteractionMode(base.threadId, mode);
       if (base.isLocalDraftThread) {
         base.setDraftThreadContext(base.threadId, { interactionMode: mode });
       }
       scheduleComposerFocus();
     },
-    [base, scheduleComposerFocus],
+    [base, scheduleComposerFocus, selectInteraction],
   );
 
   const toggleInteractionMode = useCallback(() => {
@@ -58,6 +64,8 @@ export function useChatViewRuntimeComposerModes({
   }, [base, thread.activePlan?.turnId, thread.cardProposedPlan?.turnId]);
 
   return {
+    providerModeSelection,
+    onProviderModeSelectionChange,
     accessModeChangeId,
     handleRuntimeModeChange,
     handleInteractionModeChange,

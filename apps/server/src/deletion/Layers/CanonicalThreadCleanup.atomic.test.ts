@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { DirectResourceCleanupRepository } from "../../persistence/Services/DirectResourceCleanupRepository.ts";
 import { DirectResourceCleanupRepositoryLive } from "../../persistence/Layers/DirectResourceCleanupRepository.ts";
@@ -24,7 +24,7 @@ const projectionPipeline = {
 const prepareCanonicalRows = Effect.fn("prepareCanonicalRows")(function* (suffix: string) {
   const sql = yield* SqlClient.SqlClient;
   const repository = yield* DirectResourceCleanupRepository;
-  const threadId = ThreadId.makeUnsafe(`canonical-atomic-${suffix}`);
+  const threadId = ThreadId.make(`canonical-atomic-${suffix}`);
   const now = "2026-08-30T00:00:00.000Z";
   const operationId = `operation-${suffix}`;
   yield* sql`

@@ -19,7 +19,11 @@ import { observeV2Subagents } from "./Runtime.subagents.ts";
 import { observeV2OwnedFamily } from "./Runtime.family.observe.ts";
 import { readV2FamilyProjectionInputs } from "./Runtime.family.projection.ts";
 import { recoverV2FamilyStop } from "./Runtime.family.stop.ts";
-import { verifyV2BackgroundProjection, V2BackgroundContractError } from "./Runtime.background.ts";
+import { verifyV2BackgroundProjection } from "./Runtime.background.ts";
+import {
+  openV2ProviderTurnId,
+  reconcileV2ProviderInitiatedTurns,
+} from "./Runtime.providerTurns.ts";
 import { retainV2FamilyOnProcessLoss } from "./Runtime.family.loss.ts";
 import { isV2CancelledReservation } from "./Admission.cancelled.ts";
 import { suspendV2BorrowedOwner } from "./Runtime.transport.ts";
@@ -327,20 +331,30 @@ export async function reconcileV2Runtime(runtime: OpencodeV2Runtime, session: V2
         throw new Error("V2 canonical publication unconfirmed.");
       }
       session.terminalDelivered = true;
+      // A reply the parent started on its own after this turn keeps its own open turn.
+      const providerTurn = openV2ProviderTurnId(session);
       session.session = {
         ...session.session,
-        status: "ready",
-        activeTurnId: undefined,
+        status: providerTurn ? "running" : "ready",
+        activeTurnId: providerTurn,
         lastError: undefined,
       };
     }
+    phase = "provider-initiated reply";
+    const replies = await reconcileV2ProviderInitiatedTurns(
+      runtime,
+      session,
+      messages,
+      projection,
+      validate,
+    );
     // A dirty owner still unwinding requests its next fresh read from onDrained.
     // Merely scheduling that retry must not invalidate the projection just queued.
     session.lease.hub.reconciled(session.native.id, generation);
     session.lease.hub.start();
     // Read-only and never throws; it is not liveness or ownership evidence.
-    await observeV2Subagents(runtime, session, projection.assistants, validate);
-  } catch (error) {
+    await observeV2Subagents(runtime, session, [...projection.assistants, ...replies], validate);
+  } catch {
     try {
       validate();
     } catch {
@@ -350,9 +364,7 @@ export async function reconcileV2Runtime(runtime: OpencodeV2Runtime, session: V2
       runtime,
       session,
       "error",
-      error instanceof V2BackgroundContractError
-        ? error.message
-        : `V2 ${phase} state remains unconfirmed; no automatic resend or replacement. Stop the session to cancel pending work; retry only after existing execution is confirmed.`,
+      `V2 ${phase} state remains unconfirmed; no automatic resend or replacement. Stop the session to cancel pending work; retry only after existing execution is confirmed.`,
     );
   }
 }

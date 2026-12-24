@@ -1,8 +1,9 @@
+import { verifyPackagedVoice } from "./lib/desktop-artifact/voice.verify.ts";
 import { findPackagedDesktopSupervisor } from "./lib/packaged-desktop-supervisor.ts";
 import { smokeTestThreadOrganizationBinary } from "./lib/thread-organization-smoke.ts";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, dirname } from "node:path";
 
 import {
   findPackagedWorkspaceAgent,
@@ -48,6 +49,15 @@ if (requireCodeSignature) {
     expectedWindowsPublisher,
   );
 }
+
+// Resolve voice from the very same unpacked server as the watcher.
+verifyPackagedVoice(
+  dirname(dirname(dirname(binaryPath))),
+  desktopPlatform,
+  architecture,
+  requireCodeSignature,
+  expectedWindowsPublisher,
+);
 
 const result = spawnSync(binaryPath, ["--check"], { encoding: "utf8" });
 if (result.error) {

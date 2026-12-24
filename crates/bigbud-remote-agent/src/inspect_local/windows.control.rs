@@ -18,6 +18,13 @@ pub(crate) fn read_private(path: &str) -> io::Result<Vec<u8>> {
     file::read_private(path)
 }
 
+/// Keep the private generation and its ancestors pinned against reparse/rename races.
+pub(crate) fn pin_terminal_directory(path: &str) -> io::Result<impl Sized> {
+    let directory = Directory::open(path, "-", true)?;
+    directory.revalidate()?;
+    Ok(directory)
+}
+
 pub(crate) struct Publication {
     directory: Directory,
     name: String,

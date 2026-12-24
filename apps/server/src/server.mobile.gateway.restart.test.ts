@@ -5,13 +5,17 @@
  * Runs only when `BIGBUD_MOBILE_GATEWAY_BIN` points at a built gateway.
  */
 import { ORCHESTRATION_WS_METHODS } from "@bigbud/contracts";
+import { CommandId, ThreadId } from "@bigbud/contracts/core/baseSchemas";
+import { MOBILE_RECOVERY_WS_METHODS } from "@bigbud/contracts/server/mobile.recovery";
 import { assert, it } from "@effect/vitest";
-import { Effect, Exit, Scope } from "effect";
+import { Effect, Exit, Scope, Stream } from "effect";
 
 import {
   EXTERNAL_HOST,
   GATEWAY_BIN,
   fetchEffect,
+  desktopRoutesWithLock,
+  mobileSettings,
   realMobileRemoteControl,
   startGateway,
   withGatewayCredential,
@@ -33,7 +37,28 @@ it.layer(serverTestLayer)("server router seam > mobile gateway restart", (it) =>
         const credential = yield* withGatewayCredential;
         const mobile = yield* realMobileRemoteControl;
         yield* buildAppUnderTest({
+          routes: desktopRoutesWithLock,
           layers: {
+            serverSettings: { getSettings: Effect.succeed(mobileSettings(true)) },
+            orchestrationEngine: {
+              serverEpoch: "gateway-restart-epoch",
+              readReplay: (requestedFromSequenceExclusive) =>
+                Effect.succeed({
+                  requestedFromSequenceExclusive,
+                  retainedFromSequenceExclusive: 0,
+                  earliestAvailableSequence: null,
+                  latestSequence: 0,
+                  availability: "available" as const,
+                  complete: true,
+                  events: [],
+                }),
+              openDeliveryLiveCapture: () =>
+                Effect.succeed({
+                  stream: Stream.empty,
+                  isOverflowed: Effect.succeed(false),
+                  close: Effect.void,
+                }),
+            },
             mobileRemoteControl: mobile,
             projectionSnapshotQuery: {
               getMobileRecoveryBaseline: () =>
@@ -53,8 +78,11 @@ it.layer(serverTestLayer)("server router seam > mobile gateway restart", (it) =>
         yield* Effect.addFinalizer(() => Scope.close(firstScope, Exit.void));
         const first = yield* startGateway(backendPort, credential).pipe(Scope.provide(firstScope));
         const listen = `127.0.0.1:${first.port}`;
+        const handshake = `http://${listen}/api/mobile/handshake`;
+        const descriptor = yield* fetchEffect(handshake);
+        assert.equal(descriptor.status, process.platform === "win32" ? 404 : 200);
         const pairing = yield* mobile.createPairing({
-          scope: "thread-control",
+          scope: "read-only",
           baseUrl: `https://${EXTERNAL_HOST}/mobile`,
           backendBaseUrl: `https://${EXTERNAL_HOST}`,
         });
@@ -74,7 +102,10 @@ it.layer(serverTestLayer)("server router seam > mobile gateway restart", (it) =>
         const acrossStop = yield* Effect.scoped(
           withMobileWsRpcClient(wsUrl, (client) =>
             Effect.gen(function* () {
-              yield* client[ORCHESTRATION_WS_METHODS.getSnapshot]({});
+              const before = yield* client[MOBILE_RECOVERY_WS_METHODS.getBaseline]({
+                recoveryAttemptId: "before",
+              });
+              assert.equal(before.recoveryAttemptId, "before");
               yield* Scope.close(firstScope, Exit.void);
               return yield* client[ORCHESTRATION_WS_METHODS.getSnapshot]({}).pipe(
                 Effect.timeout("5 seconds"),
@@ -87,12 +118,42 @@ it.layer(serverTestLayer)("server router seam > mobile gateway restart", (it) =>
 
         // A replacement on the same port serves the same session; no re-pairing.
         yield* startGateway(backendPort, credential, listen);
-        const afterRestart = yield* Effect.scoped(
+        assert.deepEqual(yield* fetchEffect(handshake), descriptor);
+        yield* Effect.scoped(
           withMobileWsRpcClient(wsUrl, (client) =>
-            client[ORCHESTRATION_WS_METHODS.getSnapshot]({}),
+            Effect.gen(function* () {
+              const baseline = yield* client[MOBILE_RECOVERY_WS_METHODS.getBaseline]({
+                recoveryAttemptId: "after",
+              });
+              assert.equal(baseline.recoveryAttemptId, "after");
+              assert.isAtLeast(baseline.snapshot.threads.length, 1);
+              const frames = yield* client[MOBILE_RECOVERY_WS_METHODS.subscribe]({
+                recoveryAttemptId: baseline.recoveryAttemptId,
+                serverEpoch: baseline.serverEpoch,
+                baselineSequence: baseline.snapshotSequence,
+              }).pipe(Stream.take(1), Stream.runCollect, Effect.timeout("5 seconds"));
+              assert.deepEqual(Array.from(frames), [
+                {
+                  type: "caught-up",
+                  version: 1,
+                  route: "direct-unmanaged",
+                  recoveryAttemptId: "after",
+                  serverEpoch: baseline.serverEpoch,
+                  throughSequence: baseline.snapshotSequence,
+                },
+              ]);
+              const denied = yield* client[ORCHESTRATION_WS_METHODS.dispatchCommand]({
+                type: "thread.turn.interrupt",
+                commandId: CommandId.make("denied-after-restart"),
+                threadId: ThreadId.make("thread-default"),
+                createdAt: "2026-11-14T00:00:00.000Z",
+              }).pipe(Effect.result);
+              assert.equal(denied._tag, "Failure");
+              if (denied._tag === "Failure")
+                assert.include(JSON.stringify(denied.failure), "scope");
+            }),
           ),
         );
-        assert.isAtLeast(afterRestart.threads.length, 1);
         const sessions = yield* mobile.listSessions;
         assert.equal(sessions.filter((session) => session.revokedAt === null).length, 1);
       }).pipe(Effect.provide(serverHttpTestLayer)),

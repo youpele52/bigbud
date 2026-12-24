@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { organizationActivitySql } from "../persistence/Layers/ProjectionThreads.aging.ts";
 import {
   organizationAttentionSql,

@@ -1,5 +1,5 @@
 import type { ProjectId, ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option } from "effect";
 
 /** A pending cross-project confirmation for one (caller thread, target project) pair. */
@@ -89,7 +89,7 @@ export interface ThreadCoordinationGrantsShape {
   readonly hasLine: (threadA: ThreadId, threadB: ThreadId) => Effect.Effect<boolean>;
 }
 
-export class ThreadCoordinationGrants extends ServiceMap.Service<
+export class ThreadCoordinationGrants extends Context.Service<
   ThreadCoordinationGrants,
   ThreadCoordinationGrantsShape
 >()("t3/orchestration-tools/Services/ThreadCoordinationGrants") {}

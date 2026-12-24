@@ -1,7 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { assertFailure } from "@effect/vitest/utils";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Layer, Logger, Option, Path, Stream } from "effect";
+import { CurrentLogAnnotations } from "effect/References";
 
 import { KeybindingCommand } from "@bigbud/contracts";
 import { ServerConfig } from "../startup/config";
@@ -109,6 +110,33 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(makeKeybindingsLayer())),
   );
 
+  it.effect("redacts invalid rule contents and parse details from logs", () => {
+    const logs: string[] = [];
+    const logger = Logger.make(({ message, fiber }) => {
+      logs.push(`${String(message)} ${JSON.stringify(fiber.getRef(CurrentLogAnnotations))}`);
+    });
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        '[{"key":"SECRET_KEYBINDING_CONTENT","command":"invalid.command"}]',
+      );
+      const keybindings = yield* Keybindings;
+      yield* keybindings.loadConfigState;
+      const combinedLogs = logs.join(" ");
+      assert.isFalse(combinedLogs.includes("SECRET_KEYBINDING_CONTENT"));
+      assert.isFalse(combinedLogs.includes("invalid.command"));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          makeKeybindingsLayer(),
+          Logger.layer([logger], { mergeWithExisting: false }),
+        ),
+      ),
+    );
+  });
+
   it.effect("fails when config directory is not writable", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -204,6 +232,141 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       for (const command of commands) {
         assert.isTrue(persistedCommands.has(command), `expected persisted command ${command}`);
       }
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("returns exact source revisions and replaces the complete ordered rule list", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      const original = [
+        { key: "mod+j", command: "terminal.toggle", when: "terminalFocus" },
+        { key: "mod+j", command: "terminal.toggle", when: "!terminalFocus" },
+      ] as const;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, original);
+      const keybindings = yield* Keybindings;
+      const snapshot = yield* keybindings.getEditableSnapshot;
+      assert.deepEqual(snapshot.rules, original);
+      assert.isTrue(snapshot.revision.startsWith("sha256:"));
+      assert.isTrue(snapshot.defaults.length > 0);
+      const replacement = [
+        { key: "mod+k", command: "terminal.toggle", when: "terminalFocus" },
+        original[1],
+      ] as const;
+      const saved = yield* keybindings.editRules({
+        revision: snapshot.revision,
+        rules: replacement,
+      });
+      assert.deepEqual(saved.rules, replacement);
+      assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), replacement);
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("rejects stale edits and invalid or lossy whole-list replacements", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+j", command: "terminal.toggle" },
+      ]);
+      const keybindings = yield* Keybindings;
+      const initial = yield* keybindings.getEditableSnapshot;
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        '[{"key":"mod+k","command":"terminal.toggle"}]',
+      );
+      const stale = yield* keybindings
+        .editRules({ revision: initial.revision, rules: [] })
+        .pipe(toDetailResult);
+      assertFailure(stale, "keybindings source changed; reload before saving");
+      const current = yield* keybindings.getEditableSnapshot;
+      const badRule = yield* keybindings
+        .editRules({
+          revision: current.revision,
+          rules: [{ key: "mod+k", command: "terminal.toggle", when: "terminalFocus &&" }],
+        })
+        .pipe(toDetailResult);
+      assertFailure(badRule, "invalid shortcut or condition in rule 0");
+      const lossy = yield* keybindings
+        .editRules({
+          revision: current.revision,
+          rules: [{ key: "mod+k", command: "terminal.toggle", extra: "not supported" } as never],
+        })
+        .pipe(toDetailResult);
+      assertFailure(lossy, "unsupported fields in rule 0");
+      assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
+        { key: "mod+k", command: "terminal.toggle" },
+      ]);
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("opens a change subscription before a safe mutation publishes", () =>
+    Effect.gen(function* () {
+      const keybindings = yield* Keybindings;
+      const changes = yield* keybindings.openChanges;
+      const snapshot = yield* keybindings.getEditableSnapshot;
+      yield* keybindings.editRules({ revision: snapshot.revision, rules: [] });
+      const event = Option.getOrThrow(yield* Stream.runHead(changes));
+      assert.isTrue(event.keybindings.length > 0);
+      assert.deepEqual(event.issues, []);
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("preserves unsupported and over-limit source during startup sync", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      for (const raw of [
+        '[{"key":"mod+x","command":"terminal.toggle","extra":true}]',
+        JSON.stringify(
+          Array.from({ length: 257 }, (_, index) => ({
+            key: `mod+shift+${String.fromCharCode(97 + (index % 26))}`,
+            command: `script.test-${index}.run`,
+          })),
+        ),
+      ]) {
+        yield* fs.writeFileString(keybindingsConfigPath, raw);
+        const keybindings = yield* Keybindings;
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        assert.equal(yield* fs.readFileString(keybindingsConfigPath), raw);
+      }
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("withholds default initialization while a recovery backup is unresolved", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      const backupPath = `${keybindingsConfigPath}.crash-recovery.conflict`;
+      yield* fs.writeFileString(backupPath, '[{"key":"mod+x","command":"terminal.toggle"}]');
+      const keybindings = yield* Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.isFalse(yield* fs.exists(keybindingsConfigPath));
+      const snapshot = yield* keybindings.getEditableSnapshot.pipe(toDetailResult);
+      assertFailure(
+        snapshot,
+        "unresolved keybindings recovery file; compare or recover it before editing",
+      );
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("distinguishes an absent source and protects external changes during writes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      const keybindings = yield* Keybindings;
+      const absent = yield* keybindings.getEditableSnapshot;
+      assert.equal(absent.revision, "absent");
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        '[{"key":"mod+x","command":"terminal.toggle"}]',
+      );
+      const result = yield* keybindings
+        .editRules({ revision: absent.revision, rules: [] })
+        .pipe(toDetailResult);
+      assertFailure(result, "keybindings source changed; reload before saving");
+      assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
+        { key: "mod+x", command: "terminal.toggle" },
+      ]);
     }).pipe(Effect.provide(makeKeybindingsLayer())),
   );
 });

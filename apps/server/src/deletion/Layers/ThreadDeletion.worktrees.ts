@@ -3,7 +3,7 @@ import * as nodeFs from "node:fs/promises";
 
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { ThreadAssetRow } from "./EntityPurge.assets.ts";
 import {

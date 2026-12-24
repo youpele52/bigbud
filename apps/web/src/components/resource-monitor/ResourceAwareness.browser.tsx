@@ -150,7 +150,7 @@ it("uses settings selects and saves memory limits in GiB", async () => {
   await screen.getByRole("option", { name: "bigbud memory" }).click();
   await expect
     .element(screen.getByRole("combobox", { name: "Scope for host-cpu" }))
-    .toHaveTextContent("bigbud core");
+    .toMatchTextContent("bigbud core");
   await screen.getByRole("button", { name: "Save rule" }).first().click();
   await expect.poll(() => api.mutate.mock.calls.length).toBe(1);
   expect(api.mutate.mock.calls[0]?.[0]).toMatchObject({

@@ -5,8 +5,8 @@ import { mergeDeletingSidebarMembership } from "./helpers.sidebar.store";
 
 describe("mergeDeletingSidebarMembership", () => {
   it("retains local deleting ids omitted from the catalog", () => {
-    const deleting = ThreadId.makeUnsafe("deleting");
-    const visible = ThreadId.makeUnsafe("visible");
+    const deleting = ThreadId.make("deleting");
+    const visible = ThreadId.make("visible");
     expect(
       mergeDeletingSidebarMembership({
         catalogThreadIds: [visible],

@@ -2,11 +2,13 @@ import "../../index.css";
 import { page } from "vitest/browser";
 import { afterEach, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import { clearUsageClock, setUsageClock } from "./UsagePage.timestamp.fixture";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 
 let mounted: Awaited<ReturnType<typeof render>> | undefined;
 afterEach(async () => {
   await mounted?.unmount();
+  clearUsageClock();
   mounted = undefined;
 });
 
@@ -18,6 +20,7 @@ it.each([
 ] as const)(
   "shows subordinate reset labels and a half-width divider in compact=%s at viewport=%s",
   async (compact, viewportWidth, width) => {
+    setUsageClock("12-hour");
     await page.viewport(viewportWidth, 900);
     const expiry = "2026-10-29T19:06:00Z";
     mounted = await render(
@@ -29,6 +32,7 @@ it.each([
               source: "codex-app-server",
               status: "available",
               checkedAt: expiry,
+              lastSuccessfulAt: expiry,
               windows: [
                 {
                   id: "primary",
@@ -123,6 +127,18 @@ it.each([
       getComputedStyle(claude.element()).borderBottomColor,
     );
     expect(claude.element().getBoundingClientRect().width).toBe(sectionRect.width);
+    setUsageClock("24-hour");
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date(expiry));
+    await expect.element(codex).not.toMatchTextContent(/[AP]M /);
+    for (const prefix of ["Resets", "Expires", "Last successful update:"]) {
+      await expect
+        .element(codex.getByText(new RegExp(`^${prefix} .* at ${clock} `)).first())
+        .toBeVisible();
+    }
     expect(
       parseFloat(getComputedStyle(codex.element()).borderTopWidth) +
         parseFloat(getComputedStyle(claude.element()).borderBottomWidth),

@@ -1,9 +1,12 @@
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
+import * as Rpc from "effect/rpc/Rpc";
 
 import { WS_METHODS } from "../constants/websocket.constant";
 import {
   ServerGetRemoteAgentManualInstallInput,
   ServerGetRemoteAgentManualInstallResult,
+  ServerSetupTerminalHelperInput,
+  ServerSetupTerminalHelperResult,
   ServerRemoveRemoteAgentInput,
   ServerRemoveRemoteAgentResult,
 } from "./server.remoteAgentInstall";
@@ -26,6 +29,17 @@ import {
   ServerRemoteConnectionInput,
   ServerRemoteConnectionResult,
 } from "./server.remoteConnection";
+
+export class TerminalHelperSetupAuthority extends RpcMiddleware.Service<TerminalHelperSetupAuthority>()(
+  "bigbud/server/TerminalHelperSetupAuthority",
+  { error: ServerInstallRemoteAgentError },
+) {}
+
+export const WsServerSetupTerminalHelperRpc = Rpc.make(WS_METHODS.serverSetupTerminalHelper, {
+  payload: ServerSetupTerminalHelperInput,
+  success: ServerSetupTerminalHelperResult,
+  error: ServerInstallRemoteAgentError,
+}).middleware(TerminalHelperSetupAuthority);
 
 export const WsServerRestartRemoteAgentRpc = Rpc.make(WS_METHODS.serverRestartRemoteAgent, {
   payload: ServerRestartRemoteAgentInput,

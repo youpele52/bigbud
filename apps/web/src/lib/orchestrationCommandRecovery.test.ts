@@ -15,8 +15,8 @@ import {
 
 const command = {
   type: "thread.archive" as const,
-  commandId: CommandId.makeUnsafe("command-recovery-test"),
-  threadId: ThreadId.makeUnsafe("thread-recovery-test"),
+  commandId: CommandId.make("command-recovery-test"),
+  threadId: ThreadId.make("thread-recovery-test"),
 };
 
 const storage = new Map<string, string>();
@@ -110,11 +110,11 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
   });
 
   it("persists project create, edit, and delete attempts until canonical replay", async () => {
-    const projectId = ProjectId.makeUnsafe("project-crud");
+    const projectId = ProjectId.make("project-crud");
     const commands = [
       {
         type: "project.create" as const,
-        commandId: CommandId.makeUnsafe("project-create"),
+        commandId: CommandId.make("project-create"),
         projectId,
         title: "Project",
         workspaceRoot: null,
@@ -122,13 +122,13 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
       },
       {
         type: "project.meta.update" as const,
-        commandId: CommandId.makeUnsafe("project-edit"),
+        commandId: CommandId.make("project-edit"),
         projectId,
         title: "Renamed project",
       },
       {
         type: "project.delete" as const,
-        commandId: CommandId.makeUnsafe("project-delete"),
+        commandId: CommandId.make("project-delete"),
         projectId,
       },
     ];
@@ -151,7 +151,7 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
     const cleared = await clearPersistedCommandsForCanonicalEvents(
       commands.map((command) => ({
         sequence: 1,
-        eventId: EventId.makeUnsafe(`event-${command.commandId}`),
+        eventId: EventId.make(`event-${command.commandId}`),
         aggregateKind: "project" as const,
         aggregateId: projectId,
         occurredAt: "2026-08-27T00:00:00.000Z",
@@ -206,7 +206,7 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
     const sensitiveCommands = [
       {
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("sensitive-turn"),
+        commandId: CommandId.make("sensitive-turn"),
         threadId: command.threadId,
         message: {
           messageId: "message-turn",
@@ -220,7 +220,7 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
       },
       {
         type: "thread.shell.run",
-        commandId: CommandId.makeUnsafe("sensitive-shell"),
+        commandId: CommandId.make("sensitive-shell"),
         threadId: command.threadId,
         message: { messageId: "message-shell", role: "user", text: "run secret", attachments: [] },
         shellCommand: "printenv PRIVATE_TOKEN",
@@ -228,7 +228,7 @@ describe("dispatchCommandWithOutcomeRecovery", () => {
       },
       {
         type: "thread.user-input.respond",
-        commandId: CommandId.makeUnsafe("sensitive-input"),
+        commandId: CommandId.make("sensitive-input"),
         threadId: command.threadId,
         requestId: "request-sensitive",
         answers: { password: "private answer" },

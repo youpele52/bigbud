@@ -4,7 +4,7 @@ import type { PersistedUiState } from "./ui.store.types";
 
 export function sanitizePersistedLastActiveThreadId(value: unknown): ThreadId | null {
   return typeof value === "string" && value.length > 0 && value.trim() === value
-    ? ThreadId.makeUnsafe(value)
+    ? ThreadId.make(value)
     : null;
 }
 

@@ -12,7 +12,7 @@ import {
 
 function makeThread(overrides: Partial<Thread> = {}): Thread {
   return {
-    id: ThreadId.makeUnsafe("thread-1"),
+    id: ThreadId.make("thread-1"),
     codexThreadId: null,
     projectId: "project-1" as never,
     title: "Thread",
@@ -42,9 +42,9 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
 describe("resolveAdjacentThreadId", () => {
   it("resolves adjacent thread ids in ordered sidebar traversal", () => {
     const threads = [
-      ThreadId.makeUnsafe("thread-1"),
-      ThreadId.makeUnsafe("thread-2"),
-      ThreadId.makeUnsafe("thread-3"),
+      ThreadId.make("thread-1"),
+      ThreadId.make("thread-2"),
+      ThreadId.make("thread-3"),
     ];
 
     expect(
@@ -91,21 +91,21 @@ describe("getVisibleSidebarThreadIds", () => {
       getVisibleSidebarThreadIds([
         {
           renderedThreadIds: [
-            ThreadId.makeUnsafe("thread-12"),
-            ThreadId.makeUnsafe("thread-11"),
-            ThreadId.makeUnsafe("thread-10"),
+            ThreadId.make("thread-12"),
+            ThreadId.make("thread-11"),
+            ThreadId.make("thread-10"),
           ],
         },
         {
-          renderedThreadIds: [ThreadId.makeUnsafe("thread-8"), ThreadId.makeUnsafe("thread-6")],
+          renderedThreadIds: [ThreadId.make("thread-8"), ThreadId.make("thread-6")],
         },
       ]),
     ).toEqual([
-      ThreadId.makeUnsafe("thread-12"),
-      ThreadId.makeUnsafe("thread-11"),
-      ThreadId.makeUnsafe("thread-10"),
-      ThreadId.makeUnsafe("thread-8"),
-      ThreadId.makeUnsafe("thread-6"),
+      ThreadId.make("thread-12"),
+      ThreadId.make("thread-11"),
+      ThreadId.make("thread-10"),
+      ThreadId.make("thread-8"),
+      ThreadId.make("thread-6"),
     ]);
   });
 
@@ -114,43 +114,32 @@ describe("getVisibleSidebarThreadIds", () => {
       getVisibleSidebarThreadIds([
         {
           shouldShowThreadPanel: false,
-          renderedThreadIds: [
-            ThreadId.makeUnsafe("thread-hidden-2"),
-            ThreadId.makeUnsafe("thread-hidden-1"),
-          ],
+          renderedThreadIds: [ThreadId.make("thread-hidden-2"), ThreadId.make("thread-hidden-1")],
         },
         {
           shouldShowThreadPanel: true,
-          renderedThreadIds: [ThreadId.makeUnsafe("thread-12"), ThreadId.makeUnsafe("thread-11")],
+          renderedThreadIds: [ThreadId.make("thread-12"), ThreadId.make("thread-11")],
         },
       ]),
-    ).toEqual([ThreadId.makeUnsafe("thread-12"), ThreadId.makeUnsafe("thread-11")]);
+    ).toEqual([ThreadId.make("thread-12"), ThreadId.make("thread-11")]);
   });
 
   it("can prepend visible recent chats before project threads", () => {
-    const recentThreadIds = [ThreadId.makeUnsafe("chat-2"), ThreadId.makeUnsafe("chat-1")];
+    const recentThreadIds = [ThreadId.make("chat-2"), ThreadId.make("chat-1")];
     expect([
       ...recentThreadIds,
       ...getVisibleSidebarThreadIds([
         {
           shouldShowThreadPanel: true,
-          renderedThreadIds: [ThreadId.makeUnsafe("thread-12")],
+          renderedThreadIds: [ThreadId.make("thread-12")],
         },
       ]),
-    ]).toEqual([
-      ThreadId.makeUnsafe("chat-2"),
-      ThreadId.makeUnsafe("chat-1"),
-      ThreadId.makeUnsafe("thread-12"),
-    ]);
+    ]).toEqual([ThreadId.make("chat-2"), ThreadId.make("chat-1"), ThreadId.make("thread-12")]);
   });
 });
 
 describe("getVisibleRecentThreadIds", () => {
-  const threads = [
-    ThreadId.makeUnsafe("chat-1"),
-    ThreadId.makeUnsafe("chat-2"),
-    ThreadId.makeUnsafe("chat-3"),
-  ];
+  const threads = [ThreadId.make("chat-1"), ThreadId.make("chat-2"), ThreadId.make("chat-3")];
 
   it("returns no recent threads when recents is collapsed", () => {
     expect(
@@ -171,7 +160,7 @@ describe("getVisibleRecentThreadIds", () => {
         showAll: false,
         initialVisibleCount: 2,
       }),
-    ).toEqual([ThreadId.makeUnsafe("chat-1"), ThreadId.makeUnsafe("chat-2")]);
+    ).toEqual([ThreadId.make("chat-1"), ThreadId.make("chat-2")]);
   });
 
   it("returns all recent threads after see more is opened", () => {
@@ -190,43 +179,43 @@ describe("getVisibleThreadsForProject", () => {
   it("includes the active thread even when it falls below the folded preview", () => {
     const threads = Array.from({ length: 8 }, (_, index) =>
       makeThread({
-        id: ThreadId.makeUnsafe(`thread-${index + 1}`),
+        id: ThreadId.make(`thread-${index + 1}`),
         title: `Thread ${index + 1}`,
       }),
     );
 
     const result = getVisibleThreadsForProject({
       threads,
-      activeThreadId: ThreadId.makeUnsafe("thread-8"),
+      activeThreadId: ThreadId.make("thread-8"),
       isThreadListExpanded: false,
       previewLimit: 4,
     });
 
     expect(result.hasHiddenThreads).toBe(true);
     expect(result.visibleThreads.map((thread) => thread.id)).toEqual([
-      ThreadId.makeUnsafe("thread-1"),
-      ThreadId.makeUnsafe("thread-2"),
-      ThreadId.makeUnsafe("thread-3"),
-      ThreadId.makeUnsafe("thread-4"),
-      ThreadId.makeUnsafe("thread-8"),
+      ThreadId.make("thread-1"),
+      ThreadId.make("thread-2"),
+      ThreadId.make("thread-3"),
+      ThreadId.make("thread-4"),
+      ThreadId.make("thread-8"),
     ]);
     expect(result.hiddenThreads.map((thread) => thread.id)).toEqual([
-      ThreadId.makeUnsafe("thread-5"),
-      ThreadId.makeUnsafe("thread-6"),
-      ThreadId.makeUnsafe("thread-7"),
+      ThreadId.make("thread-5"),
+      ThreadId.make("thread-6"),
+      ThreadId.make("thread-7"),
     ]);
   });
 
   it("returns all threads when the list is expanded", () => {
     const threads = Array.from({ length: 8 }, (_, index) =>
       makeThread({
-        id: ThreadId.makeUnsafe(`thread-${index + 1}`),
+        id: ThreadId.make(`thread-${index + 1}`),
       }),
     );
 
     const result = getVisibleThreadsForProject({
       threads,
-      activeThreadId: ThreadId.makeUnsafe("thread-8"),
+      activeThreadId: ThreadId.make("thread-8"),
       isThreadListExpanded: true,
       previewLimit: 4,
     });

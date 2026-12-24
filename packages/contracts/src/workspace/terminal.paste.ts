@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "../core/baseSchemas";
 import { DEFAULT_TERMINAL_ID } from "../constants/terminal.constant";
+import * as Effect from "effect/Effect";
 
 /** Bytes per `chunk` call before base64; well under the WebSocket and agent frame limits. */
 export const TERMINAL_PASTE_CHUNK_BYTES = 256 * 1024;
@@ -23,7 +24,7 @@ export const TerminalPasteStageBeginInput = Schema.Struct({
   op: Schema.Literal("begin"),
   threadId: TrimmedNonEmptyString,
   terminalId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)).pipe(
-    Schema.withDecodingDefault(() => DEFAULT_TERMINAL_ID),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_TERMINAL_ID)),
   ),
   expectedGeneration: Schema.optional(TrimmedNonEmptyString),
   /** Display name only; the staged name is random. Used for the extension when no magic match. */
@@ -89,7 +90,7 @@ export const TerminalPasteStageErrorCode = Schema.Literals([
 ]);
 export type TerminalPasteStageErrorCode = typeof TerminalPasteStageErrorCode.Type;
 
-export class TerminalPasteStageError extends Schema.TaggedErrorClass<TerminalPasteStageError>()(
+export class TerminalPasteStageError extends Schema.TaggedError<TerminalPasteStageError>()(
   "TerminalPasteStageError",
   {
     code: TerminalPasteStageErrorCode,

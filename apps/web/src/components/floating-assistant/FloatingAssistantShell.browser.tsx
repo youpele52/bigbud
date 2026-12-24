@@ -33,7 +33,7 @@ import { CompactChatShell } from "./FloatingAssistantShell";
 import { threadDetail, threadSummary } from "./CompactChatSynchronization.browser/fixtures";
 
 const NOW = "2026-08-16T12:00:00.000Z";
-const MAIN_PROJECT_ID = ProjectId.makeUnsafe("main-project");
+const MAIN_PROJECT_ID = ProjectId.make("main-project");
 
 const chatsProjectPage = {
   projectionSequence: 12,
@@ -294,7 +294,7 @@ describe("CompactChatShell", () => {
   });
 
   it("selects completed threads from recents without a completed section", async () => {
-    const completedThreadId = ThreadId.makeUnsafe("completed-thread");
+    const completedThreadId = ThreadId.make("completed-thread");
     const completedSummary = mapSidebarThreadSummary({
       ...threadSummary(completedThreadId, 13),
       title: "Completed task",

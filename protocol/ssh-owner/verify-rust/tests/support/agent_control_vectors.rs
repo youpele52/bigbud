@@ -109,6 +109,42 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
             request(Operation::AgentProxyLeaseOpen(v1::AgentProxyLeaseOpen {
                 lease: proxy.clone(),
                 runtime: Some(runtime.clone()),
+                scoped_workspace: None,
+                terminal_helper: None,
+            })),
+        ),
+        (
+            "agent_scoped_workspace_open",
+            request(Operation::AgentProxyLeaseOpen(v1::AgentProxyLeaseOpen {
+                lease: proxy.clone(),
+                runtime: None,
+                terminal_helper: None,
+                scoped_workspace: Some(v1::AgentScopedWorkspace {
+                    runtime: Some(runtime.clone()),
+                    registry_sha256: "ab".repeat(32),
+                }),
+            })),
+        ),
+        (
+            "agent_terminal_helper_open",
+            request(Operation::AgentProxyLeaseOpen(v1::AgentProxyLeaseOpen {
+                lease: proxy.clone(),
+                terminal_helper: Some(Box::new(v1::AgentTerminalHelper {
+                    ensure_running: false,
+                    runtime: Some(runtime.clone()),
+                })),
+                ..Default::default()
+            })),
+        ),
+        (
+            "agent_terminal_helper_start",
+            request(Operation::AgentProxyLeaseOpen(v1::AgentProxyLeaseOpen {
+                lease: proxy.clone(),
+                terminal_helper: Some(Box::new(v1::AgentTerminalHelper {
+                    ensure_running: true,
+                    runtime: Some(runtime.clone()),
+                })),
+                ..Default::default()
             })),
         ),
         (
