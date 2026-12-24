@@ -95,7 +95,7 @@ export const presentationStates = [
     name: "model-picker",
     path,
     ready: async (page) => {
-      const trigger = page.getByRole("button", { name: /Gpt 5.4/ });
+      const trigger = page.getByRole("button", { name: /GPT-5\.4/ });
       await trigger.waitFor();
       await trigger.focus();
       await page.keyboard.press("Enter");

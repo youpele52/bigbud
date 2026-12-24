@@ -12,6 +12,8 @@ import {
   nowIso,
 } from "./orchestrationEngine.integration.shared.ts";
 
+const REAL_CODEX_MODEL = "gpt-6-luna";
+
 it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
   "keeps the same Codex provider thread across runtime mode switches",
   () =>
@@ -29,7 +31,7 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
             workspaceRoot: harness.workspaceDir,
             defaultModelSelection: {
               provider: "codex",
-              model: "gpt-5.3-codex",
+              model: REAL_CODEX_MODEL,
             },
             createdAt,
           });
@@ -42,7 +44,7 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
             title: "Integration Thread",
             modelSelection: {
               provider: "codex",
-              model: "gpt-5.3-codex",
+              model: REAL_CODEX_MODEL,
             },
             interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
             runtimeMode: "full-access",
