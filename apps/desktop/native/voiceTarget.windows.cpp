@@ -1,8 +1,15 @@
 #define WIN32_LEAN_AND_MEAN
 #include "voiceDelivery.h"
-#include <initguid.h>
-#include <uiautomationclient.h>
+
+// The UI Automation headers need COM's `interface`, which WIN32_LEAN_AND_MEAN leaves out of
+// windows.h, so ole2.h comes first. initguid.h then defines their GUIDs in this file.
 #include <windows.h>
+
+#include <ole2.h>
+
+#include <initguid.h>
+
+#include <uiautomationclient.h>
 
 #include <algorithm>
 #include <cstring>

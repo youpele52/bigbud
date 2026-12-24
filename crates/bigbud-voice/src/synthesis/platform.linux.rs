@@ -34,11 +34,13 @@ fn voice_list(output: &str) -> Vec<Value> {
     output
         .lines()
         .filter_map(|line| {
-            let fields = line.split_whitespace().collect::<Vec<_>>();
-            if fields.len() < 5 || fields[0].parse::<u32>().is_err() {
-                return None;
-            }
-            Some(json!({"id":fields[4],"name":fields[3].replace('_'," "),"language":fields[1]}))
+            let mut fields = line.split_whitespace();
+            fields.next()?.parse::<u32>().ok()?;
+            let language = fields.next()?;
+            let _age_and_gender = fields.next()?;
+            let name = fields.next()?.replace('_', " ");
+            let id = fields.next()?;
+            Some(json!({"id":id,"name":name,"language":language}))
         })
         .take(512)
         .collect()

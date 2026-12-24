@@ -104,9 +104,26 @@ jobs:
           curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_VERSION"
           claude="$HOME/.local/share/claude/versions/$CLAUDE_VERSION"
           file "$claude" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"
+          # GitHub's Intel builds from 1.0.128 on have a malformed thread-local section, so macOS
+          # stops them before any code runs (github/copilot-cli#5782). Only that exact loader error,
+          # only on Intel, drops the one live Copilot case; the private Copilot route is closed
+          # until isolatedCopilotQualifiedVersion changes. A build that starts is tested again.
+          live_copilot=1
+          if ! started="$("$copilot" --version 2>&1)"; then
+            printf '%s\n' "$started"
+            if [[ "${{ matrix.arch }}" == x86_64 && "$started" == *"unsupported thread-local, larger than 4GB"* ]]; then
+              echo "::warning::Copilot $COPILOT_VERSION cannot start on Intel macOS (github/copilot-cli#5782); its live isolation case is NOT qualified"
+              live_copilot=0
+            else
+              echo "::error::Copilot $COPILOT_VERSION does not start"; exit 1
+            fi
+          fi
           {
             echo "BIGBUD_CODEX_SANDBOX_BINARY=$codex"
-            echo "BIGBUD_TEST_ISOLATED_COPILOT_BINARY=$copilot"
+            echo "LIVE_COPILOT=$live_copilot"
+            if [[ "$live_copilot" == 1 ]]; then
+              echo "BIGBUD_TEST_ISOLATED_COPILOT_BINARY=$copilot"
+            fi
             echo "BIGBUD_TEST_ISOLATED_CLAUDE_BINARY=$claude"
           } >> "$GITHUB_ENV"
 
@@ -123,8 +140,11 @@ jobs:
             src/provider/Layers/Codex/Adapter.destination.recovery.test.ts \
             src/provider/Layers/Codex/Adapter.destination.test.ts \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
-          # Skipped required cases fail the job, as on Linux and Windows.
-          jq -e '.numPendingTests == 0 and .numTodoTests == 0 and .numFailedTests == 0 and .numPassedTests == 20' "$RUNNER_TEMP/vitest.json"
+          # Skipped required cases fail the job, as on Linux and Windows. The one exception is the
+          # live Copilot case when the step above proved that the vendor binary cannot start.
+          jq -e --argjson live "$LIVE_COPILOT" '
+            .numPendingTests == (1 - $live) and .numTodoTests == 0 and .numFailedTests == 0
+            and .numPassedTests == (19 + $live)' "$RUNNER_TEMP/vitest.json"
 
       - name: Remove disposable provider state
         if: always()

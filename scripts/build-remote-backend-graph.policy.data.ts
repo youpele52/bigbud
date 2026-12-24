@@ -21,7 +21,12 @@
  * import keeps the SDK's session-transcript reader and its schema validators, which the bundle
  * used to drop as dead code. The SDK version is unchanged (0.3.310), and the region keeps the
  * same four loader sites with the same arguments; it adds no `eval`, `import()`, `require` or
- * `Function` call. */
+ * `Function` call. On 24 Dec 2026 the Claude agent SDK region was re-pinned: the private Claude
+ * route imports `createSdkMcpServer` and `tool`, which keeps the SDK's in-process MCP server that
+ * the bundle used to drop as dead code. Building without that one import reproduces the previous
+ * pin exactly; with it the region only gains lines, and the three loader sites keep their
+ * arguments. The SDK version is unchanged (0.3.352). The same review added `zod/v4/core/util.js`
+ * and `@effect/platform-node/dist/internal/http.js`, both newly reached with a loader site. */
 const loader = (member: string, sha256: string, reason: string, roots: string[] = []) => ({
   member,
   sha256,
@@ -69,8 +74,18 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     ),
     loader(
       "@anthropic-ai/claude-agent-sdk/sdk.mjs",
-      "7f71cd41058c3eed37538ba4edba03bad6b8bb3d1ad0ece7af4d288ba032a9ad",
+      "40d56ea420313e8c3eb28f47ed016fe932ca48b783f8e5f1d6bdf294170d0aa1",
       "Claude Agent SDK 0.3.352: AJV validator codegen, an empty JIT probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
+    ),
+    loader(
+      "zod/v4/core/util.js",
+      "bafd4f0c617a59bcfa9dccda10df8837e42302db8c2b007eaac23a504b82247a",
+      "zod's JIT probe: an empty Function call inside try/catch that only tests whether code generation is allowed; loads no modules.",
+    ),
+    loader(
+      "@effect/platform-node/dist/internal/http.js",
+      "5a3ca18de9fb84a817c2be150a5c9f7799a6b1f804caa36d7f2cc12b07d5d083",
+      "Effect's Node HTTP server requires the built-in node:http by constant specifier; its created require is used for nothing else.",
     ),
     // Pi closure, reached through the reviewed Pi CLI root and its rpc-entry export.
     loader(

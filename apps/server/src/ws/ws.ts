@@ -50,6 +50,7 @@ import {
   isTrustedRetentionMutationOrigin,
   makeRetentionMutationAuthorization,
 } from "./wsRetentionMutationAuthorization.ts";
+import { largeRpcGroupLayer } from "./ws.layer.ts";
 import type { BootstrapCommandLock } from "./wsBootstrap.lock.ts";
 import { makeWsRpcHttpEffectWithSshMonitorCleanup } from "./wsSshMonitor.protocol.ts";
 import { forgetSshMonitorInstance } from "../ssh/sshMonitor.connections.ts";
@@ -94,7 +95,8 @@ const makeWsRpcLayer = (
     Effect.Success<ReturnType<typeof makeRemoteBackendRelayRoute>>
   >["handlers"],
 ) =>
-  WsRpcGroup.toLayer(
+  largeRpcGroupLayer(
+    WsRpcGroup,
     Effect.gen(function* () {
       const base = yield* makeWsRpcContext(withBootstrapCommandLock, monitorInstanceId);
       const context = yield* withProductionWorkspace(base);
