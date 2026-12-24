@@ -146,7 +146,25 @@ export interface TerminalDrainPane {
   readonly keepMode: boolean;
 }
 
+/** What command suggestions may know about one live pane (never its output or input). */
+export interface TerminalCommandContext {
+  /** The execution target the pane runs on; history is kept per scope. */
+  readonly scope: string;
+  readonly generation: string;
+  /** A tagged bigbud shell marker was seen in the current runtime. */
+  readonly marked: boolean;
+  /** The folder of the latest tagged prompt, when sent uncut. */
+  readonly cwd?: string;
+  readonly shellLabel?: string;
+  readonly executionTargetKind: "local" | "wsl" | "direct-ssh" | "remote-agent";
+}
+
 export interface TerminalManagerShape {
+  /** Facts for command suggestions; absent on managers that do not track them. */
+  readonly commandContext?: (input: {
+    readonly threadId: string;
+    readonly terminalId: string;
+  }) => Effect.Effect<TerminalCommandContext, TerminalError>;
   readonly remoteInventory?: (
     input: TerminalRemoteInventoryInput,
   ) => Effect.Effect<TerminalRemoteInventory, TerminalError>;

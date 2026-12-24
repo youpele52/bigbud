@@ -7,6 +7,7 @@ import {
   terminalPaneWork,
   terminalWorkAllowsIdle,
   invalidateTerminalWorkAssessment,
+  terminalSubprocessKnown,
 } from "./Manager.idleWork.ts";
 import { createTerminalSessionState } from "./Manager.session.state.ts";
 import { FakePtyProcess } from "./Manager.test.helpers.ts";
@@ -215,5 +216,33 @@ describe("server-owned terminal idle facts", () => {
     }
     await Effect.runPromise(invalidateTerminalWorkAssessment(ctx, [expected]));
     expect(terminalPaneWork(session)).toBe("unknown");
+  });
+
+  it("tells clients once that a known foreground state became unknown", async () => {
+    const session = pane();
+    session.hasRunningSubprocess = true;
+    assess(session);
+    const state: TerminalManagerState = {
+      sessions: new Map([[toSessionKey("thread", "one"), session]]),
+      killFibers: new Map(),
+    };
+    const published: unknown[] = [];
+    const ctx = {
+      modifyManagerState: <A>(
+        f: (state: TerminalManagerState) => readonly [A, TerminalManagerState],
+      ) => Effect.sync(() => f(state)[0]),
+      publishEvent: (event: unknown) => Effect.sync(() => void published.push(event)),
+    };
+    expect(terminalSubprocessKnown(session)).toBe(true);
+    await Effect.runPromise(invalidateTerminalWorkAssessment(ctx, [{ ...session }]));
+    await Effect.runPromise(invalidateTerminalWorkAssessment(ctx, [{ ...session }]));
+    expect(terminalSubprocessKnown(session)).toBe(false);
+    expect(published).toEqual([
+      expect.objectContaining({
+        type: "activity",
+        hasRunningSubprocess: true,
+        subprocessKnown: false,
+      }),
+    ]);
   });
 });

@@ -285,6 +285,19 @@ export function makeInternalTextGenerationRouter(deps: {
           ? service.generatePromptSuggestion({ ...input, modelSelection: selection })
           : unsupported("generatePromptSuggestion", selection);
       }),
+    // Exact model, never a fallback; providers without the operation are unsupported.
+    generateTerminalCommandSuggestion: (input) =>
+      // A suggestion never falls back to a thread's last successful model.
+      run(
+        "generateTerminalCommandSuggestion",
+        { ...input, successfulModelSelection: null },
+        (selection) => {
+          const generate = route(selection)?.generateTerminalCommandSuggestion;
+          return generate
+            ? generate({ ...input, modelSelection: selection })
+            : unsupported("generateTerminalCommandSuggestion", selection);
+        },
+      ),
   } satisfies TextGenerationShape;
 }
 

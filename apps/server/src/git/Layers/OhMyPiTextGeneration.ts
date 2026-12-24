@@ -9,6 +9,7 @@ import {
   makeStructuredTextGeneration,
   type StructuredRunner,
 } from "./TextGeneration.structured.ts";
+import { makeGenerateTerminalCommandSuggestion } from "./TextGeneration.terminalCommand.ts";
 
 export function makeOhMyPiTextGeneration(settings: OhMyPiBackgroundSettings) {
   const run: StructuredRunner<"ohMyPi"> = (input) =>
@@ -34,5 +35,12 @@ export function makeOhMyPiTextGeneration(settings: OhMyPiBackgroundSettings) {
         ),
       );
     });
-  return makeStructuredTextGeneration("ohMyPi", run);
+  return {
+    ...makeStructuredTextGeneration("ohMyPi", run),
+    // `--no-tools --no-session` in its own temporary folder; any tool frame ends the run.
+    generateTerminalCommandSuggestion: makeGenerateTerminalCommandSuggestion({
+      provider: "ohMyPi",
+      run: (input) => run({ ...input, operation: "generateTerminalCommandSuggestion" }),
+    }),
+  };
 }

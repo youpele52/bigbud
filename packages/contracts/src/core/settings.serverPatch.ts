@@ -8,6 +8,7 @@ import { InyosiraIdleSettingsPatchFields } from "./settings.inyosira";
 import { TerminalActivitySettingsPatchFields } from "./settings.terminalActivity";
 import { TerminalPasteSettingsPatchFields } from "./settings.terminalPaste";
 import { TerminalLifecycleSettingsPatchFields } from "./settings.terminalLifecycle";
+import { TerminalCommandSuggestionSettingsPatchFields } from "./settings.terminalSuggestions";
 import { SearchSettingsPatchFields } from "./settings.search";
 import { AgentAccessSettingsPatchFields } from "./settings.agentAccess";
 import { OpencodeV2NativeServiceTrust, OpencodeV2PluginConfigRoot } from "./settings.opencodeV2";
@@ -183,6 +184,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ...TerminalActivitySettingsPatchFields,
   ...TerminalPasteSettingsPatchFields,
   ...TerminalLifecycleSettingsPatchFields,
+  ...TerminalCommandSuggestionSettingsPatchFields,
   ...SearchSettingsPatchFields,
   ...AgentAccessSettingsPatchFields,
   providers: Schema.optionalKey(

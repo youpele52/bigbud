@@ -4,6 +4,7 @@ import { Effect, Option } from "effect";
 import { isWslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { toSessionKey } from "./Manager.shell";
+import { terminalSubprocessKnown } from "./Manager.idleWork.ts";
 import { terminalInventoryEntry } from "./Manager.hostInventory.ts";
 import type { SessionApiContext } from "./Manager.session.types.ts";
 import type { TerminalSubscribeOptions } from "../Services/Manager";
@@ -83,6 +84,7 @@ export function subscribeToTerminalEvents(
               terminalId: session.terminalId,
               createdAt: session.updatedAt,
               hasRunningSubprocess: session.status === "running" && session.hasRunningSubprocess,
+              subprocessKnown: session.status !== "running" || terminalSubprocessKnown(session),
             });
           }
           if (session.status === "exited" || session.status === "error") {

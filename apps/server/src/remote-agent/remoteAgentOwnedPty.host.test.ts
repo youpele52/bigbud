@@ -17,6 +17,10 @@ const owner = (hostFeatures?: { screen: boolean; lifecycle: boolean }) => ({
 describe("per-PTY host features", () => {
   it("has a screen model and lifecycle state only when the create sent a lifecycle field", () => {
     expect(remoteAgentPtyHostFeatures({})).toEqual({ screen: false, lifecycle: false });
+    expect(remoteAgentPtyHostFeatures({ shellIntegration: { files: [] } })).toEqual({
+      screen: false,
+      lifecycle: false,
+    });
     expect(remoteAgentPtyHostFeatures({ lifecycleManaged: true })).toEqual({
       screen: true,
       lifecycle: true,

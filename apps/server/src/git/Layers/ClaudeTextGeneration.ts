@@ -22,6 +22,7 @@ import { CliProxyLifecycle } from "../../provider/Services/CliProxy/Lifecycle.ts
 import { CliProxyLifecycleLive } from "../../provider/Layers/CliProxy/Lifecycle.ts";
 import { resolveCliProxyRuntimeConfig } from "../../provider/Layers/CliProxy/RuntimeConfig.ts";
 import { makeGeneratePromptSuggestion } from "./TextGeneration.promptSuggestion.ts";
+import { makeGenerateTerminalCommandSuggestion } from "./TextGeneration.terminalCommand.ts";
 import { makeClaudeJsonRunner } from "./ClaudeTextGeneration.runner.ts";
 
 const makeClaudeTextGeneration = Effect.gen(function* () {
@@ -217,6 +218,16 @@ const makeClaudeTextGeneration = Effect.gen(function* () {
           ...args,
           operation: "generatePromptSuggestion",
           outputSchemaJson: outputSchema,
+        }),
+    }),
+    generateTerminalCommandSuggestion: makeGenerateTerminalCommandSuggestion({
+      provider: "claudeAgent",
+      run: ({ outputSchema, ...args }) =>
+        runClaudeJson({
+          ...args,
+          operation: "generateTerminalCommandSuggestion",
+          outputSchemaJson: outputSchema,
+          toolFree: true,
         }),
     }),
   } satisfies TextGenerationShape;

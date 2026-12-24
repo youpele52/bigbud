@@ -15,6 +15,7 @@ export type CodexTextGenerationOperation =
   | "generateThreadTitle"
   | "generateThreadElevatorSummary"
   | "generatePromptSuggestion"
+  | "generateTerminalCommandSuggestion"
   | "generateThreadHandoff";
 
 export const readStreamAsString = <E>(

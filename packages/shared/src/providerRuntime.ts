@@ -1,3 +1,10 @@
+import {
+  BEARER_VALUE_PATTERN,
+  HTTP_URL_PATTERN,
+  SECRET_LABEL_VALUE_PATTERN,
+  UNDERSCORE_KEY_PATTERN,
+} from "./secretPatterns";
+
 export type ProviderTaskRevision = number | string;
 
 /** Provider-neutral ordering metadata for reconciling task patches across event sources. */
@@ -125,10 +132,10 @@ const TRUNCATED = "…";
 
 function redactSensitiveText(value: string): string {
   return value
-    .replace(/https?:\/\/[^\s)\]}>,]+/giu, "[redacted-url]")
-    .replace(/\b(?:sk|pk|rk)_[a-z0-9_-]{8,}\b/giu, REDACTED)
-    .replace(/\bbearer\s+[^\s,;]+/giu, REDACTED)
-    .replace(/\b(?:token|api[_-]?key|secret|password)\s*[:=]\s*[^\s,;]+/giu, REDACTED);
+    .replace(HTTP_URL_PATTERN, "[redacted-url]")
+    .replace(UNDERSCORE_KEY_PATTERN, REDACTED)
+    .replace(BEARER_VALUE_PATTERN, REDACTED)
+    .replace(SECRET_LABEL_VALUE_PATTERN, REDACTED);
 }
 
 function isSensitiveDisplayKey(key: string): boolean {

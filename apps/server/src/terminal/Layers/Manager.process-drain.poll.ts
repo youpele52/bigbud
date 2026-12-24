@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { invalidateTerminalWorkAssessment } from "./Manager.idleWork.ts";
+import { invalidateTerminalWorkAssessment, terminalSubprocessKnown } from "./Manager.idleWork.ts";
 
 import { isWslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget";
 import { terminalPidIsOnBackendHost } from "./OwnedPtyRuntime.identity.ts";
@@ -102,9 +102,10 @@ export function pollSubprocessActivityWith(
             return [Option.none(), managerState] as const;
           }
 
+          const wasKnown = terminalSubprocessKnown(liveSession.value);
           liveSession.value.subprocessAssessedGeneration = runtimeGeneration;
           liveSession.value.subprocessAssessedEpoch = runtimeEpoch;
-          if (liveSession.value.hasRunningSubprocess === hasRunningSubprocess.value) {
+          if (wasKnown && liveSession.value.hasRunningSubprocess === hasRunningSubprocess.value) {
             return [Option.none(), managerState] as const;
           }
           liveSession.value.hasRunningSubprocess = hasRunningSubprocess.value;
@@ -117,6 +118,8 @@ export function pollSubprocessActivityWith(
               terminalId: liveSession.value.terminalId,
               createdAt: liveSession.value.updatedAt,
               hasRunningSubprocess: hasRunningSubprocess.value,
+              // WSL stays unknown until bigbud can see Linux programs there (plan A0.6).
+              subprocessKnown: !isWslTerminalTargetId(executionTargetId),
             }),
             managerState,
           ] as const;

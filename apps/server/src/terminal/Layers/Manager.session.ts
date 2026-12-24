@@ -16,8 +16,7 @@ import { makeTerminalOutputHold } from "./Manager.session.outputHold";
 import { TerminalSearchIndex } from "./Manager.search";
 import { captureTerminalRecovery } from "./Manager.recoveryRpc";
 import { makeListTerminalShellProfiles } from "./Manager.shell.inventory";
-import { isRemoteAgentExecutionTarget } from "../../remote-agent/remoteAgentDefault.ts";
-import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
+import { terminalSurfaceKind } from "./Manager.surfaceKind.ts";
 
 export function buildSessionApi(ctx: SessionApiContext): TerminalManagerShape {
   const {
@@ -76,17 +75,17 @@ export function buildSessionApi(ctx: SessionApiContext): TerminalManagerShape {
       modifyManagerState((state) => [Array.from(state.sessions.values()), state] as const).pipe(
         Effect.map((sessions) => {
           const keepMode = ctx.keepRunningAfterQuit?.() === true;
-          return sessions.map((session) => ({
-            threadId: session.threadId,
-            terminalId: session.terminalId,
-            executionTargetId: session.executionTargetId,
-            surface: isRemoteAgentExecutionTarget(session.executionTargetId)
-              ? ("remote-agent" as const)
-              : parseSshExecutionTarget(session.executionTargetId) !== null
-                ? ("direct-ssh" as const)
-                : ("local" as const),
-            keepMode,
-          }));
+          return sessions.map((session) => {
+            const kind = terminalSurfaceKind(session.executionTargetId);
+            return {
+              threadId: session.threadId,
+              terminalId: session.terminalId,
+              executionTargetId: session.executionTargetId,
+              // Drain treats WSL panes as local: they run on this machine.
+              surface: kind === "wsl" ? ("local" as const) : kind,
+              keepMode,
+            };
+          });
         }),
       ),
     listExecutionTargetSessions: (executionTargetId) =>

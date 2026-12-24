@@ -33,7 +33,9 @@ const input = {
   diffPatch: "Patch",
 };
 
-type GenerationResult = Effect.Success<ReturnType<TextGenerationShape[keyof TextGenerationShape]>>;
+type GenerationResult = Effect.Success<
+  ReturnType<NonNullable<TextGenerationShape[keyof TextGenerationShape]>>
+>;
 
 function fixture(timeout = false) {
   const http = makeTextGenerationHttpFixture();

@@ -259,6 +259,7 @@ const TerminalActivityEvent = Schema.Struct({
   ...TerminalEventBaseSchema.fields,
   type: Schema.Literal("activity"),
   hasRunningSubprocess: Schema.Boolean,
+  subprocessKnown: Schema.optional(Schema.Boolean), // absent: known (older servers)
 });
 
 const TerminalAgentIdentityEvent = Schema.Struct({

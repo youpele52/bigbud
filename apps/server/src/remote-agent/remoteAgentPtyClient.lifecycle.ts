@@ -11,6 +11,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import {
+  REMOTE_AGENT_SHELL_INTEGRATION_CAPABILITY,
   REMOTE_AGENT_STATUS_CAPABILITY,
   type RemoteAgentTerminalAgentHookFile,
 } from "./remoteAgentProtocol.terminalAgent.ts";
@@ -99,6 +100,8 @@ export interface RemoteAgentPtyCreateDefaults extends PtySpawnHostLifecycle {
   readonly screenScrollbackRows?: number;
   /** Generated hook integration; sent only to hosts with terminal.agent-status v1. */
   readonly agentHookFiles?: ReadonlyArray<RemoteAgentTerminalAgentHookFile> | undefined;
+  /** Prompt-marker scripts; sent only to hosts with terminal.shell-integration v1, never with hooks. */
+  readonly shellIntegrationFiles?: ReadonlyArray<RemoteAgentTerminalAgentHookFile> | undefined;
 }
 
 /** Additive create fields, each sent only when the host advertises its capability. */
@@ -115,11 +118,26 @@ export function remoteAgentPtyCreateLifecycleFields(
     ...(capabilities.localLaunch && requested.localLaunch ? { localLaunch: true } : {}),
     ...(capabilities.spool && requested.spool ? { spool: true } : {}),
     ...(capabilities.screen && screenScrollbackRows !== undefined ? { screenScrollbackRows } : {}),
-    ...(requested.agentHookFiles?.length &&
-    connection.supportsCapability(REMOTE_AGENT_STATUS_CAPABILITY)
-      ? { agentHooks: { files: requested.agentHookFiles } }
-      : {}),
+    ...remoteAgentIntegrationField(connection, requested),
   };
+}
+
+/** Agent hooks when the host runs them; otherwise prompt markers alone, if it supports them. */
+function remoteAgentIntegrationField(
+  connection: Pick<RemoteAgentConnection, "supportsCapability">,
+  requested: RemoteAgentPtyCreateDefaults,
+): Pick<RemoteAgentPtyCreateLifecycleFields, "agentHooks" | "shellIntegration"> {
+  if (
+    requested.agentHookFiles?.length &&
+    connection.supportsCapability(REMOTE_AGENT_STATUS_CAPABILITY)
+  )
+    return { agentHooks: { files: requested.agentHookFiles } };
+  if (
+    requested.shellIntegrationFiles?.length &&
+    connection.supportsCapability(REMOTE_AGENT_SHELL_INTEGRATION_CAPABILITY)
+  )
+    return { shellIntegration: { files: requested.shellIntegrationFiles } };
+  return {};
 }
 
 /** Consumes every unsolicited lifecycle frame on one connection and fans it out. */

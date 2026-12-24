@@ -281,6 +281,8 @@ export interface PtySpawnInput {
   readonly hostLifecycle?: PtySpawnHostLifecycle;
   /** Remote panes only: shell integration for hooks beside the PTY, if the host supports it. */
   readonly agentHookFiles?: ReadonlyArray<PtyAgentHookFile>;
+  /** Remote panes without hooks: only the prompt-marker scripts, for command suggestions. */
+  readonly shellIntegrationFiles?: ReadonlyArray<PtyAgentHookFile>;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { TerminalCommandSuggestionRpcs } from "./rpc.terminalCommandSuggestions";
 import { TerminalLifecycleRpcs } from "./rpc.terminalLifecycle";
 import { TerminalRemoteRpcs } from "./rpc.terminalRemote";
 import { WsTerminalRecoveryRpc } from "./rpc.terminalRecovery";
@@ -45,4 +46,5 @@ export const TerminalRpcs = [
   WsTerminalRestartRpc,
   WsTerminalCloseRpc,
   ...TerminalLifecycleRpcs,
+  ...TerminalCommandSuggestionRpcs,
 ] as const;

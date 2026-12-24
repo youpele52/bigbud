@@ -341,6 +341,22 @@
       "types": "./src/terminalCommand.ts",
       "import": "./src/terminalCommand.ts"
     },
+    "./terminalCommandHistory": {
+      "types": "./src/terminalCommandHistory.ts",
+      "import": "./src/terminalCommandHistory.ts"
+    },
+    "./terminalCommandRedaction": {
+      "types": "./src/terminalCommandRedaction.ts",
+      "import": "./src/terminalCommandRedaction.ts"
+    },
+    "./terminalShellMarks": {
+      "types": "./src/terminalShellMarks.ts",
+      "import": "./src/terminalShellMarks.ts"
+    },
+    "./secretPatterns": {
+      "types": "./src/secretPatterns.ts",
+      "import": "./src/secretPatterns.ts"
+    },
     "./history": {
       "types": "./src/history.ts",
       "import": "./src/history.ts"

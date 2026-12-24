@@ -2,6 +2,7 @@ import { hasUnconfirmedDirectShell } from "./Manager.shell.direct.policy";
 import { makeInactiveSessionEviction } from "./Manager.process.eviction.ts";
 import { makeTerminalIdleWorkTracker } from "./Manager.idleWork.ts";
 import { remoteHookOwnsCompletion } from "./Manager.agentHooks.remote.ts";
+import { makeTerminalCommandContext } from "./Manager.commandContext.ts";
 import { makeTerminalWorkSignals } from "./Manager.workSignals.ts";
 import { resolveOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve.ts";
 import { type TerminalEvent } from "@bigbud/contracts";
@@ -137,6 +138,7 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
           session.terminalId,
         ) ??
           false),
+      options.commandHistorySink,
     );
     const publishEvent = (event: TerminalEvent) =>
       Effect.gen(function* () {
@@ -227,6 +229,7 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       workSignals,
       shellIntegrationEnv: options.shellIntegrationEnv,
       remoteAgentHookFiles: options.remoteAgentHookFiles,
+      remoteShellIntegrationFiles: options.remoteShellIntegrationFiles,
       workSink: options.workSink,
       terminalHookLifecycle: options.terminalHookLifecycle,
       hostHub: host.hub,
@@ -342,6 +345,7 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
     return {
       ...api,
       ...host.api({ getSession, subscribe: (listener) => api.subscribe(listener) }),
+      commandContext: makeTerminalCommandContext(requireSession, workSignals),
       getThreadIdleWork: (threadId: string) =>
         refreshThreadIdleWork(threadId).pipe(Effect.map(() => idleWork.get(threadId))),
       forgetThreadIdleWork: (threadId: string) => Effect.sync(() => idleWork.forget(threadId)),

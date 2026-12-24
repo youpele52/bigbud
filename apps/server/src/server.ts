@@ -59,6 +59,7 @@ import { CheckpointDiffQueryLive } from "./checkpointing/Layers/CheckpointDiffQu
 import { CheckpointStoreLive } from "./checkpointing/Layers/CheckpointStore";
 import { makeToolUpdateGate, ToolUpdateGate } from "./command-admission/ToolUpdateGate.ts";
 import { makeGitLayerLive } from "./git/Layers/GitComposition.ts";
+import { CommandSuggestionAiLive } from "./terminal/commandSuggestions/CommandSuggestionAi.live.ts";
 import { SshTargetIdSourceLive } from "./git/Layers/GitCore.fetchRoute.hosts.ts";
 import { TerminalManagerLive } from "./terminal/Layers/Manager";
 import { LocalShellProfilesLive } from "./terminal/Layers/LocalShellProfiles.ts";
@@ -114,6 +115,7 @@ import {
 import { RemoteTerminalAvailabilityLive } from "./remote-backend/terminalAvailability.ts";
 import { PtyAdapterLive } from "./server.pty.ts";
 import { TerminalActivityLive } from "./terminal/Layers/TerminalActivity.ts";
+import { CommandHistoryLive } from "./terminal/commandHistory/CommandHistory.live.ts";
 import { DesktopVoiceCleanupChannelLive } from "./voice/cleanupChannel.ts";
 import { DesktopCuaRecoveryChannelLive } from "./computer-use/Layers/CuaDriver.recovery.ts";
 
@@ -133,6 +135,7 @@ const TerminalPtyLayerLive = configuredRemoteAgentLayers.enabled
   : PtyAdapterLive;
 const TerminalLayerLive = TerminalManagerLive.pipe(
   Layer.provideMerge(TerminalActivityLive),
+  Layer.provideMerge(CommandHistoryLive),
   Layer.provide(TerminalPtyLayerLive),
   Layer.provide(
     ShellLaunchPlannerLive.pipe(
@@ -212,6 +215,8 @@ const RuntimeDependenciesLive = ReactorLayerLive.pipe(
         Layer.provideMerge(TransferInfrastructureLayerLive),
       ),
     ),
+    // AI command suggestions need text generation (Git layer) and the terminal layer below.
+    Layer.provideMerge(CommandSuggestionAiLive),
     Layer.provideMerge(GitLayerLive),
     Layer.provideMerge(OrchestrationLayerLive),
     Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { PtyAgentStatus } from "../terminal/Services/PTY.ts";
+import { remoteAgentHookFiles } from "../terminal/shellIntegration/shellIntegration.ts";
 import {
   DirectSshHookPolicy,
   relayHostIdentity,
@@ -154,6 +155,25 @@ describe("Direct SSH terminal hook relays", () => {
     pane!.release();
     await until(() => relay.calls.includes("close"));
     expect(relay.calls).toEqual(["open", "close"]);
+  });
+
+  it("relays the tagged prompt-marker scripts to the pane unchanged", async () => {
+    const relay = await fakeRelay();
+    const hookFiles = remoteAgentHookFiles();
+    const pane = await relay.relays.register("ssh:a", hookFiles);
+    expect(pane).toBeDefined();
+    const sent = new Map(
+      (
+        relay.seen.find((m) => m.op === "pane")!.files as Array<{ path: string; content: string }>
+      ).map((file) => [file.path, file.content]),
+    );
+    const decoder = new TextDecoder();
+    for (const name of ["zsh/.zshenv", "bash/bigbud.bash", "fish/fish/vendor_conf.d/bigbud.fish"]) {
+      const local = hookFiles.find((file) => file.relativePath === name);
+      expect(sent.get(name)).toBe(decoder.decode(local?.content));
+      expect(sent.get(name)).toContain("133;A;bb=1");
+    }
+    pane!.release();
   });
 
   it("shares one relay per target and degrades live panes to unknown when it is lost", async () => {

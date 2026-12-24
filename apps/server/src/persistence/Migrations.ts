@@ -113,6 +113,7 @@ import Migration0216 from "./Migrations/216_ProjectionBaselineReplayVersion.ts";
 import Migration0217 from "./Migrations/217_MaintenanceOperations.ts";
 import Migration0218 from "./Migrations/218_MaintenanceRepairThreads.ts";
 import Migration0219 from "./Migrations/219_MaintenanceCommands.ts";
+import Migration0220 from "./Migrations/220_TerminalCommandHistory.ts";
 import Migration0214 from "./Migrations/214_ProviderModeConfirmation.ts";
 import Migration0213 from "./Migrations/213_ProjectionThreadsProviderModeSelection.ts";
 import Migration0212 from "./Migrations/212_WorkspaceIsolationPiFences.ts";
@@ -256,6 +257,7 @@ export const migrationEntries = [
   [217, "MaintenanceOperations", Migration0217],
   [218, "MaintenanceRepairThreads", Migration0218],
   [219, "MaintenanceCommands", Migration0219],
+  [220, "TerminalCommandHistory", Migration0220],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

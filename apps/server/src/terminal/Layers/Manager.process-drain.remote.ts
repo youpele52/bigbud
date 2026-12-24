@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { invalidateTerminalWorkAssessment } from "./Manager.idleWork.ts";
+import { invalidateTerminalWorkAssessment, terminalSubprocessKnown } from "./Manager.idleWork.ts";
 import {
   terminalPidIsOnBackendHost,
   terminalRunsLocalSshClient,
@@ -130,9 +130,10 @@ function applySnapshot(
           current.executionTargetId !== session.executionTargetId
         )
           return [null, state] as const;
+        const wasKnown = terminalSubprocessKnown(current);
         current.subprocessAssessedGeneration = session.runtimeGeneration;
         current.subprocessAssessedEpoch = session.runtimeEpoch;
-        if (current.hasRunningSubprocess === active) return [null, state] as const;
+        if (wasKnown && current.hasRunningSubprocess === active) return [null, state] as const;
         current.hasRunningSubprocess = active;
         current.updatedAt = nextTerminalTimestamp(current.updatedAt);
         return [
@@ -142,6 +143,7 @@ function applySnapshot(
             terminalId: current.terminalId,
             createdAt: current.updatedAt,
             hasRunningSubprocess: active,
+            subprocessKnown: true,
           },
           state,
         ] as const;

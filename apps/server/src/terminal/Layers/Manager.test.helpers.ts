@@ -244,6 +244,7 @@ export interface CreateManagerOptions {
   ptyAdapter?: FakePtyAdapter;
   releaseWorktreeLease?: (input: { threadId: string; terminalId: string }) => Effect.Effect<void>;
   workSink?: TerminalManagerOptions["workSink"];
+  commandHistorySink?: TerminalManagerOptions["commandHistorySink"];
   terminalHookLifecycle?: TerminalManagerOptions["terminalHookLifecycle"];
   shellIntegrationEnv?: TerminalManagerOptions["shellIntegrationEnv"];
 }
@@ -298,6 +299,7 @@ export const createManager = (
           ? { processKillGraceMs: options.processKillGraceMs }
           : {}),
         ...(options.workSink ? { workSink: options.workSink } : {}),
+        ...(options.commandHistorySink ? { commandHistorySink: options.commandHistorySink } : {}),
         ...(options.terminalHookLifecycle
           ? { terminalHookLifecycle: options.terminalHookLifecycle }
           : {}),

@@ -25,9 +25,7 @@ import {
 } from "../constants/settings.constant";
 import { ThreadRetentionPolicy } from "./settings.threadRetention";
 import { InyosiraIdleSettingsFields } from "./settings.inyosira";
-import { TerminalActivitySettingsFields } from "./settings.terminalActivity";
-import { TerminalPasteSettingsFields } from "./settings.terminalPaste";
-import { TerminalLifecycleSettingsFields } from "./settings.terminalLifecycle";
+import { TerminalServerSettingsFields } from "./settings.terminalServer";
 import { FileAccessPermissionLevel, SearchSettingsFields } from "./settings.search";
 import { AgentAccessClientSettingsFields, AgentAccessSettingsFields } from "./settings.agentAccess";
 import { AntigravitySettings } from "./settings.antigravity";
@@ -367,9 +365,7 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   ...InyosiraIdleSettingsFields,
-  ...TerminalActivitySettingsFields,
-  ...TerminalPasteSettingsFields,
-  ...TerminalLifecycleSettingsFields,
+  ...TerminalServerSettingsFields,
   ...SearchSettingsFields,
   ...AgentAccessSettingsFields,
 });

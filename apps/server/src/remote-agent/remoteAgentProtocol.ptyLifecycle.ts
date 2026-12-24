@@ -38,6 +38,8 @@ export interface RemoteAgentPtyCreateLifecycleFields {
   readonly lifecycleManaged?: boolean;
   /** Requires terminal.agent-status v1: provider hooks run beside the PTY on its host. */
   readonly agentHooks?: RemoteAgentTerminalAgentHooks;
+  /** Requires terminal.shell-integration v1: prompt markers only; never with `agentHooks`. */
+  readonly shellIntegration?: RemoteAgentTerminalAgentHooks;
 }
 
 /** Additive `PtyCreateResponse` fields 8-11, set with `PTY_LIMIT_REACHED` or an eviction. */

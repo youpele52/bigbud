@@ -126,6 +126,10 @@ export const WS_METHODS = {
   terminalKeepOpen: "terminal.keepOpen",
   terminalRetrySetup: "terminal.retrySetup",
   terminalCloseDrainingHosts: "terminal.closeDrainingHosts",
+  terminalCommandHistoryList: "terminal.commandHistoryList",
+  terminalCommandHistoryRecord: "terminal.commandHistoryRecord",
+  terminalCommandHistoryClear: "terminal.commandHistoryClear",
+  terminalCommandSuggestionAi: "terminal.commandSuggestionAi",
 
   // Server meta
   serverPing: "server.ping",

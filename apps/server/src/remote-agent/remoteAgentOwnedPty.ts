@@ -225,6 +225,7 @@ export function makeOwnedRemoteAgentPty(
                 ...options.hostLifecycle,
                 ...input.hostLifecycle,
                 agentHookFiles: input.agentHookFiles,
+                shellIntegrationFiles: input.shellIntegrationFiles,
               });
         const localEnvironment =
           lifecycle.localLaunch && options.localLaunchEnvironment

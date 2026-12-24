@@ -35,6 +35,7 @@ import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmi
 import { makeWsRpcSshConnectionStateHandlers } from "./wsRpcHandlers.sshConnectionState.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
+import { makeWsRpcTerminalCommandSuggestionHandlers } from "./wsRpcHandlers.terminalCommandSuggestions.ts";
 import { makeWsRpcTransferHandlers } from "./wsRpcHandlers.transfer.ts";
 import { makeWsRpcBrowserUploadHandlers } from "./wsRpcHandlers.transfer.browserUpload.ts";
 import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remoteBackendDeployment.ts";
@@ -101,6 +102,9 @@ const makeWsRpcLayer = (
       const databaseCompactionHandlers = yield* makeWsRpcDatabaseCompactionHandlers;
       const metadataWarningHandlers = yield* makeWsRpcMetadataWarningHandlers;
       const searchHandlers = yield* makeWsRpcSearchHandlers;
+      const commandSuggestionHandlers = yield* makeWsRpcTerminalCommandSuggestionHandlers(
+        context.terminalManager,
+      );
       const projectionProjects = Option.getOrUndefined(context.projectionProjectRepository);
       const transferResolverContext = {
         ...context,
@@ -112,14 +116,31 @@ const makeWsRpcLayer = (
       const runtimeUpdateHandlers = yield* makeWsRpcRemoteBackendUpdateHandlers();
       const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
 
-      return WsRpcGroup.of({
+      // Grouped: one spread chain over every handler set is too deep for TS (TS2589).
+      const terminalHandlers = {
         ...makeTerminalHelperHandlers(context),
-        ...(yield* makeWsRpcWorkspaceAccessHandlers(context)),
-        ...(yield* makeWsRpcWorkspaceIsolationHandlers(context)),
+        ...makeWsRpcGitTerminalHandlers(context, worktreeScope),
+        ...makeWsRpcTerminalSessionHandlers(context),
+        ...makeWsRpcTerminalLifecycleHandlers(context),
+        ...makeWsRpcTerminalAgentHookHandlers(projectionProjects),
+        ...commandSuggestionHandlers,
+      };
+
+      const workspaceAccessHandlers = yield* makeWsRpcWorkspaceAccessHandlers(context);
+      const workspaceIsolationHandlers = yield* makeWsRpcWorkspaceIsolationHandlers(context);
+      const remoteHandlers = {
+        ...workspaceAccessHandlers,
+        ...workspaceIsolationHandlers,
         ...relayHandlers,
         ...deploymentHandlers,
         ...managementHandlers,
         ...runtimeUpdateHandlers,
+        ...makeWsRpcSshOwnerAdmissionHandlers(),
+        ...makeWsRpcSshConnectionStateHandlers(),
+        ...makeWsRpcRemoteHostProvidersHandlers(),
+        ...makeWsRpcBackendDrainHandlers(),
+      };
+      const appHandlers = {
         ...makeWsRpcCopilotRuntimeHandlers(context),
         ...makeWsRpcPeerPairingHandlers(),
         ...makeWsRpcProviderProvisioningHandlers(context),
@@ -128,26 +149,27 @@ const makeWsRpcLayer = (
         ...makeWsRpcBrowserHandlers(),
         ...makeWsRpcKanbanHandlers(context),
         ...makeWsRpcNotesHandlers(context),
+      };
+      const serviceHandlers = {
         ...makeWsRpcTeachHandlers(context),
         ...makeWsRpcUsageHandlers(context),
         ...makeWsRpcSubagentHandlers(context),
         ...makeWsRpcProviderControlsHandlers(context),
-        ...makeWsRpcGitTerminalHandlers(context, worktreeScope),
-        ...makeWsRpcTerminalSessionHandlers(context),
-        ...makeWsRpcTerminalLifecycleHandlers(context),
-        ...makeWsRpcTerminalAgentHookHandlers(projectionProjects),
         ...makeWsRpcWorktreeHandlers(context, worktreeScope),
         ...makeWsRpcConnectionDiagnosticsHandlers(context),
         ...computerUseHandlers,
         ...databaseCompactionHandlers,
-        ...makeWsRpcBackendDrainHandlers(),
-        ...makeWsRpcSshOwnerAdmissionHandlers(),
-        ...makeWsRpcSshConnectionStateHandlers(),
-        ...makeWsRpcRemoteHostProvidersHandlers(),
         ...metadataWarningHandlers,
         ...searchHandlers,
         ...transferHandlers,
         ...browserUploadHandlers,
+      };
+
+      return WsRpcGroup.of({
+        ...terminalHandlers,
+        ...remoteHandlers,
+        ...appHandlers,
+        ...serviceHandlers,
       });
     }),
   );

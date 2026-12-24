@@ -16,6 +16,15 @@ import type {
 } from "../Services/TextGeneration.ts";
 import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
+/** Checked against Claude Code 2.1.357 (A0.3): the only tool left is structured output. */
+export const CLAUDE_TOOL_FREE_ARGS = [
+  "--tools",
+  "",
+  "--strict-mcp-config",
+  "--no-session-persistence",
+  "--disable-slash-commands",
+] as const;
+
 const ClaudeOutputEnvelope = Schema.Struct({ structured_output: Schema.Unknown });
 
 /** One structured Claude CLI implementation for direct Claude and its resolved CLIProxy harness. */
@@ -49,6 +58,7 @@ export function makeClaudeJsonRunner(
     modelSelection,
     harness,
     metadataAttempt,
+    toolFree = false,
   }: {
     operation: keyof TextGenerationShape;
     cwd: string;
@@ -57,6 +67,11 @@ export function makeClaudeJsonRunner(
     modelSelection: ClaudeModelSelection;
     harness?: ClaudeHarnessConfig;
     metadataAttempt?: MetadataTextGenerationAttempt;
+    /**
+     * No built-in tools, no MCP servers, no user, project or local settings (so no user hooks),
+     * no saved session and no slash commands; permissions are never bypassed.
+     */
+    toolFree?: boolean;
   }): Effect.fn.Return<S["Type"], TextGenerationError, S["DecodingServices"]> {
     const jsonSchemaStr = JSON.stringify(toJsonSchemaObject(outputSchemaJson));
     const normalizedOptions = normalizeClaudeModelOptionsWithCapabilities(
@@ -108,11 +123,13 @@ export function makeClaudeJsonRunner(
           "--model",
           harness ? modelSelection.model : resolveApiModelId(modelSelection),
           ...(normalizedOptions?.effort ? ["--effort", normalizedOptions.effort] : []),
-          ...(harness?.settingSources
-            ? ["--setting-sources", harness.settingSources.join(",")]
-            : []),
+          ...(toolFree
+            ? ["--setting-sources", ""]
+            : harness?.settingSources
+              ? ["--setting-sources", harness.settingSources.join(",")]
+              : []),
           ...(typeof settingsArgument === "string" ? ["--settings", settingsArgument] : []),
-          "--dangerously-skip-permissions",
+          ...(toolFree ? CLAUDE_TOOL_FREE_ARGS : ["--dangerously-skip-permissions"]),
         ],
         {
           cwd,
