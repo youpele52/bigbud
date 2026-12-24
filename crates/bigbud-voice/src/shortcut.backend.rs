@@ -12,7 +12,7 @@ pub(super) fn environment_supported() -> Result<(), &'static str> {
         if std::env::var_os("DISPLAY").is_none() {
             return Err("unavailable");
         }
-        return Ok(());
+        Ok(())
     }
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {

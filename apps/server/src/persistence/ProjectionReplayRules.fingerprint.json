@@ -1,6 +1,6 @@
 {
-  "replayVersion": 1,
-  "decision": "Version 1: first recorded set of projection rules.",
+  "replayVersion": 2,
+  "decision": "Version 2: settling a superseded turn no longer moves a thread's latest_turn_id back off its successor, so the same events can store a different latest turn.",
   "files": {
     "deletion/Layers/ProjectDeletion.sql.ts": "8be1ada85165678a",
     "orchestration/Layers/ProjectionPipeline.helpers.ts": "396927d697595b47",
@@ -20,7 +20,7 @@
     "orchestration/Layers/ProjectionPipeline.projector.threadRecovery.ts": "088c12add622f223",
     "orchestration/Layers/ProjectionPipeline.projector.threadSessions.ts": "7916ac60be6d3cc6",
     "orchestration/Layers/ProjectionPipeline.projector.threadTurns.ts": "b28e59b2c5ac2b1e",
-    "orchestration/Layers/ProjectionPipeline.projector.threads.ts": "bec283666749052b",
+    "orchestration/Layers/ProjectionPipeline.projector.threads.ts": "1bedf82c596a2f60",
     "orchestration/Layers/ProjectionPipeline.projectors.ts": "c88e3cffaa7144eb",
     "orchestration/PeerObservation.logic.ts": "2533b0424a99a2e2",
     "orchestration/PendingInteractionGate.logic.ts": "33ad61e3a57deb03",

@@ -1,6 +1,7 @@
 name: Set up Rust native toolchain
 description: >-
-  Install the pinned Rust toolchain, protobuf compiler, and direct SSH metadata tools.
+  Install the pinned Rust toolchain, protobuf compiler, ALSA headers for the voice service, and
+  direct SSH metadata tools.
   Linux runners only.
 
 inputs:
@@ -25,6 +26,6 @@ runs:
         toolchain: 1.95.0
         components: ${{ inputs.components }}
 
-    - name: Install native test tools
+    - name: Install native build and test tools
       shell: bash
-      run: sudo apt-get update && sudo apt-get install --yes protobuf-compiler acl attr
+      run: sudo apt-get update && sudo apt-get install --yes protobuf-compiler libasound2-dev acl attr

@@ -510,6 +510,23 @@ jobs:
           # electron-builder downloads the target architecture's Electron.
           electron-arch: ${{ matrix.arch == 'arm64' && 'ARM64' || 'X64' }}
 
+      # The voice service links ALSA, and its Mac speech helper compiles against the macOS 26 SDK;
+      # the runner image's default Xcode 16.4 does not include it.
+      - name: Install ALSA headers for the voice service
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev
+
+      - name: Select Xcode with the macOS 26 SDK
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select --switch /Applications/Xcode_26.3.app
+          sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          if [[ "${sdk%%.*}" -lt 26 ]]; then
+            echo "::error::The voice speech helper needs the macOS 26 SDK, found $sdk"; exit 1
+          fi
+
       # rust-toolchain.toml uses the minimal profile, which has no x86_64 standard library.
       - name: Add Rust macOS x64 target
         if: matrix.platform == 'mac' && matrix.arch == 'x64'

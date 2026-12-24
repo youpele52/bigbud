@@ -273,7 +273,7 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
     if (!route || route.target !== targetId || route.state === "terminal")
       throw new Error("This pane has no running SSH terminal.");
     if (isHelperOwner(route))
-      throw new Error("Terminal helper processes are not native SSH leases.");
+      throw new Error("Running processes cannot be listed for this SSH terminal.");
     const lease = Buffer.from(nativeDirectSshBinding(route).leaseId, "hex");
     const snapshot = await withProductionTerminalOwner(read, targetId, (owner) =>
       owner.inspectTerminal(lease),

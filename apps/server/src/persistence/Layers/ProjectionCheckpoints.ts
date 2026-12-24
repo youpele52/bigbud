@@ -35,6 +35,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
       sql`
         UPDATE projection_turns
         SET
+          checkpoint_completed_at = NULL,
           checkpoint_turn_count = NULL,
           checkpoint_ref = NULL,
           checkpoint_status = NULL,
@@ -57,6 +58,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
           requested_at,
           started_at,
           completed_at,
+          checkpoint_completed_at,
           checkpoint_turn_count,
           checkpoint_ref,
           checkpoint_status,
@@ -71,6 +73,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
           ${row.completedAt},
           ${row.completedAt},
           ${row.completedAt},
+          ${row.completedAt},
           ${row.checkpointTurnCount},
           ${row.checkpointRef},
           ${row.status},
@@ -81,6 +84,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
           assistant_message_id = excluded.assistant_message_id,
           state = excluded.state,
           completed_at = excluded.completed_at,
+          checkpoint_completed_at = excluded.checkpoint_completed_at,
           checkpoint_turn_count = excluded.checkpoint_turn_count,
           checkpoint_ref = excluded.checkpoint_ref,
           checkpoint_status = excluded.checkpoint_status,
@@ -101,7 +105,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
           checkpoint_status AS "status",
           checkpoint_files_json AS "files",
           assistant_message_id AS "assistantMessageId",
-          completed_at AS "completedAt"
+          COALESCE(checkpoint_completed_at, completed_at) AS "completedAt"
         FROM projection_turns
         WHERE thread_id = ${threadId}
           AND checkpoint_turn_count IS NOT NULL
@@ -122,7 +126,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
           checkpoint_status AS "status",
           checkpoint_files_json AS "files",
           assistant_message_id AS "assistantMessageId",
-          completed_at AS "completedAt"
+          COALESCE(checkpoint_completed_at, completed_at) AS "completedAt"
         FROM projection_turns
         WHERE thread_id = ${threadId}
           AND checkpoint_turn_count = ${checkpointTurnCount}
@@ -135,6 +139,7 @@ const makeProjectionCheckpointRepository = Effect.gen(function* () {
       sql`
         UPDATE projection_turns
         SET
+          checkpoint_completed_at = NULL,
           checkpoint_turn_count = NULL,
           checkpoint_ref = NULL,
           checkpoint_status = NULL,

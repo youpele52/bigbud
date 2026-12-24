@@ -15,6 +15,14 @@ export function escapeCmdArgument(word: string): string {
   return `"${escaped}"`.replace(CMD_META_CHARS, "^$1");
 }
 
+/**
+ * The command name stays unquoted when it needs no quoting. cmd.exe gives a batch file that it
+ * found on PATH through a quoted name the current directory as `%~dp0`, and `npm.cmd` looks for
+ * its own files there.
+ */
+const escapeCmdCommand = (command: string): string =>
+  /^[\w.-]+$/.test(command) ? command : escapeCmdArgument(command);
+
 export interface ShellSafeCommand {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
@@ -33,7 +41,11 @@ export function toShellSafeCommand(
   useShell: boolean = process.platform === "win32",
 ): ShellSafeCommand {
   if (!useShell) return { command, args: [...args], shell: false };
-  return { command: [command, ...args].map(escapeCmdArgument).join(" "), args: [], shell: true };
+  return {
+    command: [escapeCmdCommand(command), ...args.map(escapeCmdArgument)].join(" "),
+    args: [],
+    shell: true,
+  };
 }
 
 /**

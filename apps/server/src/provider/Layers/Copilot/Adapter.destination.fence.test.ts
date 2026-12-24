@@ -134,6 +134,38 @@ it("requires a real ACK and the exact root user interaction before binding", () 
   expect(refused.dispatch).not.toHaveBeenCalled();
 });
 
+it("follows only the single system message recorded directly after the user event", () => {
+  const systemId = randomUUID();
+  const system = (f: ReturnType<typeof fixture>, extra = {}) =>
+    f.observe("system.message", { role: "system", content: "x" }, { id: systemId, ...extra });
+  const linked = fixture();
+  linked.fence.acknowledge(ack);
+  linked.user();
+  system(linked);
+  linked.root({}, { parentId: systemId });
+  expect(linked.bind).toHaveBeenCalledOnce();
+
+  for (const arrange of [
+    // Before the user event, from an unrelated parent, or a second link in the chain.
+    (f: ReturnType<typeof fixture>) => (system(f), f.user(), systemId),
+    (f: ReturnType<typeof fixture>) => (f.user(), system(f, { parentId: randomUUID() }), systemId),
+    (f: ReturnType<typeof fixture>) => {
+      const second = randomUUID();
+      f.user();
+      system(f);
+      system(f, { id: second, parentId: systemId });
+      return second;
+    },
+  ]) {
+    const f = fixture();
+    f.fence.acknowledge(ack);
+    const parentId = arrange(f);
+    expect(() => f.root({}, { parentId })).toThrow();
+    expect(f.bind).not.toHaveBeenCalled();
+    expect(f.lifetime.signal.aborted).toBe(true);
+  }
+});
+
 it.each([
   "shell",
   "read_file",

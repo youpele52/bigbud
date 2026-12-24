@@ -35,6 +35,8 @@ const binary = process.env.BIGBUD_TEST_ISOLATED_COPILOT_BINARY;
 const supported = process.platform === "darwin" && darwinPinnedArch(process.arch);
 const threadId = ThreadId.make("private-copilot");
 const model = "gpt-5.4";
+/** A refused turn's process is killed, but it may still get one follow-up request out first. */
+const isLateFollowUp = (body: string) => body.includes('"call_4"');
 
 it("rejects remote, credentialed and normalized URLs before any executable lookup", async () => {
   for (const endpoint of [
@@ -69,12 +71,13 @@ it.runIf(supported && !!binary)(
     await mkdir(cwd);
     await writeFile(join(cwd, "AGENTS.md"), "untrusted-project-marker");
     const bodies: string[] = [];
-    const server = completionsFixture(model, bodies, (_body, n) =>
+    let stall = false;
+    const server = completionsFixture(model, bodies, (body, n) =>
       n === 1
         ? { name: "destination_read", input: { destinationId: "approved" } }
         : n === 4
           ? { name: "shell", input: { command: "printf denied" } }
-          : n === 5
+          : stall || isLateFollowUp(body)
             ? null
             : undefined,
     );
@@ -208,9 +211,19 @@ it.runIf(supported && !!binary)(
         value: { turnId: forbidden.turnId, payload: { state: "failed" } },
       });
       expect(dispatch).toHaveBeenCalledOnce();
-      expect(bodies).toHaveLength(4);
+      const turnRequests = () => bodies.filter((body) => !isLateFollowUp(body));
+      expect(turnRequests()).toHaveLength(4);
+      stall = true;
       const stalled = await send(null);
-      await vi.waitFor(() => expect(bodies).toHaveLength(5), { timeout: 5000 });
+      await vi.waitFor(() => expect(turnRequests()).toHaveLength(5), { timeout: 5000 });
+      const late = bodies.filter(isLateFollowUp);
+      expect(late.length).toBeLessThanOrEqual(1);
+      for (const body of late) {
+        const messages: { role: string; content: unknown }[] = JSON.parse(body).messages;
+        const results = messages.filter(({ role }) => role === "tool");
+        // The shell never ran, so its output is not in the follow-up.
+        for (const { content } of results) expect(JSON.stringify(content)).not.toMatch(/^"denied/);
+      }
       await expect(
         services.runPromise(adapter.steerTurn!(threadId, "widen", stalled.turnId)),
       ).rejects.toThrow();

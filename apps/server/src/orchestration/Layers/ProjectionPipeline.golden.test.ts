@@ -17,7 +17,7 @@ import { makeProjectionPipelinePrefixedTestLayer } from "./ProjectionPipeline.te
  * Only a purely additive column whose migration default equals what replay writes needs no raise.
  */
 const GOLDEN = {
-  replayVersion: 1,
+  replayVersion: 2,
   digest: "4c345bc040a266d912fc6fe3824b43135f0da73ad0cc6caa11be74434223181b",
 };
 

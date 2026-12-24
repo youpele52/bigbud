@@ -51,7 +51,9 @@ export function copilotTurnFence(input: {
   }
   let ack: string | undefined;
   let interaction: string | undefined;
-  let userEvent: string | undefined;
+  // The event the first turn_start must follow: the user event, or its one system.message.
+  let rootParent: string | undefined;
+  let systemSeen = false;
   let step: string | undefined;
   let bound = false;
   let closed = false;
@@ -90,10 +92,24 @@ export function copilotTurnFence(input: {
           (data.messageId !== undefined && data.messageId !== ack)
         )
           reject();
-        userEvent = event.id;
+        rootParent = event.id;
         interaction = data.interactionId;
         break;
       }
+      case "system.message":
+        // 1.0.129 records the system prompt between the user event and the first step. Follow
+        // that single direct link; any other parent leaves turn_start refused below.
+        if (
+          interaction &&
+          !bound &&
+          !systemSeen &&
+          uuid(event.id) &&
+          event.parentId === rootParent
+        ) {
+          systemSeen = true;
+          rootParent = event.id;
+        }
+        break;
       case "assistant.turn_start": {
         const data = event.data;
         if (
@@ -107,7 +123,7 @@ export function copilotTurnFence(input: {
         )
           reject();
         if (!bound) {
-          if (event.parentId !== userEvent) reject();
+          if (event.parentId !== rootParent) reject();
           const native = { nativeThreadId: sessionId, nativeTurnId: interaction };
           if (
             workspace &&

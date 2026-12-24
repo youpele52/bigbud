@@ -132,7 +132,11 @@ describe("Copilot auxiliary routing with real one-shot helpers", () => {
       expect(createSession).toHaveBeenCalledTimes(outcome === "client-start" ? 0 : 1);
       if (outcome !== "client-start")
         expect(createSession).toHaveBeenCalledWith(
-          expect.objectContaining({ model: "exact", reasoningEffort: "high", availableTools: [] }),
+          expect.objectContaining({
+            model: "exact",
+            inference: { reasoningEffort: "high" },
+            tools: { availableTools: [] },
+          }),
         );
       if (!noSend)
         expect(send).toHaveBeenCalledWith(

@@ -157,6 +157,9 @@ it.live("reverts to an earlier checkpoint and trims checkpoint projections + git
           THREAD_ID,
           (entry) =>
             entry.latestTurn?.turnId === "turn-2" &&
+            // The checkpoint can land before the turn settles, and a running turn refuses a revert.
+            entry.latestTurn.state !== "running" &&
+            entry.session?.status !== "running" &&
             entry.checkpoints.length === 2 &&
             entry.activities.some((activity) => activity.turnId === "turn-2"),
           8000,

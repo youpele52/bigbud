@@ -2,11 +2,7 @@ use serde_json::{Value, json};
 use std::{marker::PhantomData, rc::Rc, sync::mpsc, time::Duration};
 use windows::{
     Foundation::TypedEventHandler,
-    Media::{
-        Core::MediaSource,
-        Playback::MediaPlayer,
-        SpeechSynthesis::{SpeechSynthesizer, VoiceInformation},
-    },
+    Media::{Core::MediaSource, Playback::MediaPlayer, SpeechSynthesis::SpeechSynthesizer},
     Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize},
     core::{HSTRING, IInspectable},
 };

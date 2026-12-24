@@ -19,7 +19,7 @@ export const PROJECTION_BASELINE_FORMAT_VERSION = 2;
  * keep what the old rules wrote, so a replay from an older baseline could never match them. The
  * first baseline under a new version starts afresh from live data; later ones are replayed.
  */
-export const PROJECTION_REPLAY_VERSION = 1;
+export const PROJECTION_REPLAY_VERSION = 2;
 
 /** Stored rows read per statement. Bounds every page that crosses the SQLite worker. */
 export const BASELINE_PAYLOAD_PAGE_ROWS = 500;

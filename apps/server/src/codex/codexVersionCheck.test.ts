@@ -56,6 +56,11 @@ describe.skipIf(process.platform === "win32")("Codex version check", () => {
     const input = fakeCodex("");
     writeFileSync(input.binaryPath, Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0, 1, 2, 3]));
     const result = await outcome(() => assertSupportedCodexCliVersionAsync(input));
+    if (process.platform === "linux") {
+      // glibc's execvp hands a file the kernel cannot run to /bin/sh, which then fails.
+      expect(result.message).toContain("Codex CLI version check failed.");
+      return;
+    }
     expect(result.message).toContain("Failed to execute Codex CLI version check");
     expect(result.message).toContain("ENOEXEC");
   });

@@ -31,9 +31,15 @@ describe("toShellSafeCommand", () => {
 
   it("folds arguments into one escaped command line for cmd.exe", () => {
     expect(toShellSafeCommand("npm", ["pack", "--pack-destination", "C:\\out dir"], true)).toEqual({
-      command: '^"npm^" ^"pack^" ^"--pack-destination^" ^"C:\\out^ dir^"',
+      command: 'npm ^"pack^" ^"--pack-destination^" ^"C:\\out^ dir^"',
       args: [],
       shell: true,
     });
+  });
+  it("quotes a command name only when it needs quoting", () => {
+    expect(toShellSafeCommand("C:\\Program Files\\npm.cmd", ["ci"], true).command).toBe(
+      '^"C:\\Program^ Files\\npm.cmd^" ^"ci^"',
+    );
+    expect(toShellSafeCommand("a&b", [], true).command).toBe('^"a^&b^"');
   });
 });

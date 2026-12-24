@@ -6,7 +6,7 @@ import { delimiter } from "node:path";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
 import { resolveDesktopReleaseIdentity } from "@bigbud/shared/desktopReleaseIdentity";
-import { toShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
+import { makeShellSafeCommand, toShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 import {
   BuildScriptError,
@@ -251,10 +251,9 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
 
   yield* Effect.log("[desktop-artifact] Installing staged production dependencies...");
   yield* runCommand(
-    ChildProcess.make("bun", stagedDesktopBunInstallArgs(options), {
+    makeShellSafeCommand("bun", stagedDesktopBunInstallArgs(options), {
       cwd: stageAppDir,
       ...commandOutputOptions(options.verbose),
-      shell: shellOptionForPlatform(options.platform),
     }),
   );
   yield* pruneSourceMaps(path.join(stageAppDir, "node_modules"), "desktop runtime dependencies");
