@@ -35,7 +35,7 @@ const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   models: {
     title: "Choose a speech model",
     description:
-      "Check for models already on this computer, or download one you choose. Nothing downloads automatically. Dictation models are optional for reply playback.",
+      "Check for models already on this computer, or download one you choose. Nothing downloads automatically. Speech to text models are optional for reply playback.",
   },
   microphone: {
     title: "Check your microphone",

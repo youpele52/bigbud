@@ -45,6 +45,7 @@ struct ActiveSession {
 struct State {
     root: Option<PathBuf>,
     found: std::collections::HashMap<&'static str, FoundArtifact>,
+    verified: discovery::VerificationCache,
     active: Option<ActiveSession>,
 }
 
@@ -76,6 +77,8 @@ enum CommandError {
     ExternalModel,
     #[error("voice storage operation failed")]
     Storage,
+    #[error("could not remove the model; another bigbud build may be using it")]
+    RemoveBlocked,
 }
 
 impl Service {
@@ -86,6 +89,7 @@ impl Service {
             state: State {
                 root: None,
                 found: std::collections::HashMap::new(),
+                verified: discovery::VerificationCache::default(),
                 active: None,
             },
         }
@@ -169,7 +173,8 @@ impl Service {
     }
 
     fn scan(&mut self, value: &Value) -> Result<(), CommandError> {
-        let root = self.root()?;
+        // Owned so the verification cache can be borrowed mutably below.
+        let root = self.root()?.to_path_buf();
         let language = string_field(value, "language", 32)?;
         if !valid_language(&language) {
             return Err(CommandError::InvalidCommand);
@@ -189,7 +194,8 @@ impl Service {
                     .ok_or(CommandError::InvalidCommand)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        self.state.found = discovery::scan(root, &approved).map_err(|_| CommandError::Storage)?;
+        self.state.found = discovery::scan(&root, &approved, &mut self.state.verified)
+            .map_err(|_| CommandError::Storage)?;
         if let Some(ignored) = value.get("forgotten").and_then(Value::as_array) {
             self.state.found.retain(|id, item| {
                 !item.external
@@ -334,7 +340,7 @@ impl Service {
         let path = discovery::model_path(&root, artifact);
         match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                fs::remove_file(&path).map_err(|_| CommandError::Storage)?;
+                fs::remove_file(&path).map_err(|_| CommandError::RemoveBlocked)?;
             }
             Ok(_) => return Err(CommandError::Storage),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

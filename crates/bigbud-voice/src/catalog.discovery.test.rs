@@ -118,7 +118,13 @@ fn rejects_hex_manifest_paths_outside_the_authorized_root() {
     )
     .unwrap();
     let mut found = HashMap::new();
-    inspect_manifest(&manifest, &root.0, Some(root.0.as_path()), &mut found);
+    inspect_manifest(
+        &manifest,
+        &root.0,
+        Some(root.0.as_path()),
+        &mut found,
+        &mut VerificationCache::default(),
+    );
     assert!(found.is_empty());
 }
 
@@ -162,6 +168,7 @@ fn manifest_fifo_is_rejected_without_opening_it() {
             &root_path,
             Some(root_path.as_path()),
             &mut found,
+            &mut VerificationCache::default(),
         );
         sender.send(found.is_empty()).unwrap();
     });
@@ -185,6 +192,7 @@ fn missing_external_root_does_not_abort_discovery() {
             missing.to_string_lossy().into_owned(),
             valid.0.to_string_lossy().into_owned(),
         ],
+        &mut VerificationCache::default(),
     )
     .expect("a missing external root should be skipped");
 

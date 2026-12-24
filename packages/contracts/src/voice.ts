@@ -40,6 +40,8 @@ export interface VoicePack {
 export interface ReadbackState extends ReadbackPreferences {
   runtimeRemovable?: boolean;
   packs?: VoicePack[];
+  /** True when this OS/architecture has no pinned text to speech runtime. */
+  packsUnsupported?: boolean;
   packDownload?: { id: VoicePackId; received: number; total: number };
   packError?: string | null;
   defaultVoiceId?: string;

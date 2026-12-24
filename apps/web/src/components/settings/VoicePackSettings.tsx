@@ -1,4 +1,10 @@
-import { VoiceModelCard, ModelBadge, ModelBrowser, ModelSource } from "../voice/VoiceModelCard";
+import {
+  VoiceModelCard,
+  ModelBadge,
+  ModelBrowser,
+  ModelInstallStatus,
+  ModelSource,
+} from "../voice/VoiceModelCard";
 import { DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
 import { useSettingsSearch } from "./SettingsSearch.context";
 import type { VoiceState, VoicePack, VoicePackId } from "@bigbud/contracts/voice";
@@ -17,6 +23,17 @@ const sources: Record<VoicePackId, string> = {
 export function VoicePackSettings({ state }: { state: VoiceState | null }) {
   const { query } = useSettingsSearch();
   const readback = state?.readback;
+  if (readback?.packsUnsupported) {
+    return (
+      <SettingsSection title="Text to speech models">
+        <SettingsRow
+          title="Installed and available models"
+          description="Text to speech models aren’t available on this platform yet. bigbud reads replies with the system voices under Voice &amp; playback below."
+          searchTerms={["neural voice packs", "text to speech models"]}
+        />
+      </SettingsSection>
+    );
+  }
   if (!state || !readback?.packs || (!readback.packs.length && !readback.packError)) return null;
   const download = readback.packDownload;
   const busy = state.settingsReadOnly || Boolean(download) || readback.status !== "idle";
@@ -26,6 +43,7 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
     readback.packs.find((pack) => pack.recommended) ??
     readback.packs[0];
   const others = readback.packs.filter((pack) => pack !== featured);
+  const systemVoices = readback.voices.filter((voice) => !voice.id.startsWith("neural:")).length;
   const renderPack = (pack: VoicePack) => {
     const selected = readback.voice?.startsWith(`neural:${pack.id}:`);
     const installed = pack.installed && !pack.damaged;
@@ -38,13 +56,15 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium">{pack.name}</h3>
             {pack.recommended ? <ModelBadge tone="blue">Recommended</ModelBadge> : null}
+            {installed ? (
+              <ModelInstallStatus active={Boolean(selected)} external={Boolean(pack.external)} />
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
             {pack.bytes > 0 ? `${formatBytes(pack.bytes)} · ` : null}
             {pack.speakers} {pack.speakers === 1 ? "speaker" : "speakers"} · en
-            {pack.external ? " · Local folder (read-only)" : ""}
+            {pack.external && !installed ? " · Local folder (read-only)" : ""}
             {pack.runtimeOnly ? " · Model verified" : null}
-            {installed ? (selected ? " · In use" : " · Installed") : null}
           </p>
           <p className="text-xs text-muted-foreground">License: {pack.license}</p>
           <ModelSource url={`https://huggingface.co/${sources[pack.id]}`} />
@@ -149,19 +169,47 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
     );
   };
   return (
-    <SettingsSection title="Readback models">
+    <SettingsSection title="Text to speech models">
       <SettingsRow
         title="Installed and available models"
         description="Try English voices locally. Packs download only when you choose Download and use app storage. Sizes include the shared runtime when needed. Choose a speaker under Voice &amp; playback below."
         status={`${readback.packs.filter((pack) => pack.installed && !pack.damaged).length} installed`}
         statusPlacement="below"
-        searchTerms={["neural voice packs", ...readback.packs.map((pack) => pack.name)]}
+        searchTerms={[
+          "neural voice packs",
+          "text to speech models",
+          ...readback.packs.map((pack) => pack.name),
+        ]}
       >
         <div className="my-4 space-y-4">
-          {featured ? renderPack(featured) : null}
+          {featured ? (
+            <section
+              aria-label={
+                featured.recommended ? "Recommended text to speech model" : "Text to speech model"
+              }
+            >
+              <p className="mb-2 text-xs text-muted-foreground">
+                Reads replies as they arrive.{" "}
+                {featured.installed && !featured.damaged
+                  ? "No download required."
+                  : featured.bytes > 0
+                    ? `${formatBytes(featured.bytes)} to download${featured.runtimeOnly || featured.external ? " for the shared runtime" : ""}.`
+                    : "Ready to verify."}
+                {state.storage ? ` ${formatBytes(state.storage.freeBytes)} free.` : null}
+              </p>
+              {renderPack(featured)}
+            </section>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {readback.packs.length} text to speech model downloads
+            {systemVoices
+              ? ` plus ${systemVoices} system ${systemVoices === 1 ? "voice" : "voices"} managed by your operating system`
+              : ""}
+            .
+          </p>
           {others.length ? (
             <ModelBrowser
-              label={`Browse all ${readback.packs.length} readback models`}
+              label={`Browse all ${readback.packs.length} text to speech models`}
               open={Boolean(
                 query.trim() ||
                 others.some((pack) => pack.id === download?.id || pack.partial || pack.damaged),

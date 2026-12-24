@@ -63,6 +63,7 @@ it("adds verified speaker choices without overriding the system default", async 
   view.voice = "neural:kokoro:0";
   await controller.command(remove, valid);
   expect(removePack).not.toHaveBeenCalled();
+  expect(view.packError).toMatch(/Choose another voice first/);
   view.voice = null;
   await mkdir(join(root, "kitten"));
   await controller.command(remove, valid);
@@ -70,6 +71,13 @@ it("adds verified speaker choices without overriding the system default", async 
   await rm(join(root, "kitten"), { recursive: true });
   await controller.command(remove, valid);
   expect(removeRuntime).toHaveBeenCalledOnce();
+});
+it("says another bigbud build may hold the files when removal fails", async () => {
+  await mkdir(join(root, "kokoro"));
+  vi.mocked(removePack).mockRejectedValueOnce(Object.assign(new Error("busy"), { code: "EBUSY" }));
+  await controller.command(remove, valid);
+  expect(view.packError).toMatch(/Another bigbud build may be using it/);
+  expect(view.packError).not.toMatch(/Choose another voice/);
 });
 it("cancels the matching install and never starts a second concurrent transfer", async () => {
   vi.mocked(installRuntime).mockImplementation(

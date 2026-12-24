@@ -16,6 +16,7 @@ async function exists(path: string) {
   );
 }
 const probeError = "Voice runtime could not start on this computer.";
+const voiceInUse = "Voice in use";
 const catalog = [
   { id: "kokoro", name: "Kokoro INT8", speakers: 54, recommended: true },
   { id: "kitten", name: "Kitten Nano INT8", speakers: 8, recommended: true },
@@ -48,7 +49,13 @@ export class VoicePacks {
     private external: PackLocations = {},
     private folders: () => readonly string[] = () => [],
     private probe: () => Promise<boolean> = async () => true,
+    // Pack folders of other bigbud builds: searched like user folders, and
+    // their runtimes are copied after verification instead of downloading.
+    private siblings: readonly string[] = [],
   ) {}
+  private sources() {
+    return [...this.folders(), ...this.siblings];
+  }
   get mutating() {
     return this.removing || Boolean(this.task);
   }
@@ -94,7 +101,7 @@ export class VoicePacks {
         const managed = await exists(join(this.root, pack.id));
         const source = managed
           ? undefined
-          : await discoverExternal(this.folders(), this.root, pack.id);
+          : await discoverExternal(this.sources(), this.root, pack.id);
         if (source) locations[pack.id] = source;
         const model = Boolean(source) || (await verifyPack(this.root, pack.id));
         const installed = runtime && model;
@@ -160,7 +167,7 @@ export class VoicePacks {
       for (const { id } of catalog)
         if (
           (await verifyPack(this.root, id)) ||
-          (await discoverExternal(this.folders(), this.root, id))
+          (await discoverExternal(this.sources(), this.root, id))
         )
           throw new Error("Runtime in use");
     }
@@ -195,7 +202,7 @@ export class VoicePacks {
         if (this.closed || this.view.status !== "idle" || !valid()) return;
         if (clear) await this.clearRuntime();
         else if (pack) {
-          if (this.view.voice?.startsWith(`neural:${pack.id}:`)) throw new Error("Voice in use");
+          if (this.view.voice?.startsWith(`neural:${pack.id}:`)) throw new Error(voiceInUse);
           await removePack(this.root, pack.id);
           await this.removeUnusedRuntime();
         }
@@ -211,20 +218,28 @@ export class VoicePacks {
         task.signal.throwIfAborted();
         if (this.closed || this.view.status !== "idle" || !valid()) return;
         if (!pack.runtimeOnly && !pack.external) await preparePack(this.root, pack.id);
-        await installRuntime(this.root, task.signal, progress);
+        await installRuntime(
+          this.root,
+          task.signal,
+          progress,
+          this.siblings.map((dir) => join(dir, "runtime")),
+        );
         task.signal.throwIfAborted();
         if (!pack.runtimeOnly && !pack.external)
           await installPack(this.root, pack.id, task.signal, (n) =>
             progress(pack.bytes - bytes + n),
           );
       }
-    } catch {
+    } catch (error) {
       if (!task.signal.aborted)
         this.view.packError = clear
           ? "Could not remove unused voice runtime files."
-          : cmd.type === "readback-pack-remove"
-            ? "Could not remove the voice pack. Choose another voice first."
-            : "Voice download or verification failed. Check your connection and free space, then retry.";
+          : cmd.type !== "readback-pack-remove"
+            ? "Voice download or verification failed. Check your connection and free space, then retry."
+            : error instanceof Error && error.message === voiceInUse
+              ? "Could not remove the voice pack. Choose another voice first."
+              : // Windows refuses to delete files another process holds open.
+                "Could not remove the voice pack. Another bigbud build may be using it; close it and retry.";
     } finally {
       delete this.view.packDownload;
       if (!this.closed) await this.refresh();

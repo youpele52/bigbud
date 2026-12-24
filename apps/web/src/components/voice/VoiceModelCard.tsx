@@ -23,6 +23,25 @@ export function ModelBadge({ children, tone }: { children: string; tone: "blue" 
   return <span className={`rounded-full px-2 py-0.5 text-xs ${classes}`}>{children}</span>;
 }
 
+/** Green install state shared by the speech to text and text to speech catalogs. */
+export function ModelInstallStatus({
+  active,
+  external,
+  managedBy,
+}: {
+  active: boolean;
+  external: boolean;
+  /** Replaces "Installed" for models the operating system provides. */
+  managedBy?: string | undefined;
+}) {
+  const place = external ? " · Local folder" : "";
+  return (
+    <span className="text-xs text-green-600 dark:text-green-400">
+      {active ? `In use${place}` : (managedBy ?? `Installed${place}`)}
+    </span>
+  );
+}
+
 export function ModelSource({ url }: { url: string }) {
   return (
     <a

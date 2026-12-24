@@ -1,5 +1,11 @@
 import { useSettingsSearch } from "../settings/SettingsSearch.context";
-import { VoiceModelCard, ModelBadge, ModelSource, ModelBrowser } from "./VoiceModelCard";
+import {
+  VoiceModelCard,
+  ModelBadge,
+  ModelInstallStatus,
+  ModelSource,
+  ModelBrowser,
+} from "./VoiceModelCard";
 import { DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
 
 import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
@@ -176,17 +182,11 @@ function VoiceModelRow({
             <ModelBadge tone="amber">Choose a supported language to use this model</ModelBadge>
           ) : null}
           {model.installed ? (
-            <span className="text-xs text-green-600 dark:text-green-400">
-              {isActive
-                ? model.external && !isAppleSpeech
-                  ? "In use · Local folder"
-                  : "In use"
-                : isAppleSpeech
-                  ? "Managed by macOS"
-                  : model.external
-                    ? "Installed · Local folder"
-                    : "Installed"}
-            </span>
+            <ModelInstallStatus
+              active={isActive}
+              external={Boolean(model.external) && !isAppleSpeech}
+              managedBy={isAppleSpeech ? "Managed by macOS" : undefined}
+            />
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground">

@@ -2,9 +2,12 @@
 mod model;
 pub(crate) use model::language_hint;
 pub use model::model_description;
+#[path = "catalog.discovery.cache.rs"]
+mod cache;
+pub use cache::VerificationCache;
 
 use crate::artifacts::ARTIFACTS;
-use crate::catalog::{Artifact, VerificationError, verify};
+use crate::catalog::{Artifact, VerificationError};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
@@ -51,15 +54,17 @@ pub fn metadata(artifact: &Artifact, found: Option<&FoundArtifact>) -> Value {
     })
 }
 
+/// `cache` lives as long as the worker so unchanged files are not re-hashed.
 pub fn scan(
     managed_root: &Path,
     approved_roots: &[String],
+    cache: &mut VerificationCache,
 ) -> Result<HashMap<&'static str, FoundArtifact>, ScanError> {
     let mut found = HashMap::new();
     let canonical_managed_root = fs::canonicalize(managed_root).ok();
     for artifact in ARTIFACTS {
         let managed = model_path(managed_root, artifact);
-        if verified_match(&managed, artifact).is_some() {
+        if verified_match(&managed, artifact, cache).is_some() {
             found.insert(
                 artifact.id,
                 FoundArtifact {
@@ -94,6 +99,7 @@ pub fn scan(
             &mut remaining,
             &mut found,
             canonical_managed_root.as_deref(),
+            cache,
         );
     }
     Ok(found)
@@ -106,6 +112,7 @@ fn scan_tree(
     remaining: &mut usize,
     found: &mut HashMap<&'static str, FoundArtifact>,
     managed_root: Option<&Path>,
+    cache: &mut VerificationCache,
 ) {
     if depth > MAX_DEPTH || *remaining == 0 {
         return;
@@ -131,15 +138,23 @@ fn scan_tree(
         }
         if metadata.file_type().is_symlink() {
             if let Some(target) = approved_snapshot_target(&path, scan_root) {
-                inspect_candidate(&target, managed_root, found);
+                inspect_candidate(&target, managed_root, found, cache);
             }
         } else if metadata.is_dir() {
-            scan_tree(&path, scan_root, depth + 1, remaining, found, managed_root);
+            scan_tree(
+                &path,
+                scan_root,
+                depth + 1,
+                remaining,
+                found,
+                managed_root,
+                cache,
+            );
         } else if metadata.is_file() {
             if is_hex_manifest(&path) {
-                inspect_manifest(&path, scan_root, managed_root, found);
+                inspect_manifest(&path, scan_root, managed_root, found, cache);
             } else {
-                inspect_candidate(&path, managed_root, found);
+                inspect_candidate(&path, managed_root, found, cache);
             }
         }
     }
@@ -167,6 +182,7 @@ fn inspect_manifest(
     scan_root: &Path,
     managed_root: Option<&Path>,
     found: &mut HashMap<&'static str, FoundArtifact>,
+    cache: &mut VerificationCache,
 ) {
     use std::io::Read;
     let Ok(file) = fs::File::open(manifest) else {
@@ -213,7 +229,7 @@ fn inspect_manifest(
         && !found.contains_key(artifact.id)
         && fs::metadata(&target)
             .is_ok_and(|metadata| metadata.is_file() && metadata.len() == artifact.bytes)
-        && let Ok(verified) = verify(&target)
+        && let Ok(verified) = cache.verify(&target)
         && verified.id == artifact.id
     {
         let external = is_external(&target, artifact, managed_root);
@@ -232,6 +248,7 @@ fn inspect_candidate(
     path: &Path,
     managed_root: Option<&Path>,
     found: &mut HashMap<&'static str, FoundArtifact>,
+    cache: &mut VerificationCache,
 ) {
     let Ok(metadata) = fs::symlink_metadata(path) else {
         return;
@@ -248,7 +265,7 @@ fn inspect_candidate(
     if candidate_is_resolved(path, metadata.len(), found) {
         return;
     }
-    if let Ok(artifact) = verify(path)
+    if let Ok(artifact) = cache.verify(path)
         && !found.contains_key(artifact.id)
     {
         found.insert(
@@ -301,13 +318,17 @@ fn approved_snapshot_target(path: &Path, scan_root: &Path) -> Option<PathBuf> {
     fs::metadata(&target).ok()?.is_file().then_some(target)
 }
 
-fn verified_match(path: &Path, expected: &Artifact) -> Option<&'static Artifact> {
+fn verified_match(
+    path: &Path,
+    expected: &Artifact,
+    cache: &mut VerificationCache,
+) -> Option<&'static Artifact> {
     let metadata = fs::symlink_metadata(path).ok()?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() != expected.bytes
     {
         return None;
     }
-    match verify(path) {
+    match cache.verify(path) {
         Ok(actual) if actual.id == expected.id => Some(actual),
         Ok(_)
         | Err(

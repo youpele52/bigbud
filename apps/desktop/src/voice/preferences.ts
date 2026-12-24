@@ -108,6 +108,8 @@ export class VoiceSettings {
     private directory: string,
     language: string,
     private beforeReplace?: () => void,
+    // Voice folders of the other bigbud builds (see channelRoots.ts).
+    private siblings: readonly string[] = [],
   ) {
     this.file = join(directory, "voice.json");
     this.recoveryFile = this.file + ".v1-recovery";
@@ -346,9 +348,12 @@ export class VoiceSettings {
           : env.XDG_DATA_HOME || join(home, ".local", "share");
     const hex = env.HEX_APPLICATION_SUPPORT_DIR || (base && join(base, "hex"));
     const hub = env.HF_HUB_CACHE || join(env.HF_HOME || join(home, ".cache", "huggingface"), "hub");
-    return [...new Set([...(hex ? [join(hex, "models")] : []), hub, ...this.roots])].filter(
-      (s) => isAbsolute(s) && s !== home && !s.startsWith("\\\\"),
-    );
+    // Other bigbud builds' managed models come before the large Hugging Face
+    // cache so the scanner's entry budget reaches them first.
+    const siblings = this.siblings.map((dir) => join(dir, "models"));
+    return [
+      ...new Set([...(hex ? [join(hex, "models")] : []), ...siblings, hub, ...this.roots]),
+    ].filter((s) => isAbsolute(s) && s !== home && !s.startsWith("\\\\"));
   }
 }
 
