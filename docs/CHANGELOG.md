@@ -4,21 +4,23 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 ## What's new?
 
-- **[Switch a chat between worktrees](#switch-chats-between-worktrees):** Choose the checkout a chat should use, and keep new work and queued prompts pointed at the right branch.
-- **[Move files between machines](#work-with-files-across-machines):** Transfer files between your computer and remote workspaces, follow their progress, and create or edit files in bigbud.
-- **[Orchestrate work from a single thread](#orchestrate-work-from-a-single-thread):** Ask an agent to start, organize, and message chats across your projects, or hand work to another paired machine.
-- **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
-- **[Find recent files and folders](#find-recent-files-and-folders-again):** Reopen recently visited files and folders from the Files panel.
+- **[Meet bigbud voice](#introducing-bigbud-voice):** Talk through your work with your agent. Ask for what you need, hear what it did, and keep going. It's free and runs locally, with no API key needed, and you can use it in other apps too.
+- **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
+- **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
+- **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
+- **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
 ## v0.5.0 (24 December, 2026)
 
-### Talk to bigbud, and Let It Talk Back
+### Introducing bigbud voice
 
-- **Dictate without an API key:** Speech recognition now runs on your computer in the desktop app. Open **Settings → Voice** and use a compatible speech model you already have, or download one. Your words go into the draft for you to review, and are never sent for you.
+Talk to your agents and hear them reply, with speech and voice models that run locally on your own computer. You can also use your voice to write in other apps, not just in bigbud.
+
+- **Dictate on your own computer:** bigbud voice turns speech into text locally in the desktop app, with no API key. Open **Settings → Voice** and use a compatible speech model you already have, or download one. Your words go into the draft for you to review, and are never sent for you.
 - **Hold a key and speak:** Hold **Option+V** on a Mac or **Alt+V** on Windows, then release to finish. You can choose tap to toggle or another shortcut instead. Linux doesn't support hold to talk, and Wayland has no system-wide shortcut.
-- **Dictate in other apps and terminals:** On supported systems, your words go into the app you are using or a focused bigbud terminal. If bigbud can't insert them, you can copy the text. It won't insert into password fields it detects.
+- **Use it outside bigbud too:** Dictate into other apps on your computer, such as your email or notes, or into a bigbud terminal. On some systems, or if bigbud can't insert your words, you copy the text and paste it yourself. It won't insert into password fields it detects.
 - **Tidy up what you said:** Optional cleanup removes clear filler words and false starts from English dictation. It is off by default and works offline.
-- **Hear replies aloud:** bigbud can read new replies using the voices installed on your computer. **Summary** reads short replies directly and sums up longer ones, while **Full** reads along as the reply arrives. You can change the speed while it speaks.
+- **Hear replies aloud:** bigbud voice can read new replies using the voices installed on your computer. **Summary** reads short replies directly and sums up longer ones, while **Full** reads along as the reply arrives. You can change the speed while it speaks.
 - **Decide where summaries are made:** bigbud tries your local model first. If that isn't available, **Use chat model as fallback** can send the finished reply to the provider and model that wrote it, which may count toward your usage. It is on by default when you use spoken summaries, and you can turn it off in **Settings → Voice**.
 - **Set it up at your own pace:** The welcome tour now offers voice setup, with a practice recording to check your microphone. You can skip it and return later.
 - **Moving from the old microphone:** This replaces dictation through OpenAI. Dictation is no longer available when you use bigbud in a web browser.
