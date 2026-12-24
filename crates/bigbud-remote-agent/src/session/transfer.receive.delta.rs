@@ -8,8 +8,8 @@ use crate::transfer::{JournalStore, TRANSFER_METADATA_CHECKPOINT_BYTES};
 use super::super::super::{AgentSession, SessionError};
 use super::super::TransferRole;
 use super::{
-    apply_metadata, credit_frame, fail_file, journal_entry_mut, mark_file_state, next_request,
-    transfer_file_request, transfer_file_result, transfer_id,
+    apply_metadata, credit_frame, fail_file, mark_file_state, next_request, transfer_file_request,
+    transfer_file_result, transfer_id,
 };
 
 impl AgentSession {
@@ -91,12 +91,7 @@ impl AgentSession {
             let checkpoint = receiver
                 .journal
                 .as_ref()
-                .and_then(|journal| {
-                    journal
-                        .entries
-                        .iter()
-                        .find(|entry| entry.index == message.index)
-                })
+                .and_then(|journal| journal.entry(message.index))
                 .filter(|entry| entry.state == JournalState::Partial)
                 .map_or(0, |entry| entry.verified_bytes);
             let resume_from = receiver
@@ -256,7 +251,8 @@ impl AgentSession {
                 .journal
                 .as_mut()
                 .ok_or(SessionError::UnexpectedMessage)?;
-            let journal_entry = journal_entry_mut(&mut journal.entries, message.index)
+            let journal_entry = journal
+                .entry_mut(message.index)
                 .ok_or(SessionError::UnexpectedMessage)?;
             journal_entry.state = JournalState::Partial;
             journal_entry.verified_bytes = active.written;

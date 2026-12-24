@@ -9,30 +9,37 @@ const LARGE_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 type FileSelection = (u32, i32, u64, Vec<u8>, u64);
 
+/// Stops at the first `slots` small files, so a tree of many files is not rescanned to its end
+/// for each one that finishes. A large file is chosen only alone and when nothing small is left.
 fn choose_requests(
-    selections: Vec<FileSelection>,
+    selections: impl IntoIterator<Item = FileSelection>,
     in_flight: &std::collections::HashSet<u32>,
     slots: usize,
 ) -> Vec<FileSelection> {
-    let selections: Vec<_> = selections
-        .into_iter()
-        .filter(|selection| {
-            !in_flight.contains(&selection.0)
-                && (in_flight.is_empty() || selection.4 <= LARGE_FILE_BYTES)
-        })
-        .collect();
-    let has_small = selections
-        .iter()
-        .any(|selection| selection.4 <= LARGE_FILE_BYTES);
-    if has_small {
-        selections
-            .into_iter()
-            .filter(|selection| selection.4 <= LARGE_FILE_BYTES)
-            .take(slots)
-            .collect()
-    } else {
-        selections.into_iter().take(1).collect()
+    let mut small = Vec::new();
+    let mut large = None;
+    if slots == 0 {
+        return small;
     }
+    for selection in selections {
+        if in_flight.contains(&selection.0) {
+            continue;
+        }
+        if selection.4 > LARGE_FILE_BYTES {
+            if in_flight.is_empty() && large.is_none() {
+                large = Some(selection);
+            }
+            continue;
+        }
+        small.push(selection);
+        if small.len() == slots {
+            break;
+        }
+    }
+    if small.is_empty() {
+        small.extend(large);
+    }
+    small
 }
 
 #[cfg(test)]
@@ -61,7 +68,10 @@ pub(crate) fn next_file_request(
     } else {
         MAX_FILES_IN_FLIGHT.saturating_sub(in_flight.len())
     };
-    let selections: Vec<_> = receiver
+    let Some(journal) = receiver.journal.as_ref() else {
+        return Ok(None);
+    };
+    let selections = receiver
         .entries
         .iter()
         .enumerate()
@@ -70,17 +80,7 @@ pub(crate) fn next_file_request(
                 return None;
             }
             let index = u32::try_from(position).ok()?;
-            if in_flight.contains(&index)
-                || (entry.size > LARGE_FILE_BYTES && !in_flight.is_empty())
-            {
-                return None;
-            }
-            let progress = receiver
-                .journal
-                .as_ref()?
-                .entries
-                .iter()
-                .find(|item| item.index == index)?;
+            let progress = journal.entry(index)?;
             match progress.state {
                 JournalState::Pending => {
                     Some((index, 1, 0, entry.relative_path.clone(), entry.size))
@@ -94,8 +94,7 @@ pub(crate) fn next_file_request(
                 )),
                 JournalState::Staged | JournalState::Skipped | JournalState::Failed => None,
             }
-        })
-        .collect::<Vec<_>>();
+        });
     let selections = choose_requests(selections, &in_flight, slots);
     if selections.is_empty() {
         return Ok(None);
