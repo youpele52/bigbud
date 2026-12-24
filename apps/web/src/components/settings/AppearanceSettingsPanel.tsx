@@ -16,7 +16,6 @@ import {
   SettingsSection,
   SettingsPageContainer,
 } from "./settingsLayout";
-import { FloatingAssistantAppearanceSection } from "./FloatingAssistantAppearanceSection";
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: "System default",
@@ -252,7 +251,6 @@ export function AppearanceSettingsPanel() {
           }
         />
       </SettingsSection>
-      <FloatingAssistantAppearanceSection />
       <SettingsSection title="Code display">
         <SettingsRow
           title="Diff line wrapping"

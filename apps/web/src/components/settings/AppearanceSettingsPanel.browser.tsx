@@ -101,39 +101,16 @@ it("groups and resets time format and diff wrapping without desktop controls on 
   }
 });
 
-it("keeps desktop floating assistant appearance independent of the app icon", async () => {
-  const save = vi.fn().mockResolvedValue(true);
+it("leaves the floating assistant appearance to AI settings on desktop", async () => {
   vi.stubGlobal("desktopBridge", {
     setFloatingAssistantEnabled: vi.fn(),
     getFloatingAssistantCaller: async () => "logo",
-    setFloatingAssistantCaller: save,
+    setFloatingAssistantCaller: vi.fn(),
   });
   try {
     const view = await render(<AppearanceSettingsPanel />);
-    const section = page
-      .getByRole("heading", { name: "Floating assistant appearance" })
-      .element()
-      .closest("section")!;
-    expect(section.querySelector("h2")?.textContent).toBe("Floating assistant");
-    const radios = Array.from(section.querySelectorAll("label"));
-    expect(radios.map((label) => label.textContent)).toEqual([
-      "bigbud logo",
-      "Matte black",
-      "Chrome",
-    ]);
-    await expect.element(page.getByRole("radio", { name: "bigbud logo" })).toBeChecked();
-    const icon = localStorage.getItem("bigbud:app-icon:v1");
-    radios[2]!.click();
-    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("chrome"));
-    save.mockRejectedValueOnce(new Error("Disconnected"));
-    await page.getByText("Matte black", { exact: true }).click();
-    await expect
-      .element(page.getByRole("alert"))
-      .toHaveTextContent("Could not save the floating assistant appearance.");
-    await expect
-      .element(page.getByRole("radiogroup").getByRole("radio", { name: "Chrome" }))
-      .toBeChecked();
-    expect(localStorage.getItem("bigbud:app-icon:v1")).toBe(icon);
+    await expect.element(page.getByLabelText("Theme preference")).toBeVisible();
+    expect(view.container.textContent).not.toContain("Floating assistant");
     await view.unmount();
   } finally {
     vi.unstubAllGlobals();

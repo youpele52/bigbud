@@ -74,10 +74,23 @@ describe("Settings search", () => {
 });
 
 it.each([
-  ["Floating assistant appearance", "/settings/appearance"],
+  ["Floating assistant appearance", "/settings/ai"],
   ["Enable floating assistant", "/settings/ai"],
   ["Floating chat model", "/settings/ai"],
 ])("routes %s only on desktop", (label, to) => {
   expect(getSettingsSearchResults(label)).toEqual([]);
   expect(getSettingsSearchResults(label, true)).toEqual([expect.objectContaining({ label, to })]);
 });
+
+it.each(["mascot", "floating assistant appearance", "matte black"])(
+  "routes %s to the floating assistant appearance in AI settings",
+  (query) => {
+    expect(getSettingsSearchResults(query, true)).toContainEqual(
+      expect.objectContaining({
+        label: "Floating assistant appearance",
+        section: "AI",
+        to: "/settings/ai",
+      }),
+    );
+  },
+);

@@ -14,6 +14,7 @@ import { BACKEND_SCOPED_STORAGE_OPTIONS, useLocalStorage } from "~/hooks/useLoca
 import { useServerProviders } from "~/rpc/serverState";
 
 import { Switch } from "../ui/switch";
+import { FloatingAssistantAppearanceRow } from "./FloatingAssistantAppearanceRow";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 
 const EMPTY_PROVIDERS: ReturnType<typeof useServerProviders> = [];
@@ -110,6 +111,7 @@ export function FloatingAssistantSettingsSection() {
           />
         }
       />
+      <FloatingAssistantAppearanceRow />
     </SettingsSection>
   );
 }

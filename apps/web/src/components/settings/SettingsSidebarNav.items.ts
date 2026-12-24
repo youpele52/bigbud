@@ -64,19 +64,14 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   hash?: SettingsAnchorId;
   desktopOnly?: boolean;
   desktopCapability?: "maintenance" | "floatingAssistant" | "caller";
+  /** Extra search-only terms that are not part of the visible label. */
+  keywords?: ReadonlyArray<string>;
 }> = [
   { label: "Theme", section: "Appearance", to: "/settings/appearance" },
   { label: "Window material", section: "Appearance", to: "/settings/appearance" },
   { label: "Time format", section: "Appearance", to: "/settings/appearance" },
   { label: "App icon", section: "Appearance", to: "/settings/appearance" },
   { label: "Seasonal icon", section: "Appearance", to: "/settings/appearance" },
-  {
-    label: "Floating assistant appearance",
-    section: "Appearance",
-    to: "/settings/appearance",
-    desktopOnly: true,
-    desktopCapability: "caller",
-  },
   { label: "Diff line wrapping", section: "Appearance", to: "/settings/appearance" },
   { label: "New threads", section: "Threads", to: "/settings/general" },
   { label: "Archive confirmation", section: "Threads", to: "/settings/general" },
@@ -148,6 +143,14 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
     to: "/settings/ai",
     desktopOnly: true,
     desktopCapability: "floatingAssistant",
+  },
+  {
+    label: "Floating assistant appearance",
+    section: "AI",
+    to: "/settings/ai",
+    desktopOnly: true,
+    desktopCapability: "caller",
+    keywords: ["Mascot", "bigbud logo", "Matte black", "Chrome"],
   },
   { label: "Enable desktop automation", section: "AI", to: "/settings/ai" },
   { label: "Check-in interval", section: "AI", to: "/settings/ai" },

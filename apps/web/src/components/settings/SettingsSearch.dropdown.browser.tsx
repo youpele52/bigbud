@@ -84,12 +84,12 @@ describe("Settings search dropdown", () => {
       setFloatingAssistantCaller: vi.fn(),
     });
     await render(<SettingsSearchFixture />);
-    await page.getByRole("searchbox", { name: "Search settings" }).fill("floating");
+    await page.getByRole("searchbox", { name: "Search settings" }).fill("mascot");
     await page
-      .getByRole("button", { name: "Floating assistant appearance Appearance", exact: true })
+      .getByRole("button", { name: "Floating assistant appearance AI", exact: true })
       .click();
     expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
-      to: "/settings/appearance",
+      to: "/settings/ai",
       replace: true,
     });
   });

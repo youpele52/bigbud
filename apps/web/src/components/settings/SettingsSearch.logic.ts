@@ -30,6 +30,6 @@ export function getSettingsSearchResults(
     (item) =>
       (!item.desktopOnly ||
         (item.desktopCapability ? capabilities[item.desktopCapability] : includeDesktopOnly)) &&
-      matchesSettingsSearchTerms(query, [item.label, item.section]),
+      matchesSettingsSearchTerms(query, [item.label, item.section, ...(item.keywords ?? [])]),
   );
 }
