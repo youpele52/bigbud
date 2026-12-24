@@ -10,32 +10,120 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
 - **[Find recent files and folders](#find-recent-files-and-folders-again):** Reopen recently visited files and folders from the Files panel.
 
-## Unreleased
+## v0.5.0 (24 December, 2026)
+
+### Talk to bigbud, and Let It Talk Back
+
+- **Dictate without an API key:** Speech recognition now runs on your computer in the desktop app. Open **Settings → Voice** and use a compatible speech model you already have, or download one. Your words go into the draft for you to review, and are never sent for you.
+- **Hold a key and speak:** Hold **Option+V** on a Mac or **Alt+V** on Windows, then release to finish. You can choose tap to toggle or another shortcut instead. Linux doesn't support hold to talk, and Wayland has no system-wide shortcut.
+- **Dictate in other apps and terminals:** On supported systems, your words go into the app you are using or a focused bigbud terminal. If bigbud can't insert them, you can copy the text. It won't insert into password fields it detects.
+- **Tidy up what you said:** Optional cleanup removes clear filler words and false starts from English dictation. It is off by default and works offline.
+- **Hear replies aloud:** bigbud can read new replies using the voices installed on your computer. **Summary** reads short replies directly and sums up longer ones, while **Full** reads along as the reply arrives. You can change the speed while it speaks.
+- **Decide where summaries are made:** bigbud tries your local model first. If that isn't available, **Use chat model as fallback** can send the finished reply to the provider and model that wrote it, which may count toward your usage. It is on by default when you use spoken summaries, and you can turn it off in **Settings → Voice**.
+- **Set it up at your own pace:** The welcome tour now offers voice setup, with a practice recording to check your microphone. You can skip it and return later.
+- **Moving from the old microphone:** This replaces dictation through OpenAI. Dictation is no longer available when you use bigbud in a web browser.
+
+### More Agents to Choose From
+
+- **Chat with Antigravity:** Use Google's Antigravity as a provider, with its own models, thinking levels, Plan mode, questions, and approvals. Turn it on in **Settings → Providers**. It has only been tested on macOS so far.
+- **Chat with oh-my-pi:** oh-my-pi is now a separate provider, so you can use it alongside Pi. Turn it on in **Settings → Providers**.
+- **Move from Cursor to Grok Build:** Cursor's command-line tool is now Grok Build, and bigbud uses the new name. It works with Grok Build 2 and the older Cursor tool, and shows Grok Build usage limits.
+- **See their usage too:** **Local history** on the Usage page now includes oh-my-pi and Grok Build.
+- **Start with a provider that's ready:** New chats prefer a provider you used recently or are signed in to, instead of always starting with Codex. Your own choice still comes first.
+
+### Keep Chatting While Subagents Work
+
+- **Follow more subagents:** See subagents from OpenCode, Muse, and Grok Build in the chat, answer their approvals, and stop them. OpenCode subagents are available for local chats with full access.
+- **Send without waiting:** When only background work is running, your message goes straight to the main agent instead of joining the queue.
+- **Keep replies in the right place:** When an agent reports back after its turn has ended, the update appears as its own reply instead of being added to an earlier one.
+
+### Answer Agents Right in the Chat
+
+- **Approve without a pop-up:** Permission requests now appear in a **Permission needed** card at the end of the chat, instead of a window that interrupts what you're doing.
+- **Answer questions the same way:** Agent questions have moved from the composer into a matching **Question** card, so your message box stays clear.
+- **Know when another chat needs you:** A notification with **Open** appears when a different chat asks for permission or has a question.
+- **Choose what happens if you're away:** Set how long permission notifications stay, and whether an unanswered request keeps waiting, is declined, or is approved once. It keeps waiting unless you change it.
 
 ### Choose How Your Agent Works
 
-- Added a starting access level for new chats. Set it once during setup, change it in Settings, or choose a different default for each provider.
-- Updated the chat menu to show the choices your provider offers. You can switch Claude to Plan or choose a different OpenCode agent for one chat without changing your defaults.
+- **Set a starting access level:** Choose the access new chats begin with during setup or in Settings, with a different default for each provider if you like.
+- **Use the choices your provider offers:** The chat menu shows your provider's own modes. Switch Claude to Plan or choose a different OpenCode agent for one chat without changing your defaults.
+- **Keep child chats in step:** A chat started by an agent now follows its parent's access. Change it yourself and it stays that way until you choose **Follow parent**.
 
 ### Update Your Tools From bigbud
 
-- **Update more tools in one place:** On Macs with Apple silicon, Settings → Maintenance can now update Codex installed with Homebrew, and Claude Code, Copilot, Pi, Devin and Antigravity installed with their own installers. It also updates Codex, Copilot and Pi installed with npm, pnpm, Bun or Yarn, and Claude Code installed with npm. Other tools say why bigbud can't update them.
-- **Use your own update command:** If bigbud can't update a tool, type the command you would use yourself, whether that is brew, npm, pnpm or curl.
-- **Add your own tools:** Give any tool a name and an update command, and bigbud keeps it up to date during your maintenance window. Add its website to show its icon.
+- **Update more tools in one place:** **Settings → Maintenance** can check for new versions of the tools you use with bigbud and update many of them for you, including Codex, Claude Code, Copilot, and Pi. What it can update depends on your computer and how you installed each tool. If bigbud can't update one, it tells you why.
+- **Check on your schedule:** Choose how often bigbud looks for new versions and when automatic updates may run. Check a single tool at any time with **Check now**.
+- **Update bigbud when you quit:** On supported Mac and Linux builds, a downloaded update can install when you quit during your maintenance window, if no work is running. Updates pause on battery or metered connections unless you allow them.
+- **Use your own update command:** If bigbud can't update a tool, type the command you would use yourself, whether that is brew, npm, pnpm, or curl. This isn't available on Windows.
+- **Add your own tools:** Give any tool a name and an update command, and choose whether bigbud updates it automatically during your maintenance window. Add its website to show its icon.
 - **See what will change first:** If an update would change other packages or restart a service, you see the full list before anything runs.
 - **Keep working during an update:** Only chats that use the tool wait. Their messages queue and send afterwards.
-- **Get help when an update fails:** bigbud prepares a chat with the details and a request to fix the problem. You decide whether to send it, or let bigbud send it for you. This replaces **Resolve now**.
+- **Get help when an update fails:** bigbud prepares a chat with the details and a request to fix the problem. You decide whether to send it, or let bigbud send it for you.
 
-### A Smaller Download
+### A Smaller Download and a Newer Copilot
 
-- **GitHub Copilot is now a one-time download:** bigbud no longer includes Copilot, so the app is smaller for everyone. If you use Copilot, install it once from Settings → Providers → GitHub Copilot. If Copilot is already on your computer, bigbud keeps using it.
-- **Clear help when a Copilot version doesn't fit:** If your Copilot is too new or too old for this version of bigbud, bigbud tells you how to fix it, instead of failing your message.
-- **A heads-up before updating Copilot:** When Settings → Maintenance offers a Copilot update that may not work inside bigbud yet, it says so first. bigbud's own Copilot isn't affected.
+- **Download Copilot only if you use it:** bigbud no longer includes GitHub Copilot, so the app is smaller for everyone. If you use Copilot, install it once from **Settings → Providers → GitHub Copilot**. If a compatible version is already on your computer, bigbud keeps using it.
+- **Update your Copilot once:** bigbud now works with the latest generation of Copilot. If you downloaded Copilot in bigbud before, open **Settings → Providers → GitHub Copilot** and choose **Update**. Your sign-in and chat history stay.
+- **Get clear help when versions don't match:** If your Copilot is too new or too old, bigbud tells you how to fix it. **Settings → Maintenance** also warns you before offering a Copilot update that may not work inside bigbud yet.
+- **Stop a reply without getting stuck:** If Copilot can't stop a reply, bigbud closes that Copilot session so you can keep chatting.
 
-### Copilot, Updated
+### Terminals That Keep Up With You
 
-- **Works with the latest GitHub Copilot:** bigbud now uses the newest version of Copilot, so you get its latest improvements. If you downloaded Copilot in bigbud before, open Settings → Providers → GitHub Copilot and choose **Update** once. Your sign-in and chat history stay.
-- **Stopping a Copilot reply no longer leaves the chat stuck:** If Copilot can't stop a reply, bigbud closes that Copilot session so you can keep chatting.
+- **Finish commands you've run before:** Start typing a command and bigbud shows the rest as faded text. Press **→** or **Tab** to insert it. Nothing runs until you press Enter. Suggestions come from commands you've run in bigbud terminals and work offline.
+- **Ask AI when history has no match:** Turn on **AI command suggestions** in **Settings → Terminal** to get a suggestion when you pause. It works with Codex, Claude, and oh-my-pi models, and each suggestion counts as a request on your account. bigbud sends the line you're typing, your folder, your shell and operating system, and up to five recent commands. It removes secrets it recognizes first, and never sends terminal output.
+- **Stay in control of suggestions:** If your shell already shows its own, bigbud stays out of the way. You can turn history suggestions off or clear the saved commands at any time.
+- **Try terminals that survive a backend restart:** The optional background terminal helper is faster and restores screens more accurately. It is still a preview on macOS and Linux and stays off until you turn it on in **Settings → Terminal**. You can switch back at any time.
+- **Try lasting terminals on a remote Linux host:** **Persistent Direct SSH terminals** can keep new terminals on that host running after you quit bigbud, until they have been idle for a while. This preview is optional and installs nothing until you choose **Install & start**.
+- **Type without the lag:** On slow connections, **Predictive typing** shows characters as you type them, then corrects them when the terminal answers. It is on by default.
+- **See text restored correctly:** With the background helper on, emoji and accented characters come back properly when you return to a terminal.
+- **Know when Pi needs you:** Finished-work notifications now cover Pi and oh-my-pi in terminals, and questions are shown separately from approvals. Antigravity's logo also appears beside a chat when you run it in a terminal.
+
+### Bring a Whole Project Into the Chat
+
+- **Drag a project into a message:** Drop a local or remote project from the sidebar into the composer. The agent learns where it lives and which chats are recent there.
+- **Let the agent take work there:** Dropping a project also lets the agent start or message a chat in that project for your request, without asking you again.
+- **Start work where it belongs:** If a chat can't reach another project you name, it can start a chat there and report back. You can turn this off in Settings.
+- **Share notes and cards precisely:** Drag a note or Kanban card into the composer and the agent knows exactly which one you mean. Agents can also open and update your notes and cards again after a fix.
+
+### Make bigbud Look Like Yours
+
+- **Pick an app icon:** Choose from eight icons, including Midnight, Chrome, and Silent night. Turn on **Seasonal icon** to use Santa bud from 1 to 26 December.
+- **Find your visual choices together:** **Settings → Appearance** now holds the theme, window material, time format, and app icon. The floating assistant's look is in **Settings → AI**, with its other options.
+- **See times your way:** Your 12-hour or 24-hour choice now applies in more places across the app, and the mobile companion has its own setting.
+
+### Change Shortcuts Without Editing a File
+
+- **Record a new shortcut:** **Settings → Keybindings** lets you search for an action, press the keys you want, and reset anything you change.
+- **Spot clashes early:** bigbud shows when two shortcuts conflict before they get in your way.
+
+### A Calmer Place to Write
+
+- **Start with a compact composer:** The message box in the main chat stays small until you need more room, then grows as your message wraps onto a second line.
+- **Give notes more space:** Collapse the notes list to focus on the open note. Notes also fit narrow panels better.
+- **Read long tasks comfortably:** Long commands, links, and paths wrap inside the Tasks panel, with **See more** for the rest.
+- **See what really happened:** Work logs mark failed commands clearly and can show how many tests passed or failed in supported Codex runs.
+- **Copy a project's location:** Right-click a chat and choose **Copy project path**.
+- **Read menus more easily:** Menus use one consistent style, and long lists in Settings scroll within the window.
+- **Know when you last fetched:** The Git panel shows when bigbud last fetched, says when a fetch fails, and quiets **Fetch** just after your branch has synced.
+
+### Stay on Top of Requests From Your Phone
+
+- **See every waiting decision:** The mobile companion gathers chats that need you in one list, with an indicator in the header.
+- **Trust what you're answering:** bigbud checks that a request is still current when you open it, and keeps waiting requests visible through busy replies and reconnects.
+
+### More Reliable Every Day
+
+- **Stop means stop:** **Stop** and **Stop & send** now reach Devin and Grok Build while they are working, instead of waiting for them to finish.
+- **Recover from a failed start:** A chat no longer gets stuck when a provider fails to start a reply, and your next messages can continue.
+- **Keep OpenCode working:** Newer OpenCode versions no longer fail to start, and folders with their own agent instructions no longer interrupt a reply. OpenCode rules that always require approval are respected, even with full access.
+- **Get titles and summaries more often:** bigbud retries when your computer is busy, and only shows a warning when every option has failed.
+- **Run lighter in the background:** Database checks on large histories finish much faster and use less of your computer.
+- **Set up computer use more safely:** If installing or repairing computer use is interrupted, bigbud can return to the last working version.
+- **Transfer folders with many files more smoothly:** The remote agent does less repeated work as each file finishes.
+- **Send Mac screenshots to Claude:** Images copied in the Mac's TIFF format are converted when you send them, instead of leaving the chat stuck.
+- **Quit when you're finished:** On Mac, closing the last window now quits bigbud and stops active local work. An open floating chat or mascot keeps it running.
+- **Keep closed previews closed:** Closing a file preview returns you to the file tree instead of reopening the file.
 
 ## v0.4.3 (9 December, 2026)
 
