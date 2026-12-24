@@ -1,40 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, Notification, type WebContents } from "electron";
 import { microphoneStatus } from "./microphone";
-import type { VoiceState, VoiceEvent } from "@bigbud/contracts/voice";
+import type { VoiceState } from "@bigbud/contracts/voice";
 import { VOICE_WARMING_LABEL } from "@bigbud/shared/voiceLevel";
 import type { VoiceWorker } from "./worker";
 import type { VoiceCleanup } from "./cleanup";
 import { Indicator } from "./indicator";
 import { captureTarget, currentVoiceTargetAvailability } from "./target";
+import { captureAppTarget } from "./appTarget";
+import { sendVoice, type KeyboardGesture, type Session } from "./session.types";
 
-export function sendVoice(owner: WebContents, event: VoiceEvent) {
-  if (!owner.isDestroyed()) owner.send("voice:event", event);
-}
-export interface KeyboardGesture {
-  token: string;
-  hold: boolean;
-  valid: () => boolean;
-  confirm: (renew: () => void) => void;
-}
-interface Session {
-  id: string;
-  owner: WebContents | null;
-  indicator?: Indicator;
-  target?: ReturnType<typeof captureTarget>;
-  preview: boolean;
-  grant: string | null;
-  finalReceived?: boolean;
-  gesture?: KeyboardGesture;
-  submitted?: boolean;
-  challenge?: number;
-  release: () => void;
-}
 export class VoiceSessions {
   private active: Session | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private discard: (() => void) | undefined;
   readonly focus = new Map<number, string>();
+  /** In-app plain-text targets (terminal panes) keyed by focused WebContents id. */
+  readonly textTargets = new Map<number, string>();
   constructor(
     private state: VoiceState,
     private worker: VoiceWorker,
@@ -45,6 +27,9 @@ export class VoiceSessions {
     private cleanup?: VoiceCleanup,
     private silencePlayback?: () => Promise<void>,
   ) {}
+  acknowledge(sender: WebContents, id: string, delivered: boolean) {
+    this.active?.target?.acknowledge?.(sender, id, delivered);
+  }
   useOriginal(owner: WebContents, id: string) {
     if (this.active?.owner === owner && this.active.id === id) this.cleanup?.original();
   }
@@ -146,8 +131,14 @@ export class VoiceSessions {
       if (!owner) {
         const indicator = new Indicator();
         session.indicator = indicator;
-        const external = process.platform === "darwin" || !BrowserWindow.getFocusedWindow();
-        if (this.state.externalDelivery === "automatic" && external) {
+        const win = BrowserWindow.getFocusedWindow();
+        const focused = win?.webContents;
+        const inApp = focused && this.textTargets.get(focused.id);
+        const external = process.platform === "darwin" || !win;
+        if (focused && inApp) {
+          const registered = () => this.textTargets.get(focused.id);
+          session.target = captureAppTarget(focused, inApp, registered, sendVoice);
+        } else if (this.state.externalDelivery === "automatic" && external) {
           session.target = captureTarget(
             this.targetPath,
             () => indicator.text(""),

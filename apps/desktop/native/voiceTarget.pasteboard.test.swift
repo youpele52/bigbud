@@ -3,6 +3,8 @@ import AppKit
 @main
 private enum PasteboardTest {
   static func main() {
+    precondition(singleLine("ls\n  rm -rf build \r\n\nnext") == "ls rm -rf build next")
+    precondition(singleLine("one line") == "one line")
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     let paste = VoicePasteboard(board)

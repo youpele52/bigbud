@@ -19,6 +19,14 @@ func directTextChunks(_ text: String, size: Int = 16) -> [[UInt16]]? {
   return chunks
 }
 
+/// Joins dictated lines with spaces so a paste can never press Return in a terminal.
+func singleLine(_ text: String) -> String {
+  text.split(whereSeparator: \.isNewline)
+    .map { $0.trimmingCharacters(in: .whitespaces) }
+    .filter { !$0.isEmpty }
+    .joined(separator: " ")
+}
+
 private final class Transcript: NSObject, NSPasteboardItemDataProvider {
   let text: String
   private(set) var supplied = false

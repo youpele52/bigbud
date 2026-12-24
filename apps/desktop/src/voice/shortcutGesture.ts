@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, type WebContents } from "electron";
 import type { VoiceState } from "@bigbud/contracts/voice";
-import { sendVoice, type VoiceSessions, type KeyboardGesture } from "./session";
+import type { VoiceSessions } from "./session";
+import { sendVoice, type KeyboardGesture } from "./session.types";
 
 interface Press {
   activationId: string;
@@ -56,7 +57,7 @@ export class ShortcutGestures {
     const win = BrowserWindow.getFocusedWindow();
     const sender = local ?? win?.webContents;
     const editor = sender && this.sessions.focus.get(sender.id);
-    if (local && !editor) return;
+    if (local && !editor && !this.sessions.textTargets.has(local.id)) return;
     const selected = this.state.preferences.model;
     if (
       !selected ||
@@ -82,6 +83,8 @@ export class ShortcutGestures {
       }, 1500);
       sendVoice(sender, { type: "shortcut", owner: editor, activationId: press.token });
     } else {
+      // A local press from a terminal pane ends on window blur, like a composer press.
+      if (local) press.owner = local;
       void this.sessions.start(null, randomUUID(), false, false, this.gesture(press)).catch(() => {
         if (this.press === press) {
           this.cancel();

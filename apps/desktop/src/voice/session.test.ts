@@ -130,6 +130,17 @@ describe("voice sessions", () => {
       external.focusedWindow.mockReset();
     },
   );
+  it("routes dictation to a focused in-app terminal instead of the native helper", async () => {
+    const { sessions, worker } = fixture();
+    external.focusedWindow.mockReturnValue({ webContents: { id: 7 } });
+    external.captureTarget.mockClear();
+    sessions.textTargets.set(7, "terminal-a");
+    await sessions.start(null, "terminal");
+    expect(external.captureTarget).not.toHaveBeenCalled();
+    expect(worker.send).toHaveBeenCalledOnce();
+    sessions.cancel();
+    external.focusedWindow.mockReset();
+  });
   it.each(["secure", "ready", "cancelled"])(
     "guards external indicator preparation and capture: %s",
     async (result) => {

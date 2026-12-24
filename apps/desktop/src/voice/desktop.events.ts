@@ -17,6 +17,7 @@ export function observeVoiceWindows(
     const id = contents.id;
     const revoke = () => {
       sessions.focus.delete(id);
+      sessions.textTargets.delete(id);
       void playback.stop(contents);
     };
     contents.once("destroyed", revoke);
@@ -39,7 +40,8 @@ export function observeVoiceWindows(
     contents.on("before-input-event", (event, input) => {
       const role = registry.getRole(contents);
       if (closing() || !win.isFocused() || (role !== "main" && role !== "compact-chat")) return;
-      if (shortcuts.input(contents, input, sessions.focus.has(id))) event.preventDefault();
+      const target = sessions.focus.has(id) || sessions.textTargets.has(id);
+      if (shortcuts.input(contents, input, target)) event.preventDefault();
     });
   });
 }

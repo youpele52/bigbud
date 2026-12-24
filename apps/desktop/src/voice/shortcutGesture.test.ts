@@ -4,7 +4,7 @@ import { ShortcutGestures } from "./shortcutGesture";
 import { defaults, initialState } from "./preferences";
 import type { VoiceSessions } from "./session";
 const send = vi.hoisted(() => vi.fn());
-vi.mock("./session", () => ({ sendVoice: send }));
+vi.mock("./session.types", () => ({ sendVoice: send }));
 vi.mock("electron", () => ({ BrowserWindow: { getFocusedWindow: () => null } }));
 function fixture() {
   const state = initialState({ ...defaults, enabled: true, model: "whisper" });
@@ -22,6 +22,8 @@ function fixture() {
   const sender = { id: 3, isFocused: () => true } as WebContents;
   const sessions = {
     focus: new Map([[3, "editor"]]),
+    textTargets: new Map<number, string>(),
+    start: vi.fn(async (..._args: unknown[]) => {}),
     endGesture: vi.fn(),
     stop: vi.fn(),
     keyboardToggleActive: vi.fn(() => false),
@@ -83,4 +85,18 @@ it("local blur cancels rather than finalizing", () => {
   gestures.blur(sender);
   expect(gesture.valid()).toBe(false);
   expect(sessions.endGesture).toHaveBeenCalledWith(id, true);
+});
+it("a local press from a focused terminal starts dictation and is cancelled by blur", () => {
+  const { state, sessions, sender, gestures } = fixture();
+  state.preferences.global = false;
+  sessions.focus.clear();
+  gestures.down("t", sender);
+  expect(sessions.start).not.toHaveBeenCalled();
+  sessions.textTargets.set(3, "terminal-a");
+  gestures.down("u", sender);
+  expect(sessions.start).toHaveBeenCalledOnce();
+  const gesture = sessions.start.mock.calls[0]?.[4] as { token: string } | undefined;
+  const token = gesture?.token;
+  gestures.blur(sender);
+  expect(sessions.endGesture).toHaveBeenCalledWith(token, true);
 });

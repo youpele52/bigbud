@@ -9,6 +9,7 @@ import { attachTerminalKeybindings } from "./TerminalViewport.keybindings";
 import { attachTerminalMouseWheelMultiplier } from "./TerminalViewport.wheel";
 import { attachTerminalPaste } from "./TerminalViewport.paste";
 import { attachTerminalClipboardProtocol } from "./TerminalViewport.clipboardProtocol";
+import { attachTerminalVoiceTarget } from "./TerminalViewport.voice";
 import { readTerminalLaunch, subscribeTerminalLaunch } from "../../lib/terminalLaunchBinding";
 import {
   readTerminalLifecycle,
@@ -125,6 +126,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
         onPasteGesture: (gesture) => clipboardProtocol.onPasteGesture(gesture),
       }),
     );
+    resources.add(attachTerminalVoiceTarget({ terminal, threadId, terminalId, admitInput }));
     attachTerminalKeybindings({
       terminal,
       terminalRef: options.terminalRef,

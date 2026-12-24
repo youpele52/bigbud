@@ -21,7 +21,8 @@ import { isReadbackCommand } from "./readback.input";
 import { observeVoiceWindows } from "./desktop.events";
 import { VoiceLibrary } from "./library";
 import { updateStorage } from "./storage";
-import { sendVoice, VoiceSessions } from "./session";
+import { VoiceSessions } from "./session";
+import { sendVoice } from "./session.types";
 import { VoiceControls } from "./controls";
 import { VoiceCleanup } from "./cleanup";
 import { ShortcutCoordinator } from "./shortcutCoordinator";
@@ -190,6 +191,16 @@ export function registerVoice(
       if (cmd.owner === null) sessions.focus.delete(sender.id);
       else if (typeof cmd.owner === "string" && cmd.owner.length <= 150)
         sessions.focus.set(sender.id, cmd.owner);
+      return;
+    }
+    if (cmd.type === "text-target") {
+      if (cmd.target === null) sessions.textTargets.delete(sender.id);
+      else if (typeof cmd.target === "string" && cmd.target.length <= 150)
+        sessions.textTargets.set(sender.id, cmd.target);
+      return;
+    }
+    if (cmd.type === "inserted") {
+      if (typeof cmd.id === "string") sessions.acknowledge(sender, cmd.id, cmd.delivered === true);
       return;
     }
     if (cmd.type === "use-original") {

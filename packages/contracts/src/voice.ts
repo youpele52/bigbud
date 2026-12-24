@@ -169,6 +169,8 @@ export type VoiceEvent =
   | { type: "partial"; id: string; stable: string; tentative: string }
   | { type: "level"; id: string; level: number }
   | { type: "final"; id: string; text: string }
+  /** Dictation finished while an in-app text target (a terminal) held focus. */
+  | { type: "insert"; id: string; target: string; text: string }
   | { type: "cancelled"; id: string }
   | { type: "error"; id?: string; message: string };
 export type VoiceCommand =
@@ -193,6 +195,9 @@ export type VoiceCommand =
     }
   | { type: "install" | "remove"; model: string }
   | { type: "focus"; owner: string | null }
+  /** Registers the focused in-app surface that takes plain text, e.g. a terminal pane. */
+  | { type: "text-target"; target: string | null }
+  | { type: "inserted"; id: string; delivered: boolean }
   | { type: "shortcut-recording" | "shortcut-practice"; active: boolean }
   | { type: "shortcut-retry" }
   | {

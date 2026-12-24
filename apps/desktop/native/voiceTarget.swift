@@ -86,10 +86,13 @@ private struct Target {
         }
       } while ProcessInfo.processInfo.systemUptime < deadline
     }
-    guard let field else { return 0 }
-    if secure(field) { return -1 }
+    // GPU-drawn terminals (Warp, Ghostty-based apps) may expose no focused text element at all.
+    // Target their focused window instead; delivery still verifies the same app and window. This
+    // deliberately applies to any app without a focused element: if the user can type there, paste.
+    let resolved = field ?? window
+    if secure(resolved) { return -1 }
     let captured = Target(
-      pid: pid, app: app, window: window, document: webArea(field), field: field)
+      pid: pid, app: app, window: window, document: webArea(resolved), field: resolved)
     target = captured
     return captured.validate(delivering: false)
   }
@@ -104,19 +107,22 @@ private struct Target {
       delivering
       ? focusedElement(app, kAXFocusedUIElementAttribute, pid: pid)
       : element(app, kAXFocusedUIElementAttribute)
-    guard let focused = candidate else { return delivering ? 0 : 1 }
-    if secure(focused) { return -1 }
-    if !delivering { return 1 }
-    var owner: pid_t = 0
-    guard AXUIElementGetPid(focused, &owner) == .success, owner == pid,
-      attribute(focused, kAXRoleAttribute) != nil,
-      attribute(focused, kAXEnabledAttribute) as? Bool != false,
-      attribute(focused, "AXReadOnly") as? Bool != true
-    else { return 0 }
-    if let document {
-      guard let now = webArea(focused), CFEqual(document, now) else { return 0 }
-    } else if !CFEqual(focused, field) {
-      return 0
+    if candidate == nil && !(delivering && windowLevel) { return delivering ? 0 : 1 }
+    if let focused = candidate {
+      if secure(focused) { return -1 }
+      if !delivering { return 1 }
+      var owner: pid_t = 0
+      guard AXUIElementGetPid(focused, &owner) == .success, owner == pid,
+        attribute(focused, kAXRoleAttribute) != nil,
+        attribute(focused, kAXEnabledAttribute) as? Bool != false,
+        attribute(focused, "AXReadOnly") as? Bool != true
+      else { return 0 }
+      if let document {
+        guard let now = webArea(focused), CFEqual(document, now) else { return 0 }
+      } else if !CFEqual(focused, field) {
+        // A window target only accepts the window itself; a newly focused control is a new target.
+        return 0
+      }
     }
     let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
     if !CGEventSource.flagsState(.combinedSessionState).intersection(modifiers).isEmpty {
@@ -127,6 +133,9 @@ private struct Target {
     else { return 0 }
     return 1
   }
+
+  /// No accessible text element: likely a terminal, where a newline would run a partial command.
+  var windowLevel: Bool { document == nil && CFEqual(field, window) }
 
   func typeText(_ text: String) -> Int32 {
     guard text.utf16.count <= 2048 else { return -7 }
@@ -182,8 +191,11 @@ func check() -> Int32 { target?.validate(delivering: true) ?? 0 }
 @_cdecl("voice_stage")
 func stage(_ bytes: UnsafePointer<UInt8>, _ length: Int) -> Int32 {
   guard CGPreflightPostEventAccess() else { return -3 }
-  guard let text = String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8)
+  guard
+    let decoded = String(
+      bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8)
   else { return 0 }
+  let text = target?.windowLevel == true ? singleLine(decoded) : decoded
   var status: Int32 = 1
   let staged = pasteboard.stage(
     text, unavailable: { directText = text },
