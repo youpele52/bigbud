@@ -5,7 +5,7 @@ import { TextGenerationError, type CodexModelSelection } from "@bigbud/contracts
 
 import type { MetadataTextGenerationAttempt } from "../Services/TextGeneration.ts";
 import type { ServerSettingsService } from "../../ws/serverSettings.ts";
-import { normalizeCliError, toJsonSchemaObject } from "../Utils.ts";
+import { closeJsonSchemaObjects, normalizeCliError, toJsonSchemaObject } from "../Utils.ts";
 import { shouldEnableCodexCliFastMode } from "../../provider/Layers/Codex/Provider.cliOptions.ts";
 import {
   readStreamAsString,
@@ -43,7 +43,7 @@ export function makeCodexJsonRunner(
       fileSystem,
       operation,
       "codex-schema",
-      JSON.stringify(toJsonSchemaObject(outputSchemaJson)),
+      JSON.stringify(closeJsonSchemaObjects(toJsonSchemaObject(outputSchemaJson))),
     );
     const outputPath = yield* writeTempFile(fileSystem, operation, "codex-output", "");
     const codexSettings =

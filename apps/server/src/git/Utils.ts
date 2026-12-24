@@ -67,6 +67,20 @@ export function toJsonSchemaObject(schema: Schema.Top): unknown {
   return document.schema;
 }
 
+/**
+ * OpenAI strict structured output (Codex) refuses an object schema unless it is closed with
+ * `additionalProperties: false`; Effect emits `true` for a struct. Closes every object that
+ * lists its properties, at any depth; records keep their value schema.
+ */
+export function closeJsonSchemaObjects(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(closeJsonSchemaObjects);
+  if (typeof schema !== "object" || schema === null) return schema;
+  const closed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) closed[key] = closeJsonSchemaObjects(value);
+  if (closed.type === "object" && "properties" in closed) closed.additionalProperties = false;
+  return closed;
+}
+
 /** Truncate a text section to `maxChars`, appending a `[truncated]` marker when needed. */
 export function limitSection(value: string, maxChars: number): string {
   if (value.length <= maxChars) return value;
