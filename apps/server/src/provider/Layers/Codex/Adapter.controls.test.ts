@@ -10,7 +10,7 @@ it("rejects targeted MCP operations without calling any native method", async ()
     { providerControls } as unknown as CodexAppServerManager,
     () => undefined,
   );
-  const threadId = ThreadId.makeUnsafe("chat");
+  const threadId = ThreadId.make("chat");
   for (const operation of [
     mcp.reconnect(threadId, "server"),
     mcp.toggle(threadId, "server", true),

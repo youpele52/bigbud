@@ -5,7 +5,7 @@ import { applyOrchestrationEvents } from "./events.store";
 import { makeEvent, makeState, makeThread } from "./main.store.test.helpers";
 
 const thread = makeThread();
-const messageId = MessageId.makeUnsafe("user-1");
+const messageId = MessageId.make("user-1");
 const requested = makeEvent("thread.turn-start-requested", {
   threadId: thread.id,
   messageId,
@@ -23,7 +23,7 @@ const session = (status: "running" | "ready", activeTurnId: string | null) =>
         status,
         providerName: "codex",
         runtimeMode: "full-access",
-        activeTurnId: activeTurnId === null ? null : TurnId.makeUnsafe(activeTurnId),
+        activeTurnId: activeTurnId === null ? null : TurnId.make(activeTurnId),
         sessionEpoch: 1,
         reason: null,
         lastError: null,
@@ -79,7 +79,7 @@ describe("turn-start request tracking for the reconnecting notice", () => {
     const otherQueued = makeEvent("thread.prompt-queued", {
       threadId: thread.id,
       prompt: {
-        id: MessageId.makeUnsafe("user-2"),
+        id: MessageId.make("user-2"),
         text: "later",
         createdAt: "2026-10-15T10:00:01.000Z",
       },
@@ -99,7 +99,7 @@ describe("turn-start request tracking for the reconnecting notice", () => {
       makeEvent("thread.activity-appended", {
         threadId: thread.id,
         activity: {
-          id: EventId.makeUnsafe(id),
+          id: EventId.make(id),
           tone: "info",
           kind: "provider.session.recovery",
           summary: "Recovery step",

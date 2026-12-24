@@ -10,7 +10,7 @@ import {
 } from "./composer.store.test.utils";
 
 describe("composerDraftStore modelSelection", () => {
-  const threadId = ThreadId.makeUnsafe("thread-model-options");
+  const threadId = ThreadId.make("thread-model-options");
 
   beforeEach(() => {
     resetComposerDraftStore();
@@ -342,7 +342,7 @@ describe("composerDraftStore modelSelection", () => {
 });
 
 describe("composerDraftStore setModelSelection", () => {
-  const threadId = ThreadId.makeUnsafe("thread-model");
+  const threadId = ThreadId.make("thread-model");
 
   beforeEach(() => {
     resetComposerDraftStore();

@@ -48,8 +48,8 @@ function makeSummary(
 
 describe("bounded sidebar membership", () => {
   it("never adds a Sidecar listed by the catalog to the sidebar", () => {
-    const chat = makeSummary(ThreadId.makeUnsafe("chat"), BUILT_IN_CHATS_PROJECT_ID);
-    const sidecar = makeSummary(ThreadId.makeUnsafe("sidecar"), BUILT_IN_CHATS_PROJECT_ID, {
+    const chat = makeSummary(ThreadId.make("chat"), BUILT_IN_CHATS_PROJECT_ID);
+    const sidecar = makeSummary(ThreadId.make("sidecar"), BUILT_IN_CHATS_PROJECT_ID, {
       purpose: "side-chat",
       title: "Sidecar",
       pinnedAt: "2026-07-02T00:00:00.000Z",
@@ -69,7 +69,7 @@ describe("bounded sidebar membership", () => {
 
   it("keeps multiple threads awaiting answers across catalog refreshes and independent resolution", () => {
     const summaries = ["question-a", "question-b"].map((id) =>
-      makeSummary(ThreadId.makeUnsafe(id), BUILT_IN_CHATS_PROJECT_ID, {
+      makeSummary(ThreadId.make(id), BUILT_IN_CHATS_PROJECT_ID, {
         isAwaitingUserInput: true,
       }),
     );
@@ -92,7 +92,7 @@ describe("bounded sidebar membership", () => {
       makeEvent("thread.activity-appended", {
         threadId: summaries[1]!.id,
         activity: {
-          id: EventId.makeUnsafe("background-work"),
+          id: EventId.make("background-work"),
           kind: "tool.started",
           tone: "info",
           summary: "Background work continues",
@@ -108,7 +108,7 @@ describe("bounded sidebar membership", () => {
       makeEvent("thread.activity-appended", {
         threadId: summaries[0]!.id,
         activity: {
-          id: EventId.makeUnsafe("answer-a"),
+          id: EventId.make("answer-a"),
           kind: "user-input.resolved",
           tone: "info",
           summary: "Answer received",
@@ -135,7 +135,7 @@ describe("bounded sidebar membership", () => {
 
   it("bounds chat creates and user-message promotions", () => {
     const existing = makeThread({
-      id: ThreadId.makeUnsafe("existing"),
+      id: ThreadId.make("existing"),
       projectId: BUILT_IN_CHATS_PROJECT_ID,
     });
     const state = {
@@ -143,10 +143,10 @@ describe("bounded sidebar membership", () => {
       sidebarThreadsById: { [existing.id]: buildSidebarThreadSummary(existing) },
       sidebarRecentThreadIds: Array.from(
         { length: SIDEBAR_THREAD_CATALOG_MAX_RECENT_MEMBERS },
-        (_, index) => ThreadId.makeUnsafe(`chat-${index}`),
+        (_, index) => ThreadId.make(`chat-${index}`),
       ),
     };
-    const createdId = ThreadId.makeUnsafe("new-chat");
+    const createdId = ThreadId.make("new-chat");
     const created = applyOrchestrationEvent(
       state,
       makeEvent("thread.created", {
@@ -186,7 +186,7 @@ describe("bounded sidebar membership", () => {
 
   it("does not add membership for unknown or restored threads before catalog reconciliation", () => {
     const thread = makeThread({
-      id: ThreadId.makeUnsafe("archived-thread"),
+      id: ThreadId.make("archived-thread"),
       projectId: BUILT_IN_CHATS_PROJECT_ID,
       archivedAt: "2026-07-01T00:00:00.000Z",
       deletingAt: "2026-07-01T00:00:00.000Z",
@@ -232,7 +232,7 @@ describe("bounded sidebar membership", () => {
     const unknownPin = applyOrchestrationEvent(
       deletionFailed,
       makeEvent("thread.pinned", {
-        threadId: ThreadId.makeUnsafe("not-loaded"),
+        threadId: ThreadId.make("not-loaded"),
         pinnedAt: "2026-07-04T00:00:00.000Z",
         updatedAt: "2026-07-04T00:00:00.000Z",
       }),
@@ -255,14 +255,14 @@ describe("bounded sidebar membership", () => {
   });
 
   it("backfills bounded membership from the authoritative catalog after removal", () => {
-    const existingThread = makeThread({ id: ThreadId.makeUnsafe("existing") });
+    const existingThread = makeThread({ id: ThreadId.make("existing") });
     const state = {
       ...makeState(existingThread),
       sidebarThreadsById: { [existingThread.id]: buildSidebarThreadSummary(existingThread) },
       sidebarRecentThreadIds: [existingThread.id],
     };
     const summaries = Array.from({ length: 6 }, (_, index) =>
-      makeSummary(ThreadId.makeUnsafe(`chat-${index}`), BUILT_IN_CHATS_PROJECT_ID, {
+      makeSummary(ThreadId.make(`chat-${index}`), BUILT_IN_CHATS_PROJECT_ID, {
         createdAt: `2026-07-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
       }),
     );
@@ -271,13 +271,13 @@ describe("bounded sidebar membership", () => {
       projectionSequence: 12,
       threads: summaries,
       recentThreadIds: [
-        ThreadId.makeUnsafe("missing-recent"),
+        ThreadId.make("missing-recent"),
         ...summaries
           .slice(0, SIDEBAR_THREAD_CATALOG_MAX_RECENT_MEMBERS)
           .map((summary) => summary.id),
       ],
       pinnedThreadIds: [
-        ThreadId.makeUnsafe("missing-pin"),
+        ThreadId.make("missing-pin"),
         ...summaries.slice(0, FAVORITE_THREAD_LIMIT).map((summary) => summary.id),
       ],
     });

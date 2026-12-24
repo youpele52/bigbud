@@ -13,13 +13,13 @@ it("rechecks development enablement after queued session ownership without recor
         if (!enabled) throw new Error("V2 development is disabled in settings.");
       },
     });
-    const threadId = ThreadId.makeUnsafe("queued-development");
+    const threadId = ThreadId.make("queued-development");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
       model: "synthetic-model",
     } as const;
-    const requestMessageId = MessageId.makeUnsafe("queued-development-request");
+    const requestMessageId = MessageId.make("queued-development-request");
     try {
       await runtime.start({
         threadId,

@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { ThreadId } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -53,7 +53,7 @@ layer("070_ThreadAttachmentReferences", (it) => {
       const queries = makeEntityPurgeSql(sql);
       const blockedByHistoricalMalformedPayload = yield* queries.attachmentIsShared({
         attachmentId: "not-mentioned",
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
       });
       assert.equal(blockedByHistoricalMalformedPayload.shared, 1);
     }),
@@ -66,8 +66,7 @@ layer("070_ThreadAttachmentReferences", (it) => {
       yield* sql`DELETE FROM projection_thread_attachment_refs`;
       yield* Effect.forEach(
         ["thread-a", "thread-b", "thread-c", "thread-d", "thread-e"],
-        (threadId) =>
-          insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe(threadId) }),
+        (threadId) => insertProjectionThreadParent({ sql, threadId: ThreadId.make(threadId) }),
         { concurrency: 1 },
       ).pipe(Effect.asVoid);
       yield* sql`
@@ -96,11 +95,11 @@ layer("070_ThreadAttachmentReferences", (it) => {
       const queries = makeEntityPurgeSql(sql);
       const shared = yield* queries.attachmentIsShared({
         attachmentId: "a%_b",
-        threadId: ThreadId.makeUnsafe("thread-b"),
+        threadId: ThreadId.make("thread-b"),
       });
       const unshared = yield* queries.attachmentIsShared({
         attachmentId: "a%_b",
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
       });
       assert.equal(shared.shared, 1);
       assert.equal(unshared.shared, 0);
@@ -138,7 +137,7 @@ layer("070_ThreadAttachmentReferences", (it) => {
       assert.deepEqual(unresolvedScreenshots, [{ count: 2 }]);
       const blockedByUnresolved = yield* queries.attachmentIsShared({
         attachmentId: "not-mentioned",
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
       });
       assert.equal(blockedByUnresolved.shared, 1);
 

@@ -15,8 +15,8 @@ import { projectThreadReverted } from "./projectorThreadReverted.ts";
 import { makeEvent } from "./projector.test.helpers.ts";
 
 const now = "2026-11-11T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-settlement");
-const turnId = TurnId.makeUnsafe("turn-settlement");
+const threadId = ThreadId.make("thread-settlement");
+const turnId = TurnId.make("turn-settlement");
 function model(): OrchestrationReadModel {
   return {
     snapshotSequence: 0,
@@ -25,7 +25,7 @@ function model(): OrchestrationReadModel {
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project"),
+        projectId: ProjectId.make("project"),
         title: "Settlement",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -72,7 +72,7 @@ function model(): OrchestrationReadModel {
 function command() {
   return {
     type: "thread.turn.settle" as const,
-    commandId: CommandId.makeUnsafe("settle"),
+    commandId: CommandId.make("settle"),
     threadId,
     turnId,
     sessionEpoch: 2,
@@ -102,7 +102,7 @@ describe("authoritative turn settlement", () => {
       type: "thread.turn-settled",
       payload: { outcome: "completed", sessionEpoch: 2 },
     });
-    for (const patch of [{ sessionEpoch: 1 }, { turnId: TurnId.makeUnsafe("old") }]) {
+    for (const patch of [{ sessionEpoch: 1 }, { turnId: TurnId.make("old") }]) {
       expect(
         await Effect.runPromise(
           decideThreadTurnSettle({ command: { ...command(), ...patch }, readModel }),
@@ -113,6 +113,28 @@ describe("authoritative turn settlement", () => {
     expect(
       await Effect.runPromise(decideThreadTurnSettle({ command: command(), readModel: completed })),
     ).toEqual([]);
+  });
+
+  it("settles a turn replaced by a running successor, leaving the successor alone", async () => {
+    const base = model();
+    const thread = base.threads[0]!;
+    const successor = TurnId.make("successor");
+    const readModel: OrchestrationReadModel = {
+      ...base,
+      threads: [
+        {
+          ...thread,
+          latestTurn: { ...thread.latestTurn!, turnId: successor },
+          session: { ...thread.session!, status: "running", activeTurnId: successor },
+        },
+      ],
+    };
+    expect(
+      await Effect.runPromise(decideThreadTurnSettle({ command: command(), readModel })),
+    ).toMatchObject({ type: "thread.turn-settled", payload: { turnId } });
+    expect(projectThreadTurnSettled(readModel, settledEvent("completed")).threads[0]).toEqual(
+      readModel.threads[0],
+    );
   });
 
   it.each([
@@ -138,7 +160,7 @@ describe("authoritative turn settlement", () => {
     const checkpoint = {
       turnId,
       checkpointTurnCount: 1,
-      checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/1"),
+      checkpointRef: CheckpointRef.make("refs/checkpoint/1"),
       status: "ready" as const,
       files: [],
       assistantMessageId: null,
@@ -165,7 +187,7 @@ describe("authoritative turn settlement", () => {
         {
           ...settled,
           threads: [
-            { ...thread, checkpoints: [{ ...checkpoint, turnId: TurnId.makeUnsafe("earlier") }] },
+            { ...thread, checkpoints: [{ ...checkpoint, turnId: TurnId.make("earlier") }] },
           ],
         },
         event,
@@ -181,7 +203,7 @@ describe("authoritative turn settlement", () => {
     expect(
       projectThreadTurnSettled(readModel, {
         ...event,
-        payload: { ...event.payload, turnId: TurnId.makeUnsafe("old") },
+        payload: { ...event.payload, turnId: TurnId.make("old") },
       }).threads[0],
     ).toEqual(readModel.threads[0]);
     expect(

@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { PtyAdapter } from "../../terminal/Services/PTY";
 import { ThreadShellRunner, ThreadShellRunnerError } from "../Services/ThreadShellRunner";
@@ -20,7 +20,7 @@ export const ThreadShellRunnerLive = Layer.effect(
     const ptyAdapter = yield* PtyAdapter;
     const sql = yield* SqlClient.SqlClient;
     yield* reconcileWorktreeRuntimeLeases(sql, "shell");
-    const services = yield* Effect.services();
+    const services = yield* Effect.context();
     const runPromise = Effect.runPromiseWith(services);
     const runner = new PersistentThreadPtyShellRunner({
       spawnPty: (input) => runPromise(ptyAdapter.spawn(input)),

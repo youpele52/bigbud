@@ -29,6 +29,15 @@ export interface ClaudeRateLimits {
 const finite = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
+export function decodeClaudeRetryLimit(message: unknown): ClaudeRateLimits | undefined {
+  const limit = asRecord(asRecord(message)?.usage_limit);
+  const resetsAt = finite(limit?.resets_at);
+  if (!resetsAt || !Number.isSafeInteger(resetsAt)) return undefined;
+  return decodeClaudeRateLimits({
+    rate_limit_info: { status: "rejected", resetsAt, rateLimitType: limit?.rate_limit_type },
+  });
+}
+
 export function decodeClaudeRateLimits(message: unknown): ClaudeRateLimits | undefined {
   const info = asRecord(asRecord(message)?.rate_limit_info);
   const status = info?.status;

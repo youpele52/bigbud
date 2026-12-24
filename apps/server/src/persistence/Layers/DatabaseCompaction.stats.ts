@@ -9,7 +9,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import {
   type DatabasePageStats,

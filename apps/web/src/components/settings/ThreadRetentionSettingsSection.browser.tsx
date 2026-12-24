@@ -146,7 +146,7 @@ describe("Settings manual thread cleanup", () => {
       });
       await expect
         .element(page.getByTestId("cleanup-toast").last())
-        .toHaveTextContent("Cleanup finished: 3 threads deleted.");
+        .toMatchTextContent("Cleanup finished: 3 threads deleted.");
       await expect
         .element(page.getByTestId("cleanup-toast").last())
         .toHaveAttribute("data-severity", "success");
@@ -169,13 +169,13 @@ describe("Settings manual thread cleanup", () => {
     try {
       await expect
         .element(page.getByTestId("cleanup-toast").last())
-        .toHaveTextContent("Cleanup: reconnecting for progress…");
+        .toMatchTextContent("Cleanup: reconnecting for progress…");
       await expect
         .element(page.getByTestId("cleanup-toast").last())
         .toHaveAttribute("data-severity", "loading");
       await expect
         .element(page.getByTestId("cleanup-toast").last())
-        .toHaveTextContent("Cleanup: 0/3 deleted · 0 outcomes, 0 resources pending.");
+        .toMatchTextContent("Cleanup: 0/3 deleted · 0 outcomes, 0 resources pending.");
       expect(mocks.start).not.toHaveBeenCalled();
     } finally {
       await screen.unmount();

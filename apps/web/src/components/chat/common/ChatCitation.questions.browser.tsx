@@ -27,7 +27,7 @@ vi.mock("../../../rpc/serverState", async (importOriginal) => ({
 }));
 
 const input: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("theme-request"),
+  requestId: ApprovalRequestId.make("theme-request"),
   createdAt: "2026-03-17T19:12:28.000Z",
   questions: [
     {
@@ -53,7 +53,8 @@ afterEach(() => {
   CSS.highlights?.clear();
 });
 
-it.each(["Theme preference", "Which theme do you prefer?", "Light"])(
+// The agent heading is hidden in the pending card; heading offsets are covered by answered history.
+it.each(["Which theme do you prefer?", "Light"])(
   "cites pending question text: %s",
   async (text) => {
     const screen = await render(
@@ -99,23 +100,26 @@ it.each(["Theme preference", "Which theme do you prefer?", "Light"])(
 it.each([false, true])("cites a native question phrase drag (backward: %s)", async (backward) => {
   const screen = await render(<CitationBrowserHarness messages={[]} pendingUserInputs={[input]} />);
   try {
-    const title = page.getByText("Theme preference", { exact: true }).element() as HTMLElement;
+    const text = "Which theme do you prefer?";
+    const title = page.getByText(text, { exact: true }).element() as HTMLElement;
     const range = selectChatText(title, 0, title.textContent!.length).getRangeAt(0).cloneRange();
     await nativeDragChatRange(range, backward);
-    expect(window.getSelection()!.toString()).toBe("Theme preference");
+    expect(window.getSelection()!.toString()).toBe(text);
     await page.getByRole("button", { name: "Cite", exact: true }).click();
     await expect
-      .element(page.getByRole("button", { name: "Go to citation from Question: Theme preference" }))
+      .element(page.getByRole("button", { name: `Go to citation from Question: ${text}` }))
       .toBeVisible();
   } finally {
     await screen.unmount();
   }
 });
 
-it("cites a native triple-clicked question heading", async () => {
+it("cites a native triple-clicked pending question", async () => {
   const screen = await render(<CitationBrowserHarness messages={[]} pendingUserInputs={[input]} />);
   try {
-    const title = page.getByText("Theme preference", { exact: true }).element() as HTMLElement;
+    const title = page
+      .getByText("Which theme do you prefer?", { exact: true })
+      .element() as HTMLElement;
     const bounds = title.getBoundingClientRect();
     const point = chatPointerCoordinates(bounds.left + 20, bounds.top + bounds.height / 2);
     const mouse = cdp();
@@ -134,7 +138,7 @@ it("cites a native triple-clicked question heading", async () => {
     });
     const selection = window.getSelection()!;
     const selectedText = selection.toString();
-    expect(selectedText.trim()).toBe("Theme preference");
+    expect(selectedText.trim()).toBe("Which theme do you prefer?");
     expect(readChatCitationSelection(selection, document.body)).not.toBeNull();
     await page.getByRole("button", { name: "Cite", exact: true }).click();
     expect(
@@ -203,24 +207,24 @@ it("keeps an option snapshot anchored across answering and reopens virtualized c
   await screen.unmount();
 });
 
-it("accepts selections across prompt paragraphs but excludes hints, footer, answers and controls", async () => {
+it("accepts prompt selections but excludes hints, footer, answers and controls", async () => {
   const screen = await render(<CitationBrowserHarness messages={[]} pendingUserInputs={[input]} />);
-  // The provider root spans the timeline and the composer panel, as in ChatView.
+  // The provider root spans the timeline and the question card, as in ChatView.
   const scope = document.body;
   for (const element of [
     page.getByText("Optional — leave blank to skip", { exact: false }).element(),
-    page.getByText("Needs you").element(),
-    page.getByText("Add context in the message box, or just send your selection.").element(),
+    page.getByText("Question", { exact: true }).element(),
+    page.getByText("Add context in the answer box, or just submit your selection.").element(),
   ]) {
     expect(
       readChatCitationSelection(selectChatText(element as HTMLElement, 0, 5), scope),
     ).toBeNull();
   }
-  const header = page.getByText("Theme preference").element();
   const prompt = page.getByText("Which theme do you prefer?").element();
+  // The card shows one prompt paragraph (the heading is hidden); options are controls.
   const range = document.createRange();
-  range.setStart(header.firstChild!, 0);
-  range.setEnd(prompt.firstChild!, 5);
+  range.setStart(prompt.firstChild!, 0);
+  range.setEnd(prompt.firstChild!, 15);
   window.getSelection()!.removeAllRanges();
   window.getSelection()!.addRange(range);
   expect(readChatCitationSelection(window.getSelection(), scope)).toMatchObject({

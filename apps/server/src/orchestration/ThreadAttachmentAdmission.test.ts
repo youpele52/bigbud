@@ -12,7 +12,7 @@ import { LEGACY_OPENCODE_READ_ONLY_MESSAGE } from "@bigbud/shared/providerLifecy
 import { decideOrchestrationCommand } from "./decider.ts";
 
 const now = "2026-10-09T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("v2-attachment-admission");
+const threadId = ThreadId.make("v2-attachment-admission");
 function readModel(provider: "opencodeV2" | "opencode", busy = false): OrchestrationReadModel {
   return {
     snapshotSequence: 0,
@@ -21,7 +21,7 @@ function readModel(provider: "opencodeV2" | "opencode", busy = false): Orchestra
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project"),
+        projectId: ProjectId.make("project"),
         title: "Preview",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -85,7 +85,7 @@ const attachments = [
     id: "thread-ref",
     name: "context",
     title: "Context",
-    threadId: ThreadId.makeUnsafe("never-expand"),
+    threadId: ThreadId.make("never-expand"),
     sizeBytes: 0,
     mimeType: "application/x-bigbud-thread-reference",
   },
@@ -95,10 +95,10 @@ for (const type of ["thread.turn.start", "thread.message.submit"] as const) {
     it(`${type} admits V2 attachment kinds through canonical turn/queue events (${busy ? "busy" : "idle"}, legacy omitted model)`, async () => {
       for (const attachment of attachments) {
         const common = {
-          commandId: CommandId.makeUnsafe(`reject-${attachment.id}`),
+          commandId: CommandId.make(`reject-${attachment.id}`),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("retained"),
+            messageId: MessageId.make("retained"),
             role: "user" as const,
             text: "retain this",
             attachments: [attachment],
@@ -128,10 +128,10 @@ it("preserves V2 text queueing", async () => {
         readModel: readModel(provider),
         command: {
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe(`allowed-${provider}`),
+          commandId: CommandId.make(`allowed-${provider}`),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("message"),
+            messageId: MessageId.make("message"),
             text: "text coding",
             attachments: [attachments[0]],
           },
@@ -153,10 +153,10 @@ it("rejects legacy attachment queueing without altering history", async () => {
         readModel: history,
         command: {
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe("retired-attachment"),
+          commandId: CommandId.make("retired-attachment"),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("retained"),
+            messageId: MessageId.make("retained"),
             text: "Do not queue",
             attachments: [attachments[0]],
           },

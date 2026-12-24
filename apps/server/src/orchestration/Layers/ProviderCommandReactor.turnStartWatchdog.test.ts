@@ -13,7 +13,7 @@ const gated = (messageId: string | null): OrchestrationThread =>
     pendingTurnStart:
       messageId === null
         ? null
-        : { messageId: MessageId.makeUnsafe(messageId), requestedAt: "2000-01-01T00:00:00.000Z" },
+        : { messageId: MessageId.make(messageId), requestedAt: "2000-01-01T00:00:00.000Z" },
   }).threads[0]!;
 
 describe("turn start watchdog", () => {
@@ -25,6 +25,21 @@ describe("turn start watchdog", () => {
     expect(select(gated("a"), 1_000)).toEqual([]);
     expect(select(gated("a"), 1_000 + PENDING_TURN_START_TIMEOUT_MS - 1)).toEqual([]);
     expect(select(gated("a"), 1_000 + PENDING_TURN_START_TIMEOUT_MS)).toHaveLength(1);
+  });
+
+  it("ages a redelivered message from the new request rather than the old one", () => {
+    const firstSeenAt = new Map<string, number>();
+    const model = gated("repeat");
+    const select = (requestedSequence: number, nowMs: number) =>
+      selectStalePendingTurnStarts({
+        threads: [
+          { ...model, pendingTurnStart: { ...model.pendingTurnStart!, requestedSequence } },
+        ],
+        firstSeenAt,
+        nowMs,
+      });
+    select(1, 0);
+    expect(select(2, PENDING_TURN_START_TIMEOUT_MS)).toEqual([]);
   });
 
   it("restarts the clock for a new start and forgets cleared gates", () => {

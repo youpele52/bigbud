@@ -1,6 +1,6 @@
 import { type ServerProvider, ThreadId } from "@bigbud/contracts";
 
-export const CLAUDE_THREAD_ID = ThreadId.makeUnsafe("thread-claude-traits");
+export const CLAUDE_THREAD_ID = ThreadId.make("thread-claude-traits");
 
 export const TEST_PROVIDERS: ReadonlyArray<ServerProvider> = [
   {

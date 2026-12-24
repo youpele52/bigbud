@@ -1,6 +1,6 @@
 import { it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { MessageId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { SqlitePersistenceMemory } from "../Layers/Sqlite.ts";
@@ -12,7 +12,7 @@ it.layer(SqlitePersistenceMemory)("last dispatched workspace persistence", (test
     Effect.gen(function* () {
       yield* Migration0194;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("workspace-persistence-thread");
+      const threadId = ThreadId.make("workspace-persistence-thread");
       const workspace: NextTurnWorkspace = {
         cwd: "/repo/worktrees/feature",
         name: "feature",
@@ -25,7 +25,7 @@ it.layer(SqlitePersistenceMemory)("last dispatched workspace persistence", (test
       expect(yield* firstRepository.get(threadId)).toBeNull();
       yield* firstRepository.record({
         threadId,
-        messageId: MessageId.makeUnsafe("dispatched-message"),
+        messageId: MessageId.make("dispatched-message"),
         workspace,
         dispatchedAt: "2026-12-08T12:00:00.000Z",
       });

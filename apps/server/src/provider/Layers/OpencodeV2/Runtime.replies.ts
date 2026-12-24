@@ -9,6 +9,9 @@ import {
   closeV2FamilyInteractions,
 } from "./Runtime.family.interactions.ts";
 import { cancelV2FamilyRootInputs } from "./Runtime.family.inputs.ts";
+import { stopV2NativeSubagents } from "./Runtime.subagents.stop.ts";
+import { replyV2SubagentInteraction } from "./Runtime.subagents.interactions.ts";
+import { noteV2ProviderTurnStop, openV2ProviderTurnId } from "./Runtime.providerTurns.ts";
 
 /** Interrupt cancellation must enter before the session queue held by the executing command. */
 export async function interruptV2Execution(
@@ -17,7 +20,8 @@ export async function interruptV2Execution(
   turnId?: TurnId,
 ) {
   const session = runtime.get(threadId);
-  if (turnId && turnId !== session.row?.turnId)
+  const userTurnId = session.row?.turnId;
+  if (turnId && turnId !== userTurnId && turnId !== openV2ProviderTurnId(session))
     throw new Error("V2 interrupt turn fence rejected.");
   const familyFence = session.family?.fence();
   const codingCancellation = session.coding?.cancelActive();
@@ -25,7 +29,8 @@ export async function interruptV2Execution(
   // The queue may be held by native work; cancellation starts and is observed outside it.
   void remoteCancellation?.catch(() => {});
   return runtime.withCleanupSession(threadId, async () => {
-    if (runtime.get(threadId) !== session || (turnId && turnId !== session.row?.turnId))
+    // A provider turn may close while queued; a newer user turn must still reject this Stop.
+    if (runtime.get(threadId) !== session || (turnId && session.row?.turnId !== userTurnId))
       throw new Error("V2 interrupt owner fence rejected.");
     await assertV2SharedSessionOwner(session, false);
     const results = await Promise.allSettled([
@@ -42,6 +47,9 @@ export async function interruptV2Execution(
         ),
       ).then(() => {
         session.interruptAcknowledgedSequence = nextV2SettlementSequence();
+        noteV2ProviderTurnStop(session);
+        // Children are listed only after the parent can no longer launch new ones.
+        return stopV2NativeSubagents(session);
       }),
       stopV2OwnedDescendants(session),
     ]);
@@ -89,6 +97,10 @@ export async function respondV2Permission(
     return runtime.withSession(threadId, () =>
       replyV2FamilyInteraction(runtime, owner, id, decision, "permission"),
     );
+  if (id.startsWith("bbv2-sub:"))
+    return runtime.withSession(threadId, () =>
+      replyV2SubagentInteraction(runtime, owner, id, decision, "permission"),
+    );
   if (id.startsWith("bbv2-thread:"))
     return runtime.withSession(threadId, () => {
       if (!runtime.options.threadBridge) throw new Error("V2 canonical thread bridge unavailable.");
@@ -119,6 +131,10 @@ export async function respondV2Form(
   if (id.startsWith("bbv2-child:"))
     return runtime.withSession(threadId, () =>
       replyV2FamilyInteraction(runtime, owner, id, answers, "form"),
+    );
+  if (id.startsWith("bbv2-sub:"))
+    return runtime.withSession(threadId, () =>
+      replyV2SubagentInteraction(runtime, owner, id, answers, "form"),
     );
   const guard = v2ReplyGuard(runtime.options, runtime.sessions, owner);
   return runtime.withSession(threadId, async () => {

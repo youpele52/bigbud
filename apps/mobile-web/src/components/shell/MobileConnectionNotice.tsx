@@ -1,3 +1,5 @@
+import { formatClock } from "@bigbud/shared/clock";
+import { useMobileTimestampFormat } from "../../hooks/useMobileTimestampFormat";
 import { Button } from "../ui/button";
 import type { MobileConnectionState } from "../../logic/mobileConnection.logic";
 import type { MobileRecoveryState } from "../../logic/mobileRecovery.types";
@@ -13,6 +15,7 @@ export function MobileConnectionNotice({
   readonly connection?: MobileConnectionState | undefined;
   readonly onRetry?: (() => void) | undefined;
 }) {
+  const timestampFormat = useMobileTimestampFormat();
   const notice = resolveMobileConnectionNotice(state, connection);
   if (!notice) return null;
   const tone =
@@ -21,10 +24,7 @@ export function MobileConnectionNotice({
   const evidence =
     evidenceTimestamp === null
       ? "No successful refresh yet."
-      : `Last refreshed at ${new Date(evidenceTimestamp).toLocaleTimeString([], {
-          hour: "numeric",
-          minute: "2-digit",
-        })}.`;
+      : `Last refreshed at ${formatClock(evidenceTimestamp, timestampFormat, "minutes")}.`;
 
   return (
     <Alert variant={tone} className="px-3 py-2" aria-atomic="true" aria-live="polite" role="status">

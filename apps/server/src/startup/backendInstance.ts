@@ -10,7 +10,7 @@
 import * as fs from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 
-import { Effect, Layer, Option, ServiceMap } from "effect";
+import { Effect, Layer, Option, Context } from "effect";
 
 import { ServerConfig } from "./config.ts";
 import { writeStartupStatus } from "./startupStatus.ts";
@@ -53,7 +53,7 @@ export interface BackendInstanceShape {
   }) => "live" | "dead" | "foreign-host";
 }
 
-export class BackendInstance extends ServiceMap.Service<BackendInstance, BackendInstanceShape>()(
+export class BackendInstance extends Context.Service<BackendInstance, BackendInstanceShape>()(
   "bigbud/startup/BackendInstance",
 ) {}
 

@@ -1,5 +1,5 @@
 import { ProjectId, TrimmedNonEmptyString } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect } from "effect";
 
 export const MemoryScope = Schema.Literals(["user", "global", "project"]);
@@ -21,21 +21,19 @@ export const WriteMemoryDocumentInput = Schema.Struct({
 });
 export type WriteMemoryDocumentInput = typeof WriteMemoryDocumentInput.Type;
 
-export class MemoryConflictError extends Schema.TaggedErrorClass<MemoryConflictError>()(
+export class MemoryConflictError extends Schema.TaggedError<MemoryConflictError>()(
   "MemoryConflictError",
   { scope: MemoryScope, projectId: Schema.NullOr(ProjectId) },
 ) {}
 
-export class MemoryStoreError extends Schema.TaggedErrorClass<MemoryStoreError>()(
-  "MemoryStoreError",
-  {
-    operation: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
-  },
-) {}
+export class MemoryStoreError extends Schema.TaggedError<MemoryStoreError>()("MemoryStoreError", {
+  operation: TrimmedNonEmptyString,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
 
 export interface MemoryStoreShape {
   readonly read: (input: {
+    readonly requireReadable?: boolean;
     readonly scope: MemoryScope;
     readonly projectId: ProjectId | null;
   }) => Effect.Effect<MemoryDocument, MemoryStoreError>;
@@ -44,6 +42,6 @@ export interface MemoryStoreShape {
   ) => Effect.Effect<MemoryDocument, MemoryStoreError | MemoryConflictError>;
 }
 
-export class MemoryStore extends ServiceMap.Service<MemoryStore, MemoryStoreShape>()(
+export class MemoryStore extends Context.Service<MemoryStore, MemoryStoreShape>()(
   "t3/learning/Services/MemoryStore",
 ) {}

@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
 import { runtimeEventToActivities } from "./ProviderRuntimeIngestion.helpers.ts";
 import { RuntimeActivityGovernor } from "./ProviderRuntimeIngestion.activityGovernor.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const turnId = TurnId.makeUnsafe("turn-1");
+const threadId = ThreadId.make("thread-1");
+const turnId = TurnId.make("turn-1");
 const createdAt = "2026-07-26T00:00:00.000Z";
 
 function activity(input: {
@@ -22,7 +22,7 @@ function activity(input: {
   readonly payload?: unknown;
 }): OrchestrationThreadActivity {
   return {
-    id: EventId.makeUnsafe(input.id),
+    id: EventId.make(input.id),
     createdAt,
     tone: input.tone ?? "tool",
     kind: input.kind,
@@ -145,24 +145,24 @@ describe("RuntimeActivityGovernor", () => {
       threadId,
       turnId,
       createdAt,
-      requestId: RuntimeRequestId.makeUnsafe("request-1"),
+      requestId: RuntimeRequestId.make("request-1"),
     } as const;
     const opened = runtimeEventToActivities({
       ...common,
       type: "request.opened",
-      eventId: EventId.makeUnsafe("open"),
+      eventId: EventId.make("open"),
       payload: { requestType: "command_execution_approval", detail: "pwd" },
     });
     const resolved = runtimeEventToActivities({
       ...common,
       type: "request.resolved",
-      eventId: EventId.makeUnsafe("resolved"),
+      eventId: EventId.make("resolved"),
       payload: { requestType: "command_execution_approval", decision: "accept" },
     });
     const inputResolved = runtimeEventToActivities({
       ...common,
       type: "user-input.resolved",
-      eventId: EventId.makeUnsafe("input-resolved"),
+      eventId: EventId.make("input-resolved"),
       payload: { answers: {} },
     });
     const activities = [

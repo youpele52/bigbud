@@ -1,6 +1,6 @@
 import type { ProviderTurnLiveness } from "@bigbud/contracts/orchestration/providerTurnLiveness";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 import {

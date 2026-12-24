@@ -3,7 +3,7 @@
 ## Current recovery direction
 
 The exact-private-state experiments below are preserved for comparison, not selected for
-production recovery. The user's current direction is bounded Orca-style ANSI snapshots;
+production recovery. The [server recovery model](../../apps/server/src/terminal/Layers/TerminalRecoveryModel.ts) implements bounded ANSI screen snapshots, not exact private-state restoration;
 see [the decision, evidence and implementation status](../../docs/reports/terminal-recovery-2026-11-01.md).
 
 ## Production-version qualification and navigation diagnostics
@@ -164,7 +164,7 @@ The synthetic headless baseline measures write-callback latency only. The isolat
 ## Isolated state checkpoint experiment (not exact capability)
 
 ```sh
-EXPERIMENT=/private/var/folders/2l/n21yzwk92050bbzprv854q_w0000gn/T/opencode/terminal-checkpoint-extension
+EXPERIMENT="$(mktemp -d)" || exit 1
 python3 scripts/terminal-reliability/checkpoint.extension.fetch.py "$EXPERIMENT"
 bun run scripts/terminal-reliability/checkpoint.extension.generate.mjs "$EXPERIMENT"
 node scripts/terminal-reliability/checkpoint.extension.runner.mjs "$EXPERIMENT"

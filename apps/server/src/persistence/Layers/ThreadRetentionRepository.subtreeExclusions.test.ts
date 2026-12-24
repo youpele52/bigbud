@@ -2,7 +2,7 @@ import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionProjectRepository } from "../Services/ProjectionProjects.ts";
 import { ProjectionThreadRepository } from "../Services/ProjectionThreads.ts";
@@ -19,9 +19,9 @@ const layer = it.layer(
     ThreadRetentionRepositoryLive,
   ).pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
-const projectId = ProjectId.makeUnsafe("retention-subtree-project");
-const rootThreadId = ThreadId.makeUnsafe("retention-subtree-root");
-const childThreadId = ThreadId.makeUnsafe("retention-subtree-child");
+const projectId = ProjectId.make("retention-subtree-project");
+const rootThreadId = ThreadId.make("retention-subtree-root");
+const childThreadId = ThreadId.make("retention-subtree-child");
 const oldAt = "2026-01-01T00:00:00.000Z";
 const cutoffAt = "2026-02-01T00:00:00.000Z";
 const now = "2026-03-01T00:00:00.000Z";

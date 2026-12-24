@@ -3,8 +3,8 @@ import {
   DELEGATION_MODEL_CHOICE_RESOLVED_ACTIVITY_KIND,
 } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import { Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import {
   ProjectionLatestTurnDbRowSchema,
@@ -82,6 +82,9 @@ export function makeStartupOperationalWindowSql(sql: SqlClient.SqlClient) {
         t.workspace_execution_target_id AS "workspaceExecutionTargetId",
         t.execution_target_id AS "executionTargetId", t.model_selection_json AS "modelSelection",
         t.runtime_mode AS "runtimeMode", t.interaction_mode AS "interactionMode", t.branch,
+        t.provider_mode_selection_json AS "providerModeSelection",
+        t.pending_mode_selection_json AS "pendingSelection",
+        t.access_follows_parent AS "accessFollowsParent",
         t.worktree_path AS "worktreePath",
         CASE WHEN t.parent_thread_id IS NULL OR t.parent_thread_title IS NULL THEN NULL ELSE json_object(
           'threadId', t.parent_thread_id, 'title', t.parent_thread_title,

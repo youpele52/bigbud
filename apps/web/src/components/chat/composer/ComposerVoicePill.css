@@ -1,0 +1,46 @@
+.composer-voice-wave {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  overflow: hidden;
+}
+.composer-voice-wave > span {
+  flex: 1 0 3px;
+  height: 100%;
+  background: currentColor;
+  border-radius: 999px;
+  transform: scaleY(0.14);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-voice-wave[data-status="listening"] > span {
+    transition: transform 95ms ease-out;
+  }
+  .composer-voice-wave:is([data-status="speaking"], [data-status="paused"]) > span {
+    animation: composer-speech 1.1s ease-in-out infinite;
+  }
+  .composer-voice-wave[data-status="paused"] > span {
+    animation-play-state: paused;
+  }
+}
+@keyframes composer-speech {
+  0%,
+  100% {
+    transform: scaleY(0.14);
+  }
+  18% {
+    transform: scaleY(0.68);
+  }
+  36% {
+    transform: scaleY(0.32);
+  }
+  57% {
+    transform: scaleY(0.94);
+  }
+  82% {
+    transform: scaleY(0.21);
+  }
+}

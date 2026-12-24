@@ -27,7 +27,7 @@ const harness = (options: {
       ),
     );
     const session: AcpStoppableSession = {
-      threadId: ThreadId.makeUnsafe("thread-acp-stop"),
+      threadId: ThreadId.make("thread-acp-stop"),
       sessionEpoch: 3,
       scope,
       ...(options.bridgeCleanup ? { orchestrationBridgeCleanup: options.bridgeCleanup } : {}),
@@ -42,7 +42,7 @@ const harness = (options: {
       settlePending: () => Effect.sync(() => timeline.push("pending:settled")),
       offerRuntimeEvent: (event) => Effect.sync(() => events.push(event)),
       makeEventStamp: () =>
-        Effect.succeed({ eventId: EventId.makeUnsafe("event-1"), createdAt: "2026-10-22" }),
+        Effect.succeed({ eventId: EventId.make("event-1"), createdAt: "2026-10-22" }),
     });
     return { session, sessions, events, timeline, stop };
   });
@@ -95,6 +95,21 @@ describe("makeAcpSessionStop", () => {
       yield* Fiber.join(first);
 
       assert.deepStrictEqual(timeline, ["pending:settled", "agent:released"]);
+      assert.strictEqual(events.length, 1);
+    }),
+  );
+
+  it.effect("keeps a session that replaced the stopped one under the same thread", () =>
+    Effect.gen(function* () {
+      const { session, sessions, events, stop } = yield* harness({});
+      // A late stop (the interrupt watchdog) of a session `startSession` already replaced.
+      const replacement: AcpStoppableSession = { ...session, scope: yield* Scope.make() };
+      sessions.set(session.threadId, replacement);
+
+      yield* stop(session);
+
+      assert.strictEqual(sessions.get(session.threadId), replacement);
+      assert.isFalse(replacement.stopped);
       assert.strictEqual(events.length, 1);
     }),
   );

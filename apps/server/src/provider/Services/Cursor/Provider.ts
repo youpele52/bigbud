@@ -1,9 +1,9 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { ServerProviderShape } from "../ServerProvider.ts";
 
 export interface CursorProviderShape extends ServerProviderShape {}
 
-export class CursorProvider extends ServiceMap.Service<CursorProvider, CursorProviderShape>()(
+export class CursorProvider extends Context.Service<CursorProvider, CursorProviderShape>()(
   "bigcode/provider/Services/CursorProvider",
 ) {}

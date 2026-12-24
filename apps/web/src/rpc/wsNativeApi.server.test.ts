@@ -145,7 +145,7 @@ describe("wsNativeApi — server", () => {
   });
 
   it("forwards atomic pinned-thread updates directly to the RPC client", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-pin");
+    const threadId = ThreadId.make("thread-pin");
     const result = {
       threadId,
       pinned: true,
@@ -231,7 +231,7 @@ describe("wsNativeApi — server", () => {
 
     await expect(
       api.server.startHandoffJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         focus: "Continue the refactor in a fresh thread",
       }),
     ).resolves.toEqual(startedJob);
@@ -299,7 +299,7 @@ describe("wsNativeApi — server", () => {
 
   it("forwards notes RPCs directly to the RPC client", async () => {
     const note = {
-      noteId: NoteId.makeUnsafe("note-1"),
+      noteId: NoteId.make("note-1"),
       projectId: null,
       title: "Untitled note",
       absolutePath: "/tmp/notes/global/Untitled note.md",
@@ -311,7 +311,7 @@ describe("wsNativeApi — server", () => {
     rpcClientMock.notes.get.mockResolvedValue(note);
     rpcClientMock.notes.create.mockResolvedValue(note);
     rpcClientMock.notes.update.mockResolvedValue(note);
-    rpcClientMock.notes.delete.mockResolvedValue({ noteId: NoteId.makeUnsafe("note-1") });
+    rpcClientMock.notes.delete.mockResolvedValue({ noteId: NoteId.make("note-1") });
     const { createWsNativeApi } = await import("./wsNativeApi");
 
     const api = createWsNativeApi();
@@ -319,21 +319,21 @@ describe("wsNativeApi — server", () => {
     await expect(api.notes.list({ projectId: null, scope: "global" })).resolves.toEqual({
       notes: [note],
     });
-    await expect(api.notes.get({ noteId: NoteId.makeUnsafe("note-1") })).resolves.toEqual(note);
+    await expect(api.notes.get({ noteId: NoteId.make("note-1") })).resolves.toEqual(note);
     await expect(
       api.notes.create({ projectId: null, content: "# Untitled note\n" }),
     ).resolves.toEqual(note);
     await expect(
-      api.notes.update({ noteId: NoteId.makeUnsafe("note-1"), content: "next" }),
+      api.notes.update({ noteId: NoteId.make("note-1"), content: "next" }),
     ).resolves.toEqual(note);
-    await expect(api.notes.delete({ noteId: NoteId.makeUnsafe("note-1") })).resolves.toEqual({
-      noteId: NoteId.makeUnsafe("note-1"),
+    await expect(api.notes.delete({ noteId: NoteId.make("note-1") })).resolves.toEqual({
+      noteId: NoteId.make("note-1"),
     });
   });
 
   it("forwards kanban RPCs directly to the RPC client", async () => {
     const card = {
-      cardId: KanbanCardId.makeUnsafe("kanban/global/card-1.md"),
+      cardId: KanbanCardId.make("kanban/global/card-1.md"),
       projectId: null,
       title: "Card 1",
       status: "backlog" as const,

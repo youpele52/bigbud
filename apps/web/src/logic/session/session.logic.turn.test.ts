@@ -27,14 +27,14 @@ describe("hasToolActivityForTurn", () => {
       makeActivity({ id: "info-1", turnId: "turn-2", kind: "turn.completed", tone: "info" }),
     ];
 
-    expect(hasToolActivityForTurn(activities, TurnId.makeUnsafe("turn-1"))).toBe(true);
-    expect(hasToolActivityForTurn(activities, TurnId.makeUnsafe("turn-2"))).toBe(false);
+    expect(hasToolActivityForTurn(activities, TurnId.make("turn-1"))).toBe(true);
+    expect(hasToolActivityForTurn(activities, TurnId.make("turn-2"))).toBe(false);
   });
 });
 
 describe("isSessionActivelyRunningTurn", () => {
   const completedTurn = {
-    turnId: TurnId.makeUnsafe("turn-1"),
+    turnId: TurnId.make("turn-1"),
     startedAt: "2026-02-27T21:10:00.000Z",
     completedAt: "2026-02-27T21:10:06.000Z",
   } as const;
@@ -48,7 +48,7 @@ describe("isSessionActivelyRunningTurn", () => {
         },
         {
           orchestrationStatus: "running",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
         },
       ),
     ).toBe(true);
@@ -60,7 +60,7 @@ describe("isSessionActivelyRunningTurn", () => {
     expect(
       isSessionActivelyRunningTurn(completedTurn, {
         orchestrationStatus: "running",
-        activeTurnId: TurnId.makeUnsafe("turn-1"),
+        activeTurnId: TurnId.make("turn-1"),
       }),
     ).toBe(true);
   });
@@ -69,7 +69,7 @@ describe("isSessionActivelyRunningTurn", () => {
     expect(
       isSessionActivelyRunningTurn(completedTurn, {
         orchestrationStatus: "error",
-        activeTurnId: TurnId.makeUnsafe("turn-1"),
+        activeTurnId: TurnId.make("turn-1"),
         reason: "provider.stalled",
       }),
     ).toBe(true);
@@ -88,7 +88,7 @@ describe("isSessionActivelyRunningTurn", () => {
     expect(
       isSessionActivelyRunningTurn(completedTurn, {
         orchestrationStatus: "running",
-        activeTurnId: TurnId.makeUnsafe("turn-2"),
+        activeTurnId: TurnId.make("turn-2"),
       }),
     ).toBe(true);
   });
@@ -108,7 +108,7 @@ describe("isSessionActivelyRunningTurn", () => {
         { ...completedTurn, completedAt: null },
         {
           orchestrationStatus: "running",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
           reason: "provider.stalled",
         },
       ),
@@ -122,7 +122,7 @@ describe("isSessionActivelyRunningTurn", () => {
         { ...completedTurn, completedAt: null },
         {
           orchestrationStatus: "error",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
           reason: "provider.checking",
         },
       ),
@@ -132,7 +132,7 @@ describe("isSessionActivelyRunningTurn", () => {
 
 describe("isLatestTurnSettled", () => {
   const latestTurn = {
-    turnId: TurnId.makeUnsafe("turn-1"),
+    turnId: TurnId.make("turn-1"),
     startedAt: "2026-02-27T21:10:00.000Z",
     completedAt: "2026-02-27T21:10:06.000Z",
   } as const;
@@ -141,7 +141,7 @@ describe("isLatestTurnSettled", () => {
     expect(
       isLatestTurnSettled(latestTurn, {
         orchestrationStatus: "running",
-        activeTurnId: TurnId.makeUnsafe("turn-1"),
+        activeTurnId: TurnId.make("turn-1"),
       }),
     ).toBe(false);
   });
@@ -150,7 +150,7 @@ describe("isLatestTurnSettled", () => {
     expect(
       isLatestTurnSettled(latestTurn, {
         orchestrationStatus: "running",
-        activeTurnId: TurnId.makeUnsafe("turn-2"),
+        activeTurnId: TurnId.make("turn-2"),
       }),
     ).toBe(false);
   });
@@ -168,7 +168,7 @@ describe("isLatestTurnSettled", () => {
     expect(
       isLatestTurnSettled(
         {
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           startedAt: null,
           completedAt: "2026-02-27T21:10:06.000Z",
         },
@@ -190,7 +190,7 @@ describe("isLatestTurnSettled", () => {
 
 describe("deriveActiveWorkStartedAt", () => {
   const latestTurn = {
-    turnId: TurnId.makeUnsafe("turn-1"),
+    turnId: TurnId.make("turn-1"),
     startedAt: "2026-02-27T21:10:00.000Z",
     completedAt: "2026-02-27T21:10:06.000Z",
   } as const;
@@ -201,7 +201,7 @@ describe("deriveActiveWorkStartedAt", () => {
         latestTurn,
         {
           orchestrationStatus: "running",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
         },
         "2026-02-27T21:11:00.000Z",
       ),
@@ -225,7 +225,7 @@ describe("deriveActiveWorkStartedAt", () => {
     expect(
       deriveActiveWorkStartedAt(
         {
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           startedAt: "2026-02-27T21:10:00.000Z",
           completedAt: "2026-02-27T21:10:06.000Z",
         },
@@ -245,13 +245,15 @@ describe("PROVIDER_OPTIONS", () => {
     const cursor = PROVIDER_OPTIONS.find((option) => option.value === "cursor");
     const devin = PROVIDER_OPTIONS.find((option) => option.value === "devin");
     expect(PROVIDER_OPTIONS).toEqual([
+      { value: "antigravity", label: "Antigravity", available: true },
       { value: "claudeAgent", label: "Claude", available: true },
       { value: "cliProxy", label: "CLIProxyAPI", available: true },
       { value: "codex", label: "Codex", available: true },
       { value: "copilot", label: "Copilot", available: true },
-      { value: "cursor", label: "Cursor", available: true },
       { value: "devin", label: "Devin", available: true },
+      { value: "cursor", label: "Grok Build", available: true },
       { value: "muse", label: "Muse Code", available: true },
+      { value: "ohMyPi", label: "oh-my-pi", available: true },
       { value: "opencodeV2", label: "OpenCode", available: true },
       { value: "pi", label: "Pi", available: true },
     ]);
@@ -277,7 +279,7 @@ describe("PROVIDER_OPTIONS", () => {
     });
     expect(cursor).toEqual({
       value: "cursor",
-      label: "Cursor",
+      label: "Grok Build",
       available: true,
     });
   });

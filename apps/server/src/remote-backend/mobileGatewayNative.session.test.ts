@@ -94,7 +94,7 @@ async function session(replies: Parameters<typeof successorFixture>[0]) {
       operation({ assertCurrent: async () => {} }, signal),
   });
   const owner = await Effect.runPromise(
-    RemoteMobileGatewayOwner.asEffect().pipe(
+    RemoteMobileGatewayOwner.pipe(
       Effect.provide(RemoteMobileGatewayOwnerLive.pipe(Layer.provide(routeOwner))),
     ),
   );

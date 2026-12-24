@@ -12,6 +12,7 @@ import type * as TerminalPaste from "../workspace/terminal.paste";
 import type * as TerminalRecovery from "../workspace/terminal.recovery";
 import type * as TerminalActivity from "../workspace/terminal.activity";
 import type * as TerminalLifecycle from "../workspace/terminal.lifecycle";
+import type * as CommandSuggestions from "../workspace/terminal.commandSuggestions";
 import type { TerminalWslDistributions } from "../workspace/terminal.wsl";
 import type {
   TerminalShellProfileInventory,
@@ -103,4 +104,18 @@ export interface TerminalNativeApi {
   ) => Promise<TerminalLifecycle.TerminalRetrySetupResult>;
   /** Stop old-version terminal hosts that can't be reconnected ("Close them"). */
   closeDrainingHosts?: () => Promise<TerminalLifecycle.TerminalCloseDrainingHostsResult>;
+  /** Commands for the pane's scope, changed since `knownRevision` or in full. */
+  commandHistoryList?: (
+    input: CommandSuggestions.TerminalCommandHistoryListInput,
+  ) => Promise<CommandSuggestions.TerminalCommandHistoryListResult>;
+  /** A screen-mode Enter; ignored for panes the server already reads markers from. */
+  commandHistoryRecord?: (
+    input: CommandSuggestions.TerminalCommandHistoryRecordInput,
+  ) => Promise<CommandSuggestions.TerminalCommandHistoryRecordResult>;
+  commandHistoryClear?: () => Promise<CommandSuggestions.TerminalCommandHistoryClearResult>;
+  /** One AI completion of the line; interrupting the call cancels it. */
+  commandSuggestionAi?: (
+    input: CommandSuggestions.TerminalCommandSuggestionAiInput,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<CommandSuggestions.TerminalCommandSuggestionAiResult>;
 }

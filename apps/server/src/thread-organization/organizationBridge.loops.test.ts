@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import { insertProjectionThreadParent } from "../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -182,7 +182,7 @@ it.effect("observation passes are bounded and the membership sweep runs every 15
     for (let index = 0; index < 40; index++)
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe(`sweep-${index.toString().padStart(2, "0")}`),
+        threadId: ThreadId.make(`sweep-${index.toString().padStart(2, "0")}`),
         createdAt: "2026-11-01T00:00:00.000Z",
       });
     let clock = 0;
@@ -229,7 +229,7 @@ it.effect("a finished sweep re-observes published threads that left the membersh
     const sql = yield* SqlClient.SqlClient;
     yield* insertProjectionThreadParent({
       sql,
-      threadId: ThreadId.makeUnsafe("kept"),
+      threadId: ThreadId.make("kept"),
       createdAt: "2026-11-01T00:00:00.000Z",
     });
     const observations = new OrganizationObservation();

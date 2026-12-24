@@ -22,7 +22,7 @@ import {
   type ThreadBranchCopyStatus,
 } from "@bigbud/contracts/orchestration/orchestration.branchCopy.ts";
 import { Cause, Effect, Layer, Schema, Semaphore } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
@@ -31,6 +31,7 @@ import {
   BRANCH_COPY_BATCH,
   branchCopyBatchSize,
   branchCopyCommandId,
+  branchProviderModeSelection,
   failedBranchTitle,
   toBranchMessage,
 } from "../ThreadBranchCopy.logic.ts";
@@ -190,6 +191,11 @@ export const makeThreadBranchCopy = Effect.gen(function* () {
         return yield* startError("Wait for the message to finish before branching.");
       }
       const totalMessages = yield* db.countThrough(input.sourceThreadId, boundary);
+      const providerModeSelection = branchProviderModeSelection(source, {
+        provider: input.modelSelection.provider,
+        runtimeMode: input.runtimeMode,
+        interactionMode: input.interactionMode,
+      });
       const create: CreateCommand = {
         type: "thread.create",
         commandId: branchCopyCommandId(input.branchThreadId, "create"),
@@ -205,6 +211,7 @@ export const makeThreadBranchCopy = Effect.gen(function* () {
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: input.interactionMode,
+        ...(providerModeSelection ? { providerModeSelection } : {}),
         branch: input.branch,
         worktreePath: input.worktreePath,
         createdAt: input.createdAt,

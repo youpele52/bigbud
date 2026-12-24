@@ -4,17 +4,9 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { CopilotPackagingMode } from "../../../apps/desktop/scripts/copilotRuntimePackaging.cjs";
 
-import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { Effect, Path } from "effect";
 
-import {
-  BuildArch,
-  BuildPlatform,
-  BuildScriptError,
-  RepoRoot,
-  commandOutputOptions,
-  runCommand,
-} from "./shared.ts";
+import { BuildArch, BuildPlatform, BuildScriptError, RepoRoot } from "./shared.ts";
 
 // Packages that are NOT inlined by tsdown and must be installed at runtime.
 // Must be kept in sync with EXTERNAL_PACKAGES in apps/server/tsdown.config.ts.
@@ -23,7 +15,7 @@ import {
 const SERVER_RUNTIME_EXTERNAL_PACKAGES = new Set([
   "node-pty",
   "@github/copilot",
-  "@github/copilot-sdk",
+  "@microsoft/copilot-sdk",
   "@earendil-works/pi-coding-agent",
 ]);
 
@@ -43,54 +35,6 @@ export function pickExternalDependencies(
   }
   return result;
 }
-
-function resolveOpencodeWindowsPackageName(arch: typeof BuildArch.Type): string {
-  switch (arch) {
-    case "x64":
-      return "opencode-windows-x64";
-    case "arm64":
-      return "opencode-windows-arm64";
-    default:
-      return "opencode-windows-x64";
-  }
-}
-
-export const stagePackagedOpencodeWindowsBinary = Effect.fn("stagePackagedOpencodeWindowsBinary")(
-  function* (input: {
-    readonly stageRoot: string;
-    readonly stageServerDir: string;
-    readonly arch: typeof BuildArch.Type;
-    readonly verbose: boolean;
-  }) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const packageName = resolveOpencodeWindowsPackageName(input.arch);
-    const installDir = path.join(input.stageRoot, "opencode-binary-install");
-
-    yield* fs.makeDirectory(installDir, { recursive: true });
-    // npm enforces host os/cpu checks for these platform packages, so force the
-    // install by exact package name when staging a Windows binary from any host.
-    yield* runCommand(
-      ChildProcess.make({
-        cwd: installDir,
-        ...commandOutputOptions(input.verbose),
-        shell: true,
-      })`npm install --no-save --ignore-scripts --force ${packageName}`,
-    );
-
-    const packageDir = path.join(installDir, "node_modules", packageName);
-    const binaryPath = path.join(packageDir, "bin", "opencode.exe");
-    if (!(yield* fs.exists(binaryPath))) {
-      return yield* new BuildScriptError({
-        message: `Expected packaged OpenCode binary at ${binaryPath}`,
-      });
-    }
-
-    const targetDir = path.join(input.stageServerDir, "opencode", "bin");
-    yield* fs.makeDirectory(targetDir, { recursive: true });
-    yield* fs.copyFile(binaryPath, path.join(targetDir, "opencode.exe"));
-  },
-);
 
 const WINDOWS_ELECTRON_BUILDER_VERSION = "26.15.3";
 

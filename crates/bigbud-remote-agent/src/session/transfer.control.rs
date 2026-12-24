@@ -111,10 +111,10 @@ impl AgentSession {
                         );
                     }
                 };
-                if !journal.entries.iter().any(|progress| {
-                    progress.index == index
-                        && progress.state == bigbud_transfer::JournalState::Staged
-                }) {
+                if !journal
+                    .entry(index)
+                    .is_some_and(|progress| progress.state == bigbud_transfer::JournalState::Staged)
+                {
                     continue;
                 }
                 let effective_path = match receiver.effective_paths.get(position) {
@@ -198,10 +198,10 @@ impl AgentSession {
                         "receiver path mapping is unavailable",
                     );
                 };
-                if journal.entries.iter().any(|progress| {
-                    progress.index == index
-                        && progress.state == bigbud_transfer::JournalState::Staged
-                }) && let Err(error) = stage.prepare_publish_intent(index, effective_path)
+                if journal
+                    .entry(index)
+                    .is_some_and(|progress| progress.state == bigbud_transfer::JournalState::Staged)
+                    && let Err(error) = stage.prepare_publish_intent(index, effective_path)
                 {
                     return control_error(
                         request,
@@ -346,11 +346,7 @@ impl AgentSession {
                     return control_error(request, "TRANSFER_LIMIT", "entry index exceeds limit");
                 }
             };
-            let Some(progress) = journal
-                .entries
-                .iter()
-                .find(|progress| progress.index == index)
-            else {
+            let Some(progress) = journal.entry(index) else {
                 return control_error(request, "TRANSFER_UNKNOWN", "receiver journal is invalid");
             };
             if progress.state != bigbud_transfer::JournalState::Staged {

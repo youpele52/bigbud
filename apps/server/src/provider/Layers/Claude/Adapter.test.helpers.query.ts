@@ -224,6 +224,7 @@ export class FakeClaudeQuery implements ClaudeQueryRuntime {
   readonly setPermissionMode: ClaudeQueryRuntime["setPermissionMode"] = async (mode) => {
     this.setPermissionModeCalls.push(mode);
     this.throwControlFailure("setPermissionMode");
+    return { mode };
   };
 
   readonly setMaxThinkingTokens: ClaudeQueryRuntime["setMaxThinkingTokens"] = async (

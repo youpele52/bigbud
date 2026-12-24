@@ -17,8 +17,8 @@ import { makeOrchestrationDeliveryStream } from "../src/ws/wsOrchestrationDelive
 
 const NOW = "2026-11-28T00:00:00.000Z";
 const TAKE_TIMEOUT_MS = 15_000;
-export const RESUME_PROJECT_ID = ProjectId.makeUnsafe("project-delivery-resume");
-export const RESUME_THREAD_ID = ThreadId.makeUnsafe("thread-delivery-resume");
+export const RESUME_PROJECT_ID = ProjectId.make("project-delivery-resume");
+export const RESUME_THREAD_ID = ThreadId.make("thread-delivery-resume");
 
 type UnsequencedEvent = Omit<OrchestrationEvent, "sequence">;
 type Lifecycle = Extract<OrchestrationDeliveryStreamItem, { type: "lifecycle" }>;
@@ -35,17 +35,17 @@ export function directCoordinator() {
 export function assistantChunk(index: number, text: string, streaming = true): UnsequencedEvent {
   return {
     type: "thread.message-sent",
-    eventId: EventId.makeUnsafe(`event-resume-chunk-${index}`),
+    eventId: EventId.make(`event-resume-chunk-${index}`),
     aggregateKind: "thread",
     aggregateId: RESUME_THREAD_ID,
     occurredAt: NOW,
-    commandId: CommandId.makeUnsafe(`command-resume-chunk-${index}`),
+    commandId: CommandId.make(`command-resume-chunk-${index}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},
     payload: {
       threadId: RESUME_THREAD_ID,
-      messageId: MessageId.makeUnsafe("message-resume-assistant"),
+      messageId: MessageId.make("message-resume-assistant"),
       role: "assistant",
       text,
       turnId: null,

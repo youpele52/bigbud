@@ -173,6 +173,6 @@ fn encode_with_slot(
     Ok(encoded)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "writer.budget.tests.rs"]
 mod tests;

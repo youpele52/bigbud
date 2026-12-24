@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Sink, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runDevRunnerWithInput } from "./dev-runner.ts";
@@ -32,7 +32,12 @@ function launch(mode: DevMode, options: { dryRun?: boolean; ownerExitCode?: numb
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited" as const,
+          code: ChildProcessSpawner.ExitCode(exitCode),
+        }),
         isRunning: Effect.succeed(false),
+        unref: Effect.succeed(Effect.void),
         kill: () => Effect.void,
         stdin: Sink.drain,
         stdout,

@@ -14,12 +14,13 @@ import { guardV2Publication, validV2Publication } from "./Runtime.publication.ts
 import { runV2Caller } from "./Runtime.caller.ts";
 import { V2ActivationDeferred } from "./PluginSetup.activation.errors.ts";
 import { bindV2SettlementLogServices } from "./Runtime.settlement.log.ts";
+import { assertV2RuntimeModeChange } from "./Runtime.subagents.policy.ts";
 
 /** Real local adapter factory. Explicit isolated harness inputs, not preview enablement. */
 export const makeV2RuntimeAdapter = Effect.fn("makeV2RuntimeAdapter")(function* (
   options: Omit<V2IsolatedRuntimeOptions, "emit">,
 ) {
-  bindV2SettlementLogServices(yield* Effect.services());
+  bindV2SettlementLogServices(yield* Effect.context());
   const events = yield* PubSub.bounded<ProviderRuntimeEvent>(256);
   let closing = false;
   const shutdownEvents = Effect.sync(() => {
@@ -89,6 +90,15 @@ export const makeV2RuntimeAdapter = Effect.fn("makeV2RuntimeAdapter")(function* 
               : Effect.void,
           ),
         );
+      }),
+    // V2 applies a new access mode through the existing session restart. Leaving Full access
+    // is refused while a native subagent launched under it runs; otherwise the restart path
+    // continues unchanged (undefined).
+    setProviderModes: (session, modes) =>
+      call("setProviderModes", async () => {
+        const owner = runtime.sessions.get(session.threadId);
+        if (owner && !owner.stopped) assertV2RuntimeModeChange(owner, modes.runtimeMode);
+        return undefined;
       }),
     sendTurn: (input) => call("sendTurn", () => runtime.send(input)),
     interruptTurn: (thread, turn) => call("interruptTurn", () => runtime.interrupt(thread, turn)),

@@ -152,10 +152,23 @@ export function makeServerConfigUpdateStream(input: {
     KeybindingsConfigError | ServerSettingsError
   >;
   readonly keybindings: {
-    streamChanges: Stream.Stream<{
-      readonly issues: readonly ServerConfigIssue[];
-    }>;
+    readonly getSnapshot: Effect.Effect<
+      {
+        readonly keybindings: ServerConfig["keybindings"];
+        readonly issues: readonly ServerConfigIssue[];
+      },
+      KeybindingsConfigError
+    >;
+    readonly openChanges: Effect.Effect<
+      Stream.Stream<{
+        readonly keybindings: ServerConfig["keybindings"];
+        readonly issues: readonly ServerConfigIssue[];
+      }>,
+      never,
+      Scope.Scope
+    >;
   };
+  readonly fullAuthority?: boolean;
   readonly providerRegistry: {
     openChanges: Effect.Effect<Stream.Stream<ReadonlyArray<ServerProvider>>, never, Scope.Scope>;
     getProviders: Effect.Effect<ReadonlyArray<ServerProvider>>;
@@ -170,12 +183,31 @@ export function makeServerConfigUpdateStream(input: {
   return Effect.gen(function* () {
     // Acquire before loading the snapshot, not when the returned stream is consumed.
     const providerChanges = yield* input.providerRegistry.openChanges;
-    const keybindingsUpdates = input.keybindings.streamChanges.pipe(
-      Stream.map((event) => ({
-        version: 1 as const,
-        type: "keybindingsUpdated" as const,
-        payload: { issues: event.issues },
-      })),
+    const keybindingsChanges = yield* input.keybindings.openChanges;
+    const keybindingsRevision = yield* Ref.make(0);
+    const fullAuthority = input.fullAuthority !== false;
+    const keybindingsUpdates = keybindingsChanges.pipe(
+      Stream.mapEffect(() =>
+        input.keybindings.getSnapshot.pipe(
+          Effect.flatMap((snapshot) =>
+            Ref.updateAndGet(keybindingsRevision, (revision) => revision + 1).pipe(
+              Effect.map((revision) => ({
+                version: 1 as const,
+                type: "keybindingsUpdated" as const,
+                payload: {
+                  issues: snapshot.issues,
+                  ...(fullAuthority
+                    ? {
+                        keybindings: snapshot.keybindings,
+                        keybindingsRevision: revision,
+                      }
+                    : {}),
+                },
+              })),
+            ),
+          ),
+        ),
+      ),
     );
     const providerStatuses = providerChanges.pipe(
       // Buffered payloads may predate the snapshot. Read authoritative state instead.
@@ -205,12 +237,18 @@ export function makeServerConfigUpdateStream(input: {
         payload: { discovery },
       })),
     );
+    const config = yield* input.loadServerConfig;
+    const { keybindingsRevision: _revision, ...configWithoutRevision } = config;
+    void _revision;
+    const snapshotConfig = fullAuthority
+      ? { ...config, keybindingsRevision: 0, keybindingsEditable: true }
+      : { ...configWithoutRevision, keybindingsEditable: false };
 
     return Stream.concat(
       Stream.make({
         version: 1 as const,
         type: "snapshot" as const,
-        config: yield* input.loadServerConfig,
+        config: snapshotConfig,
       }),
       Stream.merge(
         keybindingsUpdates,

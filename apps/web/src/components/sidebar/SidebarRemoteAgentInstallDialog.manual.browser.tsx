@@ -97,7 +97,7 @@ describe("SidebarRemoteAgentInstallDialog manual placement", () => {
       />,
     );
     await page.getByRole("button", { name: "Copy remote command" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Source unavailable");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Source unavailable");
     await expect.element(page.getByRole("button", { name: "Download update" })).toBeEnabled();
   });
 });

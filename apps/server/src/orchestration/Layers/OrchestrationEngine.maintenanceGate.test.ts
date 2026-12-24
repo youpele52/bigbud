@@ -13,17 +13,17 @@ const createdAt = "2026-11-18T00:00:00.000Z";
 
 it("runtime_on_trial_holds_queued_prompts_until_admission_reopens", () =>
   withDatabase("bigbud-maintenance-gate-", async (dbPath) => {
-    const projectId = ProjectId.makeUnsafe("project-trial");
-    const threadId = ThreadId.makeUnsafe("thread-trial");
+    const projectId = ProjectId.make("project-trial");
+    const threadId = ThreadId.make("thread-trial");
     const first = createRuntime(dbPath);
     const firstEngine = await engineFor(first);
     for (const command of [
       ...createCommands(projectId, [threadId]),
       {
         type: "thread.message.submit" as const,
-        commandId: CommandId.makeUnsafe("cmd-queue-trial"),
+        commandId: CommandId.make("cmd-queue-trial"),
         threadId,
-        message: { messageId: MessageId.makeUnsafe("message-trial"), text: "Continue" },
+        message: { messageId: MessageId.make("message-trial"), text: "Continue" },
         delivery: "queue" as const,
         createdAt,
       },

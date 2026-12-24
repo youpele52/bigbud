@@ -1,6 +1,6 @@
-import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts";
+import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { TurnId, type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
-import { Effect, type FileSystem } from "effect";
+import { Effect, type FileSystem, type Scope } from "effect";
 import type { ContentBlock } from "effect-acp/schema";
 import {
   canReadManagedProviderPaths,
@@ -16,6 +16,17 @@ import {
   assertAcpAgentAliveBeforePrompt,
   mapAcpPromptToAdapterError,
 } from "../../acp/AcpAdapterSupport.ts";
+import {
+  beginAcpUserTurn,
+  refuseAcpPendingInteractions,
+  refuseBusyAcpUserTurn,
+} from "../../acp/AcpProviderTurns.send.ts";
+import type { AcpProviderTurnDeps } from "../../acp/AcpProviderTurns.ts";
+import {
+  abortUndispatchedAcpTurn,
+  dispatchAcpPrompt,
+  type AcpTurnSettlementDeps,
+} from "../../acp/AcpTurnSettlement.ts";
 import { type CursorAdapterShape } from "../../Services/Cursor/Adapter.ts";
 import {
   type CursorEventStamp,
@@ -35,15 +46,38 @@ interface SendTurnDeps {
   readonly requireSession: (
     threadId: ThreadId,
   ) => Effect.Effect<CursorSessionContext, ProviderAdapterSessionNotFoundError>;
+  /** Outlives the call: the prompt settles here after `sendTurn` has returned. */
+  readonly turnScope: Scope.Scope;
 }
 
 export function makeSendTurnEffect(
   deps: SendTurnDeps,
   input: Parameters<CursorAdapterShape["sendTurn"]>[0],
 ) {
+  const turnDeps = { ...deps, provider: PROVIDER };
+  return Effect.flatMap(deps.requireSession(input.threadId), (ctx) => {
+    // Refused before anything changes: the turn waiting for the answer stays open.
+    const refusal = refuseAcpPendingInteractions(PROVIDER, ctx);
+    // A turn Grok started on its own ends when the user's turn starts.
+    return refusal ? Effect.fail(refusal) : sendUserTurn(deps, turnDeps, ctx, input);
+  });
+}
+
+function sendUserTurn(
+  deps: SendTurnDeps,
+  turnDeps: AcpProviderTurnDeps,
+  ctx: CursorSessionContext,
+  input: Parameters<CursorAdapterShape["sendTurn"]>[0],
+) {
   return Effect.gen(function* () {
-    const ctx = yield* deps.requireSession(input.threadId);
-    const turnId = TurnId.makeUnsafe(crypto.randomUUID());
+    // `sendTurn` returns while the prompt runs, so a second call must not start another prompt.
+    yield* refuseBusyAcpUserTurn(
+      PROVIDER,
+      ctx,
+      "A Cursor turn is already running; steering is not supported.",
+    );
+    ctx.interruptPending = false;
+    const turnId = TurnId.make(crypto.randomUUID());
     const turnModelSelection =
       input.modelSelection?.provider === "cursor" ? input.modelSelection : undefined;
     const model = turnModelSelection?.model ?? ctx.session.model;
@@ -65,10 +99,16 @@ export function makeSendTurnEffect(
         }),
     });
 
+    ctx.autoApprove = acpAutoApproval({
+      runtimeMode: ctx.session.runtimeMode,
+      providerModeSelection: input.providerModeSelection,
+    });
     yield* applyRequestedSessionConfiguration({
       runtime: ctx.acp,
       runtimeMode: ctx.session.runtimeMode,
       interactionMode: input.interactionMode,
+      providerModeSelection: input.providerModeSelection,
+      host: ctx.host,
       modelSelection:
         model === undefined
           ? undefined
@@ -103,24 +143,22 @@ export function makeSendTurnEffect(
       });
     }
 
-    const pendingRefusal = () =>
-      refusePendingInteractions({
-        provider: PROVIDER,
-        sessionEpoch: ctx.sessionEpoch,
-        approvals: ctx.pendingApprovals,
-        userInputs: ctx.pendingUserInputs,
-      });
+    const pendingRefusal = () => refuseAcpPendingInteractions(PROVIDER, ctx);
     const refusal = pendingRefusal();
     if (refusal) return yield* refusal;
     // An exit observed before dispatch means the turn never started (session-dead, recoverable).
     yield* assertAcpAgentAliveBeforePrompt(PROVIDER, input.threadId, ctx.acp);
-    ctx.activeTurnId = turnId;
     ctx.lastPlanFingerprint = undefined;
-    ctx.session = {
-      ...ctx.session,
-      status: "running",
-      activeTurnId: turnId,
-      updatedAt: yield* deps.nowIso,
+    const promptSettled = yield* beginAcpUserTurn(turnDeps, ctx, turnId);
+    // Refusal stays a completed turn and a failure after Stop stays a failure, as before.
+    const settlement: AcpTurnSettlementDeps = {
+      provider: PROVIDER,
+      nowIso: deps.nowIso,
+      makeEventStamp: deps.makeEventStamp,
+      offerRuntimeEvent: deps.offerRuntimeEvent,
+      turnScope: deps.turnScope,
+      mapPromptError: (threadId, error) =>
+        mapAcpPromptToAdapterError(PROVIDER, threadId, "session/prompt", error),
     };
 
     yield* deps.offerRuntimeEvent({
@@ -136,62 +174,21 @@ export function makeSendTurnEffect(
     // Attachment/model preparation and event publication can yield to an incoming callback.
     const lateRefusal = pendingRefusal();
     if (lateRefusal) {
-      settleIdleCursorTurn(ctx);
-      yield* deps.offerRuntimeEvent({
-        type: "turn.aborted",
-        ...(yield* deps.makeEventStamp()),
-        sessionEpoch: ctx.sessionEpoch,
-        provider: PROVIDER,
-        threadId: input.threadId,
+      yield* abortUndispatchedAcpTurn(settlement, {
+        ctx,
         turnId,
-        payload: { reason: "Pending interaction before prompt dispatch" },
+        promptSettled,
+        reason: "Pending interaction before prompt dispatch",
       });
       return yield* lateRefusal;
     }
-    const result = yield* ctx.acp.prompt({ prompt: promptParts }).pipe(
-      Effect.mapError((error) =>
-        mapAcpPromptToAdapterError(PROVIDER, input.threadId, "session/prompt", error),
-      ),
-      Effect.tapError(() => Effect.sync(() => settleIdleCursorTurn(ctx))),
-    );
-
-    ctx.turns.push({ id: turnId, items: [{ prompt: promptParts, result }] });
-    settleIdleCursorTurn(ctx, {
-      updatedAt: yield* deps.nowIso,
+    yield* dispatchAcpPrompt(settlement, {
+      ctx,
+      turnId,
+      promptParts,
+      promptSettled,
       model: resolvedModel,
     });
-
-    yield* deps.offerRuntimeEvent({
-      type: "turn.completed",
-      ...(yield* deps.makeEventStamp()),
-      sessionEpoch: ctx.sessionEpoch,
-      provider: PROVIDER,
-      threadId: input.threadId,
-      turnId,
-      payload: {
-        state: result.stopReason === "cancelled" ? "cancelled" : "completed",
-        stopReason: result.stopReason ?? null,
-      },
-    });
-
-    return {
-      threadId: input.threadId,
-      turnId,
-      resumeCursor: ctx.session.resumeCursor,
-    };
+    return { threadId: input.threadId, turnId, resumeCursor: ctx.session.resumeCursor };
   });
-}
-
-function settleIdleCursorTurn(
-  ctx: CursorSessionContext,
-  next?: { readonly updatedAt?: string; readonly model?: string },
-) {
-  ctx.activeTurnId = undefined;
-  ctx.session = {
-    ...ctx.session,
-    status: "ready",
-    activeTurnId: undefined,
-    ...(next?.updatedAt !== undefined ? { updatedAt: next.updatedAt } : {}),
-    ...(next?.model !== undefined ? { model: next.model } : {}),
-  };
 }

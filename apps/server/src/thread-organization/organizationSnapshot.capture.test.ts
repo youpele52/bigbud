@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import { insertProjectionThreadParent } from "../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -22,7 +22,7 @@ const seed = (count: number) =>
     for (let index = 0; index < count; index++)
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe(`thread-${String(index).padStart(4, "0")}`),
+        threadId: ThreadId.make(`thread-${String(index).padStart(4, "0")}`),
         createdAt: AT,
       });
     return sql;
@@ -31,7 +31,7 @@ const seed = (count: number) =>
 it.effect("paged capture leaves threads created mid-capture to the live event suffix", () =>
   Effect.gen(function* () {
     const sql = yield* seed(1);
-    const created = ThreadId.makeUnsafe("a-new");
+    const created = ThreadId.make("a-new");
     let added = false;
     const snapshot = makeOrganizationSnapshotCapture({
       sql,

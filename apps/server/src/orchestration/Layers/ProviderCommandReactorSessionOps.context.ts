@@ -1,3 +1,6 @@
+import { OrchestrationCommandInvariantError } from "../Errors.ts";
+import { isInfoCommand, ohMyPiCommand } from "../../provider/Layers/OhMyPi/Adapter.commands.ts";
+import { toNonEmptyProviderInput } from "./ProviderCommandReactorHelpers.ts";
 import type {
   ChatAttachment,
   OrchestrationThread,
@@ -52,3 +55,36 @@ function hasNativeHistory(thread: OrchestrationThread): boolean {
     thread.messages.some((message) => message.role === "assistant" && message.turnId !== null)
   );
 }
+
+/** Native builtins must begin at byte zero. Never extract commands from expanded context. */
+export function providerTurnText(
+  provider: ProviderKind,
+  original: string,
+  standalone: boolean,
+  workspaceNotice: string | null | undefined,
+  resources: string | null | undefined,
+  expanded: string | undefined,
+) {
+  if (provider === "ohMyPi" && standalone && isInfoCommand(original.trim())) return original.trim();
+  // Do not turn malformed commands (possibly containing credentials) into a model prompt.
+  if (provider === "ohMyPi" && /^\/mcp(?:\s|$)/u.test(original.trim())) {
+    return standalone ? (ohMyPiCommand(original) ?? null) : null;
+  }
+  return toNonEmptyProviderInput(
+    [
+      "Always use full absolute filesystem paths on the file's host for Markdown file-link targets, inline file references, and HTML file-link hrefs (including render_html); never use relative paths.",
+      workspaceNotice,
+      resources,
+      expanded,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+}
+
+export const invalidMcpCommand = () =>
+  new OrchestrationCommandInvariantError({
+    commandType: "thread.turn.start",
+    detail:
+      "Send /mcp list, /mcp enable <name> or /mcp disable <name> by itself, without attachments or a workspace switch.",
+  });

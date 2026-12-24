@@ -6,21 +6,28 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { copilotRuntimeRoot, readManagedCopilotRuntime } from "@bigbud/shared/copilotRuntime.paths";
 import { resolveCopilotRuntimeInvocation } from "./Adapter.types.cli.ts";
+import { COPILOT_RUNTIME_VERSION } from "./Runtime.release.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function ownedRuntime(target = "darwin-arm64") {
-  const root = await mkdtemp(Path.join(tmpdir(), "bigbud-copilot-paths-"));
-  roots.push(root);
-  const relative = `1.0.103/${target}`;
+async function versionDirectory(root: string, relative: string, marked = true) {
   const directory = Path.join(root, relative);
   await mkdir(Path.join(directory, "package"), { recursive: true });
   const binary = Path.join(directory, "package", "copilot");
   await writeFile(binary, "binary", { mode: 0o755 });
-  await writeFile(Path.join(directory, ".bigbud-owned"), `bigbud.copilot.v1\n${relative}\n`);
+  if (marked)
+    await writeFile(Path.join(directory, ".bigbud-owned"), `bigbud.copilot.v1\n${relative}\n`);
+  return { directory, binary };
+}
+
+async function ownedRuntime(target = "darwin-arm64") {
+  const root = await mkdtemp(Path.join(tmpdir(), "bigbud-copilot-paths-"));
+  roots.push(root);
+  const relative = `1.0.103/${target}`;
+  const { directory, binary } = await versionDirectory(root, relative);
   await writeFile(Path.join(root, "current"), `${relative}\n`);
   return { root, directory, binary };
 }
@@ -136,5 +143,63 @@ describe("Copilot runtime storage", () => {
         isElectron: true,
       })?.path,
     ).toBe(binary);
+  });
+
+  it("prefers a marked installation of the app's pinned version for the current target", async () => {
+    const { root, binary: current } = await ownedRuntime();
+    const pinned = await versionDirectory(root, "1.0.200/darwin-arm64");
+    expect(readManagedCopilotRuntime(root, "1.0.200")).toEqual({
+      path: pinned.binary,
+      version: "1.0.200",
+      target: "darwin-arm64",
+      directory: pinned.directory,
+    });
+    expect(readManagedCopilotRuntime(root, "1.0.103")?.path).toBe(current);
+    expect(readManagedCopilotRuntime(root)?.path).toBe(current);
+  });
+  it("falls back to current when the pinned version is missing, unmarked, or another target", async () => {
+    const { root, binary: current } = await ownedRuntime();
+    expect(readManagedCopilotRuntime(root, "1.0.200")?.path).toBe(current);
+    await versionDirectory(root, "1.0.200/darwin-arm64", false);
+    expect(readManagedCopilotRuntime(root, "1.0.200")?.path).toBe(current);
+    await versionDirectory(root, "1.0.201/darwin-x64");
+    expect(readManagedCopilotRuntime(root, "1.0.201")?.path).toBe(current);
+    expect(readManagedCopilotRuntime(root, "../1.0.201")?.path).toBe(current);
+    await writeFile(Path.join(root, "current"), "missing/darwin-arm64");
+    expect(readManagedCopilotRuntime(root, "1.0.200")).toBeUndefined();
+    expect(readManagedCopilotRuntime(root, "1.0.200", "darwin-arm64")).toBeUndefined();
+  });
+  it("finds the pinned version for the host target even without a usable current pointer", async () => {
+    const { root } = await ownedRuntime();
+    const pinned = await versionDirectory(root, "1.0.200/darwin-arm64");
+    const host = await versionDirectory(root, "1.0.200/darwin-x64");
+    // Host target wins over the current target; a marked host copy is enough without `current`.
+    expect(readManagedCopilotRuntime(root, "1.0.200", "darwin-x64")?.path).toBe(host.binary);
+    await rm(Path.join(root, "current"));
+    expect(readManagedCopilotRuntime(root)).toBeUndefined();
+    expect(readManagedCopilotRuntime(root, "1.0.200")).toBeUndefined();
+    expect(readManagedCopilotRuntime(root, "1.0.200", "darwin-arm64")?.path).toBe(pinned.binary);
+    await writeFile(Path.join(root, "current"), "../external");
+    expect(readManagedCopilotRuntime(root, "1.0.200", "darwin-arm64")?.path).toBe(pinned.binary);
+    await rm(Path.join(pinned.directory, ".bigbud-owned"));
+    expect(readManagedCopilotRuntime(root, "1.0.200", "darwin-arm64")).toBeUndefined();
+    expect(readManagedCopilotRuntime(root, "1.0.200", "../1.0.200")).toBeUndefined();
+  });
+  it("launches the app's pinned managed runtime after current moved on or disappeared", async () => {
+    const { root } = await ownedRuntime();
+    const pinned = await versionDirectory(root, `${COPILOT_RUNTIME_VERSION}/darwin-arm64`);
+    const resolve = () =>
+      resolveCopilotRuntimeInvocation("copilot", {
+        managedRoot: root,
+        platform: "darwin",
+        arch: "arm64",
+        isMusl: false,
+        env: { PATH: "" },
+        isElectron: true,
+      });
+    const expected = { path: pinned.binary, args: [], source: "managed" };
+    expect(resolve()).toEqual(expected);
+    await rm(Path.join(root, "current"));
+    expect(resolve()).toEqual(expected);
   });
 });

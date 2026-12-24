@@ -56,7 +56,7 @@ export async function withV2OwnedFamily(
         },
       },
     });
-    const threadId = ThreadId.makeUnsafe("owned-family-fixture");
+    const threadId = ThreadId.make("owned-family-fixture");
     await runtime.start({ threadId, cwd: directory, runtimeMode: "full-access", modelSelection });
     const owner = runtime.get(threadId);
     const launch = async (id: string, parentId = owner.native.id) => {

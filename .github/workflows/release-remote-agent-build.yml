@@ -21,24 +21,31 @@ permissions:
 jobs:
   remote_agent_build:
     name: Build remote agent ${{ matrix.label }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          # glibc builds ship for one transition release (D4); musl builds are static.
+          # glibc builds ship for one transition release (D4) and keep the oldest supported glibc;
+          # musl builds are static, so the runner's glibc does not matter. The static x86_64 tests
+          # publish unnamed files with linkat(AT_EMPTY_PATH), which an unprivileged user may do only
+          # from Linux 6.10 on (ubuntu-22.04 runs 6.8, where the agent refuses, as designed).
           - label: Linux x86_64
             target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
             strip: strip
           - label: Linux arm64
             target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04
             strip: aarch64-linux-gnu-strip
           - label: Linux x86_64 static
             target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
             strip: strip
           - label: Linux arm64 static
             target: aarch64-unknown-linux-musl
+            runner: ubuntu-22.04
             strip: aarch64-linux-gnu-strip
     steps:
       - name: Checkout
@@ -85,7 +92,7 @@ jobs:
         env:
           BIGBUD_AGENT_BUILD_VERSION: ${{ inputs.version }}
           BIGBUD_AGENT_BUILD_DIGEST: ${{ github.sha }}
-        run: cargo test --locked --package bigbud-remote-agent --target "${{ matrix.target }}"
+        run: cargo test --locked --package bigbud-remote-agent --package bigbud-terminal --target "${{ matrix.target }}"
 
       - name: Set up QEMU for arm64 execution checks
         if: startsWith(matrix.target, 'aarch64-')

@@ -21,14 +21,14 @@ it("expands canonical V2 thread context once and forwards uploads/workspace dire
     model: "synthetic-model",
   } as const;
   h.updateThread({ modelSelection });
-  const referenceId = ThreadId.makeUnsafe("referenced");
+  const referenceId = ThreadId.make("referenced");
   const reference = {
     ...h.thread,
     id: referenceId,
     title: "Canonical reference",
     messages: [
       {
-        id: MessageId.makeUnsafe("context"),
+        id: MessageId.make("context"),
         role: "user" as const,
         text: "canonical content",
         createdAt,
@@ -63,7 +63,7 @@ it("expands canonical V2 thread context once and forwards uploads/workspace dire
       threadId,
       createdAt,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("with-context"),
+      requestMessageId: MessageId.make("with-context"),
       messageText: "use context",
       attachments: [
         upload,

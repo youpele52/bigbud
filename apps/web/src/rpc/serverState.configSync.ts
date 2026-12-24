@@ -1,7 +1,7 @@
 import type { ServerConfig, ServerConfigStreamEvent } from "@bigbud/contracts/server/server";
 import type { ServerLifecycleWelcomePayload } from "@bigbud/contracts/server/server.lifecycle.ts";
 import type { ServerStalledPayload } from "@bigbud/contracts/server/connectionDiagnostics.ts";
-import { RpcClientError } from "effect/unstable/rpc/RpcClientError";
+import { RpcClientError } from "effect/rpc/RpcClientError";
 import { Cause, Duration, Schema } from "effect";
 
 import type { WsRpcClient } from "./wsRpcClient.types";
@@ -30,11 +30,14 @@ interface ServerStateCallbacks {
   readonly getConfig: () => ServerConfig | null;
   readonly setSnapshot: (config: ServerConfig) => void;
   readonly applyEvent: (event: ServerConfigStreamEvent) => void;
+  readonly applyKeybindingsRefetch: (config: ServerConfig) => void;
   readonly emitWelcome: (payload: ServerLifecycleWelcomePayload) => void;
   readonly emitStalled?: (payload: ServerStalledPayload) => void;
+  readonly emitKeybindingsRefetchWarning?: (message: string) => void;
 }
 
 const STABLE_STREAM_MS = 30_000;
+const LEGACY_KEYBINDINGS_REFETCH_TIMEOUT_MS = 2_000;
 
 function isSocketFailure(error: unknown): boolean {
   return Schema.is(RpcClientError)(error) && error.reason._tag.startsWith("Socket");
@@ -49,6 +52,7 @@ export function startServerConfigSync(
   let failures = 0;
   let firstAppliedAt: number | null = null;
   let attemptGeneration = 0;
+  let legacyRefetchTimer: ReturnType<typeof setTimeout> | undefined;
   let fallbackPending = false;
   let subscriptionStopped = false;
   const generation = beginServerConfigReadiness(callbacks.getConfig() !== null);
@@ -64,14 +68,84 @@ export function startServerConfigSync(
     });
   };
   const subscribeConfig = () => {
+    if (legacyRefetchTimer !== undefined) clearTimeout(legacyRefetchTimer);
+    legacyRefetchTimer = undefined;
     const attempt = ++attemptGeneration;
     let initialSnapshotApplied = false;
+    let legacyRefetchPending = false;
+    let legacyRefetchDirty = false;
+    let legacyRefetchGeneration = 0;
+    let keybindingsEventSequence = 0;
     const isCurrentAttempt = () => isActive() && attemptGeneration === attempt;
+    const refetchLegacyKeybindings = () => {
+      if (legacyRefetchPending) {
+        legacyRefetchDirty = true;
+        return;
+      }
+      legacyRefetchPending = true;
+      legacyRefetchDirty = false;
+      const refetchGeneration = ++legacyRefetchGeneration;
+      const eventSequenceAtStart = keybindingsEventSequence;
+      const revisionAtStart = callbacks.getConfig()?.keybindingsRevision;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Keybindings refetch timed out")),
+          LEGACY_KEYBINDINGS_REFETCH_TIMEOUT_MS,
+        );
+        legacyRefetchTimer = timer;
+      });
+      void Promise.race([client.getConfig(), timeout])
+        .then((config) => {
+          if (!isCurrentAttempt() || refetchGeneration !== legacyRefetchGeneration) return;
+          const currentRevision = callbacks.getConfig()?.keybindingsRevision;
+          if (
+            eventSequenceAtStart !== keybindingsEventSequence ||
+            (currentRevision !== undefined && currentRevision !== revisionAtStart)
+          ) {
+            legacyRefetchDirty = true;
+            return;
+          }
+          callbacks.applyKeybindingsRefetch(config);
+        })
+        .catch(() => {
+          if (isCurrentAttempt() && refetchGeneration === legacyRefetchGeneration) {
+            callbacks.emitKeybindingsRefetchWarning?.(
+              "Could not refresh keybindings from the server. Reconnect to retry.",
+            );
+          }
+        })
+        .finally(() => {
+          if (timer !== undefined) clearTimeout(timer);
+          if (legacyRefetchTimer === timer) legacyRefetchTimer = undefined;
+          if (refetchGeneration !== legacyRefetchGeneration) return;
+          legacyRefetchPending = false;
+          if (legacyRefetchDirty && isCurrentAttempt()) refetchLegacyKeybindings();
+        });
+    };
     return client.subscribeConfig(
       (event) => {
         if (!isCurrentAttempt()) return;
         const hadSnapshot = callbacks.getConfig() !== null;
+        let refetchKeybindings = false;
+        if (event.type === "snapshot") {
+          keybindingsEventSequence += 1;
+          legacyRefetchGeneration += 1;
+          if (legacyRefetchTimer !== undefined) clearTimeout(legacyRefetchTimer);
+          legacyRefetchTimer = undefined;
+          legacyRefetchPending = false;
+          legacyRefetchDirty = false;
+        } else if (event.type === "keybindingsUpdated") {
+          keybindingsEventSequence += 1;
+          const currentRevision = callbacks.getConfig()?.keybindingsRevision;
+          refetchKeybindings =
+            event.payload.keybindings === undefined ||
+            event.payload.keybindingsRevision === undefined ||
+            currentRevision === undefined ||
+            event.payload.keybindingsRevision !== currentRevision + 1;
+        }
         callbacks.applyEvent(event);
+        if (refetchKeybindings) refetchLegacyKeybindings();
         const hasSnapshot = callbacks.getConfig() !== null;
         if (event.type === "snapshot" && hasSnapshot) initialSnapshotApplied = true;
         // Establishing the first applied baseline is progress; replaying it is not.
@@ -92,6 +166,12 @@ export function startServerConfigSync(
         onResubscribe: () => {
           firstAppliedAt = null;
           initialSnapshotApplied = false;
+          legacyRefetchGeneration += 1;
+          keybindingsEventSequence += 1;
+          if (legacyRefetchTimer !== undefined) clearTimeout(legacyRefetchTimer);
+          legacyRefetchTimer = undefined;
+          legacyRefetchPending = false;
+          legacyRefetchDirty = false;
         },
         shouldRetry: (error) => {
           if (!isCurrentAttempt()) return false;
@@ -194,6 +274,7 @@ export function startServerConfigSync(
   return () => {
     disposed = true;
     stopRetryOwner();
+    if (legacyRefetchTimer !== undefined) clearTimeout(legacyRefetchTimer);
     stopConfig();
     stopLifecycle();
   };

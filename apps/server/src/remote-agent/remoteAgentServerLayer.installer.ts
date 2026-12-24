@@ -15,8 +15,10 @@ export function makeRemoteAgentInstaller(input: {
     readonly install: (input: {
       readonly executionTargetId: string;
       readonly source: RemoteAgentInstallSource;
+      readonly helperOwner?: import("./remoteAgentControl.owner.ts").RemoteAgentOwnerControlDependencies;
       readonly signal?: AbortSignal;
     }) => Promise<{
+      readonly helperRuntime?: import("./remoteAgentRuntime.ts").RemoteAgentRuntime | undefined;
       readonly artifact: {
         readonly version: string;
         readonly sha256: string;
@@ -37,6 +39,25 @@ export function makeRemoteAgentInstaller(input: {
   readonly releaseRepository?: string | undefined;
 }): RemoteAgentInstaller {
   return {
+    installTerminalHelper: async (executionTargetId, signal, helperOwner) => {
+      const source = await input.loadInstallSource(signal);
+      signal.throwIfAborted();
+      if (source.allowUntrustedDevelopmentArtifact || source.localTrustOverride)
+        throw new Error("Terminal setup requires a trusted release.");
+      const result = await input.installManager.install({
+        executionTargetId,
+        source,
+        signal,
+        helperOwner,
+      });
+      if (
+        !result.helperRuntime ||
+        remoteAgentArtifactBuildId(result.artifact) !==
+          remoteAgentArtifactBuildId(result.helperRuntime)
+      )
+        throw new Error("Terminal build identity is missing.");
+      return result.helperRuntime;
+    },
     install: async (executionTargetId, signal) => {
       const result = await input.installManager.install({
         executionTargetId,

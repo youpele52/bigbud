@@ -38,7 +38,7 @@ it.each(["chats", "project", "worktree"])(
   "starts V2 %s in the same canonical directory used by setup",
   async (kind) => {
     const h = locationHarness(
-      kind === "chats" ? BUILT_IN_CHATS_PROJECT_ID : ProjectId.makeUnsafe("project"),
+      kind === "chats" ? BUILT_IN_CHATS_PROJECT_ID : ProjectId.make("project"),
       kind === "chats" ? null : "/actual-project",
     );
     if (kind === "worktree") h.updateThread({ worktreePath: "/actual-worktree" });
@@ -57,7 +57,7 @@ it.each(["chats", "project", "worktree"])(
 it.each(["missing-project", "missing-project-with-worktree", "missing-path"])(
   "rejects %s before discovering or starting a V2 session",
   async (kind) => {
-    const h = locationHarness(ProjectId.makeUnsafe("project"), null);
+    const h = locationHarness(ProjectId.make("project"), null);
     if (kind.startsWith("missing-project")) h.projects.splice(0);
     if (kind === "missing-project-with-worktree") h.updateThread({ worktreePath: "/worktree" });
     const listSessions = vi.spyOn(h.services.providerService, "listSessions");

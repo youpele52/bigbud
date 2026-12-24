@@ -12,8 +12,8 @@ import * as Http from "node:http";
 import { REMOTE_BACKEND_CLIENT_RPC_REVISION } from "@bigbud/contracts/server/remoteBackendClientHandshake.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import { HttpRouter, HttpServer } from "effect/unstable/http";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { HttpRouter, HttpServer } from "effect/http";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { version } from "../package.json" with { type: "json" };
 import { OrchestrationEngineLive } from "./orchestration/Layers/OrchestrationEngine.ts";
@@ -39,6 +39,7 @@ import { toDispatchCommandError } from "./ws/wsDispatchCommandError.ts";
 import { makeBootstrapCommandLock } from "./ws/wsBootstrap.lock.ts";
 import { makeWebsocketRpcRouteLayer } from "./ws/ws.ts";
 import { ServerSettingsService } from "./ws/serverSettings.ts";
+import * as NetAddress from "effect/net/NetAddress";
 
 export const REMOTE_TEST_TOKEN = "remote-multi-client-secret";
 
@@ -133,7 +134,7 @@ export const remoteWsUrl = (input?: {
 }) =>
   Effect.gen(function* () {
     const server = yield* HttpServer.HttpServer;
-    const address = server.address as HttpServer.TcpAddress;
+    const address = server.address as NetAddress.InetAddress;
     const url = new URL(`ws://127.0.0.1:${address.port}/ws`);
     url.searchParams.set("token", input?.token ?? REMOTE_TEST_TOKEN);
     const revision =

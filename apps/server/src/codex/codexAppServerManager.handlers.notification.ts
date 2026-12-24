@@ -1,3 +1,5 @@
+import { isIsolatedCodex } from "./codexAppServerManager.isolation.ts";
+import { observeCodexDestinationTurn } from "./codexAppServerManager.destination.ts";
 import { hasCodexPendingInteractionFence } from "./codexAppServerManager.interactionAdmission.ts";
 import { randomUUID } from "node:crypto";
 
@@ -86,7 +88,7 @@ export function handleServerNotification(
             ? pending.requestKind
             : undefined;
         callbacks.emitEvent({
-          id: EventId.makeUnsafe(randomUUID()),
+          id: EventId.make(randomUUID()),
           kind: "notification",
           provider: "codex",
           threadId: context.session.threadId,
@@ -152,13 +154,15 @@ export function handleServerNotification(
   )
     return;
   if (suppressParentLifecycle && !forwardChildTurn) return;
+  if (!suppressParentLifecycle)
+    observeCodexDestinationTurn(context, notification.method, rawRoute.turnId);
   const textDelta =
     notification.method === "item/agentMessage/delta"
       ? readString(notification.params, "delta")
       : undefined;
 
   callbacks.emitEvent({
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind: "notification",
     provider: "codex",
     threadId: context.session.threadId,
@@ -185,7 +189,12 @@ export function handleServerNotification(
       readString(readObject(notification.params)?.thread, "id"),
     );
     if (startedThreadId) {
-      callbacks.updateSession(context, { resumeCursor: { threadId: startedThreadId } });
+      callbacks.updateSession(context, {
+        resumeCursor: {
+          threadId: startedThreadId,
+          ...(isIsolatedCodex(context) ? { isolatedCodex: true } : {}),
+        },
+      });
     }
     return;
   }

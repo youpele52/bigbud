@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import { runMigrations } from "../persistence/Migrations.ts";

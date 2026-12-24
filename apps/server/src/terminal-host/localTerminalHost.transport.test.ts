@@ -6,6 +6,7 @@ import type {
 } from "../remote-agent/remoteAgentConnection.ts";
 import { RemoteAgentConnectionPool } from "../remote-agent/remoteAgentConnectionPool.ts";
 import { validateRemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
+import { TERMINAL_HOST_UPGRADE_CAPABILITY } from "../remote-agent/remoteAgentProtocol.terminalHost.ts";
 import {
   LOCAL_TERMINAL_HOST_TARGET_ID,
   localTerminalHostGenerationPaths,
@@ -13,6 +14,7 @@ import {
 import { fakeHostHello } from "./localTerminalHost.testUtils.ts";
 import {
   localTerminalHostBinding,
+  localTerminalHostRunningBuild,
   makeLocalTerminalHostTransportFactory,
   normalizeLocalTerminalHostHello,
   type LocalTerminalHostHello,
@@ -148,5 +150,35 @@ describe("local terminal host transport", () => {
       pool.getBound(LOCAL_TERMINAL_HOST_TARGET_ID, { ...binding1, expectedEpoch: "stale" }),
     ).rejects.toThrow();
     pool.closeAll();
+  });
+
+  it("recognizes an upgraded host by its epoch, and refuses any other build change", async () => {
+    const connectTo = async (hello: LocalTerminalHostHello) => {
+      const pool = new RemoteAgentConnectionPool(
+        makeLocalTerminalHostTransportFactory({
+          resolveBinding: async () => binding1,
+          proxyBinary: async () => "/staged/agent",
+          assertSocket: async () => {},
+          connect: fakeConnect({ [generation1.statePath]: hello }).connect,
+        }),
+      );
+      try {
+        return await pool.getBound(LOCAL_TERMINAL_HOST_TARGET_ID, binding1, ["terminal.pty"]);
+      } finally {
+        pool.closeAll();
+      }
+    };
+    const upgraded = fakeHostHello({
+      agentEpoch: "epoch-g1",
+      agentVersion: "0.5.0",
+      buildDigest: "digest-new",
+      capabilityNames: ["terminal.pty", TERMINAL_HOST_UPGRADE_CAPABILITY],
+    });
+    // Requests that name the running build must not send the one it was launched with.
+    expect(localTerminalHostRunningBuild(await connectTo(upgraded))).toBe("digest-new");
+    await expect(connectTo({ ...upgraded, agentEpoch: "epoch-other" })).rejects.toThrow();
+    await expect(
+      connectTo({ ...hello1, agentVersion: "0.5.0", buildDigest: "digest-new" }),
+    ).rejects.toThrow("identity differs");
   });
 });

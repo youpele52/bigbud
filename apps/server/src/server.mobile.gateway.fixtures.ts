@@ -4,6 +4,7 @@
  * it run only when `BIGBUD_MOBILE_GATEWAY_BIN` points at a built gateway.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 
@@ -14,11 +15,38 @@ import { MOBILE_GATEWAY_CREDENTIAL_ENV } from "./mobile/mobileGatewayCredential.
 import { MobileRemoteControlLive } from "./mobile/Layers/MobileRemoteControl.ts";
 import { MobileRemoteControl } from "./mobile/Services/MobileRemoteControl.ts";
 import { buildTestServerConfig } from "./server.test.app.config.ts";
+import { makeRoutesLayer } from "./server.routes.ts";
+import { BackendInstance, makeBackendInstance } from "./startup/backendInstance.ts";
+import { acquireStateDirLock } from "./startup/stateDirLock.ts";
 import { ServerConfig } from "./startup/config.ts";
 import { ServerSettingsService } from "./ws/serverSettings.ts";
 
 export const GATEWAY_BIN = process.env.BIGBUD_MOBILE_GATEWAY_BIN;
-export const EXTERNAL_HOST = "desk.tail1.ts.net";
+export const EXTERNAL_HOST = "desk.tail1.ts.net:8443";
+
+export const desktopRoutesWithLock = makeRoutesLayer.pipe(
+  Layer.provide(
+    Layer.effect(
+      BackendInstance,
+      Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig;
+        // A restrictive test profile independent of the test runner's umask. Existing
+        // roots (including the legacy group-writable case) are not modified.
+        yield* Effect.promise(() => mkdir(stateDir, { recursive: true, mode: 0o700 }));
+        const lock = yield* Effect.acquireRelease(
+          Effect.promise(() => acquireStateDirLock({ stateDir, port: 0 })),
+          (handle) => Effect.promise(() => handle.release()),
+        );
+        return makeBackendInstance(lock, stateDir);
+      }),
+    ),
+  ),
+);
+
+export const mobileSettings = (enabled: boolean) => ({
+  ...DEFAULT_SERVER_SETTINGS,
+  mobileRemoteControl: { ...DEFAULT_SERVER_SETTINGS.mobileRemoteControl, enabled },
+});
 
 export const realMobileRemoteControl = Effect.gen(function* () {
   return yield* MobileRemoteControl;
@@ -29,13 +57,7 @@ export const realMobileRemoteControl = Effect.gen(function* () {
         Layer.mergeAll(
           Layer.effect(ServerConfig, buildTestServerConfig()),
           Layer.mock(ServerSettingsService)({
-            getSettings: Effect.succeed({
-              ...DEFAULT_SERVER_SETTINGS,
-              mobileRemoteControl: {
-                ...DEFAULT_SERVER_SETTINGS.mobileRemoteControl,
-                enabled: true,
-              },
-            }),
+            getSettings: Effect.succeed(mobileSettings(true)),
           }),
         ),
       ),

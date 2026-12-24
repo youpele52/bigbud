@@ -10,6 +10,12 @@ import { useInyosiraStore } from "../../stores/inyosira/inyosira.store";
 import { useStore } from "../../stores/main";
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import { SidebarInyosiraSection } from "./Sidebar.inyosiraSection";
+import { moveThreadsToState } from "./Sidebar.inyosira.actions";
+import { BIGBUD_INYOSIRA_THREAD_DRAG_MIME } from "./Sidebar.inyosira.logic";
+import {
+  BIGBUD_PROJECT_CONTEXT_DRAG_MIME,
+  serializeProjectContextDragPayload,
+} from "./projectPanel.dnd";
 import type { SharedProjectItemProps } from "./Sidebar.types";
 
 const fixtures = vi.hoisted(() => ({
@@ -61,7 +67,7 @@ vi.mock("./SidebarThreadRow", () => ({
 
 const original = useInyosiraStore.getState();
 const originalSummaries = useStore.getState().sidebarThreadsById;
-const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.makeUnsafe("cursor") };
+const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.make("cursor") };
 const shared = {
   routeThreadId: null,
   threadJumpLabelById: new Map(),
@@ -71,14 +77,12 @@ const shared = {
 
 function seed(state: ThreadOrganizationState, loaded: number, total = loaded) {
   fixtures.total[state] = total;
-  const ids = Array.from({ length: loaded }, (_, index) =>
-    ThreadId.makeUnsafe(`${state}-${index}`),
-  );
+  const ids = Array.from({ length: loaded }, (_, index) => ThreadId.make(`${state}-${index}`));
   const summaries = { ...useStore.getState().sidebarThreadsById };
   for (const [index, id] of ids.entries()) {
     summaries[id] = {
       id,
-      projectId: ProjectId.makeUnsafe("project"),
+      projectId: ProjectId.make("project"),
       title: id,
       interactionMode: "default",
       session: null,
@@ -247,7 +251,7 @@ it("does not offer empty paging controls when an authoritative total exhausts an
   const screen = await render(<SidebarInyosiraSection shared={shared} />);
   await expect
     .element(screen.getByRole("button", { name: /^Present / }))
-    .toHaveTextContent("Present(4)");
+    .toMatchTextContent("Present(4)");
   await expect.element(screen.getByText(PAGING_CONTROL)).not.toBeInTheDocument();
 });
 
@@ -258,7 +262,7 @@ it.each([4, 6])(
     const screen = await render(<SidebarInyosiraSection shared={shared} />);
     await expect
       .element(screen.getByRole("button", { name: /^Present / }))
-      .toHaveTextContent(`Present(${previousTotal})`);
+      .toMatchTextContent(`Present(${previousTotal})`);
     let resolveCount!: (page: { totalCount: number }) => void;
     fixtures.requestCount.mockImplementation(({ state }) =>
       state === "present"
@@ -283,7 +287,7 @@ it.each([4, 6])(
     resolveCount({ totalCount: 12 });
     await expect
       .element(screen.getByRole("button", { name: /^Present / }))
-      .toHaveTextContent("Present(12)");
+      .toMatchTextContent("Present(12)");
     await screen.getByText("Show 4 more").click();
     await expect.element(screen.getByText("Show 4 more")).toBeVisible();
     await screen.getByText("Show less").click();
@@ -306,4 +310,32 @@ it("offers retry after a failed first page even without a cursor or an expanded 
   const screen = await render(<SidebarInyosiraSection shared={shared} />);
   await screen.getByText("Couldn't load threads. Try again").click();
   expect(fixtures.loadMore).toHaveBeenCalledExactlyOnceWith("present");
+});
+
+it("moves Inyosira thread drops between groups and ignores project context drags", async () => {
+  const [threadId] = seed("present", 1);
+  seed("later", 1);
+  const screen = await render(<SidebarInyosiraSection shared={shared} />);
+  await expect.element(screen.getByTestId(`thread-row-${threadId}`)).toBeVisible();
+  const laterGroup = screen.container.querySelector<HTMLElement>('[data-inyosira-state="later"]')!;
+  const dispatch = (type: "dragover" | "drop", dataTransfer: DataTransfer) => {
+    const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+    laterGroup.dispatchEvent(event);
+    return event;
+  };
+
+  const projectDrag = new DataTransfer();
+  projectDrag.setData(
+    BIGBUD_PROJECT_CONTEXT_DRAG_MIME,
+    serializeProjectContextDragPayload({ projectId: ProjectId.make("project"), name: "Project" }),
+  );
+  expect(dispatch("dragover", projectDrag).defaultPrevented).toBe(false);
+  expect(dispatch("drop", projectDrag).defaultPrevented).toBe(false);
+  expect(moveThreadsToState).not.toHaveBeenCalled();
+
+  const threadDrag = new DataTransfer();
+  threadDrag.setData(BIGBUD_INYOSIRA_THREAD_DRAG_MIME, threadId!);
+  expect(dispatch("dragover", threadDrag).defaultPrevented).toBe(true);
+  expect(dispatch("drop", threadDrag).defaultPrevented).toBe(true);
+  expect(moveThreadsToState).toHaveBeenCalledExactlyOnceWith([threadId], "later");
 });

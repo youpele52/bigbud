@@ -14,7 +14,7 @@ function safeVersion(version: string): string | undefined {
 /**
  * Owned and SSH runtimes accept every stable `2.x` release; the live API contract,
  * not a patch-number pin, authorizes work. The isolated development launcher keeps
- * its exact qualification pin.
+ * its exact development version gate.
  */
 export function assertV2OwnedVersion(version: string): void {
   if (!parseV2CanonicalCandidate(version))

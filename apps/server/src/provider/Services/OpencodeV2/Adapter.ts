@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { ProviderAdapterError } from "../../Errors.ts";
 import type { ProviderAdapterShape } from "../ProviderAdapter.ts";
@@ -7,7 +7,6 @@ export interface OpencodeV2AdapterShape extends ProviderAdapterShape<ProviderAda
   readonly provider: "opencodeV2";
 }
 
-export class OpencodeV2Adapter extends ServiceMap.Service<
-  OpencodeV2Adapter,
-  OpencodeV2AdapterShape
->()("bigbud/provider/OpencodeV2Adapter") {}
+export class OpencodeV2Adapter extends Context.Service<OpencodeV2Adapter, OpencodeV2AdapterShape>()(
+  "bigbud/provider/OpencodeV2Adapter",
+) {}

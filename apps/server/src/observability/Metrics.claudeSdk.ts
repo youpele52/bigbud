@@ -15,6 +15,9 @@ const CLAUDE_SDK_MESSAGE_KINDS = new Set([
   "mirror_error",
   "prompt_suggestion",
   "plugin_install",
+  "command_lifecycle",
+  "ui_invalidate",
+  "vcs_state_changed",
 ]);
 
 /** Only allowlisted kinds; message content never becomes a dimension. */

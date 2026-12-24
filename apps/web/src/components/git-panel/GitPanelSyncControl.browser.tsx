@@ -5,7 +5,7 @@ import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-const THREAD_ID = ThreadId.makeUnsafe("git-sync-thread");
+const THREAD_ID = ThreadId.make("git-sync-thread");
 const WORKSPACE = "/repo/project";
 const EXECUTION_TARGET = "ssh:devbox";
 

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Effect, ManagedRuntime } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it, vi } from "vitest";
 import * as NodeSqlite from "../persistence/NodeSqliteClient.ts";
 import OwnersMigration from "../persistence/Migrations/111_RemoteAgentRuntimeBindings.ts";

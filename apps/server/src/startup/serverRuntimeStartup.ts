@@ -8,13 +8,13 @@ import {
   Ref,
   Schedule,
   Scope,
-  ServiceMap,
+  Context,
   Stream,
 } from "effect";
 
 import { ServerConfig } from "./config";
 import { serverRunId } from "./serverRunIdentity.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { GitCore } from "../git/Services/GitCore.ts";
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
 import { makeWorktreeLifecycle } from "../git/Layers/WorktreeLifecycle.ts";
@@ -63,7 +63,7 @@ export interface ServerRuntimeStartupShape {
   ) => Effect.Effect<A, E | ServerRuntimeStartupError | CommandAdmissionError>;
 }
 
-export class ServerRuntimeStartup extends ServiceMap.Service<
+export class ServerRuntimeStartup extends Context.Service<
   ServerRuntimeStartup,
   ServerRuntimeStartupShape
 >()("t3/serverRuntimeStartup") {}

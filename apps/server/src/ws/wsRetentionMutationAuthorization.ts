@@ -1,7 +1,7 @@
 import { ServerThreadRetentionError } from "@bigbud/contracts/server/threadRetention.ts";
 import { ThreadRetentionMutationAuthorization } from "@bigbud/contracts/server/rpc.retention.ts";
 import { Effect, Layer, Option } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 
 const AUTHORIZATION_HEADER = "x-bigbud-retention-mutation-authorization";
 

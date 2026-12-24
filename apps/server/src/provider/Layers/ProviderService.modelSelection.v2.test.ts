@@ -15,7 +15,7 @@ const next = {
   model: "gpt-6.1-sol",
   options: { variant: "high" },
 } as const;
-const threadId = ThreadId.makeUnsafe("bound-model-start");
+const threadId = ThreadId.make("bound-model-start");
 const input = {
   threadId,
   provider: "opencodeV2",
@@ -80,7 +80,7 @@ it.each([false, true])(
         directory,
         liveness: Option.none(),
         threadId,
-        turnId: TurnId.makeUnsafe("original-replay"),
+        turnId: TurnId.make("original-replay"),
         sessionEpoch: 1,
         modelSelection: captured,
         resumeCursor: {

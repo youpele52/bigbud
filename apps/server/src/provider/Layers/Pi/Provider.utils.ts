@@ -12,8 +12,6 @@ import { providerModelsFromSettings } from "../../providerSnapshot";
 import { getSubProviderDisplayName } from "../../subProviderDisplayNames";
 import type { PiRpcModel, PiRpcSlashCommand } from "./RpcProcess.ts";
 
-const PROVIDER = "pi" as const;
-
 export const EMPTY_MODEL_CAPABILITIES: ModelCapabilities = withEffortProvenance(
   {
     reasoningEffortLevels: [],
@@ -59,6 +57,16 @@ export function buildPiModels(
   models: ReadonlyArray<PiRpcModel>,
   customModels: ReadonlyArray<string>,
 ): ReadonlyArray<ServerProviderModel> {
+  return buildPiFamilyModels("pi", models, customModels, getPiModelCapabilities);
+}
+
+/** Both CLIs expose upstream provider + model identities, not globally unique model slugs. */
+export function buildPiFamilyModels<T extends Pick<PiRpcModel, "provider" | "name" | "id">>(
+  provider: "pi" | "ohMyPi",
+  models: ReadonlyArray<T>,
+  customModels: ReadonlyArray<string>,
+  capabilitiesFor: (model: T) => ModelCapabilities,
+): ReadonlyArray<ServerProviderModel> {
   const builtInModels = models.map((model) => {
     const name = model.name.trim();
     return {
@@ -67,13 +75,13 @@ export function buildPiModels(
       isCustom: false,
       group: getSubProviderDisplayName(model.provider),
       subProviderID: model.provider,
-      capabilities: getPiModelCapabilities(model),
+      capabilities: capabilitiesFor(model),
     } satisfies ServerProviderModel;
   });
 
   return providerModelsFromSettings(
     builtInModels,
-    PROVIDER,
+    provider,
     customModels,
     EMPTY_MODEL_CAPABILITIES,
   );

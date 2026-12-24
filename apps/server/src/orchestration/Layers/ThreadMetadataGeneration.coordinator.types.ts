@@ -58,4 +58,6 @@ export interface MetadataCoordinatorDependencies {
   readonly repository: ThreadMetadataGenerationRepositoryShape;
   readonly textGeneration: TextGenerationShape;
   readonly host: MetadataCoordinatorHost;
+  /** Overrides the bounded waits between refused admission checks. */
+  readonly preflightRetryDelaysMs?: ReadonlyArray<number>;
 }

@@ -86,6 +86,24 @@ it("shows verified agent work across multiple panes", async () => {
     const working = page.getByRole("img", { name: "Terminal agent working" });
     await expect.element(working).toHaveClass("text-info-foreground");
     expect(working.element().querySelector("svg")?.classList.contains("animate-pulse")).toBe(true);
+    const update = (revision: string, state: "needs-input" | "needs-approval" | "idle") =>
+      applyTerminalAgentStatus({
+        type: "workActivity",
+        threadId: "t1",
+        terminalId: "first",
+        createdAt: at,
+        agentStatus: { runtimeGeneration: "g1", revision, state },
+      });
+    update("2", "needs-input");
+    await expect
+      .element(page.getByRole("img", { name: "Terminal agent has a question" }))
+      .toHaveClass("text-warning");
+    update("3", "needs-approval");
+    await expect
+      .element(page.getByRole("img", { name: "Terminal agent needs approval" }))
+      .toHaveClass("text-warning");
+    update("4", "idle");
+    await expect.element(working).toHaveClass("text-info-foreground");
   } finally {
     await screen.unmount();
   }

@@ -7,17 +7,17 @@ import {
   waitFor,
 } from "./ProviderCommandReactor.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 describe("server-authoritative queue release with provider reactor", () => {
   registerProviderCommandReactorTestCleanup();
   it("applies idle settings and starts the queued message once without an intermediate flush", async () => {
     const harness = await createHarness();
     const createdAt = new Date().toISOString();
-    const id = MessageId.makeUnsafe("release-settings");
+    const id = MessageId.make("release-settings");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe("queue-settings"),
+        commandId: CommandId.make("queue-settings"),
         threadId,
         message: { messageId: id, text: "Use these settings" },
         delivery: "queue",
@@ -27,7 +27,7 @@ describe("server-authoritative queue release with provider reactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.queued-prompt.flush",
-        commandId: CommandId.makeUnsafe("release-settings"),
+        commandId: CommandId.make("release-settings"),
         threadId,
         messageIds: [id],
         messageId: id,

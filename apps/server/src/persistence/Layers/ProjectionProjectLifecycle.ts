@@ -1,6 +1,6 @@
 import { ProjectId } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { PersistenceSqlError } from "../Errors.ts";
 

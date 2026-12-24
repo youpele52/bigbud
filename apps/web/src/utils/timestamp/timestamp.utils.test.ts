@@ -23,8 +23,9 @@ afterAll(() => {
 });
 
 describe("getTimestampFormatOptions", () => {
-  it("omits hour12 when locale formatting is requested", () => {
+  it("uses the system hour cycle for locale formatting", () => {
     expect(getTimestampFormatOptions("locale", true)).toEqual({
+      hour12: new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12,
       hour: "numeric",
       minute: "2-digit",
       second: "2-digit",

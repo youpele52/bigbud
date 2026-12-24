@@ -1,5 +1,5 @@
 import type { ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 export const insertProjectionThreadParent = (input: {
   readonly sql: SqlClient.SqlClient;

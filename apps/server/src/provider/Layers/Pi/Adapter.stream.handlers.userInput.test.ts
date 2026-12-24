@@ -88,7 +88,7 @@ describe("Pi dialog questions", () => {
     });
     const questionId = session.pendingUserInputs.get("dialog-2")!.question.id;
     await Effect.runPromise(
-      respond(threadId, ApprovalRequestId.makeUnsafe("dialog-2"), { [questionId]: "Production" }),
+      respond(threadId, ApprovalRequestId.make("dialog-2"), { [questionId]: "Production" }),
     );
     expect(write).toHaveBeenCalledWith({
       type: "extension_ui_response",

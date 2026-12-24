@@ -35,7 +35,7 @@ import { resetComposerDraftStore } from "../../../stores/composer/composer.store
 import { ChatGreetingIntegrationHarness } from "./ChatGreeting.integration.harness";
 import { createGreetingServerConfig } from "./ChatGreeting.integration.fixture";
 
-const projectId = ProjectId.makeUnsafe("greeting-integration-project");
+const projectId = ProjectId.make("greeting-integration-project");
 
 function createDraftRouter(threadId: ThreadId) {
   const root = createRootRoute();
@@ -82,8 +82,8 @@ describe("production fresh-chat greeting integration", () => {
   });
 
   it("shows greetings for consecutive real local drafts through the production timeline", async () => {
-    const firstId = ThreadId.makeUnsafe("integration-draft-first");
-    const secondId = ThreadId.makeUnsafe("integration-draft-second");
+    const firstId = ThreadId.make("integration-draft-first");
+    const secondId = ThreadId.make("integration-draft-second");
     const drafts = useComposerDraftStore.getState();
     drafts.setProjectDraftThreadId(projectId, firstId);
     const router = createDraftRouter(firstId);
@@ -115,7 +115,7 @@ describe("production fresh-chat greeting integration", () => {
   it("waits for real bootstrap and server config state, then shows the greeting without changing draft identity", async () => {
     resetServerStateForTests();
     useStore.setState({ bootstrapComplete: false });
-    const threadId = ThreadId.makeUnsafe("integration-delayed-startup");
+    const threadId = ThreadId.make("integration-delayed-startup");
     useComposerDraftStore.getState().setProjectDraftThreadId(projectId, threadId);
     let resolve!: (config: ReturnType<typeof createGreetingServerConfig>) => void;
     const config = new Promise<ReturnType<typeof createGreetingServerConfig>>((done) => {

@@ -36,9 +36,9 @@ const createdAt = "2026-08-01T00:00:00.000Z";
 function queueCommand(threadId: ThreadId, id: string, text = id): OrchestrationCommand {
   return {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`cmd-queue-${id}`),
+    commandId: CommandId.make(`cmd-queue-${id}`),
     threadId,
-    message: { messageId: MessageId.makeUnsafe(id), text },
+    message: { messageId: MessageId.make(id), text },
     delivery: "queue",
     createdAt,
   };
@@ -51,10 +51,10 @@ function gateCommand(
 ): OrchestrationCommand {
   return {
     type: "thread.activity.append",
-    commandId: CommandId.makeUnsafe(`cmd-${kind}-${threadId}`),
+    commandId: CommandId.make(`cmd-${kind}-${threadId}`),
     threadId,
     activity: {
-      id: EventId.makeUnsafe(`activity-${kind}-${threadId}`),
+      id: EventId.make(`activity-${kind}-${threadId}`),
       tone: kind === "approval.requested" ? "approval" : "info",
       kind,
       summary: kind,
@@ -69,8 +69,8 @@ function gateCommand(
 describe("OrchestrationEngine queued prompt recovery", () => {
   it("flushes a persisted idle queue exactly once across restarts", () =>
     withDatabase("bigbud-queue-recovery-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-recovery");
-      const threadId = ThreadId.makeUnsafe("thread-recovery");
+      const projectId = ProjectId.make("project-recovery");
+      const threadId = ThreadId.make("thread-recovery");
       const first = createRuntime(dbPath);
       const firstEngine = await dispatchAll(first, [
         ...createCommands(projectId, [threadId]),
@@ -106,9 +106,9 @@ describe("OrchestrationEngine queued prompt recovery", () => {
 
   it("keeps persisted approval and user-input gated queues across restart", () =>
     withDatabase("bigbud-queue-gates-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-gates");
-      const approvalThread = ThreadId.makeUnsafe("thread-approval-gate");
-      const inputThread = ThreadId.makeUnsafe("thread-input-gate");
+      const projectId = ProjectId.make("project-gates");
+      const approvalThread = ThreadId.make("thread-approval-gate");
+      const inputThread = ThreadId.make("thread-input-gate");
       const first = createRuntime(dbPath);
       await dispatchAll(first, [
         ...createCommands(projectId, [approvalThread, inputThread]),
@@ -133,8 +133,8 @@ describe("OrchestrationEngine queued prompt recovery", () => {
 
   it("flushes an exact persisted prefix while preserving a concurrent suffix", () =>
     withDatabase("bigbud-queue-prefix-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-prefix");
-      const threadId = ThreadId.makeUnsafe("thread-prefix");
+      const projectId = ProjectId.make("project-prefix");
+      const threadId = ThreadId.make("thread-prefix");
       const first = createRuntime(dbPath);
       await dispatchAll(first, [
         ...createCommands(projectId, [threadId]),
@@ -154,7 +154,7 @@ describe("OrchestrationEngine queued prompt recovery", () => {
       await second.runPromise(
         engine.dispatch({
           type: "thread.session.stop",
-          commandId: CommandId.makeUnsafe("hold-prefix"),
+          commandId: CommandId.make("hold-prefix"),
           threadId,
           createdAt,
         }),
@@ -165,11 +165,11 @@ describe("OrchestrationEngine queued prompt recovery", () => {
       await second.runPromise(
         engine.dispatch({
           type: "thread.queued-prompt.flush",
-          commandId: CommandId.makeUnsafe("cmd-prefix-flush"),
+          commandId: CommandId.make("cmd-prefix-flush"),
           userRelease: true,
           threadId,
           messageIds: observed,
-          messageId: MessageId.makeUnsafe("message-prefix-flush"),
+          messageId: MessageId.make("message-prefix-flush"),
           createdAt,
         }),
       );
@@ -196,9 +196,9 @@ describe("OrchestrationEngine queued prompt recovery", () => {
 
   it("returns the original queued outcome when a committed send is retried after restart", () =>
     withDatabase("bigbud-send-retry-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-send-retry");
-      const callerId = ThreadId.makeUnsafe("thread-send-caller");
-      const targetId = ThreadId.makeUnsafe("thread-send-target");
+      const projectId = ProjectId.make("project-send-retry");
+      const callerId = ThreadId.make("thread-send-caller");
+      const targetId = ThreadId.make("thread-send-target");
       const input = {
         callerThreadId: callerId,
         threadId: targetId,
@@ -244,10 +244,10 @@ describe("OrchestrationEngine queued prompt recovery", () => {
 
   it("creates a child from a persisted parent omitted from startup state", () =>
     withDatabase("bigbud-parent-hydration-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-parent-hydration");
-      const parentId = ThreadId.makeUnsafe("thread-parent-hydration");
-      const siblingId = ThreadId.makeUnsafe("thread-operational-sibling");
-      const childId = ThreadId.makeUnsafe("thread-child-hydration");
+      const projectId = ProjectId.make("project-parent-hydration");
+      const parentId = ThreadId.make("thread-parent-hydration");
+      const siblingId = ThreadId.make("thread-operational-sibling");
+      const childId = ThreadId.make("thread-child-hydration");
       const first = createRuntime(dbPath);
       const firstEngine = await dispatchAll(first, [
         ...createCommands(projectId, [parentId, siblingId]),
@@ -255,7 +255,7 @@ describe("OrchestrationEngine queued prompt recovery", () => {
       await first.runPromise(
         firstEngine.dispatch({
           type: "thread.pin",
-          commandId: CommandId.makeUnsafe("cmd-pin-operational-sibling"),
+          commandId: CommandId.make("cmd-pin-operational-sibling"),
           threadId: siblingId,
         }),
       );
@@ -270,7 +270,7 @@ describe("OrchestrationEngine queued prompt recovery", () => {
       await second.runPromise(
         secondEngine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("cmd-create-hydrated-child"),
+          commandId: CommandId.make("cmd-create-hydrated-child"),
           threadId: childId,
           projectId,
           title: "Hydrated child",
@@ -299,9 +299,9 @@ describe("OrchestrationEngine queued prompt recovery", () => {
 
   it("rejects recreation of a persisted thread omitted from startup state", () =>
     withDatabase("bigbud-create-duplicate-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-create-duplicate");
-      const threadId = ThreadId.makeUnsafe("thread-create-duplicate");
-      const siblingId = ThreadId.makeUnsafe("thread-create-duplicate-sibling");
+      const projectId = ProjectId.make("project-create-duplicate");
+      const threadId = ThreadId.make("thread-create-duplicate");
+      const siblingId = ThreadId.make("thread-create-duplicate-sibling");
       const first = createRuntime(dbPath);
       const firstEngine = await dispatchAll(first, [
         ...createCommands(projectId, [threadId, siblingId]),
@@ -309,7 +309,7 @@ describe("OrchestrationEngine queued prompt recovery", () => {
       await first.runPromise(
         firstEngine.dispatch({
           type: "thread.pin",
-          commandId: CommandId.makeUnsafe("cmd-pin-create-duplicate-sibling"),
+          commandId: CommandId.make("cmd-pin-create-duplicate-sibling"),
           threadId: siblingId,
         }),
       );
@@ -326,7 +326,7 @@ describe("OrchestrationEngine queued prompt recovery", () => {
         second.runPromise(
           secondEngine.dispatch({
             ...createCommands(projectId, [threadId])[1]!,
-            commandId: CommandId.makeUnsafe("cmd-recreate-dormant-thread"),
+            commandId: CommandId.make("cmd-recreate-dormant-thread"),
           }),
         ),
       ).rejects.toThrow("already exists");

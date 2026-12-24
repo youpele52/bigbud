@@ -10,6 +10,7 @@ import { useCallback, useMemo } from "react";
 import { useComposerDraftStore } from "../stores/composer";
 import { type DraftThreadEnvMode, type DraftThreadState } from "../stores/composer";
 import { newThreadId } from "../lib/utils";
+import { resolveNewThreadModes } from "../models/provider/providerModeDefaults.models";
 import { resolveWorkspaceExecutionTargetId } from "../lib/providerExecutionTargets";
 import { orderItemsByPreferredIds } from "../components/sidebar/Sidebar.logic";
 import { useRemoteExecutionAccessGate } from "./useRemoteExecutionAccessGate";
@@ -83,7 +84,7 @@ export function useHandleNewThread() {
   const { beginRemoteExecutionTargetAccessCheck } = useRemoteExecutionAccessGate();
   const routeThreadId = useParams({
     strict: false,
-    select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
+    select: (params) => (params.threadId ? ThreadId.make(params.threadId) : null),
   });
   const activeThread = useThreadById(routeThreadId);
   const activeDraftThread = useComposerDraftStore((store) =>
@@ -341,12 +342,17 @@ export function useHandleNewThread() {
           return;
         }
         clearProjectDraftThreadId(projectId);
+        const defaults = resolveNewThreadModes(
+          useComposerDraftStore.getState().stickyActiveProvider,
+          threadId,
+        );
         setProjectDraftThreadId(projectId, threadId, {
           createdAt,
           branch: normalizedOptions?.branch ?? null,
           worktreePath: normalizedOptions?.worktreePath ?? null,
           envMode: normalizedOptions?.envMode ?? "local",
-          runtimeMode: DEFAULT_RUNTIME_MODE,
+          runtimeMode: defaults?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+          interactionMode: defaults?.interactionMode ?? "default",
         });
         await persistDraftOwnership(threadId);
         if (!shouldActivate()) return;

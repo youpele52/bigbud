@@ -133,7 +133,7 @@ describe("stopComputerUse", () => {
           activity.track(
             DESKTOP,
             Deferred.await(gate).pipe(
-              Effect.andThen(ComputerUseAdmission.asEffect()),
+              Effect.andThen(ComputerUseAdmission),
               Effect.map((admission) => admission.isCurrent()),
             ),
           ),

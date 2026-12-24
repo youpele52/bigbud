@@ -1,3 +1,6 @@
+import type { ServerConfig } from "@bigbud/contracts/server/server";
+import { mobileDraftModes, mobileModeCommand } from "./MobileThread.modes";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type { StoredMobileSession } from "../lib/mobileSession";
 import { mobileSessionAllowsCommand } from "../lib/mobileSession.capabilities";
 import {
@@ -29,17 +32,18 @@ import type { MobileCommandDeliveryController } from "../lib/mobileCommandDelive
 import { isReadOnlyProviderThread, isRetiredProvider } from "@bigbud/shared/providerLifecycle";
 
 function newCommandId() {
-  return CommandId.makeUnsafe(crypto.randomUUID());
+  return CommandId.make(crypto.randomUUID());
 }
 
 function newMessageId() {
-  return MessageId.makeUnsafe(crypto.randomUUID());
+  return MessageId.make(crypto.randomUUID());
 }
 
 type AnswersByRequestId = Record<string, Record<string, PendingUserInputDraftAnswer>>;
 type QuestionIndexByRequestId = Record<string, number>;
 
 interface MobileThreadCommandInput {
+  readonly serverConfig?: ServerConfig | null;
   readonly sessionScope: StoredMobileSession["scope"] | undefined;
   readonly client: MobileRpcClient | null;
   readonly recovery: MobileRecoveryController | null;
@@ -269,12 +273,15 @@ export function createMobileThreadCommands(input: MobileThreadCommandInput) {
     const commandId = newCommandId();
 
     if (input.isDraft && input.draftThread && input.project) {
+      const provider = input.selectedModelSelection.provider;
+      const modes = mobileDraftModes(input.draftThread, provider, input.serverConfig);
+      if (!modes) return;
       const command = {
         type: "thread.turn.start",
         commandId,
         threadId: input.threadId,
-        runtimeMode: input.draftThread.runtimeMode,
-        interactionMode: input.draftThread.interactionMode,
+        runtimeMode: modes.runtimeMode,
+        interactionMode: modes.interactionMode,
         createdAt,
         modelSelection: input.selectedModelSelection,
         bootstrap: buildMobileCreateThreadBootstrap({
@@ -283,8 +290,9 @@ export function createMobileThreadCommands(input: MobileThreadCommandInput) {
           createdAt: input.draftThread.createdAt,
           branch: input.draftThread.branch,
           worktreePath: input.draftThread.worktreePath,
-          runtimeMode: input.draftThread.runtimeMode,
-          interactionMode: input.draftThread.interactionMode,
+          runtimeMode: modes.runtimeMode,
+          interactionMode: modes.interactionMode,
+          providerModeSelection: modes.providerModeSelection,
           modelSelection: input.selectedModelSelection,
         }),
         message: {
@@ -366,6 +374,20 @@ export function createMobileThreadCommands(input: MobileThreadCommandInput) {
       : undefined;
 
   return {
+    setProviderModes: async (selection: ProviderModeSelection) => {
+      if (
+        !input.actionsAvailable ||
+        !input.thread ||
+        input.thread.pendingSelection ||
+        input.thread.modelSelection.provider !== input.selectedModelSelection.provider
+      )
+        return;
+      await dispatchWithDelivery(
+        mobileModeCommand(input.threadId, selection),
+        input.revision,
+        input.decisionDelivery ?? input.delivery,
+      );
+    },
     checkDecisionDelivery,
     checkDelivery,
     interruptTurn,

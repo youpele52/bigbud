@@ -28,11 +28,14 @@ export const DEFAULT_MODEL_BY_PROVIDER = {
   opencode: "claude-sonnet-4-6",
   // App sentinel only: V2 requires verified catalog selection before execution.
   opencodeV2: "default",
+  ohMyPi: "default",
   pi: "claude-sonnet-4.6",
   cursor: "claude-sonnet-4-5",
   devin: "default",
   // App sentinel only: Muse requires a verified catalog selection before execution.
   muse: "default",
+  // App sentinel only: never sent to agy as a native model id.
+  antigravity: "default",
 } as const;
 
 /**
@@ -48,10 +51,12 @@ export const DEFAULT_GIT_TEXT_GENERATION_MODEL_BY_PROVIDER = {
   copilot: "gpt-5-mini",
   opencode: "claude-haiku-4-5",
   opencodeV2: "default",
+  ohMyPi: "default",
   pi: "claude-haiku-4.5",
   cursor: "claude-haiku-4-5",
   devin: "default",
   muse: "default",
+  antigravity: "default",
 } as const;
 
 /**
@@ -100,7 +105,9 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER = {
   opencode: {},
   opencodeV2: {},
   pi: {},
+  ohMyPi: {},
   cursor: {},
   devin: {},
   muse: {},
+  antigravity: {},
 } as const;

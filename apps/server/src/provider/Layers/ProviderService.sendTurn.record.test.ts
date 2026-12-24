@@ -10,8 +10,8 @@ import type {
 } from "../Services/ProviderSessionDirectory.ts";
 import { recordAcceptedSendTurn } from "./ProviderService.sendTurn.record.ts";
 
-const threadId = ThreadId.makeUnsafe("record-thread");
-const turnId = TurnId.makeUnsafe("record-turn");
+const threadId = ThreadId.make("record-thread");
+const turnId = TurnId.make("record-turn");
 
 function makeHarness() {
   const calls: string[] = [];

@@ -7,6 +7,7 @@ use std::path::Path;
 
 #[cfg(unix)]
 use super::path::validate_relative_path;
+#[cfg(unix)]
 use super::transfer_visibility::is_transfer_stage_name;
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 

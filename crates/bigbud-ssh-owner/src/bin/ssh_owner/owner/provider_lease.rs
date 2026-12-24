@@ -96,6 +96,7 @@ impl Lease {
 struct Armed {
     kind: Kind,
     generation: Token,
+    omp_scope: Option<(String, u64, Option<String>)>,
     cwd: String,
     session_file: Option<String>,
     codex_home: Option<String>,
@@ -106,6 +107,13 @@ impl Armed {
         Self {
             kind,
             generation,
+            omp_scope: (kind == Kind::OhMyPi).then(|| {
+                (
+                    scope.thread_id.clone(),
+                    scope.session_epoch,
+                    scope.omp_approval.clone(),
+                )
+            }),
             cwd: scope.cwd.clone(),
             session_file: scope.session_file.clone(),
             codex_home: scope.codex_home.clone(),
@@ -195,10 +203,28 @@ pub(crate) fn production_verb(operation: &Operation) -> bool {
     )
 }
 
-fn provider_kind(kind: Kind) -> ProviderKind {
+fn recognized(kind: Kind, stdout: &str) -> bool {
     match kind {
-        Kind::Pi => ProviderKind::Pi,
-        Kind::Codex => ProviderKind::Codex,
+        Kind::Pi => recognized_version(ProviderKind::Pi, stdout),
+        Kind::Codex => recognized_version(ProviderKind::Codex, stdout),
+        Kind::OhMyPi => {
+            let mut lines = stdout.lines();
+            let Some(version) = lines.next().and_then(|line| line.strip_prefix("omp/")) else {
+                return false;
+            };
+            let mut parts = version.split('.');
+            let mut numbers = [0_u32; 3];
+            for number in &mut numbers {
+                let Some(value) = parts.next().and_then(|part| part.parse().ok()) else {
+                    return false;
+                };
+                *number = value;
+            }
+            numbers >= [19, 8, 9]
+                && parts.next().is_none()
+                && lines.next().is_some_and(|line| line.starts_with('/'))
+                && lines.next().is_none()
+        }
     }
 }
 
@@ -222,8 +248,7 @@ impl Owner {
                 let armed = Armed::new(kind, generation, &scope);
                 self.lanes.providers.arm(armed.clone(), false);
                 let version = transport.probe_provider_lease(kind, &scope, &nonce)?;
-                let recognized =
-                    version.code == 0 && recognized_version(provider_kind(kind), &version.stdout);
+                let recognized = version.code == 0 && recognized(kind, &version.stdout);
                 self.lanes.providers.arm(armed, recognized);
                 Ok(Outcome::ProviderVersion(version))
             }

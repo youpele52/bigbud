@@ -11,6 +11,7 @@ import {
   workspacePdfViewerRouteLayer,
   workspaceFilePreviewRouteLayer,
 } from "./ws/http.ts";
+import { desktopMobileHandshakeRoute } from "./ws/http.mobileHandshake.ts";
 import { mobilePairingRoutesLayer } from "./ws/http.mobile.ts";
 import { mobileWebStaticRouteLayer } from "./ws/http.mobileWeb.ts";
 import { gameMetadataRouteLayer } from "./ws/http.games.metadata.ts";
@@ -34,6 +35,7 @@ export const makeRoutesLayer = Layer.unwrap(
       gameMetadataRouteLayer,
       workspacePdfViewerRouteLayer,
       workspaceFilePreviewRouteLayer,
+      desktopMobileHandshakeRoute,
       mobilePairingRoutesLayer,
       mobileWebStaticRouteLayer,
       staticAndDevRouteLayer,

@@ -6,7 +6,7 @@ import { installMobileSelectedThread, selectedThreadRecoveryState } from "./mobi
 import { makeBaseline, makeQueryClient, sessionId } from "./mobileRecovery.test.utils";
 import { threadKey } from "./mobileRecovery.types";
 
-const threadId = ThreadId.makeUnsafe("thread-bounded");
+const threadId = ThreadId.make("thread-bounded");
 const thread = { id: threadId } as unknown as OrchestrationThread;
 
 describe("selectedThreadRecoveryState", () => {

@@ -26,11 +26,11 @@ afterEach(resetThreadTitleLockForTests);
 
 it("reconciles exact rename receipts and relocks the target on replay after restart", async () => {
   await withDatabase("canonical-rename-restart-", async (path) => {
-    const caller = ThreadId.makeUnsafe("restart-caller");
-    const target = ThreadId.makeUnsafe("restart-target");
+    const caller = ThreadId.make("restart-caller");
+    const target = ThreadId.make("restart-target");
     const identity = {
       threadId: caller,
-      sourceMessageId: MessageId.makeUnsafe("owned-source"),
+      sourceMessageId: MessageId.make("owned-source"),
       invocationId: "owned-call",
     };
     const args = {
@@ -43,10 +43,7 @@ it("reconciles exact rename receipts and relocks the target on replay after rest
     let sequence = 0;
     try {
       const engine = await engineFor(first);
-      for (const command of createCommands(ProjectId.makeUnsafe("owned-project"), [
-        caller,
-        target,
-      ])) {
+      for (const command of createCommands(ProjectId.make("owned-project"), [caller, target])) {
         await first.runPromise(engine.dispatch(command));
       }
       const accepted = await first.runPromise(
@@ -105,12 +102,12 @@ it("reconciles exact rename receipts and relocks the target on replay after rest
 
 it("replays a committed cross-project rename after restart without a new confirmation", async () => {
   await withDatabase("canonical-rename-foreign-restart-", async (path) => {
-    const caller = ThreadId.makeUnsafe("foreign-restart-caller");
-    const target = ThreadId.makeUnsafe("foreign-restart-target");
-    const foreignProject = ProjectId.makeUnsafe("foreign-restart-project");
+    const caller = ThreadId.make("foreign-restart-caller");
+    const target = ThreadId.make("foreign-restart-target");
+    const foreignProject = ProjectId.make("foreign-restart-project");
     const identity = {
       threadId: caller,
-      sourceMessageId: MessageId.makeUnsafe("foreign-source"),
+      sourceMessageId: MessageId.make("foreign-source"),
       invocationId: "foreign-call",
     };
     const args = {
@@ -125,7 +122,7 @@ it("replays a committed cross-project rename after restart without a new confirm
     try {
       const engine = await engineFor(first);
       for (const command of [
-        ...createCommands(ProjectId.makeUnsafe("home-project"), [caller]),
+        ...createCommands(ProjectId.make("home-project"), [caller]),
         ...createCommands(foreignProject, [target]),
       ]) {
         await first.runPromise(engine.dispatch(command));

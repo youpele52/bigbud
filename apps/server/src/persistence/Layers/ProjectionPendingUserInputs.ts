@@ -1,7 +1,7 @@
 import { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
 import { Effect, Layer, Option, Schema, Struct } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 import { assertProjectionThreadParent } from "./ProjectionThreadOwnership.ts";

@@ -1,4 +1,5 @@
 import { type OrchestrationEvent, type ProviderRuntimeEvent } from "@bigbud/contracts";
+import { sameWorkspacePath } from "../../checkpointing/sameWorkspacePath.ts";
 import { Cause, Effect, Layer, Stream } from "effect";
 import { makeDrainableWorker } from "@bigbud/shared/DrainableWorker";
 
@@ -108,7 +109,7 @@ const make = Effect.gen(function* () {
       if (!checkpointCwd) return;
 
       const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
-      const workspaceScoped = checkpointCwd !== defaultCwd;
+      const workspaceScoped = !(yield* sameWorkspacePath(checkpointCwd, defaultCwd));
       const currentTurnCount = thread.checkpoints.reduce(
         (maxTurnCount: number, checkpoint: any) =>
           Math.max(maxTurnCount, checkpoint.checkpointTurnCount),

@@ -1,5 +1,5 @@
 import { EventId, ThreadId, TurnId, type ProviderRuntimeEvent } from "@bigbud/contracts";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "vitest";
 
 import { mapCopilotSubagentEvent } from "./Adapter.mapEvent.subagents.ts";
@@ -9,12 +9,12 @@ type TaskEvent = Extract<ProviderRuntimeEvent, { type: "task.updated" }>;
 
 const makeSession = () =>
   ({
-    threadId: ThreadId.makeUnsafe("thread-1"),
+    threadId: ThreadId.make("thread-1"),
     sessionEpoch: 3,
-    activeTurnId: TurnId.makeUnsafe("turn-1"),
+    activeTurnId: TurnId.make("turn-1"),
   }) as ActiveCopilotSession;
 
-// Shapes follow @github/copilot-sdk 1.0.7 `generated/session-events.d.ts`.
+// Shapes follow @microsoft/copilot-sdk 2.0.16 `generated/session-events.d.ts`.
 const envelope = (second: number, agentId: string | null = "agent-1") => ({
   id: `evt-${second}`,
   parentId: null,
@@ -26,7 +26,7 @@ function map(session: ActiveCopilotSession, event: object): TaskEvent[] {
   return (mapCopilotSubagentEvent(
     session,
     event as SessionEvent,
-    EventId.makeUnsafe(`id-${JSON.stringify(event).length}`),
+    EventId.make(`id-${JSON.stringify(event).length}`),
   ) ?? []) as TaskEvent[];
 }
 
@@ -148,7 +148,7 @@ describe("Copilot provider subagent mapping", () => {
           type: "tool.execution_start",
           data: { toolCallId: "root-tool", toolName: "view" },
         } as SessionEvent,
-        EventId.makeUnsafe("root"),
+        EventId.make("root"),
       ),
     ).toBeUndefined();
   });

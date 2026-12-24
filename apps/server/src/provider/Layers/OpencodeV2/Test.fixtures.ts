@@ -1,4 +1,4 @@
-import type { OpenCodeEvent } from "@opencode/client";
+import type { OpenCodeClient, OpenCodeEvent } from "@opencode/client";
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -37,6 +37,15 @@ export class FixtureEvents {
       signal.removeEventListener("abort", abort);
     }
   }
+}
+
+export function fixtureEventSubscription(
+  source: FixtureEvents,
+): OpenCodeClient["event"]["subscribe"] {
+  return ((options) =>
+    source.subscribe(
+      options?.signal ?? new AbortController().signal,
+    )) as OpenCodeClient["event"]["subscribe"];
 }
 
 export const fixtureEvent = (

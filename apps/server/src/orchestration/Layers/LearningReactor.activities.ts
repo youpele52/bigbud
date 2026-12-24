@@ -37,10 +37,10 @@ export function makeLearningActivityPublisher(orchestrationEngine: Orchestration
     return orchestrationEngine
       .dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(activityId),
+        commandId: CommandId.make(activityId),
         threadId: input.job.threadId,
         activity: {
-          id: EventId.makeUnsafe(activityId),
+          id: EventId.make(activityId),
           tone: input.phase === "failed" || input.phase === "rejected" ? "error" : "info",
           kind: `learning.memory.${input.phase}`,
           summary: input.summary,

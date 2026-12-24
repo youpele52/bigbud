@@ -83,7 +83,7 @@ export const registerThreadWatchesFromAttachments = Effect.fn(
 }) {
   const watches = extractWatchedThreadAttachments(input.attachments, input.watcherThreadId).map(
     (attachment) => ({
-      watchedThreadId: ThreadId.makeUnsafe(attachment.threadId),
+      watchedThreadId: ThreadId.make(attachment.threadId),
       watchedThreadTitle: attachment.title,
     }),
   );
@@ -107,8 +107,8 @@ export const dispatchThreadWatchTriggerTurn = Effect.fn("dispatchThreadWatchTrig
     }>;
     readonly createdAt: string;
   }) {
-    const messageId = MessageId.makeUnsafe(crypto.randomUUID());
-    const commandId = CommandId.makeUnsafe(`server:thread-watch:${crypto.randomUUID()}`);
+    const messageId = MessageId.make(crypto.randomUUID());
+    const commandId = CommandId.make(`server:thread-watch:${crypto.randomUUID()}`);
     const attachments = input.completedThreads.map((thread) => ({
       type: "thread" as const,
       id: `watch-trigger-${thread.threadId}`,

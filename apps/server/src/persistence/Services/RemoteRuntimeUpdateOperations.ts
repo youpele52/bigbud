@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import {
   RemoteRuntimeUpdateConsentState,
@@ -43,7 +43,7 @@ export interface RemoteRuntimeUpdateExpectation {
 }
 
 /** Another non-terminal operation already holds the single-flight slot. */
-export class RemoteRuntimeUpdateLiveConflict extends Schema.TaggedErrorClass<RemoteRuntimeUpdateLiveConflict>()(
+export class RemoteRuntimeUpdateLiveConflict extends Schema.TaggedError<RemoteRuntimeUpdateLiveConflict>()(
   "RemoteRuntimeUpdateLiveConflict",
   { detail: Schema.String },
 ) {}
@@ -77,7 +77,7 @@ export interface RemoteRuntimeUpdateOperationsShape {
   ) => Find;
 }
 
-export class RemoteRuntimeUpdateOperations extends ServiceMap.Service<
+export class RemoteRuntimeUpdateOperations extends Context.Service<
   RemoteRuntimeUpdateOperations,
   RemoteRuntimeUpdateOperationsShape
 >()("bigbud/persistence/RemoteRuntimeUpdateOperations") {}

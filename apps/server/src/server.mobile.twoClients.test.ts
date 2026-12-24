@@ -80,11 +80,13 @@ it.layer(serverTestLayer)("server router seam > two mobile clients", (it) => {
         }),
       ).pipe(Scope.provide(scopeB));
 
+      // Revocation closes phone A's socket with the auth-revoked close code (4401).
       assert.equal(outcome.afterRevokeA._tag, "Failure");
-      assert.include(
-        String(outcome.afterRevokeA._tag === "Failure" && outcome.afterRevokeA.failure),
-        '"code":4401',
-      );
+      const failure = outcome.afterRevokeA._tag === "Failure" ? outcome.afterRevokeA.failure : null;
+      assert.equal(failure?._tag, "RpcClientError");
+      const reason = failure?._tag === "RpcClientError" ? failure.reason : null;
+      assert.equal(reason?._tag, "SocketCloseError");
+      assert.propertyVal(reason, "code", 4401);
       assert.isAtLeast(outcome.afterB.threads.length, 1);
       const active = (yield* mobile.listSessions).filter((session) => session.revokedAt === null);
       assert.deepStrictEqual(

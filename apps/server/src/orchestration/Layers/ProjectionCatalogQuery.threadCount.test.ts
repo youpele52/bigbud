@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -10,7 +10,7 @@ import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
 const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
-const projectId = ProjectId.makeUnsafe("project-counts");
+const projectId = ProjectId.make("project-counts");
 
 layer("ProjectionCatalogQuery active project thread counts", (it) => {
   it.effect("matches project summaries, active pages, agent lists, and sidebar refreshes", () =>
@@ -59,7 +59,7 @@ layer("ProjectionCatalogQuery active project thread counts", (it) => {
         limit: 20,
       });
       const agentList = yield* query.listThreads({
-        callerThreadId: ThreadId.makeUnsafe("caller"),
+        callerThreadId: ThreadId.make("caller"),
         status: "active",
         limit: 20,
         includeExcerpt: false,

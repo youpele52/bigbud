@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 
 import { findWorkspaceAgentTarget } from "../../../../scripts/lib/workspace-agent-target.ts";
 import { resolveLocalWorkspaceWatchAgentBinary } from "../remote-agent/localWorkspaceWatchAgent.binary.ts";
+import { assertPrivateWindowsPickerPaths } from "../ssh/sshPicker.loopback.fixture.windows.acl.ts";
 import { REMOTE_AGENT_PROTOCOL_MAJOR } from "../remote-agent/remoteAgentProtocol.ts";
 import {
   assertPrivateDirectory,
@@ -55,6 +56,7 @@ export type LocalAgentCheckProbe = (path: string) => LocalAgentCheck | undefined
 export const probeLocalAgentCheck: LocalAgentCheckProbe = (path) => {
   const result = spawnSync(path, ["--check"], {
     encoding: "utf8",
+    windowsHide: true,
     timeout: 5_000,
     maxBuffer: 64 * 1024,
   });
@@ -121,18 +123,22 @@ export async function stageLocalTerminalHostBinary(
 ): Promise<StagedLocalTerminalHostBinary> {
   const destination = localTerminalHostStagedBinaryPath(paths, source.check.buildDigest);
   await ensurePrivateDirectory(paths.root);
+  // Windows mode bits are synthetic. Check the inherited DACL and ancestry before staging.
+  if (process.platform === "win32") await assertPrivateWindowsPickerPaths(paths.root, []);
   await ensurePrivateDirectory(paths.runtimesDir);
   await ensurePrivateDirectory(dirname(destination));
+  const exists = await pathExists(destination);
+  if (process.platform === "win32")
+    await assertPrivateWindowsPickerPaths(dirname(destination), exists ? [destination] : []);
   const sourceHash = await sha256File(source.path);
-  if (await pathExists(destination)) {
+  if (exists) {
     const existing = await verifiedHash(destination).catch(() => undefined);
     if (existing === sourceHash)
       return { path: destination, sha256: sourceHash, check: source.check };
   }
   await writeFileAtomic(destination, await fs.readFile(source.path), 0o700);
   const stagedHash = await sha256File(destination);
-  const stagedCheck = probe(destination);
-  if (stagedHash !== sourceHash || stagedCheck?.buildDigest !== source.check.buildDigest) {
+  if (stagedHash !== sourceHash || probe(destination)?.buildDigest !== source.check.buildDigest) {
     await fs.rm(destination, { force: true });
     throw new LocalTerminalHostBinaryError("The staged terminal host binary failed verification.");
   }
@@ -142,7 +148,11 @@ export async function stageLocalTerminalHostBinary(
 async function verifiedHash(path: string): Promise<string> {
   const stat = await fs.lstat(path);
   const uid = process.getuid?.();
-  if (!stat.isFile() || (uid !== undefined && stat.uid !== uid) || (stat.mode & 0o7777) !== 0o700)
+  if (
+    !stat.isFile() ||
+    (uid !== undefined && stat.uid !== uid) ||
+    (process.platform === "win32" ? stat.nlink !== 1 : (stat.mode & 0o7777) !== 0o700)
+  )
     throw new LocalTerminalHostBinaryError(`Unsafe staged terminal host binary: ${path}`);
   return sha256File(path);
 }

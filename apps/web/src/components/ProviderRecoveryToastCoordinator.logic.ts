@@ -1,16 +1,19 @@
 import type { ServerProvider } from "@bigbud/contracts";
+import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
 
 const labels: Record<ServerProvider["provider"], string> = {
+  antigravity: "Antigravity",
   claudeAgent: "Claude",
   cliProxy: "CLIProxyAPI",
   codex: "Codex",
   copilot: "Copilot",
-  cursor: "Cursor",
+  cursor: "Grok Build",
   devin: "Devin",
   muse: "Muse Code",
   opencode: "OpenCode",
   opencodeV2: "OpenCode",
   pi: "Pi",
+  ohMyPi: "oh-my-pi",
 };
 
 export interface ProviderToastState {
@@ -30,8 +33,16 @@ export interface ProviderToastDecision {
 const names = (providers: ReadonlyArray<ServerProvider>) =>
   providers.map((provider) => labels[provider.provider]).join(", ");
 
+const hasFailure = (provider: ServerProvider) => provider.enabled && provider.failure !== undefined;
+
+/** The probe reports an incompatible Copilot with the shared message; it gets its own toast. */
+export const isIncompatibleCopilotFailure = (provider: ServerProvider) =>
+  hasFailure(provider) &&
+  provider.provider === "copilot" &&
+  provider.message === INCOMPATIBLE_COPILOT_MESSAGE;
+
 const needsAttention = (provider: ServerProvider) =>
-  provider.enabled && provider.failure !== undefined;
+  hasFailure(provider) && !isIncompatibleCopilotFailure(provider);
 
 export function getProviderToastDecision(
   providers: ReadonlyArray<ServerProvider>,
@@ -98,6 +109,10 @@ export function getProviderToastDecision(
     };
   }
   if (state.sawRecovery) {
+    // The recovery cycle ended, but an incompatible Copilot still fails behind its own toast.
+    if (providers.some(isIncompatibleCopilotFailure)) {
+      return { state: { ...state, sawRecovery: false }, kind: "none", affected: [] };
+    }
     return {
       state: { ...state, sawRecovery: false },
       kind: "success",

@@ -16,6 +16,7 @@ import {
   OrchestrationLatestTurn,
   OrchestrationProposedPlan,
   OrchestrationTask,
+  ParentThreadReference,
 } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { ThreadNotificationSafety } from "@bigbud/contracts/orchestration/orchestration.notificationSafety.ts";
 import { ThreadRecovery } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
@@ -58,13 +59,20 @@ export const ThreadSummaryDbRow = ThreadSummary.mapFields(
     isDelegated: Schema.Number,
     isAwaitingApproval: Schema.Number,
     isAwaitingUserInput: Schema.Number,
+    // The parent link is stored on the row itself (migration 020): no join needed.
+    parentThread: Schema.NullOr(Schema.fromJsonString(ParentThreadReference)),
+    accessFollowsParent: Schema.Number,
   }),
 );
 export type ThreadSummaryDbRow = typeof ThreadSummaryDbRow.Type;
 
 export function normalizeThreadSummary(row: ThreadSummaryDbRow): ThreadSummaryType {
+  const { parentThread, accessFollowsParent, ...summary } = row;
   return {
-    ...row,
+    ...summary,
+    ...(parentThread !== null
+      ? { parentThread, accessFollowsParent: accessFollowsParent !== 0 }
+      : {}),
     modelSelection: row.modelSelection as ThreadSummaryType["modelSelection"],
     notificationSafety: {
       ...row.notificationSafety,

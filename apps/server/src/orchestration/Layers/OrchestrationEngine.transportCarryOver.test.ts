@@ -5,7 +5,7 @@ import {
   type OrchestrationCommand,
 } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, describe, expect, it } from "vitest";
 import type { TerminalManagerShape } from "../../terminal/Services/Manager.ts";
 import { prepareProjectWorkspaceEvents } from "../ProjectWorkspace.files.ts";
@@ -29,13 +29,13 @@ async function fixture(previous = direct) {
   const system = await createOrchestrationSystem();
   cleanup.push(system.dispose);
   const projectId = asProjectId("remote-project");
-  const threadId = ThreadId.makeUnsafe("remote-v2-thread");
+  const threadId = ThreadId.make("remote-v2-thread");
   let id = 0;
   const dispatch = (command: WithoutCommandId<OrchestrationCommand>) =>
     system.run(
       system.engine.dispatch({
         ...command,
-        commandId: CommandId.makeUnsafe(`transport-${++id}`),
+        commandId: CommandId.make(`transport-${++id}`),
       } as OrchestrationCommand),
     );
   await dispatch({
@@ -208,7 +208,7 @@ describe("transport-only project reconfiguration", () => {
     } as unknown as TerminalManagerShape;
     const command = {
       type: "project.reconfigure",
-      commandId: CommandId.makeUnsafe("terminal-check"),
+      commandId: CommandId.make("terminal-check"),
       projectId: f.projectId,
       title: project.title,
       providerRuntimeExecutionTargetId: "local",

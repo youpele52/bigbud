@@ -44,8 +44,8 @@ import {
 } from "./Sidebar.threadRenameRequest";
 
 const thread: SidebarThreadSummary = {
-  id: ThreadId.makeUnsafe("rename-target"),
-  projectId: ProjectId.makeUnsafe("project"),
+  id: ThreadId.make("rename-target"),
+  projectId: ProjectId.make("project"),
   title: "New thread",
   interactionMode: "default",
   session: null,

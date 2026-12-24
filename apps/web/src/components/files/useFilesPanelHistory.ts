@@ -135,7 +135,8 @@ export function useFilesPanelHistory({
   const restoreCurrentPreview = useCallback(async () => {
     if (!workspaceRoot) return;
     const state = useFilesPanelStore.getState();
-    if (state.workspaceKey !== workspaceKey || state.previewPath !== null) return;
+    if (state.workspaceKey !== workspaceKey || state.previewPath !== null || state.previewDismissed)
+      return;
     const navigationRevision = state.directoryNavigationRevision;
     const history = state.histories[workspaceKey];
     const entry = history?.entries[history.index];

@@ -4,7 +4,7 @@ import {
 } from "@bigbud/contracts/orchestration/providerTurnAdmission.ts";
 import { Effect, Layer, Schema } from "effect";
 import * as Semaphore from "effect/Semaphore";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError, toPersistenceDecodeCauseError } from "../Errors.ts";
 import {

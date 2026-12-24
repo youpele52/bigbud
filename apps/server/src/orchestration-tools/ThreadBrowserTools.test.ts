@@ -8,7 +8,7 @@ describe("browserViaOrchestration", () => {
   it("runs independently of desktop computer-use settings", async () => {
     const navigate = vi.fn(() =>
       Effect.succeed({
-        threadId: ThreadId.makeUnsafe("thread-browser"),
+        threadId: ThreadId.make("thread-browser"),
         url: "https://example.com",
         title: "Example",
       }),
@@ -33,15 +33,12 @@ describe("browserViaOrchestration", () => {
           close: () => Effect.void,
           closeAll: () => Effect.void,
         },
-        threadId: ThreadId.makeUnsafe("thread-browser"),
+        threadId: ThreadId.make("thread-browser"),
         action: { action: "navigate", url: "https://example.com" },
       }),
     );
 
-    expect(navigate).toHaveBeenCalledWith(
-      ThreadId.makeUnsafe("thread-browser"),
-      "https://example.com",
-    );
+    expect(navigate).toHaveBeenCalledWith(ThreadId.make("thread-browser"), "https://example.com");
     expect(result).toMatchObject({
       action: "navigate",
       page: { url: "https://example.com", title: "Example" },
@@ -70,7 +67,7 @@ describe("browserViaOrchestration", () => {
           close: () => Effect.void,
           closeAll: () => Effect.void,
         },
-        threadId: ThreadId.makeUnsafe("thread-browser"),
+        threadId: ThreadId.make("thread-browser"),
         action: { action: "capture" },
       }),
     );
@@ -103,12 +100,12 @@ describe("browserViaOrchestration", () => {
           close: () => Effect.void,
           closeAll: () => Effect.void,
         },
-        threadId: ThreadId.makeUnsafe("thread-browser"),
+        threadId: ThreadId.make("thread-browser"),
         action: { action: "get_page_text" },
       }),
     );
 
-    expect(getPageText).toHaveBeenCalledWith(ThreadId.makeUnsafe("thread-browser"));
+    expect(getPageText).toHaveBeenCalledWith(ThreadId.make("thread-browser"));
     expect(result).toMatchObject({
       action: "get_page_text",
       text: "First story\nSecond story",

@@ -103,4 +103,37 @@ describe("checkCursorProviderStatus", () => {
     expect(status.auth.status).toBe("unauthenticated");
     expect(discovery.discoverCursorModelsViaAcp).not.toHaveBeenCalled();
   });
+
+  it("discovers Grok Build models with the Grok host when `about` reports a 2.x version", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bigbud-cursor-status-"));
+    const binaryPath = path.join(directory, "grok");
+    temporaryFiles.push(directory);
+    fs.writeFileSync(
+      binaryPath,
+      [
+        "#!/bin/sh",
+        'printf \'%s\' \'{"cliVersion":"2.0.25","subscriptionTier":"pro","userEmail":"user@example.test"}\'',
+        "",
+      ].join("\n"),
+    );
+    fs.chmodSync(binaryPath, 0o755);
+    discovery.discoverCursorModelsViaAcp.mockReturnValue(Effect.succeed([]));
+
+    const status = await Effect.runPromise(
+      checkCursorProviderStatus().pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            ServerSettingsService.layerTest({
+              providers: { cursor: { enabled: true, binaryPath } },
+            }),
+          ),
+        ),
+      ),
+    );
+
+    expect(discovery.discoverCursorModelsViaAcp.mock.calls[0]?.[1]).toBe("grok-unified");
+    expect(status.version).toBe("2.0.25");
+    expect(status.auth.label).toBe("Grok Build Pro Subscription");
+  });
 });

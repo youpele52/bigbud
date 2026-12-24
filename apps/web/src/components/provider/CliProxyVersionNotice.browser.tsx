@@ -35,18 +35,18 @@ it.each(["chat", "settings"] as const)(
     await expect.element(page.getByRole("status")).toHaveClass("border-l-warning");
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("Older versions remain usable");
+      .toMatchTextContent("Older versions remain usable");
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("connected server version could not be verified");
+      .toMatchTextContent("connected server version could not be verified");
     await page.getByText("Manual update guidance").click();
     await expect.element(page.getByText("brew upgrade cliproxyapi", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("wait until active requests finish");
+      .toMatchTextContent("wait until active requests finish");
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("does not update or restart CLIProxyAPI automatically");
+      .toMatchTextContent("does not update or restart CLIProxyAPI automatically");
   },
 );
 
@@ -66,7 +66,7 @@ it("shares recommendation dismissal across settings/chat, remounts and routine p
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await expect
     .element(page.getByText(/Connected server version:/))
-    .toHaveTextContent("could not be verified");
+    .toMatchTextContent("could not be verified");
   useBannerDismissalStore.getState().observeRun("run-two");
   await expect.element(page.getByRole("status")).toBeVisible();
   await page.getByLabelText("Dismiss CLIProxyAPI update recommendation").click();
@@ -97,7 +97,7 @@ it("does not hide an independently reported authentication error when dismissed"
     </>,
   );
   await page.getByLabelText("Dismiss CLIProxyAPI update recommendation").click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Authentication required");
+  await expect.element(page.getByRole("alert")).toMatchTextContent("Authentication required");
 });
 
 it("calls only the supplied read-only recheck and uses generic guidance for unknown installations", async () => {
@@ -119,13 +119,13 @@ it("shows unknown or newer version details without an outdated-runtime claim", a
   const screen = await render(<CliProxyVersionDetails version={undefined} />);
   await expect
     .element(page.getByText(/Connected server version:/))
-    .toHaveTextContent("could not be verified");
+    .toMatchTextContent("could not be verified");
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await screen.rerender(
     <CliProxyVersionDetails
       version={{ ...version, runtimeVersion: "8.0.100", updateSource: undefined }}
     />,
   );
-  await expect.element(page.getByText(/Connected server version:/)).toHaveTextContent("8.0.100");
+  await expect.element(page.getByText(/Connected server version:/)).toMatchTextContent("8.0.100");
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 });

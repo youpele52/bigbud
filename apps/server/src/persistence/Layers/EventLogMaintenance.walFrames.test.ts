@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeEventLogMaintenance } from "./EventLogMaintenance.ts";
 import { batchWalFrames, MAINTENANCE_BATCH } from "./EventLogMaintenance.scheduler.ts";

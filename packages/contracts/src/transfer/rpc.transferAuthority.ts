@@ -1,7 +1,7 @@
-import * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { Schema } from "effect";
 
-export class TransferAuthorizationError extends Schema.TaggedErrorClass<TransferAuthorizationError>()(
+export class TransferAuthorizationError extends Schema.TaggedError<TransferAuthorizationError>()(
   "TransferAuthorizationError",
   { code: Schema.Literal("unauthorized"), message: Schema.String },
 ) {}

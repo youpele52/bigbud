@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeProjectDeletionSql } from "./ProjectDeletion.sql.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -13,9 +13,9 @@ layer("ProjectDeletion SQL ownership", (it) => {
   it.effect("aborts before deleting threads referenced by another project's schedule", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-to-delete");
-      const otherProjectId = ProjectId.makeUnsafe("other-project");
-      const threadId = ThreadId.makeUnsafe("project-thread");
+      const projectId = ProjectId.make("project-to-delete");
+      const otherProjectId = ProjectId.make("other-project");
+      const threadId = ThreadId.make("project-thread");
       yield* insertProjectionThreadParent({ sql, threadId, projectId });
       yield* sql`
         INSERT INTO automation_schedules (

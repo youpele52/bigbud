@@ -7,10 +7,10 @@ import {
   promptSuggestionCancelThreadId,
 } from "./PromptSuggestionReactor.logic.ts";
 
-const TURN = TurnId.makeUnsafe("turn-2");
+const TURN = TurnId.make("turn-2");
 const at = (second: number) => `2026-10-16T10:00:${String(second).padStart(2, "0")}.000Z`;
 const message = (id: string, role: "user" | "assistant", text: string, second: number) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   role,
   text,
   turnId: null,
@@ -19,7 +19,7 @@ const message = (id: string, role: "user" | "assistant", text: string, second: n
   updatedAt: at(second),
 });
 const activity = (kind: string, payload: unknown) => ({
-  id: EventId.makeUnsafe(`${kind}-${JSON.stringify(payload)}`),
+  id: EventId.make(`${kind}-${JSON.stringify(payload)}`),
   tone: "info" as const,
   kind,
   summary: kind,
@@ -30,7 +30,7 @@ const activity = (kind: string, payload: unknown) => ({
 
 const thread = (overrides: Partial<OrchestrationThread> = {}) =>
   ({
-    id: ThreadId.makeUnsafe("thread-1"),
+    id: ThreadId.make("thread-1"),
     interactionMode: "default",
     latestTurn: {
       turnId: TURN,
@@ -115,7 +115,7 @@ describe("generated prompt suggestion transcript", () => {
 });
 
 describe("generated prompt suggestion cancellation", () => {
-  const threadId = ThreadId.makeUnsafe("thread-1");
+  const threadId = ThreadId.make("thread-1");
   it("cancels on a user message, a new turn, a queued prompt, revert, archive or deletion", () => {
     for (const type of [
       "thread.turn-start-requested",

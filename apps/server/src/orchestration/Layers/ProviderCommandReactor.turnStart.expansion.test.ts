@@ -39,8 +39,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-agent-expand"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-agent-expand"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-agent-expand"),
           role: "user",
@@ -62,7 +62,7 @@ describe("ProviderCommandReactor", () => {
     expect(sendInput?.input).toContain("No discovered agent matched this name.");
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.messages.at(-1)?.text).toBe("Use @agent::clarifier to inspect this issue");
   });
 
@@ -103,8 +103,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-slash-skill-expand"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-slash-skill-expand"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-slash-skill-expand"),
           role: "user",
@@ -127,7 +127,7 @@ describe("ProviderCommandReactor", () => {
     expect(sendInput?.input).toContain("Write a handoff document for the next agent.");
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.messages.at(-1)?.text).toBe("/skills handoff");
   });
 
@@ -172,8 +172,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-teach-expand"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-teach-expand"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-teach-expand"),
           role: "user",
@@ -261,8 +261,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-bigbud-priority"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-bigbud-priority"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-bigbud-priority"),
           role: "user",
@@ -295,8 +295,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-path-expand"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-path-expand"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-path-expand"),
           role: "user",
@@ -317,7 +317,7 @@ describe("ProviderCommandReactor", () => {
     expect(sendInput?.input).toContain("export const demo = 42;");
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.messages.at(-1)?.text).toBe("Check @src/demo.ts before changing it");
   });
 
@@ -329,8 +329,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-bootstrap-1"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-bootstrap-1"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-bootstrap-1"),
           role: "user",
@@ -348,8 +348,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.assistant.delta",
-        commandId: CommandId.makeUnsafe("cmd-assistant-bootstrap-1-delta"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-assistant-bootstrap-1-delta"),
+        threadId: ThreadId.make("thread-1"),
         messageId: asMessageId("assistant-message-bootstrap-1"),
         turnId: asTurnId("turn-1"),
         delta: "first answer",
@@ -360,22 +360,22 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.assistant.complete",
-        commandId: CommandId.makeUnsafe("cmd-assistant-bootstrap-1"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-assistant-bootstrap-1"),
+        threadId: ThreadId.make("thread-1"),
         messageId: asMessageId("assistant-message-bootstrap-1"),
         turnId: asTurnId("turn-1"),
         createdAt: new Date(Date.now() + 500).toISOString(),
       }),
     );
 
-    await Effect.runPromise(harness.stopSession({ threadId: ThreadId.makeUnsafe("thread-1") }));
+    await Effect.runPromise(harness.stopSession({ threadId: ThreadId.make("thread-1") }));
     await settleActiveTurn(harness.engine, "cmd-bootstrap-1-settled", secondTurnAt);
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-bootstrap-2"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-bootstrap-2"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-bootstrap-2"),
           role: "user",

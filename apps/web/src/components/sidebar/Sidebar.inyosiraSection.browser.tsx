@@ -55,7 +55,7 @@ vi.mock("./Sidebar.inyosiraStatus", () => ({ InyosiraStatus: () => null }));
 
 const states = ["present", "needs-you", "later", "done"] as const;
 const shared = {
-  routeThreadId: ThreadId.makeUnsafe("present"),
+  routeThreadId: ThreadId.make("present"),
   selectedThreadIds: new Set<ThreadId>(),
   favoriteThreadIds: new Set<ThreadId>(),
   threadJumpLabelById: new Map(),
@@ -65,8 +65,8 @@ const shared = {
 
 function makeThread(state: (typeof states)[number]): SidebarThreadSummary {
   return {
-    id: ThreadId.makeUnsafe(state),
-    projectId: ProjectId.makeUnsafe("project"),
+    id: ThreadId.make(state),
+    projectId: ProjectId.make("project"),
     title: `Thread in ${state}`,
     interactionMode: "default",
     session: {
@@ -177,7 +177,7 @@ it.each(["light", "dark"])(
 it("keeps preview and paging controls outside the thread-only horizontal inset", async () => {
   useInyosiraStore.getState().setPage("present", {
     status: "loaded",
-    nextCursor: { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.makeUnsafe("cursor") },
+    nextCursor: { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.make("cursor") },
   });
   const screen = await render(
     <div style={{ width: 280 }}>
@@ -210,7 +210,7 @@ it.each(["light", "dark"])(
   "keeps Projects provider icons aligned with the title in %s mode",
   async (theme) => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    const id = ThreadId.makeUnsafe("present");
+    const id = ThreadId.make("present");
     const screen = await render(
       <ul style={{ width: 280 }}>
         <SidebarThreadRow
@@ -372,7 +372,7 @@ it.each(["light", "dark"])(
     const withHints = (show: boolean): SharedProjectItemProps => ({
       ...shared,
       showThreadJumpHints: show,
-      threadJumpLabelById: new Map([[ThreadId.makeUnsafe("present"), "⌘1"]]),
+      threadJumpLabelById: new Map([[ThreadId.make("present"), "⌘1"]]),
     });
     const screen = await render(
       <div style={{ width: 280 }}>

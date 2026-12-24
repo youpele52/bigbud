@@ -32,7 +32,7 @@ describe("explicit queue decisions and immutable attempts", () => {
       evaluateQueuedPromptFlush({
         thread: thread({ session: null }),
         messageIds: ids,
-        controlOperationId: CommandId.makeUnsafe("wrong"),
+        controlOperationId: CommandId.make("wrong"),
       }),
     ).toMatchObject({ reason: "queue_invalid_owner" });
     expect(
@@ -92,7 +92,7 @@ describe("explicit queue decisions and immutable attempts", () => {
     expect(
       makeReservedQueuedPromptFlushCommand({
         ...input,
-        operation: { ...input.operation, operationId: CommandId.makeUnsafe("older-owner") },
+        operation: { ...input.operation, operationId: CommandId.make("older-owner") },
       }),
     ).toBeNull();
     expect(makeReservedQueuedPromptFlushCommand(input)).toEqual(
@@ -109,7 +109,7 @@ describe("explicit queue decisions and immutable attempts", () => {
     ).toBeNull();
   });
   it.each([
-    { operationId: CommandId.makeUnsafe("new-owner") },
+    { operationId: CommandId.make("new-owner") },
     { sessionEpoch: 2 },
     { reservedPromptIds: [prompt("two").id] },
   ])("never lets a delayed handler adopt a changed owner %#", (changed) => {

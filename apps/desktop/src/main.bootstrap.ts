@@ -1,3 +1,4 @@
+import { registerMaintenance } from "./main.maintenance";
 import * as Crypto from "node:crypto";
 import { preservePackagedCopilotRuntime } from "./backend/copilotRuntimeMigration";
 import { startDesktopResourceAwareness } from "./main.systemMonitor";
@@ -23,6 +24,7 @@ import {
   getComputerUsePermissionsStatus,
   getComputerUseRuntimeStatus,
   installComputerUseRuntime,
+  recoverComputerUseInstall,
   requestComputerUsePermissions,
   runComputerUseDoctor,
 } from "./backend/cuaDriver";
@@ -32,6 +34,8 @@ import {
   requestCuaDriverPermissionsAfterHostPreflight,
 } from "./backend/cuaDriver.lifecycle";
 import { requestHostAccessibilityPermission } from "./backend/cuaHostPermissions";
+import { installCuaDriverGuarded } from "./backend/cuaDriver.guardedInstall";
+import { showDesktopConfirmDialog } from "./window/confirmDialog";
 import {
   configureAutoUpdater,
   checkForUpdates,
@@ -94,6 +98,7 @@ interface BootstrapDesktopOptions {
   readonly makeWindow: (searchParams?: Readonly<Record<string, string>>) => BrowserWindow;
   readonly prepareForAppQuit: (reason: string) => void;
   /** The acknowledged quit handshake; the updater runs it with reason `update` (F7). */
+  readonly resumeNormalQuit: DesktopQuitTeardown["resumeNormalQuit"];
   readonly runQuitHandshake: DesktopQuitTeardown["runHandshake"];
   readonly registerFloatingAssistantIpc: () => void;
   readonly resolveIconPath: (ext: "ico" | "icns" | "png") => string | null;
@@ -250,12 +255,21 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
         lifecycle: cuaDriverLifecycle,
         requestPermissions: () => requestComputerUsePermissions(baseDir),
       }),
-    installComputerUseRuntime: async () => {
-      const result = await installComputerUseRuntime(baseDir, cuaDriverHostBundleId);
-      if (!result.ok) return result;
-      await cuaDriverLifecycle.refresh();
+    installComputerUseRuntime: (request) =>
+      installCuaDriverGuarded(request, {
+        getStatus: () => getComputerUseRuntimeStatus(baseDir),
+        install: (precheck) =>
+          installComputerUseRuntime(
+            baseDir,
+            cuaDriverHostBundleId,
+            cuaDriverLifecycle.refresh,
+            precheck,
+          ),
+        confirmUpdate: (message) => showDesktopConfirmDialog(message, getMainWindow()),
+      }),
+    isComputerUseAccessRequestEligible: async () => {
       const status = await getComputerUseRuntimeStatus(baseDir);
-      return { ok: !status.repairRequired, status };
+      return status.available && !status.repairRequired && Boolean(status.runtimeId);
     },
     runComputerUseDoctor: () => runComputerUseDoctor(baseDir),
     getTailscaleRemoteAccessStatus: mobileRemoteAccess.getTailscaleRemoteAccessStatus,
@@ -311,6 +325,7 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
     logHeader("bootstrap floating assistant created");
   }
   configureAutoUpdater({
+    quietUpdateInstall: registerMaintenance(backendStateDir, options.resumeNormalQuit),
     updateStateChannel: channels.updateState,
     runtimeInfo: desktopRuntimeInfo,
     isDevelopment,
@@ -344,6 +359,7 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
       error,
     ),
   );
+  recoverComputerUseInstall(baseDir);
   await startBackend();
   logHeader("bootstrap backend start requested");
 }

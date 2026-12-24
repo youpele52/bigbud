@@ -94,7 +94,7 @@ describe("ProviderRuntimeIngestion", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-replace-recovery-turn"),
+        commandId: CommandId.make("cmd-replace-recovery-turn"),
         threadId,
         session: {
           threadId,

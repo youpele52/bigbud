@@ -1,3 +1,4 @@
+import type { PeerReviewFocus } from "@bigbud/contracts/server/remotePeer.inspection.ts";
 /**
  * `bigbud peer` client (WP-8C): owner-socket grant administration plus the worker's
  * forced-command `authorized_keys` line. Grant: the backend issues first, then the restricted line
@@ -14,6 +15,7 @@ import {
   PEER_GRANT_OWNER_MAX_BYTES,
   PEER_GRANT_OWNER_PATH,
 } from "@bigbud/contracts/constants/remotePeer.constant.ts";
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { PeerActions, PeerPermissionCeiling } from "@bigbud/contracts/server/remotePeer.ts";
 import {
   PeerGrantOwnerRefusal,
@@ -84,6 +86,39 @@ export async function resolvePeerHelperPaths(overrides: {
   for (const path of [nodeBinary, helperEntry])
     if (!(await stat(path)).isFile()) throw new Error(`Peer helper path is not a file: ${path}`);
   return { nodeBinary, helperEntry };
+}
+
+/** Issue only through the authenticated owner socket. A review grant never
+ * installs or edits a forced-command key, and never retries as ordinary issue. */
+export async function grantPeerReview(input: {
+  readonly authorityId: string;
+  readonly coordinatorAuthorityId: string;
+  readonly publicKey: string;
+  readonly reviewProjectId: ProjectId;
+  readonly reviewFocus?: PeerReviewFocus;
+  readonly reviewFile?: string;
+  readonly actions: PeerActions;
+  readonly ceiling: PeerPermissionCeiling;
+  readonly expiresAt: string;
+}): Promise<PeerGrantReply> {
+  const request = Schema.decodeUnknownSync(PeerGrantOwnerRequest)(
+    {
+      action: "issue-review",
+      authorityId: input.authorityId,
+      coordinatorAuthorityId: input.coordinatorAuthorityId,
+      coordinatorKeyFingerprint: parsePeerPublicKey(input.publicKey).fingerprint,
+      reviewProjectId: input.reviewProjectId,
+      ...(input.reviewFocus ? { reviewFocus: input.reviewFocus } : {}),
+      ...(input.reviewFile ? { reviewFile: input.reviewFile } : {}),
+      actions: input.actions,
+      ceiling: input.ceiling,
+      expiresAt: input.expiresAt,
+    },
+    strict,
+  );
+  const reply = await send(input.authorityId, request);
+  if (reply.ok && reply.value.grants.length !== 1) throw unavailable();
+  return reply;
 }
 
 export async function grantPeer(input: {

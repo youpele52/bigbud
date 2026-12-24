@@ -14,8 +14,8 @@ it("learning activities report selected/actual V2 identity only when result vali
   > as OrchestrationEngineShape);
   const job = {
     jobId: "activity-v2",
-    threadId: ThreadId.makeUnsafe("activity-v2"),
-    turnId: TurnId.makeUnsafe("activity-v2"),
+    threadId: ThreadId.make("activity-v2"),
+    turnId: TurnId.make("activity-v2"),
     attemptCount: 1,
     memoryUserMessageCount: 15,
     provider: "opencodeV2" as const,

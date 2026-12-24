@@ -5,6 +5,7 @@ import type {
   ServerProbeRemoteHostProvidersResult,
 } from "@bigbud/contracts/server/server.remoteHostProviders.ts";
 
+import { readRemoteOhMyPiProbe } from "../provider/Layers/OhMyPi/Remote.version.ts";
 import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
 import {
   providerLeaseScopeAdmits,
@@ -25,8 +26,12 @@ import { bindProductionProviderTarget } from "./sshOwnerProductionProviderSource
  * @module sshOwnerProductionProviderProbe
  */
 export const REMOTE_HOST_PROBE_THREAD_ID = "remote-host-provider-probe";
-const PROVIDERS: ReadonlyArray<RemoteHostProviderKind> = ["codex", "pi"];
-const LABEL: Record<RemoteHostProviderKind, string> = { codex: "Codex", pi: "Pi" };
+const PROVIDERS: ReadonlyArray<RemoteHostProviderKind> = ["codex", "pi", "ohMyPi"];
+const LABEL: Record<RemoteHostProviderKind, string> = {
+  codex: "Codex",
+  pi: "Pi",
+  ohMyPi: "oh-my-pi",
+};
 const MAX_VERSION_CHARS = 80;
 
 export interface RemoteHostProviderProbeOptions {
@@ -46,13 +51,16 @@ const every = (
 
 async function probeOne(
   client: SshOwnerClientProductionProviderClient,
-  scope: ProviderLeaseScope,
+  scope: ProviderLeaseScope & { provider: RemoteHostProviderKind },
 ): Promise<RemoteHostProviderAvailability> {
   const provider = scope.provider;
   const label = LABEL[provider];
   try {
     const result = await client.probeProvider(scope);
-    const version = result.stdout.trim().split("\n")[0]?.trim().slice(0, MAX_VERSION_CHARS);
+    const version =
+      provider === "ohMyPi" && result.code === 0
+        ? `omp/${readRemoteOhMyPiProbe(result).version}`
+        : result.stdout.trim().split("\n")[0]?.trim().slice(0, MAX_VERSION_CHARS);
     if (result.code === 0 && version)
       return {
         provider,
@@ -84,14 +92,12 @@ export async function probeRemoteHostProviders(
   input: ServerProbeRemoteHostProvidersInput,
   options: RemoteHostProviderProbeOptions = {},
 ): Promise<ServerProbeRemoteHostProvidersResult> {
-  const scopes = PROVIDERS.map(
-    (provider): ProviderLeaseScope => ({
-      provider,
-      threadId: REMOTE_HOST_PROBE_THREAD_ID,
-      sessionEpoch: 0,
-      cwd: input.cwd,
-    }),
-  );
+  const scopes = PROVIDERS.map((provider) => ({
+    provider,
+    threadId: REMOTE_HOST_PROBE_THREAD_ID,
+    sessionEpoch: 0,
+    cwd: input.cwd,
+  }));
   if (!scopes.every((scope) => providerLeaseScopeAdmits(scope, true)))
     return every("unavailable", "Choose an absolute folder on the remote host (not /) first.");
   let client: SshOwnerClientProductionProviderClient | undefined;

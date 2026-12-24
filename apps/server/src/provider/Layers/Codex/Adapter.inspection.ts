@@ -19,15 +19,13 @@ export function makeCodexInspectActiveTurn(
         if (!id) return [];
         return handleItemCompleted(
           {
-            id: EventId.makeUnsafe(
-              `codex:inspection:${session.sessionEpoch}:${turnId}:${id}:completed`,
-            ),
+            id: EventId.make(`codex:inspection:${session.sessionEpoch}:${turnId}:${id}:completed`),
             kind: "notification",
             provider: "codex",
             threadId,
             turnId,
             sessionEpoch: session.sessionEpoch,
-            itemId: ProviderItemId.makeUnsafe(id),
+            itemId: ProviderItemId.make(id),
             createdAt: turn.completedAt!,
             method: "item/completed",
             payload: { item },
@@ -37,7 +35,7 @@ export function makeCodexInspectActiveTurn(
       });
       const terminalEvent = handleTurnCompleted(
         {
-          id: EventId.makeUnsafe(`codex:inspection:${session.sessionEpoch}:${turnId}:terminal`),
+          id: EventId.make(`codex:inspection:${session.sessionEpoch}:${turnId}:terminal`),
           kind: "notification",
           provider: "codex",
           threadId,

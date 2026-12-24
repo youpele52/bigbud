@@ -137,7 +137,7 @@ export function applyTerminalAgentEvent(
 ): { state: TerminalAgentIdentityState; blocked: boolean } {
   const candidate = candidateFromEvent(event);
   if (!candidate) return { state: identitySlice(state), blocked: false };
-  const key = terminalEventBufferKey(ThreadId.makeUnsafe(event.threadId), event.terminalId);
+  const key = terminalEventBufferKey(ThreadId.make(event.threadId), event.terminalId);
   return applyCandidate(state, key, candidate);
 }
 
@@ -147,7 +147,7 @@ export function hydrateTerminalAgentFromSnapshot(
   },
   snapshot: TerminalSessionSnapshot,
 ): TerminalAgentIdentityState {
-  const threadId = ThreadId.makeUnsafe(snapshot.threadId);
+  const threadId = ThreadId.make(snapshot.threadId);
   const key = terminalEventBufferKey(threadId, snapshot.terminalId);
   let next = applyCandidate(state, key, candidateFromSnapshot(snapshot)).state;
   for (const entry of selectTerminalEventEntries(

@@ -200,6 +200,7 @@ export function startSessionWith(
             session.historyUnavailable = ptyProcess.recovered === true && !fromStart;
             startRecoveryModel(session, ptyProcess.recovered === true, ptyProcess);
             startedShell = spawnResult.shellLabel;
+            session.shellLabel = spawnResult.shellLabel;
             startedDropPathMode = spawnResult.dropPathMode;
 
             const processPid = ptyProcess.pid;

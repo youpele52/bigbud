@@ -8,6 +8,8 @@ import { authoritativeAssistantRepair, isV2AssistantSettled } from "./Projection
 import { createHash } from "node:crypto";
 import { V2_MEDIA_RESPONSE_BYTES } from "./Media.limits.ts";
 import { projectV2TurnInterval } from "./Runtime.background.projection.ts";
+import { isV2NativeInstructionLoad } from "./Runtime.instruction.projection.ts";
+import { v2PendingSubagents } from "./Runtime.subagents.ledger.ts";
 
 /** Sequence order comes from native message projection, never wall-clock sorting. */
 export async function readV2Messages(
@@ -68,7 +70,7 @@ export function runtimeEventBase(session: V2RuntimeSession, id: string, created 
     threadId: session.threadId,
     sessionEpoch: session.epoch,
     ...(session.row ? { turnId: session.row.turnId } : {}),
-    eventId: EventId.makeUnsafe(`v2:${session.native.id}:${id}`),
+    eventId: EventId.make(`v2:${session.native.id}:${id}`),
     createdAt: new Date(created).toISOString(),
   };
 }
@@ -87,8 +89,13 @@ export function v2ProjectionConflict(
       message.metadata?.bigbud_fingerprint === row.fingerprint,
   );
   if (index < 0) return undefined;
+  let toolUse = false;
   for (const message of messages.slice(index + 1)) {
     if (message.type === "idle") return undefined;
+    if (message.type === "assistant")
+      toolUse ||= message.content.some((part) => part.type === "tool");
+    // Mirrors the interval scan: only a load that follows this turn's tool use is native context.
+    if (toolUse && isV2NativeInstructionLoad(message, session.native.location.directory)) continue;
     if (["user", "synthetic", "shell", "skill"].includes(message.type))
       return `Native ${message.type} input intervened before the admitted turn's idle marker; output ownership is ambiguous. Existing history and admission retained; no automatic resend. Inspect the existing native session before recovery.`;
   }
@@ -110,7 +117,16 @@ export function correlatedProjection(
       message.metadata?.bigbud_fingerprint === row.fingerprint,
   );
   if (index < 0) return undefined;
-  return projectV2TurnInterval(messages.slice(index + 1), nativeCompletions);
+  const projection = projectV2TurnInterval(
+    messages.slice(index + 1),
+    nativeCompletions,
+    session.native.location.directory,
+    v2PendingSubagents(messages.slice(0, index)),
+  );
+  // Report the closing idle as an index into the full history read.
+  return projection?.end === undefined
+    ? projection
+    : { ...projection, end: projection.end + index + 1 };
 }
 
 export function usageEvent(
@@ -189,7 +205,7 @@ export function projectionEvents(
     if (usage) events.push(usage);
     for (const part of message.content) {
       if (part.type !== "tool") continue;
-      const itemId = RuntimeItemId.makeUnsafe(`${message.id}:tool:${part.id}`);
+      const itemId = RuntimeItemId.make(`${message.id}:tool:${part.id}`);
       const completed = part.state.status === "completed" || part.state.status === "error";
       const signature = createHash("sha256").update(JSON.stringify(part.state)).digest("hex");
       const started = runtimeEventBase(session, `tool-start:${message.id}:${part.id}`);
@@ -241,7 +257,7 @@ export function projectionEvents(
       if (text && text.length <= 2000000 && !message.retry)
         events.push({
           ...runtimeEventBase(session, `failed-final:${message.id}`),
-          itemId: RuntimeItemId.makeUnsafe(message.id),
+          itemId: RuntimeItemId.make(message.id),
           type: "item.completed",
           payload: { itemType: "assistant_message", status: "failed", detail: text },
         });
@@ -253,7 +269,7 @@ export function projectionEvents(
     if (reasoning && !message.retry)
       events.push({
         ...runtimeEventBase(session, `reasoning:${message.id}`),
-        itemId: RuntimeItemId.makeUnsafe(`${message.id}:reasoning`),
+        itemId: RuntimeItemId.make(`${message.id}:reasoning`),
         type: "item.completed",
         payload: { itemType: "reasoning", status: "completed", detail: reasoning },
       });

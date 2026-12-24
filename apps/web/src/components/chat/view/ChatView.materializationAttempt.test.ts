@@ -5,10 +5,10 @@ import { prepareDraftMaterialization } from "./ChatView.materializationAttempt";
 import { digestMaterializationRequest } from "../../../stores/materialization/materializationRequestDigest";
 import { MATERIALIZATION_LEDGER_KEY } from "../../../stores/materialization/materializationLedger";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const projectId = ProjectId.makeUnsafe("project-1");
-const commandId = CommandId.makeUnsafe("command-1");
-const messageId = MessageId.makeUnsafe("message-1");
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
+const commandId = CommandId.make("command-1");
+const messageId = MessageId.make("message-1");
 
 describe("prepareDraftMaterialization", () => {
   beforeEach(() => {
@@ -109,8 +109,8 @@ describe("prepareDraftMaterialization", () => {
       api,
       threadId,
       projectId,
-      commandId: CommandId.makeUnsafe("command-new"),
-      messageId: MessageId.makeUnsafe("message-new"),
+      commandId: CommandId.make("command-new"),
+      messageId: MessageId.make("message-new"),
       kind: "turn",
       createdAt: "2026-08-26T12:01:00.000Z",
       requestDigest: "sha256:request",
@@ -154,8 +154,8 @@ describe("prepareDraftMaterialization", () => {
       api,
       threadId,
       projectId,
-      commandId: CommandId.makeUnsafe("command-new"),
-      messageId: MessageId.makeUnsafe("message-new"),
+      commandId: CommandId.make("command-new"),
+      messageId: MessageId.make("message-new"),
       kind: "turn",
       createdAt: "2026-08-26T12:01:00.000Z",
       requestDigest: "sha256:request",
@@ -209,8 +209,8 @@ describe("prepareDraftMaterialization", () => {
         api,
         threadId,
         projectId,
-        commandId: CommandId.makeUnsafe("command-next"),
-        messageId: MessageId.makeUnsafe("message-next"),
+        commandId: CommandId.make("command-next"),
+        messageId: MessageId.make("message-next"),
         kind: "turn",
         createdAt: "2026-08-26T12:01:00.000Z",
         requestDigest: retryDigest,
@@ -268,8 +268,8 @@ describe("prepareDraftMaterialization", () => {
       api,
       threadId,
       projectId,
-      commandId: CommandId.makeUnsafe("command-next"),
-      messageId: MessageId.makeUnsafe("message-next"),
+      commandId: CommandId.make("command-next"),
+      messageId: MessageId.make("message-next"),
       kind: "turn",
       createdAt: "2026-08-26T12:01:00.000Z",
       requestDigest: "sha256:request",

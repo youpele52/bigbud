@@ -61,7 +61,7 @@ fn stats_every() -> Option<Duration> {
         .map(Duration::from_millis)
 }
 
-fn run(sessions: &Mutex<AgentSession>, runtime: &HostRuntime, options: SupervisorOptions) {
+fn run(sessions: &Arc<Mutex<AgentSession>>, runtime: &HostRuntime, options: SupervisorOptions) {
     let mut sampler = memory::Sampler::new();
     let exit_after = self_exit_after();
     let stats = stats_every();
@@ -84,6 +84,10 @@ fn run(sessions: &Mutex<AgentSession>, runtime: &HostRuntime, options: Superviso
                 runtime.host.owners()
             );
         }
+        let tick = runtime
+            .policy_tick
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Ok(ptys) = sessions.lock().map(|mut session| session.lifecycle_ptys()) else {
             return;
         };
@@ -98,6 +102,7 @@ fn run(sessions: &Mutex<AgentSession>, runtime: &HostRuntime, options: Superviso
         }
         sampler.tick(&runtime.host, &ptys);
         drop(ptys);
+        drop(tick);
         if options.exit_when_orphaned_and_empty {
             let Ok(live) = sessions.lock().map(|mut session| session.live_pty_count()) else {
                 return;
@@ -106,8 +111,13 @@ fn run(sessions: &Mutex<AgentSession>, runtime: &HostRuntime, options: Superviso
                 let since = *empty_since.get_or_insert_with(Instant::now);
                 if since.elapsed() >= exit_after {
                     eprintln!("terminal host exiting: no terminals and no owner");
-                    request_termination();
-                    return;
+                    #[cfg(unix)]
+                    {
+                        request_termination();
+                        return;
+                    }
+                    #[cfg(windows)]
+                    terminate(sessions);
                 }
             } else {
                 empty_since = None;
@@ -117,6 +127,7 @@ fn run(sessions: &Mutex<AgentSession>, runtime: &HostRuntime, options: Superviso
 }
 
 /// Routes self-exit through the existing graceful termination (the SIGTERM self-pipe).
+#[cfg(unix)]
 fn request_termination() {
     // SAFETY: kill on this process's own PID with a handled signal has no memory effects.
     let result = unsafe { libc::kill(libc::getpid(), libc::SIGTERM) };
@@ -126,4 +137,11 @@ fn request_termination() {
             io::Error::last_os_error()
         );
     }
+}
+
+#[cfg(windows)]
+fn terminate(sessions: &Arc<Mutex<AgentSession>>) -> ! {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let settled = super::drain::terminate_on_signal(sessions, deadline);
+    super::super::control::exit_supervisor_with(if matches!(settled, Ok(true)) { 0 } else { 1 })
 }

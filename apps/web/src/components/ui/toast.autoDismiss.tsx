@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { dismissToast, toastManager } from "./toast.manager";
 
 type ToastId = ReturnType<typeof toastManager.add>;
@@ -13,11 +13,17 @@ export function ToastVisibleAutoDismiss({
   toastId,
   dismissAfterVisibleMs,
   phase = "",
+  onAutoDismiss,
 }: {
   toastId: ToastId;
   dismissAfterVisibleMs: number | undefined;
   phase?: string | undefined;
+  /** Runs when this countdown, not the user or owner, dismisses the toast. */
+  onAutoDismiss?: (() => void) | undefined;
 }) {
+  const onAutoDismissRef = useRef(onAutoDismiss);
+  onAutoDismissRef.current = onAutoDismiss;
+
   useEffect(() => {
     if (!dismissAfterVisibleMs || dismissAfterVisibleMs <= 0) return;
     if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -38,6 +44,7 @@ export function ToastVisibleAutoDismiss({
       if (closed) return;
       closed = true;
       threadToastVisibleTimeoutRemainingMs.delete(toastId);
+      onAutoDismissRef.current?.();
       // Auto-dismissal counts as a dismissal for the shared toast policy.
       dismissToast(toastId);
     };

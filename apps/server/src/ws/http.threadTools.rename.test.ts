@@ -1,7 +1,7 @@
 import { MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { afterEach, expect } from "vitest";
 import { join } from "node:path";
 import { getHttpServerUrl, serverTestLayer } from "../server.test.rpc.ts";
@@ -47,17 +47,17 @@ it.layer(serverTestLayer)("authenticated canonical rename HTTP", (it) => {
         const runtime = createRuntime(join(baseDir, "rename.sqlite"));
         yield* Effect.addFinalizer(() => Effect.promise(() => runtime.dispose()));
         const engine = yield* Effect.promise(() => engineFor(runtime));
-        const caller = ThreadId.makeUnsafe("rename-caller-opencode");
-        const target = ThreadId.makeUnsafe("rename-target-cursor");
-        const foreign = ThreadId.makeUnsafe("rename-foreign");
-        const project = ProjectId.makeUnsafe("rename-project");
+        const caller = ThreadId.make("rename-caller-opencode");
+        const target = ThreadId.make("rename-target-cursor");
+        const foreign = ThreadId.make("rename-foreign");
+        const project = ProjectId.make("rename-project");
         for (const command of [
           ...createCommands(project, [caller, target]).map((command) =>
             command.type === "thread.create" && command.threadId === target
               ? { ...command, modelSelection: { provider: "cursor" as const, model: "auto" } }
               : command,
           ),
-          ...createCommands(ProjectId.makeUnsafe("foreign-project"), [foreign]),
+          ...createCommands(ProjectId.make("foreign-project"), [foreign]),
         ])
           yield* engine.dispatch(command);
         const token = "owned-fixture-token";
@@ -156,9 +156,9 @@ it.layer(serverTestLayer)("authenticated canonical rename HTTP", (it) => {
         ).toBe("own-title");
         const delegation = {
           callerThreadId: caller,
-          sourceMessageId: MessageId.makeUnsafe("delegate-source"),
+          sourceMessageId: MessageId.make("delegate-source"),
           invocationId: "delegate-call",
-          projectId: ProjectId.makeUnsafe("foreign-project"),
+          projectId: ProjectId.make("foreign-project"),
           title: "Delegated child",
           task: "Owned fixture only; no provider invocation.",
           watchForCompletion: false,

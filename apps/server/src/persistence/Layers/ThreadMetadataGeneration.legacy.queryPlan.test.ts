@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { legacyMetadataEvidenceQuery } from "./ThreadMetadataGeneration.legacy.ts";
@@ -11,7 +11,7 @@ it.layer(SqlitePersistenceMemory)("legacy metadata evidence query plan", (it) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const [statement, parameters] = legacyMetadataEvidenceQuery(sql, {
-        threadId: ThreadId.makeUnsafe("query-plan"),
+        threadId: ThreadId.make("query-plan"),
       }).compile();
       const plan = yield* sql.unsafe<{ detail: string }>(
         `EXPLAIN QUERY PLAN ${statement}`,
@@ -36,6 +36,17 @@ it.layer(SqlitePersistenceMemory)("legacy metadata evidence query plan", (it) =>
       );
       assert.isFalse(
         plan.some((row) => /SCAN (request|a|e)(?: |$)/.test(row.detail)),
+        JSON.stringify(plan),
+      );
+      // Claims hold one row per command ever issued; admission has a 2-second budget.
+      assert.isTrue(
+        plan.some((row) =>
+          /^SEARCH c USING .*\(command_id>\? AND command_id<\?\)/.test(row.detail),
+        ),
+        JSON.stringify(plan),
+      );
+      assert.isFalse(
+        plan.some((row) => /^SCAN c(?: |$)/.test(row.detail)),
         JSON.stringify(plan),
       );
     }),

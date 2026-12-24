@@ -7,7 +7,7 @@ import {
   shouldAbandonCompactChatThread,
 } from "./useCompactChatThread.logic";
 
-const THREAD_ID = ThreadId.makeUnsafe("compact-thread");
+const THREAD_ID = ThreadId.make("compact-thread");
 
 const keepDraft = {
   deleting: false,

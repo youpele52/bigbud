@@ -3,9 +3,15 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 
-import { loadSkillPrompt, skillPromptPaths, stripSkillFrontmatter } from "./Utils.ts";
+import {
+  closeJsonSchemaObjects,
+  loadSkillPrompt,
+  skillPromptPaths,
+  stripSkillFrontmatter,
+  toJsonSchemaObject,
+} from "./Utils.ts";
 
 const runWithFs = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>) =>
   effect.pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
@@ -102,5 +108,26 @@ describe("loadSkillPrompt", () => {
         process.env.BIGBUD_BUNDLED_SKILLS_DIR = previousBundledSkillsDir;
       }
     }
+  });
+});
+
+describe("closeJsonSchemaObjects", () => {
+  it("closes every struct for OpenAI strict output, at any depth", () => {
+    const schema = Schema.Struct({
+      command: Schema.String,
+      files: Schema.Array(Schema.Struct({ path: Schema.String })),
+    });
+    const closed = closeJsonSchemaObjects(toJsonSchemaObject(schema)) as {
+      additionalProperties: unknown;
+      properties: { files: { items: { additionalProperties: unknown } } };
+    };
+    expect(closed.additionalProperties).toBe(false);
+    expect(closed.properties.files.items.additionalProperties).toBe(false);
+  });
+
+  it("leaves records and non-object values alone", () => {
+    const record = { type: "object", additionalProperties: { type: "string" } };
+    expect(closeJsonSchemaObjects(record)).toEqual(record);
+    expect(closeJsonSchemaObjects("text")).toBe("text");
   });
 });

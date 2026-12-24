@@ -74,6 +74,30 @@ export function agentControlWireCases(
       [1, proxy],
       [2, runtime],
     ]),
+    agent_scoped_workspace_open: request(143, [
+      [1, proxy],
+      [
+        3,
+        [
+          [1, runtime],
+          [2, "ab".repeat(32)],
+        ],
+      ],
+    ]),
+    agent_terminal_helper_open: request(143, [
+      [1, proxy],
+      [4, [[1, runtime]]],
+    ]),
+    agent_terminal_helper_start: request(143, [
+      [1, proxy],
+      [
+        4,
+        [
+          [1, runtime],
+          [2, true],
+        ],
+      ],
+    ]),
     agent_proxy_lease_status: request(144, [[1, proxy]]),
     agent_proxy_lease_close: request(145, [[1, proxy]]),
     agent_proxy_lease_listening: reply(82, [

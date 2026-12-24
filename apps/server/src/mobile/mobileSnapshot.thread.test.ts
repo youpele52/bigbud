@@ -5,7 +5,7 @@ import { getThreadFromOrchestrationSnapshot } from "./mobileSnapshot.thread";
 
 describe("getThreadFromOrchestrationSnapshot", () => {
   it("returns the matching thread when present", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const thread = {
       id: threadId,
       title: "Example",
@@ -33,7 +33,7 @@ describe("getThreadFromOrchestrationSnapshot", () => {
           projects: [],
           threads: [],
         },
-        ThreadId.makeUnsafe("missing"),
+        ThreadId.make("missing"),
       ),
     ).toBeNull();
   });

@@ -1,4 +1,4 @@
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Effect from "effect/Effect";
 import { BUILT_IN_CHATS_PROJECT_ID, BUILT_IN_CHATS_PROJECT_TITLE } from "@bigbud/contracts";
 

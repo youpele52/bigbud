@@ -4,7 +4,12 @@ import type { ServerProvider } from "@bigbud/contracts";
 
 import { useServerProviders } from "../rpc/serverState";
 import { toastManager } from "./ui/toast";
-import { getProviderToastDecision } from "./ProviderRecoveryToastCoordinator.logic";
+import {
+  getProviderToastDecision,
+  isIncompatibleCopilotFailure,
+} from "./ProviderRecoveryToastCoordinator.logic";
+import { showIncompatibleCopilotToast } from "./chat/provider/copilotRuntime.incompatible";
+import { useOpenCopilotSettings } from "./chat/provider/copilotRuntime.settingsNavigation";
 import { useModelDiscoveryToasts } from "./useModelDiscoveryToasts";
 import { useOpencodeRetainedHistoryToast } from "./useOpencodeRetainedHistoryToast";
 
@@ -13,9 +18,22 @@ export function ProviderRecoveryToastCoordinator() {
   useModelDiscoveryToasts(providers);
   useOpencodeRetainedHistoryToast(providers);
   const navigate = useNavigate();
+  const openCopilotSettings = useOpenCopilotSettings();
   const toastIdRef = useRef<ReturnType<typeof toastManager.add> | null>(null);
   const sawRecoveryRef = useRef(false);
   const notifiedInitialFailureRef = useRef(false);
+  const notifiedIncompatibleCopilotRef = useRef(false);
+
+  // Same toast slot, title and copy as the chat send guard, so one cause shows one toast.
+  useEffect(() => {
+    if (!providers.some(isIncompatibleCopilotFailure)) {
+      notifiedIncompatibleCopilotRef.current = false;
+      return;
+    }
+    if (notifiedIncompatibleCopilotRef.current) return;
+    notifiedIncompatibleCopilotRef.current = true;
+    showIncompatibleCopilotToast(openCopilotSettings);
+  }, [openCopilotSettings, providers]);
 
   useEffect(() => {
     const decision = getProviderToastDecision(providers, {

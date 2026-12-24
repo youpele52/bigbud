@@ -93,10 +93,8 @@ export function makeTerminalTitleListener(
           yield* engine
             .dispatch({
               type: "thread.meta.update",
-              commandId: CommandId.makeUnsafe(
-                `${TERMINAL_TITLE_COMMAND_PREFIX}${crypto.randomUUID()}`,
-              ),
-              threadId: ThreadId.makeUnsafe(event.threadId),
+              commandId: CommandId.make(`${TERMINAL_TITLE_COMMAND_PREFIX}${crypto.randomUUID()}`),
+              threadId: ThreadId.make(event.threadId),
               title,
             })
             .pipe(Effect.asVoid);

@@ -20,8 +20,7 @@ const timedAdapter = (
   stop: Effect.Effect<void, string> = Effect.void,
 ) => ({
   provider,
-  listSessions: () =>
-    Effect.succeed([{ threadId: ThreadId.makeUnsafe(`${provider}-thread`), provider }]),
+  listSessions: () => Effect.succeed([{ threadId: ThreadId.make(`${provider}-thread`), provider }]),
   stopAll: () =>
     Effect.sync(() => timeline.push(`stop:start:${provider}`)).pipe(
       Effect.andThen(stop),
@@ -31,8 +30,7 @@ const timedAdapter = (
 
 const harness = (adapters: ReadonlyArray<ReturnType<typeof timedAdapter>>, timeline: string[]) => {
   const directory = {
-    listThreadIds: () =>
-      Effect.succeed(adapters.map((a) => ThreadId.makeUnsafe(`${a.provider}-thread`))),
+    listThreadIds: () => Effect.succeed(adapters.map((a) => ThreadId.make(`${a.provider}-thread`))),
     getProvider: (threadId: ThreadId) => Effect.succeed(threadId.replace(/-thread$/, "")),
     upsert: (binding: { threadId: ThreadId; status: string }) =>
       Effect.sync(() => timeline.push(`directory:${binding.status}:${binding.threadId}`)),

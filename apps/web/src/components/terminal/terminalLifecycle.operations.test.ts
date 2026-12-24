@@ -15,7 +15,7 @@ import {
 } from "../../stores/terminal/terminalLifecycle.store";
 import { closeTerminalConfirmed } from "./terminalLifecycle.operations";
 
-const threadId = ThreadId.makeUnsafe("lifecycle-test");
+const threadId = ThreadId.make("lifecycle-test");
 const terminalId = "test-terminal";
 const snapshot: TerminalSessionSnapshot = {
   threadId,

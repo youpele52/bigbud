@@ -19,15 +19,15 @@ import {
   shouldRequestOlderPage,
 } from "./MessagesTimeline.olderPages";
 
-const threadId = ThreadId.makeUnsafe("thread-older");
+const threadId = ThreadId.make("thread-older");
 const cursor = (id: string): ThreadMessageCursor => ({
   createdAt: `2026-01-01T00:00:${id.padStart(2, "0")}.000Z`,
-  messageId: MessageId.makeUnsafe(`message-${id}`),
+  messageId: MessageId.make(`message-${id}`),
 });
 
 function message(index: number) {
   return {
-    id: MessageId.makeUnsafe(`message-${index}`),
+    id: MessageId.make(`message-${index}`),
     role: "user" as const,
     text: `message ${index}`,
     attachments: [],
@@ -43,7 +43,7 @@ function page(indexes: number[], hasOlder: boolean): GetSelectedThreadDetailResu
   return {
     projectionSequence: 1,
     threadId,
-    projectId: ProjectId.makeUnsafe("project-1"),
+    projectId: ProjectId.make("project-1"),
     activityTurnId: null,
     messages: indexes.toReversed().map(message),
     messageWindow: {

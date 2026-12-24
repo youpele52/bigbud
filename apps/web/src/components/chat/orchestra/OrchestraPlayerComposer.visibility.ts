@@ -1,6 +1,7 @@
 import { type ModelSelection, type ServerProvider } from "@bigbud/contracts";
 import { useEffect, useMemo } from "react";
 
+import { useRecentlyUsedModels } from "~/hooks/useRecentlyUsedModels";
 import { useSettings } from "~/hooks/useSettings";
 import { getDefaultServerModel } from "~/models/provider";
 import {
@@ -17,12 +18,13 @@ export function useOrchestraComposerProviderVisibility(input: {
   onChange: (update: Partial<{ prompt: string; modelSelection: ModelSelection }>) => void;
 }) {
   const hiddenComposerProviders = useSettings((settings) => settings.hiddenComposerProviders);
+  const recentUsages = useRecentlyUsedModels();
   const composerProviderFallback = useMemo(
     () =>
       isComposerProviderVisible(input.modelSelection.provider, hiddenComposerProviders)
         ? null
-        : getComposerProviderFallback(input.providers, hiddenComposerProviders),
-    [hiddenComposerProviders, input.modelSelection.provider, input.providers],
+        : getComposerProviderFallback(input.providers, hiddenComposerProviders, recentUsages),
+    [hiddenComposerProviders, input.modelSelection.provider, input.providers, recentUsages],
   );
   const selectedProvider = composerProviderFallback ?? input.modelSelection.provider;
 

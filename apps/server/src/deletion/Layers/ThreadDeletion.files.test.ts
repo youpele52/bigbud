@@ -5,7 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { persistManagedAttachment } from "../../attachments/managedAttachmentOwnership.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -21,8 +21,8 @@ const layer = it.layer(
   ),
 );
 const now = "2026-09-23T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
-const otherThreadId = ThreadId.makeUnsafe("thread-22222222-2222-4222-8222-222222222222");
+const threadId = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
+const otherThreadId = ThreadId.make("thread-22222222-2222-4222-8222-222222222222");
 const attachmentId = `${threadId}-33333333-3333-4333-8333-333333333333`;
 const relativePath = `${attachmentId}.png`;
 const retainedTerminalHistory = () => Effect.succeed(new Set<string>());

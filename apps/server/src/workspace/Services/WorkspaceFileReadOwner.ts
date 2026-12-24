@@ -1,6 +1,6 @@
 import type { ProjectReadFilePreviewResult } from "@bigbud/contracts/workspace/project.ts";
 import type { ProjectFileStatResult } from "@bigbud/contracts/workspace/projectReadPreview.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { WorkspaceFileRangeResult } from "./WorkspaceFileSystem.ts";
 
@@ -36,7 +36,7 @@ export interface WorkspaceFileReadOwnerShape {
   ) => Promise<ProjectFileStatResult>;
 }
 
-export class WorkspaceFileReadOwner extends ServiceMap.Service<
+export class WorkspaceFileReadOwner extends Context.Service<
   WorkspaceFileReadOwner,
   WorkspaceFileReadOwnerShape
 >()("t3/workspace/Services/WorkspaceFileReadOwner") {}

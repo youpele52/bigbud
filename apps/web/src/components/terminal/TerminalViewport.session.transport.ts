@@ -6,7 +6,7 @@ import { useTerminalStateStore } from "../../stores/terminal";
 export function recordTerminalTransportOutcome(snapshot: TerminalSessionSnapshot): void {
   const opened = snapshot.status === "running" && snapshot.pid !== null;
   const store = useTerminalStateStore.getState();
-  const threadId = ThreadId.makeUnsafe(snapshot.threadId);
+  const threadId = ThreadId.make(snapshot.threadId);
   store.setTerminalTransportOutcome(
     threadId,
     snapshot.terminalId,

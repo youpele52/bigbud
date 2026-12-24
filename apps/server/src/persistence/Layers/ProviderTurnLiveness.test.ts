@@ -6,11 +6,11 @@ import { ProviderTurnLivenessRepository } from "../Services/ProviderTurnLiveness
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { ProviderTurnLivenessRepositoryLive } from "./ProviderTurnLiveness.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 const layer = ProviderTurnLivenessRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory));
-const threadId = ThreadId.makeUnsafe("persisted-liveness-thread");
-const turnId = TurnId.makeUnsafe("persisted-liveness-turn");
+const threadId = ThreadId.make("persisted-liveness-thread");
+const turnId = TurnId.make("persisted-liveness-turn");
 const startedAt = "2026-08-13T00:00:00.000Z";
 const sessionEpoch = 0;
 
@@ -89,11 +89,11 @@ it.layer(layer)("provider turn liveness repository", (it) => {
     Effect.gen(function* () {
       yield* insertProjectionThreadParent({
         sql: yield* SqlClient.SqlClient,
-        threadId: ThreadId.makeUnsafe("checking-liveness-thread"),
+        threadId: ThreadId.make("checking-liveness-thread"),
       });
       const repository = yield* ProviderTurnLivenessRepository;
-      const checkingThreadId = ThreadId.makeUnsafe("checking-liveness-thread");
-      const checkingTurnId = TurnId.makeUnsafe("checking-liveness-turn");
+      const checkingThreadId = ThreadId.make("checking-liveness-thread");
+      const checkingTurnId = TurnId.make("checking-liveness-turn");
       yield* repository.startTurn({
         threadId: checkingThreadId,
         turnId: checkingTurnId,

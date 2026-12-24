@@ -24,6 +24,7 @@ const processMocks = vi.hoisted(() => {
 vi.mock("./codexAppServerManager.process", () => processMocks);
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 const requiredServerName = "bigbud_remote_workspace";

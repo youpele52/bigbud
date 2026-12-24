@@ -7,6 +7,7 @@
  * Provider display order is derived alphabetically by name.
  */
 const UNSORTED_PROVIDER_KINDS = [
+  "antigravity",
   "codex",
   "claudeAgent",
   "cliProxy",
@@ -17,9 +18,11 @@ const UNSORTED_PROVIDER_KINDS = [
   "opencode",
   "opencodeV2",
   "pi",
+  "ohMyPi",
 ] as const;
 
 export const PROVIDER_DISPLAY_NAMES = {
+  antigravity: "Antigravity",
   codex: "Codex",
   claudeAgent: "Claude",
   cliProxy: "CLIProxyAPI",
@@ -27,7 +30,8 @@ export const PROVIDER_DISPLAY_NAMES = {
   opencode: "OpenCode",
   opencodeV2: "OpenCode",
   pi: "Pi",
-  cursor: "Cursor",
+  ohMyPi: "oh-my-pi",
+  cursor: "Grok Build",
   devin: "Devin",
   muse: "Muse Code",
   bigbud: "bigbud",

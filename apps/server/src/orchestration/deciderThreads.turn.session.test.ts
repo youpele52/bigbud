@@ -15,8 +15,8 @@ import { decideThreadSessionCommand } from "./deciderThreads.turn.session.ts";
 import { projectEvent } from "./projector.ts";
 import { makeEvent } from "./projector.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-interrupt");
-const turnId = TurnId.makeUnsafe("turn-interrupt");
+const threadId = ThreadId.make("thread-interrupt");
+const turnId = TurnId.make("turn-interrupt");
 const createdAt = "2026-08-11T00:00:00.000Z";
 
 const readModel = {
@@ -26,7 +26,7 @@ const readModel = {
   threads: [
     {
       id: threadId,
-      projectId: ProjectId.makeUnsafe("project-1"),
+      projectId: ProjectId.make("project-1"),
       title: "Interrupt",
       elevatorSummary: null,
       elevatorSummaryMessageCount: 0,
@@ -36,7 +36,7 @@ const readModel = {
       branch: null,
       worktreePath: null,
       latestTurn: null,
-      queuedPrompts: [{ id: MessageId.makeUnsafe("queued-1"), text: "Continue", createdAt }],
+      queuedPrompts: [{ id: MessageId.make("queued-1"), text: "Continue", createdAt }],
       createdAt,
       updatedAt: createdAt,
       archivedAt: null,
@@ -69,10 +69,10 @@ describe("thread.turn.interrupt", () => {
       decideThreadSessionCommand({
         command: {
           type: "thread.turn.interrupt",
-          commandId: CommandId.makeUnsafe("interrupt-send-now"),
+          commandId: CommandId.make("interrupt-send-now"),
           threadId,
           turnId,
-          queuedPromptIdsAfterSettlement: [MessageId.makeUnsafe("queued-1")],
+          queuedPromptIdsAfterSettlement: [MessageId.make("queued-1")],
           createdAt,
         },
         readModel,
@@ -85,9 +85,9 @@ describe("thread.turn.interrupt", () => {
         threadId,
         turnId,
         pendingFlushIntent: {
-          intentId: CommandId.makeUnsafe("interrupt-send-now"),
+          intentId: CommandId.make("interrupt-send-now"),
           requestedTurnId: turnId,
-          queuedPromptIds: [MessageId.makeUnsafe("queued-1")],
+          queuedPromptIds: [MessageId.make("queued-1")],
           requestedAt: createdAt,
         },
       },
@@ -99,7 +99,7 @@ describe("thread.session.set expected active turn", () => {
   function healthCommand() {
     return {
       type: "thread.session.set" as const,
-      commandId: CommandId.makeUnsafe("health-stale"),
+      commandId: CommandId.make("health-stale"),
       threadId,
       expectedActiveTurnId: turnId,
       session: {
@@ -114,7 +114,7 @@ describe("thread.session.set expected active turn", () => {
 
   it.each([
     ["terminal clearing", "ready", null],
-    ["newer turn", "running", TurnId.makeUnsafe("turn-newer")],
+    ["newer turn", "running", TurnId.make("turn-newer")],
   ] as const)(
     "persists no stale health event after %s",
     async (_scenario, status, activeTurnId) => {
@@ -154,7 +154,7 @@ describe("thread.session.set canonical deduplication", () => {
       decideThreadSessionCommand({
         command: {
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("session-health-refresh"),
+          commandId: CommandId.make("session-health-refresh"),
           threadId,
           session: {
             ...currentSession,
@@ -177,7 +177,7 @@ describe("thread.session.set canonical deduplication", () => {
       decideThreadSessionCommand({
         command: {
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("session-state-change"),
+          commandId: CommandId.make("session-state-change"),
           threadId,
           session: {
             ...currentSession,

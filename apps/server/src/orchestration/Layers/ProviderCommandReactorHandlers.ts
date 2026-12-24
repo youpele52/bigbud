@@ -10,7 +10,6 @@ import { DiscoveryRegistry } from "../../provider/Services/DiscoveryRegistry.ts"
 import { TextGeneration } from "../../git/Services/TextGeneration.ts";
 import { ProjectionThreadWatchRepository } from "../../persistence/Services/ProjectionThreadWatches.ts";
 import { makeLastDispatchedWorkspaceRepositoryLive } from "../../persistence/Services/LastDispatchedWorkspace.ts";
-import { makeThreadDelegationRepository } from "../../persistence/Layers/ThreadDelegations.ts";
 import { registerThreadWatchesFromAttachments } from "../ThreadWatch.logic.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
 import { resolveDefaultChatCwd, ServerSettingsService } from "../../ws/serverSettings.ts";
@@ -68,6 +67,7 @@ import { makeRequestAutomaticFork } from "./ProviderCommandReactorHandlers.fork.
 import { makeTextGenerationActivityHandler } from "./ProviderCommandReactorHandlers.textGeneration.ts";
 import { processRuntimeModeSet } from "./ProviderCommandReactorHandlers.runtimeMode.ts";
 import { makeThreadMetadataGeneration } from "./ThreadMetadataGeneration.ts";
+import { readWorkspaceSessionServices } from "./ProviderCommandReactorHandlers.workspace.ts";
 
 export const makeProviderCommandHandlers = Effect.gen(function* () {
   const orchestrationEngine = yield* OrchestrationEngineService;
@@ -109,7 +109,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
     makeProviderCommandProjectResolvers(orchestrationEngine);
   const lastDispatchedWorkspace = yield* makeLastDispatchedWorkspaceRepositoryLive();
   const sessionOpServices: SessionOpServices = {
-    threadDelegationRepository: yield* makeThreadDelegationRepository,
+    ...(yield* readWorkspaceSessionServices),
     orchestrationEngine,
     providerService,
     git,
@@ -294,6 +294,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
       ...(event.payload.modelSelection !== undefined
         ? { modelSelection: requireActiveModelSelection(event.payload.modelSelection) }
         : {}),
+      providerModeSelection: event.payload.providerModeSelection,
       runtimeMode: event.payload.runtimeMode,
       interactionMode: event.payload.interactionMode,
       ...(event.payload.bootstrapSourceThreadId !== undefined
@@ -339,6 +340,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
       case "thread.activity-appended":
         return yield* processTextGenerationActivity(event);
       case "thread.runtime-mode-set":
+      case "thread.provider-modes-set":
         return yield* processRuntimeModeSet(sessionOpServices, event);
       case "thread.meta-updated":
         yield* processExecutionTargetReconfigure(event);

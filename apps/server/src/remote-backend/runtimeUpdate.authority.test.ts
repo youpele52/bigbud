@@ -1,10 +1,11 @@
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import { WsRpcGroup } from "@bigbud/contracts";
+import { RemoteRuntimeUpdateError } from "@bigbud/contracts/server/remoteBackendUpdate.ts";
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
 import { assert, it } from "@effect/vitest";
-import { Effect, Exit } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Cause, Effect, Exit, Option } from "effect";
+import { Headers } from "effect/http";
 import {
   grantsRuntimeUpdateSetupAuthority,
   makeRuntimeUpdateSetupAuthority,
@@ -53,7 +54,11 @@ it.effect("viewer_connection_denied_server_side", () =>
     );
     const denied = yield* runThroughMiddleware(authority, forged);
     assert.isTrue(Exit.isFailure(denied));
-    if (Exit.isFailure(denied)) assert.match(String(denied.cause), /unauthorized/);
+    if (Exit.isFailure(denied)) {
+      const error = Option.getOrUndefined(Cause.findErrorOption(denied.cause));
+      assert.instanceOf(error, RemoteRuntimeUpdateError);
+      assert.propertyVal(error, "code", "unauthorized");
+    }
     const granted = yield* runThroughMiddleware(
       authority,
       authority.authorizeHeaders(Headers.empty, laptop),

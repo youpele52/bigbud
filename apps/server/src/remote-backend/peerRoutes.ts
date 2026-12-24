@@ -4,6 +4,10 @@
  *
  * @module peerRoutes
  */
+import {
+  PeerInspectionRequest,
+  PeerInspectionReply,
+} from "@bigbud/contracts/server/remotePeer.inspection.ts";
 import type { PeerAction, PeerPermissionCeiling } from "@bigbud/contracts/server/remotePeer.ts";
 import {
   PEER_REQUEST_MAX_BYTES,
@@ -17,7 +21,7 @@ import {
   PeerFollowRequest,
 } from "@bigbud/contracts/server/remotePeer.wire.ts";
 import { Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
 import { peerWorkerDelegate } from "../peer-orchestration/peerWorker.delegate.ts";
@@ -42,7 +46,18 @@ import { readPeerCredential } from "./peerAuthorization.credential.ts";
 const strict = { onExcessProperty: "error" } as const;
 const headers = { "cache-control": "no-store" };
 
+export interface InspectionEndpoint {
+  readonly grantId: string;
+  readonly handle: (
+    grant: PeerGrant,
+    input: PeerInspectionRequest,
+  ) => Effect.Effect<PeerInspectionReply, PeerWorkerRefusal>;
+}
+const decodeInspection = Schema.decodeUnknownSync(PeerInspectionRequest);
+type RestrictedGrant = (grantId: string) => Effect.Effect<boolean>;
 function peerRoute<I, O>(
+  restricted: RestrictedGrant,
+  inspection: InspectionEndpoint | undefined,
   action: PeerAction,
   request: Schema.Decoder<I>,
   response: Schema.Encoder<O>,
@@ -58,10 +73,51 @@ function peerRoute<I, O>(
       const http = yield* HttpServerRequest.HttpServerRequest;
       const credential = readPeerCredential(http.headers);
       if (!credential) return HttpServerResponse.text("Forbidden", { status: 403 });
-      const input = yield* readMobileOwnerJson(PEER_REQUEST_MAX_BYTES, (value) =>
-        decode(value, strict),
-      );
-      if (input === null) return HttpServerResponse.text("Bad Request", { status: 400 });
+      const parsed = yield* readMobileOwnerJson(PEER_REQUEST_MAX_BYTES, (value) => {
+        if (value && typeof value === "object" && "protocol" in value)
+          return { kind: "inspection" as const, input: decodeInspection(value, strict) };
+        return { kind: "ordinary" as const, input: decode(value, strict) };
+      });
+      if (parsed === null) return HttpServerResponse.text("Bad Request", { status: 400 });
+      if (parsed.kind === "inspection") {
+        const body = parsed.input;
+        const expected =
+          body.phase === "cancel" ? "cancel" : body.phase === "ack" ? "status" : "delegate";
+        if (
+          !inspection ||
+          inspection.grantId !== credential.grantId ||
+          action !== expected ||
+          (body.phase !== "cancel" && process.env.BIGBUD_DISABLE_WORKSPACE_ACCESS === "1") ||
+          (body.phase === "prepare") !== (body.ticket === undefined) ||
+          (body.phase === "ack") !== (body.resultId !== undefined)
+        )
+          return HttpServerResponse.text("Unsupported scoped request", { status: 403 });
+        const grant = yield* admitPeerRequest({
+          credential,
+          action,
+          requested: {
+            runtimeMode: "approval-required",
+            providers: ["codex"],
+            workspaceRoots: [body.workspaceRoot],
+          },
+        });
+        if (
+          grant.grantId !== body.grantId ||
+          grant.workerAuthorityId !== body.workerAuthorityId ||
+          !grant.actions.includes("cancel") ||
+          !grant.actions.includes("status") ||
+          !grant.actions.includes("delegate")
+        )
+          return HttpServerResponse.text("Forbidden", { status: 403 });
+        const result = yield* inspection.handle(grant, body);
+        return HttpServerResponse.jsonUnsafe(
+          Schema.encodeUnknownSync(PeerInspectionReply)(result),
+          { headers },
+        );
+      }
+      if (inspection?.grantId === credential.grantId || (yield* restricted(credential.grantId)))
+        return HttpServerResponse.text("Inspection-only enrollment", { status: 403 });
+      const input = parsed.input;
       const grant = yield* admitPeerRequest({ credential, action, requested: requested(input) });
       const deps: PeerWorkerDeps = {
         engine: yield* OrchestrationEngineService,
@@ -78,33 +134,47 @@ function peerRoute<I, O>(
   );
 }
 
-export const remotePeerRoutesLayer = Layer.mergeAll(
-  peerRoute(
-    "delegate",
-    PeerDelegateRequest,
-    PeerDelegateResponse,
-    (input) => input.permissions,
-    peerWorkerDelegate,
-  ),
-  peerRoute(
-    "status",
-    PeerDispatchRef,
-    PeerChildStatus,
-    () => undefined,
-    (deps, grant, input) => peerWorkerStatus(deps, grant, input.dispatchId),
-  ),
-  peerRoute(
-    "follow",
-    PeerFollowRequest,
-    PeerChildStatus,
-    () => undefined,
-    (deps, grant, input) => peerWorkerFollow(deps, grant, input.dispatchId, input.waitMs),
-  ),
-  peerRoute(
-    "cancel",
-    PeerDispatchRef,
-    PeerChildStatus,
-    () => undefined,
-    (deps, grant, input) => peerWorkerCancel(deps, grant, input.dispatchId),
-  ),
-).pipe(Layer.provide(remotePeerAuthorizationLive));
+export const makeRemotePeerRoutesLayer = (
+  inspection?: InspectionEndpoint,
+  restricted: RestrictedGrant = () => Effect.succeed(false),
+) =>
+  Layer.mergeAll(
+    peerRoute(
+      restricted,
+      inspection,
+      "delegate",
+      PeerDelegateRequest,
+      PeerDelegateResponse,
+      (input) => input.permissions,
+      peerWorkerDelegate,
+    ),
+    peerRoute(
+      restricted,
+      inspection,
+      "status",
+      PeerDispatchRef,
+      PeerChildStatus,
+      () => undefined,
+      (deps, grant, input) => peerWorkerStatus(deps, grant, input.dispatchId),
+    ),
+    peerRoute(
+      restricted,
+      inspection,
+      "follow",
+      PeerFollowRequest,
+      PeerChildStatus,
+      () => undefined,
+      (deps, grant, input) => peerWorkerFollow(deps, grant, input.dispatchId, input.waitMs),
+    ),
+    peerRoute(
+      restricted,
+      inspection,
+      "cancel",
+      PeerDispatchRef,
+      PeerChildStatus,
+      () => undefined,
+      (deps, grant, input) => peerWorkerCancel(deps, grant, input.dispatchId),
+    ),
+  ).pipe(Layer.provide(remotePeerAuthorizationLive));
+
+export const remotePeerRoutesLayer = makeRemotePeerRoutesLayer();

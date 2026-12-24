@@ -1,0 +1,189 @@
+{
+  "kokoro": [
+    {
+      "name": "model.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/model.int8.onnx",
+      "bytes": 114202993,
+      "sha256": "75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/voices.bin",
+      "bytes": 28200960,
+      "sha256": "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/tokens.txt",
+      "bytes": 687,
+      "sha256": "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/lexicon-us-en.txt",
+      "bytes": 5956885,
+      "sha256": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"
+    }
+  ],
+  "kitten": [
+    {
+      "name": "model.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/model.int8.onnx",
+      "bytes": 24370878,
+      "sha256": "0ba1e21eda9c8bcc4a70ada7e0d27fefc9ba775aaa037547248ec71f9a3d9b7d"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/voices.bin",
+      "bytes": 3276800,
+      "sha256": "d520519c4a3519d44fcfcd943ed0b1e3c5da5cee0eea501d922fac1a93cd24dc"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/tokens.txt",
+      "bytes": 1064,
+      "sha256": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+      "bytes": 6305773,
+      "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+    }
+  ],
+  "kitten-micro": [
+    {
+      "name": "model.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/model.onnx",
+      "bytes": 41385869,
+      "sha256": "7cf07fcc77f3823c55fc9fb49594cfa421861a6eee9d63640cce708a174103f8"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/voices.bin",
+      "bytes": 3276800,
+      "sha256": "12ad10f1fcce8a458b5cf79769b8edd4ba0e11e9fb6532fd192c3500b2b37a5d"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/tokens.txt",
+      "bytes": 1064,
+      "sha256": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+      "bytes": 6305773,
+      "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+    }
+  ],
+  "kitten-mini": [
+    {
+      "name": "model.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/model.onnx",
+      "bytes": 78268913,
+      "sha256": "d2ba2913a135bf255840c053f6c77d23f735337992f3258cc238caf404e1949c"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/voices.bin",
+      "bytes": 3276800,
+      "sha256": "0e4965b46333db53ce09c73842623bf7055ea62c67f78803cb7ea9c16da6ac2b"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/tokens.txt",
+      "bytes": 1064,
+      "sha256": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+      "bytes": 6305773,
+      "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+    }
+  ],
+  "runtime": [
+    {
+      "name": "libsherpa-onnx-c-api.dylib",
+      "bytes": 6990576,
+      "sha256": "5668326ab575752b9a3414ac1b7a5c5be482a4ac9dc83a94d7a9badeb56e82e2"
+    },
+    {
+      "name": "libonnxruntime.dylib",
+      "bytes": 28775120,
+      "sha256": "3567d114f7299d559993e536d605a6f46d7bc9d2542004accc80ee9bf5457f0b"
+    }
+  ],
+  "archive": {
+    "name": "runtime.tar.bz2",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-osx-arm64-shared-lib.tar.bz2",
+    "bytes": 9616335,
+    "sha256": "9a4eed2cc5315d1de1edd5bba8c826605f1c2e319410c50c900f1b5df172751c"
+  },
+  "runtimes": {
+    "darwin-x64": {
+      "files": [
+        {
+          "name": "libsherpa-onnx-c-api.dylib",
+          "bytes": 7550256,
+          "sha256": "6dc6ffc7d72b28fdb89718be382254753721a79102c2f81b76990ae7fcd61de2"
+        },
+        {
+          "name": "libonnxruntime.dylib",
+          "bytes": 32315856,
+          "sha256": "2bf27180c09e6fd3f407c9ab25205ebf1ff95f2d53bfa35e35409b5849e0ac70"
+        }
+      ],
+      "archive": {
+        "name": "runtime.tar.bz2",
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-osx-x64-shared-lib.tar.bz2",
+        "bytes": 11005587,
+        "sha256": "eeec93f462987619adfa83799fecf81c7a919566909948f2bbfc241fba706397"
+      },
+      "memberDirectory": "sherpa-onnx-v2.0.4-osx-x64-shared-lib/lib"
+    },
+    "linux-x64": {
+      "files": [
+        {
+          "name": "libonnxruntime.so",
+          "bytes": 27026609,
+          "sha256": "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e"
+        },
+        {
+          "name": "libsherpa-onnx-c-api.so",
+          "bytes": 8088856,
+          "sha256": "601cc50a4d8c53db858e150dd2377b64a2be9016ce805b8acbfc54e1d47134e7"
+        }
+      ],
+      "archive": {
+        "name": "runtime.tar.bz2",
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-linux-x64-shared-lib.tar.bz2",
+        "bytes": 10803890,
+        "sha256": "aa6c181dc00285bb56ad0c9d7dcce77e536d44e265f96cb87da29cc8761ab242"
+      },
+      "memberDirectory": "sherpa-onnx-v2.0.4-linux-x64-shared-lib/lib"
+    },
+    "win32-x64": {
+      "files": [
+        {
+          "name": "onnxruntime.dll",
+          "bytes": 17799168,
+          "sha256": "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25"
+        },
+        {
+          "name": "sherpa-onnx-c-api.dll",
+          "bytes": 5864960,
+          "sha256": "31e8f5556639c8688dee865499f7684f40751bf4b7ffbc506bfdd5d1181991e4"
+        }
+      ],
+      "archive": {
+        "name": "runtime.tar.bz2",
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-lib.tar.bz2",
+        "bytes": 8720908,
+        "sha256": "895a0160132486804490370626028fc97eac9c2fa3fcf6284b838ebbe4d15050"
+      },
+      "memberDirectory": "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-lib/lib"
+    }
+  }
+}

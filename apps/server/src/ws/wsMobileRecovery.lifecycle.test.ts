@@ -13,13 +13,13 @@ import type { OrchestrationEngineShape } from "../orchestration/Services/Orchest
 import type { MobileRecoveryFrame } from "@bigbud/contracts/server/mobile.recovery";
 import { makeMobileRecoveryFrameStream } from "./wsMobileRecovery.ts";
 
-const threadId = ThreadId.makeUnsafe("mobile-recovery-lifecycle-thread");
+const threadId = ThreadId.make("mobile-recovery-lifecycle-thread");
 const serverEpoch = "mobile-recovery-lifecycle-server";
 
 function event(sequence: number, suffix = String(sequence)): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`mobile-recovery-lifecycle-event-${suffix}`),
+    eventId: EventId.make(`mobile-recovery-lifecycle-event-${suffix}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: "2026-09-10T00:00:00.000Z",

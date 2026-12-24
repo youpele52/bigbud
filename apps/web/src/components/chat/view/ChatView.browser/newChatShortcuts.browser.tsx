@@ -18,7 +18,7 @@ it.each([false, true])(
   "routes mod+n (alt=%s) to the correct project and directory",
   async (altKey) => {
     const snapshot = createSnapshotForTargetUser({
-      targetMessageId: MessageId.makeUnsafe("shortcut-context"),
+      targetMessageId: MessageId.make("shortcut-context"),
       targetText: "Shortcut context",
     });
     const project = snapshot.projects[0]!;
@@ -76,7 +76,7 @@ it.each([false, true])(
       );
       await vi.waitFor(() => {
         expect(
-          useComposerDraftStore.getState().getDraftThread(ThreadId.makeUnsafe(path.slice(1))),
+          useComposerDraftStore.getState().getDraftThread(ThreadId.make(path.slice(1))),
         ).toMatchObject({
           projectId: altKey ? BUILT_IN_CHATS_PROJECT_ID : PROJECT_ID,
           branch: altKey ? null : "main",
@@ -94,7 +94,7 @@ it.each([false, true])(
   "sidebar new chat button (Chats section=%s) matches its shortcut",
   async (inChats) => {
     const snapshot = createSnapshotForTargetUser({
-      targetMessageId: MessageId.makeUnsafe("sidebar-new-chat"),
+      targetMessageId: MessageId.make("sidebar-new-chat"),
       targetText: "Sidebar new chat",
     });
     const project = snapshot.projects[0]!;
@@ -123,7 +123,7 @@ it.each([false, true])(
       );
       await vi.waitFor(() => {
         expect(
-          useComposerDraftStore.getState().getDraftThread(ThreadId.makeUnsafe(path.slice(1))),
+          useComposerDraftStore.getState().getDraftThread(ThreadId.make(path.slice(1))),
         ).toMatchObject({
           projectId: inChats ? BUILT_IN_CHATS_PROJECT_ID : PROJECT_ID,
           branch: inChats ? null : "main",

@@ -7,7 +7,7 @@ import { ExecutionTargetId, TrimmedNonEmptyString } from "../core/baseSchemas";
  * runs each provider's bounded `--version` on the exact target (the production `probe_provider`
  * verb); nothing is installed, started or signed in.
  */
-export const RemoteHostProviderKind = Schema.Literals(["codex", "pi"]);
+export const RemoteHostProviderKind = Schema.Literals(["codex", "pi", "ohMyPi"]);
 export type RemoteHostProviderKind = typeof RemoteHostProviderKind.Type;
 
 export const ServerProbeRemoteHostProvidersInput = Schema.Struct({
@@ -31,9 +31,9 @@ export const ServerProbeRemoteHostProvidersResult = Schema.Struct({
 });
 export type ServerProbeRemoteHostProvidersResult = typeof ServerProbeRemoteHostProvidersResult.Type;
 
-export class ServerProbeRemoteHostProvidersError extends Schema.TaggedErrorClass<ServerProbeRemoteHostProvidersError>()(
+export class ServerProbeRemoteHostProvidersError extends Schema.TaggedError<ServerProbeRemoteHostProvidersError>()(
   "ServerProbeRemoteHostProvidersError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export interface RemoteHostProvidersNativeApi {

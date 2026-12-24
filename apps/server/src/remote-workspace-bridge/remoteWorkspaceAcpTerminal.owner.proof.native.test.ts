@@ -61,8 +61,8 @@ it.skipIf(!sshOwnerClientOptedIn || process.platform !== "darwin")(
               cwd: requestedCwd,
               operation: "print-working-directory",
               approval: {
-                requestId: ApprovalRequestId.makeUnsafe(requestId),
-                threadId: ThreadId.makeUnsafe("fixture-thread"),
+                requestId: ApprovalRequestId.make(requestId),
+                threadId: ThreadId.make("fixture-thread"),
                 sessionEpoch: 1,
                 acpSessionId: "fixture-session",
                 toolCallId: `call-${requestId}`,

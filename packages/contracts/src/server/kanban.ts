@@ -39,9 +39,9 @@ export const KanbanListResult = Schema.Struct({
 });
 export type KanbanListResult = typeof KanbanListResult.Type;
 
-export class KanbanListError extends Schema.TaggedErrorClass<KanbanListError>()("KanbanListError", {
+export class KanbanListError extends Schema.TaggedError<KanbanListError>()("KanbanListError", {
   message: TrimmedNonEmptyString,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const KanbanGetInput = Schema.Struct({
@@ -49,9 +49,9 @@ export const KanbanGetInput = Schema.Struct({
 });
 export type KanbanGetInput = typeof KanbanGetInput.Type;
 
-export class KanbanGetError extends Schema.TaggedErrorClass<KanbanGetError>()("KanbanGetError", {
+export class KanbanGetError extends Schema.TaggedError<KanbanGetError>()("KanbanGetError", {
   message: TrimmedNonEmptyString,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const KanbanCreateInput = Schema.Struct({
@@ -62,11 +62,11 @@ export const KanbanCreateInput = Schema.Struct({
 });
 export type KanbanCreateInput = typeof KanbanCreateInput.Type;
 
-export class KanbanCreateError extends Schema.TaggedErrorClass<KanbanCreateError>()(
+export class KanbanCreateError extends Schema.TaggedError<KanbanCreateError>()(
   "KanbanCreateError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -78,11 +78,11 @@ export const KanbanUpdateInput = Schema.Struct({
 });
 export type KanbanUpdateInput = typeof KanbanUpdateInput.Type;
 
-export class KanbanUpdateError extends Schema.TaggedErrorClass<KanbanUpdateError>()(
+export class KanbanUpdateError extends Schema.TaggedError<KanbanUpdateError>()(
   "KanbanUpdateError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -96,11 +96,11 @@ export const KanbanDeleteResult = Schema.Struct({
 });
 export type KanbanDeleteResult = typeof KanbanDeleteResult.Type;
 
-export class KanbanDeleteError extends Schema.TaggedErrorClass<KanbanDeleteError>()(
+export class KanbanDeleteError extends Schema.TaggedError<KanbanDeleteError>()(
   "KanbanDeleteError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -111,9 +111,9 @@ export const KanbanMoveInput = Schema.Struct({
 });
 export type KanbanMoveInput = typeof KanbanMoveInput.Type;
 
-export class KanbanMoveError extends Schema.TaggedErrorClass<KanbanMoveError>()("KanbanMoveError", {
+export class KanbanMoveError extends Schema.TaggedError<KanbanMoveError>()("KanbanMoveError", {
   message: TrimmedNonEmptyString,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const KanbanReorderInput = Schema.Struct({
@@ -123,10 +123,10 @@ export const KanbanReorderInput = Schema.Struct({
 });
 export type KanbanReorderInput = typeof KanbanReorderInput.Type;
 
-export class KanbanReorderError extends Schema.TaggedErrorClass<KanbanReorderError>()(
+export class KanbanReorderError extends Schema.TaggedError<KanbanReorderError>()(
   "KanbanReorderError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

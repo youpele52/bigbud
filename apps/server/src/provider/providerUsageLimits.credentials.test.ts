@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -10,7 +10,6 @@ import {
   cursorUsageCredentialFromToken,
   readCursorUsageCredential,
 } from "./Layers/Cursor/Provider.usageLimits.credentials.ts";
-import { readOpencodeGoUsageCredential } from "./Layers/Opencode/Provider.usageLimits.credentials.ts";
 
 const directories: string[] = [];
 const execute = promisify(execFile);
@@ -152,75 +151,5 @@ describe("read-only Cursor desktop credentials", () => {
     const home = await directory();
     expect(await readCursorUsageCredential(join(home, "absent.db"))).toBeUndefined();
     expect(await readdir(home)).toEqual([]);
-  });
-});
-
-describe("provider-scoped OpenCode Go credentials", () => {
-  async function fixture(record: unknown) {
-    const home = await directory();
-    const root = join(home, ".local", "share", "opencode");
-    await mkdir(root, { recursive: true });
-    const path = join(root, "auth.json");
-    await writeFile(path, JSON.stringify(record));
-    return { home, path };
-  }
-
-  it("reads only the Go API entry without writing the file", async () => {
-    const { home, path } = await fixture({
-      opencode: { type: "api", key: "zen-key" },
-      "opencode-go": { type: "api", key: "go-key" },
-    });
-    const before = await readFile(path);
-    const modified = (await stat(path)).mtimeMs;
-    expect(await readOpencodeGoUsageCredential({ home, env: {} })).toEqual({
-      secret: "go-key",
-      headers: { Authorization: "Bearer go-key" },
-    });
-    expect(await readFile(path)).toEqual(before);
-    expect((await stat(path)).mtimeMs).toBe(modified);
-  });
-
-  it.each([
-    { opencode: { type: "api", key: "zen-key" } },
-    { "opencode-go": { type: "oauth", access: "oauth-secret" } },
-    { "opencode-go": { type: "api", key: "" } },
-  ])("does not use unrelated or absent credentials", async (record) => {
-    const { home } = await fixture(record);
-    expect(
-      await readOpencodeGoUsageCredential({ home, env: { OPENCODE_API_KEY: "unscoped-key" } }),
-    ).toBeUndefined();
-  });
-
-  it("accepts an explicit Go environment key without needing a credential file", async () => {
-    const home = await directory();
-    expect(
-      (await readOpencodeGoUsageCredential({ home, env: { OPENCODE_GO_API_KEY: "go-key" } }))
-        ?.secret,
-    ).toBe("go-key");
-    expect(await readdir(home)).toEqual([]);
-  });
-
-  it("supports absolute XDG data paths", async () => {
-    const home = await directory();
-    const root = join(home, "xdg");
-    await mkdir(join(root, "opencode"), { recursive: true });
-    await writeFile(
-      join(root, "opencode", "auth.json"),
-      JSON.stringify({ "opencode-go": { type: "api", key: "go-key" } }),
-    );
-    expect(
-      (await readOpencodeGoUsageCredential({ home, env: { XDG_DATA_HOME: root } }))?.secret,
-    ).toBe("go-key");
-  });
-
-  it("rejects oversized files and header injection", async () => {
-    const { home, path } = await fixture({ "opencode-go": { type: "api", key: "go\r\ninjected" } });
-    await expect(readOpencodeGoUsageCredential({ home, env: {} })).rejects.toThrow(
-      "Invalid OpenCode Go API key",
-    );
-    await writeFile(path, "x".repeat(256 * 1024 + 1));
-    await expect(readOpencodeGoUsageCredential({ home, env: {} })).rejects.toThrow(
-      "Invalid OpenCode credential file",
-    );
   });
 });

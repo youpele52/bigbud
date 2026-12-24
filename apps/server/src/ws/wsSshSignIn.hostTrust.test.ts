@@ -17,7 +17,7 @@ vi.mock("../ssh/sshOwnerProductionPicker.ts", () => ({
 import { unlockSshKeyEffect, unlockSshPasswordEffect } from "./wsExecutionTargetVerification.ts";
 import { keyboardInteractiveFailure } from "./wsSshKeyboardInteractive.ts";
 
-const executionTargetId = ExecutionTargetId.makeUnsafe("ssh:host=box&auth=password");
+const executionTargetId = ExecutionTargetId.make("ssh:host=box&auth=password");
 const hostTrust = {
   challengeId: "rust-owner:x",
   host: "box",

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { isReceiptRescanDue, RECEIPT_RESCAN_INTERVAL_MS } from "./EventLogMaintenance.batches.ts";
 import { makeEventLogMaintenance } from "./EventLogMaintenance.ts";

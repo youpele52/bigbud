@@ -17,19 +17,19 @@ function makeThreadMessageSentEvent(input: {
   streaming: boolean;
 }): OrchestrationEvent {
   return {
-    eventId: EventId.makeUnsafe("event-1"),
+    eventId: EventId.make("event-1"),
     sequence: 1,
     aggregateKind: "thread",
-    aggregateId: ThreadId.makeUnsafe("thread-1"),
+    aggregateId: ThreadId.make("thread-1"),
     occurredAt: "2026-05-12T12:00:00.000Z",
-    commandId: CommandId.makeUnsafe("command-1"),
+    commandId: CommandId.make("command-1"),
     causationEventId: null,
     correlationId: null,
     metadata: {},
     type: "thread.message-sent",
     payload: {
-      threadId: ThreadId.makeUnsafe("thread-1"),
-      messageId: MessageId.makeUnsafe("assistant-1"),
+      threadId: ThreadId.make("thread-1"),
+      messageId: MessageId.make("assistant-1"),
       role: "assistant",
       text: input.text,
       turnId: null,
@@ -59,7 +59,7 @@ describe("__root orchestration event helpers", () => {
       makeThreadMessageSentEvent({ text: "hello", streaming: true }),
       {
         ...makeThreadMessageSentEvent({ text: " world", streaming: true }),
-        eventId: EventId.makeUnsafe("event-2"),
+        eventId: EventId.make("event-2"),
         sequence: 2,
         occurredAt: "2026-05-12T12:00:01.000Z",
       },
@@ -78,7 +78,7 @@ describe("__root orchestration event helpers", () => {
     const delta = makeThreadMessageSentEvent({ text: " suffix", streaming: true });
     const completion = {
       ...makeThreadMessageSentEvent({ text: "", streaming: false }),
-      eventId: EventId.makeUnsafe("event-2"),
+      eventId: EventId.make("event-2"),
       sequence: 2,
       occurredAt: "2026-05-12T12:00:01.000Z",
     };
@@ -89,7 +89,7 @@ describe("__root orchestration event helpers", () => {
   it("still coalesces a nonempty authoritative completion", () => {
     const completion = {
       ...makeThreadMessageSentEvent({ text: "complete response", streaming: false }),
-      eventId: EventId.makeUnsafe("event-2"),
+      eventId: EventId.make("event-2"),
       sequence: 2,
       occurredAt: "2026-05-12T12:00:01.000Z",
     };

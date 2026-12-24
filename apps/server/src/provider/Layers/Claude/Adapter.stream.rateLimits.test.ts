@@ -4,6 +4,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Random } from "effect";
 
 import { makeDeterministicRandomService, makeHarness } from "./Adapter.test.helpers.ts";
+import { sdkApiRetryFixture } from "./Adapter.sdk.fixtures.ts";
 import { replayClaudeMessages } from "./Adapter.stream.subagents.test.helpers.ts";
 
 const SESSION = "sdk-session-limits";
@@ -50,6 +51,19 @@ const warnings = (events: ReadonlyArray<ProviderRuntimeEvent>) =>
   events.filter((event): event is Warning => event.type === "runtime.warning");
 
 describe("Claude rate limits", () => {
+  it.effect("projects only known usage-limit fields from a retry", () =>
+    Effect.gen(function* () {
+      const events = yield* run({
+        ...sdkApiRetryFixture(),
+        usage_limit: { rate_limit_type: "five_hour", resets_at: 1790000000 },
+      });
+      const event = events.find((e) => e.type === "account.rate-limits.updated");
+      assert.deepEqual(event?.payload, {
+        rateLimits: { status: "rejected", rateLimitType: "five_hour", resetsAt: 1790000000 },
+      });
+      assert.equal(warnings(events).length, 1);
+    }),
+  );
   it.effect("publishes bounded rate-limit info without a warning while allowed", () =>
     Effect.gen(function* () {
       const events = yield* run(rateLimit("allowed", { secretField: "drop me" }));

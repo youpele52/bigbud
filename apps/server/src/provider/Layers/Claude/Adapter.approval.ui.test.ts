@@ -58,7 +58,7 @@ describe("Claude approval producer-to-UI contract", () => {
         if (opened?.type !== "request.opened") return;
         assert.equal(opened.payload.sessionApprovalAvailable, mode === "available");
         const actions = getPendingApprovalActions({
-          requestId: ApprovalRequestId.makeUnsafe(String(opened.requestId)),
+          requestId: ApprovalRequestId.make(String(opened.requestId)),
           sessionApprovalAvailable: opened.payload.sessionApprovalAvailable,
           sessionApprovalLabel: opened.payload.sessionApprovalLabel,
         });
@@ -67,9 +67,7 @@ describe("Claude approval producer-to-UI contract", () => {
           mode === "available",
         );
         if (mode !== "available") assert.isUndefined(opened.payload.sessionApprovalLabel);
-        const pending = harness.context.pendingApprovals.get(
-          ApprovalRequestId.makeUnsafe("ui-contract"),
-        );
+        const pending = harness.context.pendingApprovals.get(ApprovalRequestId.make("ui-contract"));
         yield* Deferred.succeed(pending!.decision, "decline");
         yield* Effect.promise(() => result);
       }),

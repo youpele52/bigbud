@@ -10,7 +10,7 @@ import { resolveV2RemoteLocation } from "./Application.remoteLocation.ts";
 import type { OrchestrationEngineShape } from "../../../orchestration/Services/OrchestrationEngine.ts";
 
 it("infers the actual worktree/project/default, never a supplied legacy directory for installation or a plugin config override", async () => {
-  const threadId = ThreadId.makeUnsafe("inferred-thread");
+  const threadId = ThreadId.make("inferred-thread");
   const thread = {
     id: threadId,
     projectId: "project",
@@ -57,7 +57,7 @@ it("infers the actual worktree/project/default, never a supplied legacy director
 
 function canonicalLocation() {
   const thread = {
-    id: ThreadId.makeUnsafe("cold-local-thread"),
+    id: ThreadId.make("cold-local-thread"),
     projectId: "linked-project",
     worktreePath: null as string | null,
     deletedAt: null as string | null,
@@ -210,7 +210,7 @@ it.each([
 );
 
 it("does not recover a hydration failure or absent engine through arbitrary directory fallback", async () => {
-  const threadId = ThreadId.makeUnsafe("failed-hydration");
+  const threadId = ThreadId.make("failed-hydration");
   const getReadModel = vi.fn();
   const engine = {
     ensureThreadState: () => Effect.die(new Error("canonical hydration failed")),

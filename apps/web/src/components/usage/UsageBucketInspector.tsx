@@ -1,5 +1,6 @@
 import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
 
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { Button } from "../ui/button";
 import { usageSourceLabel } from "./UsageAccounting.logic";
 import type { UsageBucketDetail } from "./UsagePage.buckets.logic";
@@ -26,6 +27,7 @@ export function UsageBucketInspector({
   readonly onClear: () => void;
   readonly showTurnMetrics?: boolean;
 }) {
+  const timestampFormat = useTimestampFormat();
   const { bucket } = detail;
   const rows: ReadonlyArray<readonly [string, string | null]> = [
     ["Share of range", formatSharePercent(detail.shareOfRange)],
@@ -49,7 +51,7 @@ export function UsageBucketInspector({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-xs font-normal text-muted-foreground">
-            {formatBucketTooltipLabel(bucket.bucketStart, range)}
+            {formatBucketTooltipLabel(bucket.bucketStart, range, timestampFormat)}
           </h3>
           <div className="text-2xl font-semibold text-foreground">
             {formatCompactNumber(bucket.usedTokens)}

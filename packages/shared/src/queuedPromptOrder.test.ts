@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { insertQueuedPrompt } from "./queuedPromptOrder";
 
 const prompt = (id: string, alreadySent?: boolean) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   text: id,
   createdAt: "2026-10-22T00:00:00.000Z",
   ...(alreadySent ? { alreadySent } : {}),

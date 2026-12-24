@@ -23,7 +23,7 @@
  */
 import { ThreadId } from "@bigbud/contracts";
 import { Cause, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ProjectionThreadRepositoryShape } from "../../persistence/Services/ProjectionThreads.ts";
 import { trimProvenThreadHistory } from "./CanonicalThreadCleanup.chunked.ts";
@@ -32,6 +32,7 @@ import {
   recordDeferredCanonicalCleanupFailure,
 } from "./CanonicalThreadCleanup.retry.ts";
 import { finalizeThreadCanonicalHistoryWithCoverage } from "./CanonicalThreadCleanup.ts";
+import { toErrorWithSqlCause } from "../../persistence/Errors.ts";
 
 export const SOFT_DELETED_PURGE_BATCH = 25;
 
@@ -76,7 +77,7 @@ export const runSoftDeletedThreadPurgeTick = Effect.fn("runSoftDeletedThreadPurg
   let purged = 0;
   let failed = 0;
   for (const row of rows) {
-    const threadId = ThreadId.makeUnsafe(row.threadId);
+    const threadId = ThreadId.make(row.threadId);
     const deleteProjection = input.threads
       .deleteById({ threadId, threadIds: [threadId] })
       .pipe(
@@ -95,9 +96,7 @@ export const runSoftDeletedThreadPurgeTick = Effect.fn("runSoftDeletedThreadPurg
       yield* finalizeThreadCanonicalHistoryWithCoverage({
         sql,
         threadId,
-        recordCheckpoint: deleteProjection.pipe(
-          Effect.mapError((error) => new Error(String(error))),
-        ),
+        recordCheckpoint: deleteProjection.pipe(Effect.mapError(toErrorWithSqlCause)),
       });
       return true;
     }).pipe(Effect.exit);

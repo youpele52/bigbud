@@ -1,5 +1,7 @@
+import { TerminalHelperSetupAuthority } from "@bigbud/contracts/server/rpc.remoteAgent.ts";
 import { Effect, Exit, Layer, Option, PubSub, Queue, Scope, Stream } from "effect";
 import { WS_METHODS, WsRpcGroup } from "@bigbud/contracts";
+import { WorkspaceAccessAuthority } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 import { ThreadRetentionMutationAuthorization } from "@bigbud/contracts/server/rpc.retention";
 import type { ServerThreadRetentionError } from "@bigbud/contracts/server/threadRetention";
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
@@ -8,8 +10,8 @@ import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc
 import { TransferPeerAuthority } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { TransferAuthorizationError } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
-import { RpcSchema, RpcSerialization, RpcServer } from "effect/unstable/rpc";
-import type * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import { RpcSchema, RpcSerialization, RpcServer } from "effect/rpc";
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { BrowserUploadPeerAuthority } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 import type { BrowserUploadAuthorizationError } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 
@@ -137,12 +139,16 @@ export class BrowserWsRpcHarness {
       supportsAck: true,
       supportsTransferables: false,
       supportsSpanPropagation: true,
+      supportsNotifications: false,
+      codecFor: RpcSerialization.json.codecFor,
     });
     void Effect.runPromise(
       RpcServer.make(WsRpcGroup).pipe(
         Effect.provide(
           Layer.mergeAll(
             this.makeLayer(),
+            Layer.succeed(TerminalHelperSetupAuthority, (effect) => effect),
+            Layer.succeed(WorkspaceAccessAuthority, (effect) => effect),
             Layer.succeed(ThreadRetentionMutationAuthorization, allowRetentionMutations),
             Layer.succeed(RemoteRuntimeUpdateSetupAuthority, allowRuntimeUpdates),
             Layer.succeed(ProviderProvisioningSetupAuthority, allowProviderProvisioning),

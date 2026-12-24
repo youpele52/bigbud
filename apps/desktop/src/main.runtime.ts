@@ -40,6 +40,16 @@ export function applyLinuxRuntimeSwitches(
   }
 
   appInstance.commandLine.appendSwitch("class", wmClass);
+  if (
+    runtimeConfig.ozonePlatform === "wayland" ||
+    (!runtimeConfig.ozonePlatform && process.env.XDG_SESSION_TYPE === "wayland")
+  ) {
+    const features = new Set(
+      appInstance.commandLine.getSwitchValue("enable-features").split(",").filter(Boolean),
+    );
+    features.add("GlobalShortcutsPortal");
+    appInstance.commandLine.appendSwitch("enable-features", [...features].join(","));
+  }
   if (runtimeConfig.ozonePlatform) {
     appInstance.commandLine.appendSwitch("ozone-platform", runtimeConfig.ozonePlatform);
   }

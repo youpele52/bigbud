@@ -39,7 +39,7 @@ describe("recent running terminal provider", () => {
     agent("older", "claudeAgent", 1);
     store().applyTerminalEvent(
       makeTerminalEvent("agentIdentity", {
-        threadId: ThreadId.makeUnsafe("other"),
+        threadId: ThreadId.make("other"),
         provider: "claudeAgent",
         createdAt: at(5),
       }),

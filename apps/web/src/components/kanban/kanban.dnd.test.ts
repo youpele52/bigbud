@@ -1,5 +1,7 @@
-import { KanbanCardId } from "@bigbud/contracts";
+import { KanbanCardId, ProjectId } from "@bigbud/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { BIGBUD_FILES_PANEL_DRAG_MIME, parseFilesPanelDragEntry } from "../files/filesPanel.dnd";
 
 import {
   BIGBUD_KANBAN_CARD_DRAG_MIME,
@@ -99,15 +101,25 @@ describe("kanban.dnd", () => {
       },
     } as unknown as React.DragEvent<HTMLElement>;
 
-    const cardId = KanbanCardId.makeUnsafe("kanban/global/task-1.md");
+    const cardId = KanbanCardId.make("kanban/global/task-1.md");
     prepareKanbanCardDragStart(event, {
       cardId,
       title: "What does feel like",
       absolutePath: "/tmp/kanban/global/task-1.md",
+      projectId: ProjectId.make("project-1"),
     });
 
     expect(setData).toHaveBeenCalledWith(BIGBUD_KANBAN_CARD_DRAG_MIME, cardId);
     expect(setData).toHaveBeenCalledWith("text/plain", "What does feel like");
+    const filesEntry = setData.mock.calls.find(
+      ([mime]) => mime === BIGBUD_FILES_PANEL_DRAG_MIME,
+    )?.[1];
+    expect(parseFilesPanelDragEntry(filesEntry)).toEqual({
+      name: "What does feel like.md",
+      path: "/tmp/kanban/global/task-1.md",
+      entryKind: "file",
+      workspaceItem: { kind: "kanban-card", id: cardId, projectId: "project-1" },
+    });
     expect(setDragImage).toHaveBeenCalledTimes(1);
     expect(appended[0]?.className).toContain("rounded-2xl");
     expect(appended[0]?.style.borderRadius).toBe("1rem");

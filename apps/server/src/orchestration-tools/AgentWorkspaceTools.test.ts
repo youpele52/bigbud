@@ -6,9 +6,9 @@ import type { ProjectionKanbanRepositoryShape } from "../persistence/Services/Pr
 import type { ProjectionNoteRepositoryShape } from "../persistence/Services/ProjectionNotes.ts";
 import { AGENT_WORKSPACE_TOOL_NAMES, makeAgentWorkspaceTool } from "./AgentWorkspaceTools.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const projectId = ProjectId.makeUnsafe("project-1");
-const otherProjectId = ProjectId.makeUnsafe("project-2");
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
+const otherProjectId = ProjectId.make("project-2");
 const readModel = () =>
   ({ threads: [{ id: threadId, projectId }] }) as unknown as OrchestrationReadModel;
 
@@ -153,6 +153,37 @@ describe("AgentWorkspaceTools", () => {
     await expect(execute(dependencies(), "list_notes", { scope: "other" })).rejects.toThrow(
       "Invalid scope filter",
     );
+  });
+
+  it("serves global items to threads without a project and rejects project scope", async () => {
+    const deps = dependencies({
+      noteValues: [note({ noteId: "global-note", projectId: null })],
+      cardValues: [card({ cardId: "global-card", projectId: null })],
+    });
+    const projectless = {
+      ...deps,
+      engine: {
+        getReadModel: () =>
+          Effect.succeed({
+            threads: [{ id: threadId, projectId: null }],
+          } as unknown as OrchestrationReadModel),
+      },
+    };
+    await expect(execute(projectless, "list_notes")).resolves.toMatchObject({
+      notes: [{ noteId: "global-note", scope: "global" }],
+    });
+    await expect(
+      execute(projectless, "get_kanban_card", { cardId: "global-card" }),
+    ).resolves.toMatchObject({ cardId: "global-card", scope: "global" });
+    await expect(
+      execute(projectless, "create_note", { scope: "global", title: "New" }),
+    ).resolves.toMatchObject({ projectId: null, scope: "global" });
+    await expect(execute(projectless, "list_notes", { scope: "project" })).rejects.toThrow(
+      "Current project not found",
+    );
+    await expect(
+      execute(projectless, "create_kanban_card", { scope: "project", title: "New" }),
+    ).rejects.toThrow("Current project not found");
   });
 
   it("rejects an item belonging to another project as not found", async () => {

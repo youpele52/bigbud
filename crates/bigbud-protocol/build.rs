@@ -9,9 +9,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/resource_cleanup.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/search.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_scoped.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_copy.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_publication.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_host.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/transfer.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_agent.proto");
+    println!("cargo:rerun-if-changed=../../protocol/terminal-handoff/v1.proto");
+    println!("cargo:rerun-if-changed=../../protocol/delivery/worker.proto");
+    println!("cargo:rerun-if-changed=../../protocol/delivery/v1.proto");
+    println!("cargo:rerun-if-changed=../../protocol/maintenance/v1.proto");
 
     let protoc = protoc_bin_vendored::protoc_bin_path()
         .map_err(|error| format!("failed to resolve the vendored protobuf compiler: {error}"))?;
@@ -50,6 +57,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "terminal_host_inventory_response",
         "terminal_host_retire_ssh_spawn_request",
         "terminal_host_retire_ssh_spawn_response",
+        "supervisor_upgrade_request",
+        "supervisor_upgrade_refusal",
         "write_patch_request",
         "write_patch_response",
         "transfer_open_request",
@@ -93,6 +102,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &["../../protocol"],
         )
         .map_err(|error| format!("failed to compile computer-use protocol: {error}"))?;
+
+    config
+        .compile_protos(
+            &[
+                "../../protocol/delivery/worker.proto",
+                "../../protocol/delivery/v1.proto",
+                "../../protocol/maintenance/v1.proto",
+                "../../protocol/terminal-handoff/v1.proto",
+            ],
+            &["../../protocol"],
+        )
+        .map_err(|error| format!("failed to compile worker protocols: {error}"))?;
 
     Ok(())
 }

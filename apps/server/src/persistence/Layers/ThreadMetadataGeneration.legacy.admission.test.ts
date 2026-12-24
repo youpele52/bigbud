@@ -1,7 +1,7 @@
 import { EventId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -180,14 +180,14 @@ it.layer(SqlitePersistenceMemory)("legacy metadata admission", (it) => {
   );
 });
 
-const threadId = ThreadId.makeUnsafe("bounded-scan");
+const threadId = ThreadId.make("bounded-scan");
 const modelEvidence: LegacyMetadataEvidence = {
   key: "model",
   commandId: "model-command",
   witness: "accepted",
   sequence: 1,
   activity: {
-    id: EventId.makeUnsafe("model"),
+    id: EventId.make("model"),
     kind: "text-generation.model-succeeded",
     tone: "info",
     summary: "Successful model",

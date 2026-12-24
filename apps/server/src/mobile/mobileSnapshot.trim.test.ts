@@ -24,15 +24,15 @@ const modelSelection: ModelSelection = {
 };
 
 const createdAt = "2026-01-01T00:00:00.000Z";
-const projectId = ProjectId.makeUnsafe("project-mobile-trim");
-const activeThreadId = ThreadId.makeUnsafe("thread-active");
-const archivedThreadId = ThreadId.makeUnsafe("thread-archived");
-const latestTurnId = TurnId.makeUnsafe("turn-1");
-const oldTurnId = TurnId.makeUnsafe("turn-old");
+const projectId = ProjectId.make("project-mobile-trim");
+const activeThreadId = ThreadId.make("thread-active");
+const archivedThreadId = ThreadId.make("thread-archived");
+const latestTurnId = TurnId.make("turn-1");
+const oldTurnId = TurnId.make("turn-old");
 
 function makeMessage(index: number) {
   return {
-    id: MessageId.makeUnsafe(`message-${index}`),
+    id: MessageId.make(`message-${index}`),
     role: "user" as const,
     text: `message ${index}`,
     createdAt: `2026-01-01T00:00:${String(index).padStart(2, "0")}.000Z`,
@@ -48,7 +48,7 @@ function makeActivity(
   options?: { turnId?: TurnId; createdAt?: string },
 ): OrchestrationThreadActivity {
   return {
-    id: EventId.makeUnsafe(id),
+    id: EventId.make(id),
     kind,
     summary: id,
     tone: "info",
@@ -141,7 +141,7 @@ describe("trimOrchestrationSnapshotForMobile", () => {
               assistantMessageId: null,
               files: [],
               checkpointTurnCount: 1,
-              checkpointRef: CheckpointRef.makeUnsafe("checkpoint-ref"),
+              checkpointRef: CheckpointRef.make("checkpoint-ref"),
             },
           ],
           watchingThreads: [{ threadId: archivedThreadId, title: "Other" }],
@@ -164,8 +164,8 @@ describe("trimOrchestrationSnapshotForMobile", () => {
       `message ${MOBILE_SNAPSHOT_MAX_MESSAGES_PER_THREAD + 4}`,
     );
     expect(snapshot.threads[0]?.activities.map((activity) => activity.id)).toEqual([
-      EventId.makeUnsafe("tool-current"),
-      EventId.makeUnsafe("approval-open"),
+      EventId.make("tool-current"),
+      EventId.make("approval-open"),
     ]);
     expect(snapshot.threads[0]?.proposedPlans).toHaveLength(1);
     expect(snapshot.threads[0]?.proposedPlans[0]?.turnId).toBe(latestTurnId);

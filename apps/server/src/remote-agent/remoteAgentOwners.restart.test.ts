@@ -23,7 +23,7 @@ import {
   type RemoteAgentRegistry,
 } from "./remoteAgentInstall.registry.ts";
 import { ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { configureRemoteAgentOwners } from "./remoteAgentOwners.ts";
 import { makeOwnedRemoteAgentProcess } from "./remoteAgentOwnedProcess.ts";
 import { makeRemoteAgentToolRunner } from "./remoteAgentToolRunner.ts";
@@ -325,7 +325,7 @@ describe("application terminal owner recovery after server services restart", ()
         );
         const result = await runtime.runPromise(
           manager.open({
-            threadId: ThreadId.makeUnsafe("thread"),
+            threadId: ThreadId.make("thread"),
             terminalId: "terminal",
             executionTargetId: "ssh:fixture",
             cwd: "/workspace",

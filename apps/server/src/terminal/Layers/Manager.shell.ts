@@ -1,7 +1,8 @@
 import path from "node:path";
 
 import { type TerminalDropPathMode } from "@bigbud/contracts";
-import { Data, Encoding } from "effect";
+import { Data } from "effect";
+import * as Base64Url from "effect/encoding/Base64Url";
 
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 export {
@@ -271,11 +272,11 @@ export function legacySafeThreadId(threadId: string): string {
 }
 
 export function toSafeThreadId(threadId: string): string {
-  return `terminal_${Encoding.encodeBase64Url(threadId)}`;
+  return `terminal_${Base64Url.encode(threadId)}`;
 }
 
 export function toSafeTerminalId(terminalId: string): string {
-  return Encoding.encodeBase64Url(terminalId);
+  return Base64Url.encode(terminalId);
 }
 
 export function toSessionKey(threadId: string, terminalId: string): string {

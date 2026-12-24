@@ -3,10 +3,13 @@ import { useRef, type MutableRefObject } from "react";
 import type { KeybindingCommand, NativeApi, ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import {
   isTerminalClearShortcut,
-  resolveShortcutCommand,
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../../models/keybindings";
+import {
+  dispatchRegisteredWindowShortcutHandlers,
+  resolveShortcutCommandForEvent,
+} from "../keybindings/shortcutDispatchCoordinator";
 import { writeSystemMessage } from "./ThreadTerminalDrawer.logic";
 
 const TERMINAL_PASSTHROUGH_COMMANDS = new Set<KeybindingCommand>([
@@ -50,6 +53,8 @@ interface AttachTerminalKeybindingsInput {
   readonly sendInput?: (data: string) => void;
   /** Opens the view's find bar; without it the find shortcut is left to the app. */
   readonly onFind?: () => void;
+  /** → or Tab accepting a command suggestion; true when the key was used. */
+  readonly onSuggestionKey?: (event: KeyboardEvent) => boolean;
 }
 
 interface TerminalKeyEventHandlerInput extends Omit<AttachTerminalKeybindingsInput, "terminal"> {
@@ -95,6 +100,7 @@ export function createTerminalKeyEventHandler({
   writeNotice = writeSystemMessage,
   sendInput,
   onFind,
+  onSuggestionKey,
 }: TerminalKeyEventHandlerInput): (event: KeyboardEvent) => boolean {
   const sendTerminalInput = async (data: string, fallbackError: string) => {
     const activeTerminal = terminalRef.current;
@@ -117,8 +123,12 @@ export function createTerminalKeyEventHandler({
       return false;
     }
 
+    if (event.type === "keydown" && dispatchRegisteredWindowShortcutHandlers(event)) {
+      return false;
+    }
+
     const currentKeybindings = keybindingsRef.current;
-    const command = resolveShortcutCommand(event, currentKeybindings, {
+    const command = resolveShortcutCommandForEvent(event, currentKeybindings, {
       context: { terminalFocus: true, terminalOpen: true },
     });
     if (command === "terminal.find" && onFind) {
@@ -135,6 +145,9 @@ export function createTerminalKeyEventHandler({
     if (command && TERMINAL_PASSTHROUGH_COMMANDS.has(command)) return false;
 
     if (!acceptsInput()) return false;
+
+    // Only while a suggestion is visible and still matches; otherwise the key reaches the shell.
+    if (onSuggestionKey?.(event)) return false;
 
     const navigationData = terminalNavigationShortcutData(event);
     if (navigationData !== null) {

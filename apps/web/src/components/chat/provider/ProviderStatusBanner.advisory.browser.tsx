@@ -74,7 +74,7 @@ describe("OpenCode retained-history advisory dismissal", () => {
     );
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(OPENCODE_RETAINED_HISTORY_ADVISORY);
+      .toMatchTextContent(OPENCODE_RETAINED_HISTORY_ADVISORY);
     await page.getByLabelText("Dismiss provider status").click();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     expect(localStorage.getItem(RETAINED_HISTORY_DISMISSAL_KEY)).toBeNull();
@@ -133,19 +133,19 @@ describe("OpenCode retained-history advisory dismissal", () => {
       await screen.rerender(<ProviderStatusBanner status={status} />);
       await expect
         .element(page.getByRole("alert"))
-        .toHaveTextContent(status.message!.split(" Logical native")[0]!);
+        .toMatchTextContent(status.message!.split(" Logical native")[0]!);
       await expect
         .element(page.getByRole("alert"))
-        .not.toHaveTextContent(OPENCODE_RETAINED_HISTORY_ADVISORY);
+        .not.toMatchTextContent(OPENCODE_RETAINED_HISTORY_ADVISORY);
     }
     await screen.rerender(
       <ProviderStatusBanner
         status={nativeStatus({ status: "error", message: OPENCODE_RETAINED_HISTORY_ADVISORY })}
       />,
     );
-    await expect.element(page.getByRole("alert")).toHaveTextContent("provider is unavailable");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("provider is unavailable");
     await screen.rerender(<ProviderStatusBanner status={nativeStatus({ provider: "opencode" })} />);
-    await expect.element(page.getByRole("alert")).toHaveTextContent(nativeMessage);
+    await expect.element(page.getByRole("alert")).toMatchTextContent(nativeMessage);
     await page.getByLabelText("Dismiss provider status").click();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     await screen.rerender(
@@ -160,13 +160,13 @@ describe("OpenCode retained-history advisory dismissal", () => {
     mocks.state!.dismiss();
     const message = `Native readiness failed: ${OPENCODE_RETAINED_HISTORY_ADVISORY} Check required setup.`;
     const screen = await render(<ProviderStatusBanner status={nativeStatus({ message })} />);
-    await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+    await expect.element(page.getByRole("alert")).toMatchTextContent(message);
     await screen.rerender(
       <ProviderStatusBanner
         status={nativeStatus({ message: "Logical native history is retained. A new setup error." })}
       />,
     );
-    await expect.element(page.getByRole("alert")).toHaveTextContent("A new setup error.");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("A new setup error.");
   });
 
   it("syncs dismissal from another tab without generating a toast in the current runtime", async () => {

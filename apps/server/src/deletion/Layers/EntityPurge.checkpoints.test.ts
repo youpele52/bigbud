@@ -14,7 +14,7 @@ const identity = {
 const job = {
   jobId: "checkpoint-discovery-job",
   entityKind: "thread",
-  entityId: ThreadId.makeUnsafe("checkpoint-discovery-thread"),
+  entityId: ThreadId.make("checkpoint-discovery-thread"),
 } as unknown as PurgeJob;
 
 it.effect("records no refs only after proving the workspace is absent", () =>

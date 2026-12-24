@@ -71,9 +71,7 @@ export function makeEntityPurgeBatch(input: {
     let highest = 0;
     for (const job of jobsInBatch) {
       const entityId =
-        job.entityKind === "thread"
-          ? ThreadId.makeUnsafe(job.entityId)
-          : ProjectId.makeUnsafe(job.entityId);
+        job.entityKind === "thread" ? ThreadId.make(job.entityId) : ProjectId.make(job.entityId);
       const marker = (yield* input.queries.readDeletionMarker({
         entityKind: job.entityKind,
         entityId,

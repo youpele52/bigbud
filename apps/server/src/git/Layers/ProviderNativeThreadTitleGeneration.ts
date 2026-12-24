@@ -1,5 +1,6 @@
-import type { PermissionRequestResult } from "@github/copilot-sdk";
+import type { PermissionRequestResult } from "@microsoft/copilot-sdk";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
+import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
 import type { CopilotModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -14,18 +15,12 @@ import { buildThreadElevatorSummaryPrompt } from "../Prompts.ts";
 import { sanitizeElevatorSummary, sanitizeThreadTitle } from "../Utils.ts";
 import { createLeasedCopilotClient } from "../../provider/Layers/Copilot/Runtime.client.ts";
 import { buildCopilotThreadTitlePrompt } from "./ProviderNativeThreadTitleGeneration.copilotPrompt.ts";
-import type { OpencodeServerManagerShape } from "../../provider/Services/Opencode/ServerManager.ts";
-import { extractTitleFromTextCandidate } from "./ProviderNativeThreadTitleGeneration.opencode.ts";
+import { extractTitleFromTextCandidate } from "./ProviderNativeThreadTitleGeneration.extract.ts";
 
 export { generatePiThreadTitleNative } from "./ProviderNativeThreadTitleGeneration.pi.ts";
-export {
-  generateOpencodeThreadTitleNative,
-  generateOpencodeThreadElevatorSummaryNative,
-} from "./ProviderNativeThreadTitleGeneration.opencodeRunner.ts";
 
 export interface NativeThreadTitleGenerationDeps {
   readonly serverSettingsService: ServerSettingsShape;
-  readonly opencodeServerManager: OpencodeServerManagerShape;
 }
 
 const denyAllPermissions = (): PermissionRequestResult => ({ kind: "reject" });
@@ -41,10 +36,14 @@ const generateCopilotMetadata = Effect.fn("generateCopilotMetadata")(function* (
   prompt: string,
 ) {
   const operation = field === "title" ? "generateThreadTitle" : "generateThreadElevatorSummary";
-  const failure = () =>
+  // An incompatible runtime is actionable, so its shared message replaces the generic text.
+  const failure = (cause: unknown) =>
     new TextGenerationError({
       operation,
-      detail: "GitHub Copilot metadata generation failed.",
+      detail:
+        cause instanceof Error && cause.message === INCOMPATIBLE_COPILOT_MESSAGE
+          ? INCOMPATIBLE_COPILOT_MESSAGE
+          : "GitHub Copilot metadata generation failed.",
     });
   const copilotSettings =
     input.metadataAttempt?.providerSettings.copilot ??
@@ -69,11 +68,12 @@ const generateCopilotMetadata = Effect.fn("generateCopilotMetadata")(function* (
               workingDirectory: input.cwd,
               model: input.modelSelection.model,
               ...(input.modelSelection.options?.reasoningEffort
-                ? { reasoningEffort: input.modelSelection.options.reasoningEffort }
+                ? { inference: { reasoningEffort: input.modelSelection.options.reasoningEffort } }
                 : {}),
-              availableTools: [],
-              onPermissionRequest: denyAllPermissions,
-              streaming: false,
+              tools: { availableTools: [] },
+              // SDK v2 leaves requests pending without a handler; deny them explicitly.
+              permissions: { onRequest: denyAllPermissions },
+              events: { streaming: false },
               systemMessage: {
                 mode: "replace",
                 content:

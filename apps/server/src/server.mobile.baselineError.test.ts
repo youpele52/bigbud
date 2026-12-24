@@ -9,7 +9,12 @@ import { Effect } from "effect";
 
 import { MOBILE_BASELINE_TOO_LARGE_MESSAGE } from "./mobile/mobileRecordBounds.ts";
 import { mobileBaselineTooLargeError } from "./orchestration/Layers/ProjectionSnapshotQuery.mobileBudget.ts";
-import { buildAppUnderTest, getWsServerUrl, serverTestLayer } from "./server.test.helpers.ts";
+import {
+  buildAppUnderTest,
+  defaultThreadId,
+  getWsServerUrl,
+  serverTestLayer,
+} from "./server.test.helpers.ts";
 import { serverHttpTestLayer } from "./server.test.http.ts";
 import { withRetriedMobileWsRpcClient } from "./server.test.mobile.ts";
 
@@ -25,25 +30,32 @@ const session = {
 };
 
 it.layer(serverTestLayer)("server router seam > mobile baseline errors", (it) => {
-  it.effect("passes the too-large-for-mobile message through to the phone", () =>
+  it.effect("preserves the permanent selected-thread budget failure over mobile RPC", () =>
     Effect.gen(function* () {
       yield* buildAppUnderTest({
         layers: {
           mobileRemoteControl: { validateSessionToken: () => Effect.succeed(session) },
           projectionSnapshotQuery: {
-            getMobileRecoveryBaseline: () => Effect.fail(mobileBaselineTooLargeError()),
+            getMobileRecoveryBaseline: (threadId) => {
+              assert.equal(threadId, defaultThreadId);
+              return Effect.fail(mobileBaselineTooLargeError());
+            },
           },
         },
       });
 
       const result = yield* Effect.scoped(
         withRetriedMobileWsRpcClient(yield* getWsServerUrl("/mobile-ws?token=token-1"), (client) =>
-          client[MOBILE_RECOVERY_WS_METHODS.getBaseline]({ recoveryAttemptId: "too-large" }),
+          client[MOBILE_RECOVERY_WS_METHODS.getBaseline]({
+            recoveryAttemptId: "too-large",
+            selectedThreadId: defaultThreadId,
+          }),
         ).pipe(Effect.result),
       );
 
       assert.equal(result._tag, "Failure");
       if (result._tag !== "Failure") return;
+      assert.deepInclude(result.failure, { _tag: "MobileRecoveryBaselineError", retryable: false });
       assert.equal(
         (result.failure as { readonly message?: string }).message,
         MOBILE_BASELINE_TOO_LARGE_MESSAGE,

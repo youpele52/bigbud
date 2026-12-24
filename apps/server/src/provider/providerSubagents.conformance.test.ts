@@ -58,6 +58,15 @@ describe("provider subagent capability conformance", () => {
     }
   });
 
+  it("gates Antigravity on the Phase 0 evidence until its subagent data is qualified", () => {
+    const capability = PROVIDER_SUBAGENT_CAPABILITIES.antigravity;
+    expect(capability.support).toBe("gated");
+    expect(capability.fields).toEqual([]);
+    expect(capability.evidence).toContain(
+      "docs/validation/antigravity-acp-qualification-2026-12-21.md",
+    );
+  });
+
   it("requires every production adapter to declare capabilities.subagents", () => {
     const files = adapterCapabilityFiles();
     // Every registered provider family has at least one capability literal.

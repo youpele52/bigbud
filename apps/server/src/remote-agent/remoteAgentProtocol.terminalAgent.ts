@@ -1,5 +1,7 @@
 /** `terminal.agent-status` 1.0 (terminal agent hooks plan, Phase 3). */
 export const REMOTE_AGENT_STATUS_CAPABILITY = "terminal.agent-status";
+/** Managed remote agents only: prompt-marker scripts beside a PTY without agent hooks. */
+export const REMOTE_AGENT_SHELL_INTEGRATION_CAPABILITY = "terminal.shell-integration";
 export const REMOTE_AGENT_STATUS_FRAME = 180;
 
 export interface RemoteAgentTerminalAgentHookFile {
@@ -19,6 +21,7 @@ export type RemoteAgentTerminalAgentState =
   | "idle"
   | "working"
   | "needs-approval"
+  | "needs-input"
   | "finished"
   | "error";
 

@@ -74,14 +74,14 @@ describe("ThreadTitleLock", () => {
     rehydrateThreadTitleLocks([
       {
         type: "thread.meta-updated",
-        eventId: EventId.makeUnsafe("evt-1"),
+        eventId: EventId.make("evt-1"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-1"),
+        aggregateId: ThreadId.make("thread-1"),
         sequence: 1,
         occurredAt: "2026-06-24T00:00:00.000Z",
-        commandId: CommandId.makeUnsafe("agent:thread-rename:abc"),
+        commandId: CommandId.make("agent:thread-rename:abc"),
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           title: "Summer sun",
           updatedAt: "2026-06-24T00:00:00.000Z",
         },

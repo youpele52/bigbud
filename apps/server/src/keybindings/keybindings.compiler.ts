@@ -5,19 +5,19 @@
  */
 import {
   KeybindingRule,
-  type KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
   ResolvedKeybindingRule,
   ResolvedKeybindingsConfig,
 } from "@bigbud/contracts";
 import { Mutable } from "effect/Types";
-import { Effect, Option, Predicate, Schema, SchemaIssue, SchemaTransformation } from "effect";
+import { Effect, Predicate, Schema, SchemaIssue, SchemaTransformation } from "effect";
 import {
   encodeShortcut,
   encodeWhenAst,
   parseKeybindingShortcut,
   parseKeybindingWhenExpression,
-} from "./keybindings.parser";
+} from "@bigbud/shared/keybindings";
+export { hasOverlappingShortcutContext } from "@bigbud/shared/keybindings";
 
 /** @internal - Exported for testing */
 export function compileResolvedKeybindingRule(rule: KeybindingRule): ResolvedKeybindingRule | null {
@@ -56,15 +56,12 @@ export function compileResolvedKeybindingsConfig(
 export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
   Schema.decodeTo(
     Schema.toType(ResolvedKeybindingRule),
-    SchemaTransformation.transformOrFail({
+    SchemaTransformation.transformEffect({
       decode: (rule) =>
         Effect.succeed(compileResolvedKeybindingRule(rule)).pipe(
           Effect.filterOrFail(
             Predicate.isNotNull,
-            () =>
-              new SchemaIssue.InvalidValue(Option.some(rule), {
-                title: "Invalid keybinding rule",
-              }),
+            () => new SchemaIssue.InvalidValue({ title: "Invalid keybinding rule" }, rule),
           ),
           Effect.map((resolved) => resolved),
         ),
@@ -74,9 +71,10 @@ export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
           const key = encodeShortcut(resolved.shortcut);
           if (!key) {
             return yield* Effect.fail(
-              new SchemaIssue.InvalidValue(Option.some(resolved), {
-                title: "Resolved shortcut cannot be encoded to key string",
-              }),
+              new SchemaIssue.InvalidValue(
+                { title: "Resolved shortcut cannot be encoded to key string" },
+                resolved,
+              ),
             );
           }
 
@@ -118,52 +116,30 @@ export function hasSameShortcutContext(left: KeybindingRule, right: KeybindingRu
   return leftContext === rightContext;
 }
 
-function evaluateWhenNode(
-  node: KeybindingWhenNode | undefined,
-  context: Readonly<Record<string, boolean>>,
-): boolean {
-  if (!node) return true;
-  switch (node.type) {
-    case "identifier":
-      if (node.name === "true") return true;
-      if (node.name === "false") return false;
-      return context[node.name] ?? false;
-    case "not":
-      return !evaluateWhenNode(node.node, context);
-    case "and":
-      return evaluateWhenNode(node.left, context) && evaluateWhenNode(node.right, context);
-    case "or":
-      return evaluateWhenNode(node.left, context) || evaluateWhenNode(node.right, context);
-  }
+function omittedInheritedDefaultCount(
+  defaultResolved: readonly ResolvedKeybindingRule[],
+  custom: readonly ResolvedKeybindingRule[],
+): number {
+  const overriddenCommands = new Set(custom.map((binding) => binding.command));
+  const retainedDefaultCount = defaultResolved.filter(
+    (binding) => !overriddenCommands.has(binding.command),
+  ).length;
+  return Math.max(0, retainedDefaultCount + custom.length - MAX_KEYBINDINGS_COUNT);
 }
 
-export function hasOverlappingShortcutContext(
-  left: KeybindingRule,
-  right: KeybindingRule,
+/**
+ * Return whether an edit would omit more inherited defaults than the saved rules do.
+ * Existing oversized merged configurations remain editable when they do not worsen.
+ */
+export function increasesOmittedInheritedDefaults(
+  defaultResolved: readonly ResolvedKeybindingRule[],
+  previousCustom: readonly ResolvedKeybindingRule[],
+  nextCustom: readonly ResolvedKeybindingRule[],
 ): boolean {
-  const leftShortcut = parseKeybindingShortcut(left.key);
-  const rightShortcut = parseKeybindingShortcut(right.key);
-  if (!leftShortcut || !rightShortcut) return false;
-  const leftShortcutKey = encodeShortcut(leftShortcut);
-  const rightShortcutKey = encodeShortcut(rightShortcut);
-  if (!leftShortcutKey || leftShortcutKey !== rightShortcutKey) return false;
-  const leftWhen = left.when ? parseKeybindingWhenExpression(left.when) : undefined;
-  const rightWhen = right.when ? parseKeybindingWhenExpression(right.when) : undefined;
-  if ((left.when && !leftWhen) || (right.when && !rightWhen)) return false;
-
-  for (const terminalFocus of [false, true]) {
-    for (const terminalOpen of [false, true]) {
-      for (const isMac of [false, true]) {
-        const context = { terminalFocus, terminalOpen, isMac };
-        if (
-          evaluateWhenNode(leftWhen ?? undefined, context) &&
-          evaluateWhenNode(rightWhen ?? undefined, context)
-        )
-          return true;
-      }
-    }
-  }
-  return false;
+  return (
+    omittedInheritedDefaultCount(defaultResolved, nextCustom) >
+    omittedInheritedDefaultCount(defaultResolved, previousCustom)
+  );
 }
 
 export function mergeWithDefaultKeybindings(

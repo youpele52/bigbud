@@ -7,7 +7,7 @@ const OLD = "2026-10-01T00:00:00.000Z";
 const RECENT = "2026-11-05T00:00:00.000Z";
 const base = { ...DEFAULT_THREAD_ORGANIZATION, revision: 1, changedAt: OLD };
 const payload = {
-  threadId: ThreadId.makeUnsafe("t"),
+  threadId: ThreadId.make("t"),
   reason: "idle" as const,
   organization: { ...base, state: "later" as const, revision: 2, changedAt: RECENT },
 };

@@ -6,7 +6,7 @@ import { asThreadId, createSendTurnHarness } from "./codexAppServerManager.test.
 import { validProviderPublication } from "../provider/providerPublication.ts";
 import type { ProviderRuntimeEvent } from "@bigbud/contracts/orchestration/providerRuntime.events.ts";
 
-const turnId = TurnId.makeUnsafe("t2");
+const turnId = TurnId.make("t2");
 
 describe("Codex exact native inspection", () => {
   it.each(["generation", "process", "turn"])(
@@ -14,7 +14,7 @@ describe("Codex exact native inspection", () => {
     async (change) => {
       const { context, ops } = codexReliabilityHarness();
       const event: ProviderRuntimeEvent = {
-        eventId: EventId.makeUnsafe("guarded-terminal"),
+        eventId: EventId.make("guarded-terminal"),
         threadId: context.session.threadId,
         turnId,
         provider: "codex",
@@ -34,7 +34,7 @@ describe("Codex exact native inspection", () => {
       if (change === "turn")
         context.session = {
           ...context.session,
-          activeTurnId: TurnId.makeUnsafe("other-native-turn"),
+          activeTurnId: TurnId.make("other-native-turn"),
         };
       expect(validProviderPublication(event)).toBe(false);
       expect(

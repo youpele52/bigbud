@@ -17,6 +17,7 @@ import { observeRpcEffect, observeRpcStream } from "../observability/RpcInstrume
 import { TerminalOutputDelivery } from "../terminal/TerminalOutputDelivery";
 import type { WsRpcContext } from "./wsRpcContext";
 import { makeBoundedTerminalEventOffer } from "./wsRpcHandlers.terminalEvents.ts";
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 
 /**
  * Terminal event streams. The global stream feeds sidebar/agent state (and, with
@@ -72,7 +73,7 @@ export function makeWsRpcTerminalSessionHandlers(context: WsRpcContext) {
             const threadId = input.threadId;
             const terminalId = input.terminalId ?? DEFAULT_TERMINAL_ID;
             const subscriptionId = randomUUID();
-            const runFork = Effect.runForkWith(yield* Effect.services());
+            const runFork = Effect.runForkWith(yield* Effect.context());
             const setHeld = (held: boolean) => {
               if (!manager.setOutputHold) return;
               runFork(
@@ -141,11 +142,11 @@ export function makeWsRpcTerminalSessionHandlers(context: WsRpcContext) {
         Effect.sync(() => deliveries.get(input.subscriptionId)?.acknowledge(input.processedChars)),
         { "rpc.aggregate": "terminal" },
       ),
-    [WS_METHODS.terminalView]: (input: TerminalViewInput, options?: { clientId: number }) =>
+    [WS_METHODS.terminalView]: (input: TerminalViewInput, options?: WsRpcCallOptions) =>
       observeRpcEffect(
         WS_METHODS.terminalView,
         Effect.suspend(() => {
-          const caller = sshMonitorCallerId(context.monitorInstanceId, options?.clientId);
+          const caller = sshMonitorCallerId(context.monitorInstanceId, options?.client.id);
           return caller && context.terminalActivity
             ? context.terminalActivity.view(caller, input)
             : Effect.void;

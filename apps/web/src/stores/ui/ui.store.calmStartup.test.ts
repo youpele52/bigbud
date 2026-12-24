@@ -10,9 +10,9 @@ import {
 } from "../../lib/backendScopedStorage.test.helpers";
 
 const UI_KEY = "bigbud:ui-state:v1";
-const localProject = ProjectId.makeUnsafe("project-a");
-const collapsedProject = ProjectId.makeUnsafe("project-b");
-const newProject = ProjectId.makeUnsafe("project-new");
+const localProject = ProjectId.make("project-a");
+const collapsedProject = ProjectId.make("project-b");
+const newProject = ProjectId.make("project-new");
 const PROJECTS = [
   { id: localProject, cwd: "/work/a" },
   { id: collapsedProject, cwd: "/work/b" },

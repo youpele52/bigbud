@@ -22,6 +22,5 @@
       }
     ]
   },
-  "include": ["src", "vite.config.ts", "dev*.ts", "test"],
-  "exclude": ["src/hooks/pcm16-processor.worklet.ts"]
+  "include": ["src", "vite.config.ts", "dev*.ts", "test"]
 }

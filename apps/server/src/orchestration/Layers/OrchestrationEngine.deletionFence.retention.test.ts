@@ -7,7 +7,7 @@ import { ThreadDeletion, ThreadDeletionLive } from "../../deletion/Services/Thre
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import { asProjectId, now } from "./OrchestrationEngine.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("retention-fence-thread");
+const threadId = ThreadId.make("retention-fence-thread");
 
 async function makeFence(deletingAt: string | null) {
   const deletion = await Effect.runPromise(
@@ -33,7 +33,7 @@ async function makeFence(deletingAt: string | null) {
 const retentionDelete = (selectionMode: "per-thread" | "legacy-subtree") =>
   ({
     type: "thread.retention-delete",
-    commandId: CommandId.makeUnsafe(`retention-fence-${selectionMode}`),
+    commandId: CommandId.make(`retention-fence-${selectionMode}`),
     threadId,
     runId: "retention-fence-run",
     selectionMode,

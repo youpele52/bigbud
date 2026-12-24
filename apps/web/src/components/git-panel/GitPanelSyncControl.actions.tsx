@@ -1,6 +1,8 @@
 import type { GitStatusResult } from "@bigbud/contracts";
-import { CloudUploadIcon, DownloadIcon } from "lucide-react";
+import { CloudUploadIcon, DownloadIcon, LoaderCircleIcon } from "lucide-react";
 
+import { cn } from "~/lib/utils";
+import { useFetchPresentation } from "./GitPanelLastFetch";
 import { Button } from "~/components/ui/button";
 import type { GitSyncAction, GitSyncIssue } from "./GitPanelSyncPrompt";
 
@@ -20,45 +22,75 @@ export interface GitPanelSyncActionButton {
 }
 
 export function GitPanelSyncActionButtons({
+  status,
+  fetching,
+  failedAt,
   actions,
   disabled,
   onAction,
 }: {
+  status: GitStatusResult | null;
+  fetching: boolean;
+  failedAt: number | null;
   actions: GitPanelSyncActionButton[];
   disabled: boolean;
   onAction: (action: GitSyncAction) => void;
 }) {
+  const { tone, caption } = useFetchPresentation(status, fetching, failedAt);
   return (
-    <div className="flex items-center gap-1">
-      {actions.map((entry) => (
-        <Button
-          key={entry.action}
-          size="xs"
-          variant="ghost"
-          disabled={disabled}
-          onClick={() => onAction(entry.action)}
-          title={
-            entry.action === "push"
-              ? entry.label
-              : entry.issue
-                ? "Review this Git issue"
-                : undefined
-          }
-          aria-label={entry.label}
-          className="h-auto justify-start px-1 py-1 text-foreground active:bg-accent"
+    <>
+      {caption && (
+        <span
+          className="text-[11px] text-muted-foreground/80"
+          title="Fetches observed by this server; external fetches may not be included."
         >
-          {entry.action === "push" ? (
-            <CloudUploadIcon aria-hidden="true" className="size-3.5" />
-          ) : (
-            <DownloadIcon aria-hidden="true" className="size-3.5" />
-          )}
-          <span className="text-xs font-medium">
-            {entry.action === "push" || entry.action === "pull"
-              ? entry.label.replace(/ (\d+) commits?$/, " ($1)")
-              : entry.label}
-          </span>
-        </Button>
-      ))}
-    </div>
+          {caption}
+        </span>
+      )}
+      <div className="flex items-center gap-1">
+        {actions.map((entry) => (
+          <Button
+            key={entry.action}
+            size="xs"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onAction(entry.action)}
+            title={
+              entry.action === "push"
+                ? entry.label
+                : entry.issue
+                  ? "Review this Git issue"
+                  : undefined
+            }
+            aria-label={entry.label}
+            className={cn(
+              "h-auto justify-start px-1 py-1 text-foreground active:bg-accent",
+              entry.action === "fetch" &&
+                !entry.issue && [
+                  tone === "synced" &&
+                    "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
+                  tone === "working" && "text-blue-500",
+                  tone === "failed" && "text-destructive",
+                ],
+            )}
+          >
+            {entry.action === "fetch" && tone === "working" ? (
+              <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />
+            ) : entry.action === "push" ? (
+              <CloudUploadIcon aria-hidden="true" className="size-3.5" />
+            ) : (
+              <DownloadIcon aria-hidden="true" className="size-3.5" />
+            )}
+            <span className="text-xs font-medium">
+              {entry.action === "push" || entry.action === "pull"
+                ? entry.label.replace(/ (\d+) commits?$/, " ($1)")
+                : tone === "working"
+                  ? "Fetching…"
+                  : entry.label}
+            </span>
+          </Button>
+        ))}
+      </div>
+    </>
   );
 }

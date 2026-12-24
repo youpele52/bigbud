@@ -68,7 +68,7 @@ export function makeRuntimeProcessorEventHelpers(input: {
       return;
     }
 
-    const assistantMessageId = MessageId.makeUnsafe(
+    const assistantMessageId = MessageId.make(
       `assistant:${deps.event.itemId ?? deps.event.turnId ?? deps.event.eventId}`,
     );
     const maxTurnCount = deps.thread.checkpoints.reduce(
@@ -81,7 +81,7 @@ export function makeRuntimeProcessorEventHelpers(input: {
       threadId: deps.thread.id,
       turnId,
       completedAt: deps.now,
-      checkpointRef: CheckpointRef.makeUnsafe(`provider-diff:${deps.event.eventId}`),
+      checkpointRef: CheckpointRef.make(`provider-diff:${deps.event.eventId}`),
       status: "missing",
       files: [],
       assistantMessageId,

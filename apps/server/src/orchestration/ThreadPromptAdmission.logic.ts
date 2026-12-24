@@ -1,3 +1,4 @@
+import { providerModeSelectionsEqual } from "@bigbud/shared/providerModes";
 import { requireActiveModelSelection } from "@bigbud/shared/providerLifecycle";
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
@@ -167,6 +168,9 @@ export function makeQueuedPrompt(input: {
       ...(references.replyTo !== undefined ? { replyTo: references.replyTo } : {}),
       ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
       ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
+      ...(command.providerModeSelection
+        ? { providerModeSelection: command.providerModeSelection }
+        : {}),
       ...(command.runtimeMode !== undefined ? { runtimeMode: command.runtimeMode } : {}),
       ...(command.interactionMode !== undefined
         ? { interactionMode: command.interactionMode }
@@ -228,6 +232,7 @@ export function queuedPromptMatchesCommand(
     Equal.equals(prompt.replyTo?.messageId, command.message.replyToMessageId) &&
     Equal.equals(prompt.modelSelection, command.modelSelection) &&
     prompt.titleSeed === command.titleSeed &&
+    providerModeSelectionsEqual(prompt.providerModeSelection, command.providerModeSelection) &&
     prompt.runtimeMode === command.runtimeMode &&
     prompt.interactionMode === command.interactionMode &&
     prompt.bootstrapSourceThreadId === command.bootstrapSourceThreadId &&
@@ -275,6 +280,9 @@ export function queuedPromptToTurnStartCommand(input: {
       ? { modelSelection: requireActiveModelSelection(modelSelection) }
       : {}),
     ...(prompt.titleSeed !== undefined ? { titleSeed: prompt.titleSeed } : {}),
+    ...(prompt.providerModeSelection
+      ? { providerModeSelection: prompt.providerModeSelection }
+      : {}),
     runtimeMode: prompt.runtimeMode ?? thread.runtimeMode,
     interactionMode: prompt.interactionMode ?? thread.interactionMode,
     ...(prompt.bootstrapSourceThreadId !== undefined

@@ -32,10 +32,10 @@ function ChatLayoutHarness(props: { bannerHeight: number }) {
           <form data-chat-composer-form="true" className="h-28" />
         </div>
         <FloatingSideChat
-          mainThreadId={ThreadId.makeUnsafe("layout-main")}
+          mainThreadId={ThreadId.make("layout-main")}
           messageCount={0}
           onFocusMainComposer={() => undefined}
-          threadId={ThreadId.makeUnsafe("layout-sidecar")}
+          threadId={ThreadId.make("layout-sidecar")}
           workspaceRoot={undefined}
         />
         <div data-testid="branch-toolbar" className="h-10 shrink-0" />

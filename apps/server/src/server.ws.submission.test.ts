@@ -19,14 +19,14 @@ import { serverHttpTestLayer } from "./server.test.http.ts";
 import { getWsServerUrl, serverTestLayer, withRetriedWsRpcClient } from "./server.test.rpc.ts";
 import { toDispatchCommandError } from "./ws/wsDispatchCommandError.ts";
 
-const projectId = ProjectId.makeUnsafe("ws-submission-project");
-const threadId = ThreadId.makeUnsafe("ws-submission-thread");
+const projectId = ProjectId.make("ws-submission-project");
+const threadId = ThreadId.make("ws-submission-thread");
 const createdAt = "2026-09-11T00:00:00.000Z";
 const submit = (id: string) => ({
   type: "thread.message.submit" as const,
-  commandId: CommandId.makeUnsafe(`submit-${id}`),
+  commandId: CommandId.make(`submit-${id}`),
   threadId,
-  message: { messageId: MessageId.makeUnsafe(`message-${id}`), text: `Follow up ${id}` },
+  message: { messageId: MessageId.make(`message-${id}`), text: `Follow up ${id}` },
   delivery: "auto" as const,
   createdAt,
 });
@@ -93,14 +93,14 @@ it.layer(serverTestLayer)("authenticated server-owned submission", (it) => {
         yield* Effect.all(commands.map(dispatch), { concurrency: 2 });
         yield* engine.dispatch({
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("running"),
+          commandId: CommandId.make("running"),
           threadId,
           session: {
             threadId,
             status: "running",
             providerName: "codex",
             runtimeMode: "full-access",
-            activeTurnId: TurnId.makeUnsafe("active"),
+            activeTurnId: TurnId.make("active"),
             lastError: null,
             updatedAt: createdAt,
           },

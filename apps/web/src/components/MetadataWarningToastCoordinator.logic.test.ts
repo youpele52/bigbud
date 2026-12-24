@@ -11,7 +11,7 @@ import {
 const warning = (id = "warning-1"): MetadataGenerationWarning => ({
   id,
   configEpoch: "epoch-1",
-  threadId: ThreadId.makeUnsafe("thread-1"),
+  threadId: ThreadId.make("thread-1"),
   operation: "title",
   createdAt: "2026-11-09T00:00:00.000Z",
   primaryFailures: 3,

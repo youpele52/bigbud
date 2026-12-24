@@ -30,7 +30,14 @@ const NO_OP_SYSTEM_SUBTYPES = new Set([
   "memory_recall",
   "local_command_output",
   "mirror_error",
+  // Emitted by newer CLIs than the bundled SDK types describe.
+  "ui_invalidate",
+  "vcs_state_changed",
 ]);
+
+/** Queue bookkeeping for commands bigbud sent; turn state comes from `result` messages. */
+export const isClaudeCommandLifecycleMessage = (message: SDKMessage): boolean =>
+  asRecord(message)?.type === "command_lifecycle";
 
 const RESET_TRIGGERS = new Set(["clear", "plan_mode_exit", "fresh_session", "onboarding"]);
 

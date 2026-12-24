@@ -18,8 +18,8 @@ import {
 } from "@bigbud/contracts/server/mobile.recovery";
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
-import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import { readBoundedMobileSnapshot, readBoundedMobileThread } from "./ws.mobile.bounded.ts";
 import { rejectWithoutMobileGatewayCredential } from "../mobile/mobileGatewayCredential";
@@ -46,6 +46,7 @@ const ALLOWED_MOBILE_COMMAND_TYPES = new Set([
   "thread.approval.respond",
   "thread.user-input.respond",
   "thread.archive",
+  "thread.provider-modes.set",
 ]);
 
 const MOBILE_RECOVERY_BASELINE_UNIMPLEMENTED_MESSAGE =
@@ -289,6 +290,7 @@ const makeMobileWsRpcLayer = (
             makeServerConfigUpdateStream({
               loadServerConfig: context.loadServerConfig,
               keybindings: context.keybindings,
+              fullAuthority: false,
               providerRegistry: context.providerRegistry,
               discoveryRegistry: context.discoveryRegistry,
               serverSettings: context.serverSettings,

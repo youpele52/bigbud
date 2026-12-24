@@ -13,9 +13,9 @@ export function learningAdmissionIdentity(ownerThreadId: ThreadId, jobId: string
     identity: {
       namespace: "learning",
       ownerThreadId,
-      requestMessageId: MessageId.makeUnsafe(`learning-v2-${id}`),
+      requestMessageId: MessageId.make(`learning-v2-${id}`),
     } satisfies ProviderTurnAdmissionIdentity,
-    threadId: ThreadId.makeUnsafe(`learning-v2-${id}`),
+    threadId: ThreadId.make(`learning-v2-${id}`),
   };
 }
 
@@ -27,7 +27,7 @@ export function admissionCorrelation(identity: ProviderTurnAdmissionIdentity) {
     identity.ownerThreadId,
     identity.requestMessageId,
   ]);
-  return { nativeAdmissionId: `msg_bigbud_${id}`, turnId: TurnId.makeUnsafe(`opencode-v2-${id}`) };
+  return { nativeAdmissionId: `msg_bigbud_${id}`, turnId: TurnId.make(`opencode-v2-${id}`) };
 }
 
 /** Detect immutable material conflicts; this digest never provides request identity. */

@@ -81,6 +81,14 @@ export function ongoingProviderWorkError(
     return new ProviderValidationError({
       operation: "ProviderCommandReactor.ensureSessionForThread",
       issue: `Thread '${thread.id}' has ongoing provider work; cannot start or reconfigure it for another prompt.`,
+      ...(activeSession?.status === "running" &&
+      activeSession.activeTurnId != null &&
+      activeSession.provider === thread.session?.providerName &&
+      activeSession.sessionEpoch === (thread.session.sessionEpoch ?? 0) &&
+      !workflow.hasPendingApprovals &&
+      !workflow.hasPendingUserInput
+        ? { blockedByLiveTurn: true as const }
+        : {}),
     });
   }
   // The turn-start projection is already "starting" for this accepted request.

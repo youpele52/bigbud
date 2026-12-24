@@ -26,7 +26,7 @@ describe("workspace logo-only loading", () => {
       </div>,
     );
     const status = page.getByRole("status");
-    await expect.element(status).toHaveTextContent("Reconnecting to workspace…");
+    await expect.element(status).toMatchTextContent("Reconnecting to workspace…");
     await expect.element(status).toHaveAttribute("aria-live", "polite");
     expectCenteredLogo(status.element());
   });
@@ -52,7 +52,7 @@ describe("workspace logo-only loading", () => {
       </div>,
     );
     const status = page.getByRole("status");
-    await expect.element(status).toHaveTextContent("Reconnecting to workspace…");
+    await expect.element(status).toMatchTextContent("Reconnecting to workspace…");
     expect(status.element().getBoundingClientRect().height).toBe(240);
     expectCenteredLogo(status.element());
   });

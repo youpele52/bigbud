@@ -6,13 +6,13 @@
  * @module MigrationProgress
  */
 import * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/ServiceMap";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as Context from "effect/Context";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Reports the fraction (0 to 1) of the running migration that is complete. */
 export type MigrationStepProgressReporter = (fraction: number) => Effect.Effect<void>;
 
-export const MigrationStepProgress = ServiceMap.Reference<MigrationStepProgressReporter>(
+export const MigrationStepProgress = Context.Reference<MigrationStepProgressReporter>(
   "bigbud/persistence/MigrationStepProgress",
   { defaultValue: () => () => Effect.void },
 );

@@ -6,7 +6,7 @@ import type {
 } from "@bigbud/contracts";
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
 import { Effect, Equal, FileSystem, Layer, Option, Path, Result, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   buildServerProvider,
@@ -42,6 +42,7 @@ import { makeClaudeInitialSnapshot } from "./Provider.initialSnapshot";
 import { makeClaudeUsageLimitsUnavailable } from "./Provider.usageLimits";
 import { CLAUDE_AGENT_SDK_VERSION } from "./Adapter.sdk.ts";
 import { readClaudeSubscriptionUsage } from "./Provider.usageLimits.read.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 const PROVIDER = "claudeAgent" as const;
 export { getClaudeModelCapabilities } from "./Provider.capabilities";
@@ -54,9 +55,7 @@ const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (args: Readonly
     Effect.flatMap((service) => service.getSettings),
     Effect.map((settings) => settings.providers.claudeAgent),
   );
-  const command = ChildProcess.make(claudeSettings.binaryPath, [...args], {
-    shell: process.platform === "win32",
-  });
+  const command = makeShellSafeCommand(claudeSettings.binaryPath, [...args], {});
   return yield* spawnAndCollect(claudeSettings.binaryPath, command);
 });
 

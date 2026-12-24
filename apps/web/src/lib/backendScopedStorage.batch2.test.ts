@@ -31,7 +31,7 @@ describe("backend-scoped stores (batch 2)", () => {
     expect(reconnect.readReconnectRequests()).toEqual([]);
     reconnect.saveReconnectRequest({
       requestId: "remote",
-      projectId: ProjectId.makeUnsafe("p"),
+      projectId: ProjectId.make("p"),
       projectName: "R",
       expectedWorkspaceExecutionTargetId: "target",
     });

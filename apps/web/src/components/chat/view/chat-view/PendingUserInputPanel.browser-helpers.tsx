@@ -58,20 +58,13 @@ export function usePendingQuestionState(input: PendingUserInput | null) {
   };
 }
 
-export function PendingQuestionHarness({
-  input,
-  compact = false,
-}: {
-  input: PendingUserInput;
-  compact?: boolean;
-}) {
+export function PendingQuestionHarness({ input }: { input: PendingUserInput }) {
   const state = usePendingQuestionState(input);
   if (!state.progress) return null;
   return (
     <PendingUserInputPanel
       pendingUserInput={input}
       progress={state.progress}
-      compact={compact}
       onToggleOption={state.toggleOption}
       onSelectQuestion={state.setQuestionIndex}
     />

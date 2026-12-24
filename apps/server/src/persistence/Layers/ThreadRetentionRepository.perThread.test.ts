@@ -3,7 +3,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadRetentionRepository } from "../Services/ThreadRetentionRepository.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -111,7 +111,7 @@ layer("per-thread retention selection", (it) => {
       assert.deepEqual(
         yield* repository.recheckAndClaimItem({
           runId: run.runId,
-          threadId: ThreadId.makeUnsafe("z-child"),
+          threadId: ThreadId.make("z-child"),
           expectedLastActivityAt: createdAt,
           cutoffAt: laterAt,
           claimedAt: laterAt,
@@ -120,7 +120,7 @@ layer("per-thread retention selection", (it) => {
       );
       const claimed = yield* repository.recheckAndClaimItem({
         runId: run.runId,
-        threadId: ThreadId.makeUnsafe("z-child"),
+        threadId: ThreadId.make("z-child"),
         expectedLastActivityAt: createdAt,
         cutoffAt,
         claimedAt: laterAt,
@@ -134,7 +134,7 @@ layer("per-thread retention selection", (it) => {
         assert.isTrue(
           yield* repository.transitionItem({
             runId: run.runId,
-            threadId: ThreadId.makeUnsafe("z-child"),
+            threadId: ThreadId.make("z-child"),
             expectedStatuses: [previous],
             nextStatus: next,
             updatedAt: laterAt,
@@ -144,7 +144,7 @@ layer("per-thread retention selection", (it) => {
       assert.isTrue(
         yield* repository.transitionItem({
           runId: run.runId,
-          threadId: ThreadId.makeUnsafe("z-child"),
+          threadId: ThreadId.make("z-child"),
           expectedStatuses: ["purging"],
           nextStatus: "completed",
           updatedAt: laterAt,

@@ -75,11 +75,11 @@ function expectUnknownPersistenceFailure(result: Promise<unknown>, commandId: Co
 describe("OrchestrationEngine rejected receipt durability", () => {
   it("keeps a preflight rejection unknown until its receipt commits", async () => {
     const system = await createOrchestrationSystem({ receipts: flakyRejectedReceipts() });
-    const commandId = CommandId.makeUnsafe("cmd-preflight-receipt-retry");
+    const commandId = CommandId.make("cmd-preflight-receipt-retry");
     const command = {
       type: "thread.turn.start" as const,
       commandId,
-      threadId: ThreadId.makeUnsafe("missing-preflight-thread"),
+      threadId: ThreadId.make("missing-preflight-thread"),
       message: {
         messageId: asMessageId("missing-preflight-message"),
         role: "user" as const,
@@ -108,11 +108,11 @@ describe("OrchestrationEngine rejected receipt durability", () => {
     const system = await createOrchestrationSystem({ receipts: flakyRejectedReceipts() });
     const createdAt = now();
     const projectId = asProjectId("project-processor-receipt-retry");
-    const threadId = ThreadId.makeUnsafe("thread-processor-receipt-retry");
+    const threadId = ThreadId.make("thread-processor-receipt-retry");
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-processor-receipt-retry"),
+        commandId: CommandId.make("cmd-project-processor-receipt-retry"),
         projectId,
         title: "Receipt retry",
         workspaceRoot: "/tmp/project-processor-receipt-retry",
@@ -123,7 +123,7 @@ describe("OrchestrationEngine rejected receipt durability", () => {
     await system.run(
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-processor-receipt-original"),
+        commandId: CommandId.make("cmd-thread-processor-receipt-original"),
         threadId,
         projectId,
         title: "Original",
@@ -135,7 +135,7 @@ describe("OrchestrationEngine rejected receipt durability", () => {
         createdAt,
       }),
     );
-    const commandId = CommandId.makeUnsafe("cmd-thread-processor-receipt-retry");
+    const commandId = CommandId.make("cmd-thread-processor-receipt-retry");
     const duplicate = {
       type: "thread.create" as const,
       commandId,
@@ -165,7 +165,7 @@ describe("OrchestrationEngine rejected receipt durability", () => {
   });
 
   it("does not persist hydration failures as deterministic rejections", async () => {
-    const commandId = CommandId.makeUnsafe("cmd-hydration-operational-failure");
+    const commandId = CommandId.make("cmd-hydration-operational-failure");
     const runtime = ManagedRuntime.make(
       OrchestrationEngineLive.pipe(
         Layer.provide(
@@ -216,7 +216,7 @@ describe("OrchestrationEngine rejected receipt durability", () => {
         engine.dispatch({
           type: "thread.turn.start",
           commandId,
-          threadId: ThreadId.makeUnsafe("thread-hydration-operational-failure"),
+          threadId: ThreadId.make("thread-hydration-operational-failure"),
           message: {
             messageId: asMessageId("message-hydration-operational-failure"),
             role: "user",

@@ -1,3 +1,4 @@
+import { selectPrimaryAgent } from "./Runtime.agents.ts";
 import { ProviderAdapterValidationError } from "../../Errors.ts";
 import { assertV2InteractionAdmission } from "./Runtime.interactionAdmission.ts";
 import { createHash } from "node:crypto";
@@ -268,6 +269,16 @@ export async function dispatchV2Turn(
               stage = "family authorization";
               session.familyPhysicalDrain?.invalidate();
               await session.familyControl?.authorizeInput(row);
+              const agent = input.providerModeSelection?.agent?.option;
+              if (agent && native.agent !== agent) {
+                stage = "agent selection";
+                const validate = await beforeDispatch();
+                await selectPrimaryAgent(session, agent, () => {
+                  validate();
+                  validateOwner();
+                  assertV2InteractionAdmission(session);
+                });
+              }
               stage = "instruction synchronization";
               await syncV2Instructions(session, mutations, entries, beforeDispatch, (substage) => {
                 stage = `instruction synchronization: ${substage}`;

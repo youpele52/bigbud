@@ -8,7 +8,7 @@
  */
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type EventId } from "@bigbud/contracts";
-import { Effect, Random } from "effect";
+import { Effect } from "effect";
 
 import { nativeProviderRefs } from "./Adapter.utils.ts";
 import { claudeSdkDiagnostic } from "./Adapter.sdk.projections.ts";
@@ -20,6 +20,7 @@ import {
   extractAssistantTextBlocks,
   extractContentBlockText,
 } from "./Adapter.utils.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 
 export interface BlockHandlerDeps {
   readonly makeEventStamp: () => Effect.Effect<{
@@ -57,7 +58,7 @@ export const makeBlockHandlers = (deps: BlockHandlerDeps) => {
     }
 
     const block: AssistantTextBlockState = {
-      itemId: yield* Random.nextUUIDv4,
+      itemId: yield* nextUUIDv4,
       blockIndex,
       emittedTextDelta: false,
       fallbackText: options?.fallbackText ?? "",

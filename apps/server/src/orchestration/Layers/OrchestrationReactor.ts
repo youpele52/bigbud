@@ -12,6 +12,7 @@ import { ThreadWatchReactor } from "../Services/ThreadWatchReactor.ts";
 import { LearningReactor } from "../Services/LearningReactor.ts";
 import { ProviderTurnSupervisor } from "../Services/ProviderTurnSupervisor.ts";
 import { ThreadOrganizationReactor } from "../Services/ThreadOrganizationReactor.ts";
+import { ChildAccessSyncReactor } from "../Services/ChildAccessSyncReactor.ts";
 import { makeReadModelResidencySweeper } from "./ReadModelResidencySweeper.ts";
 
 export const makeOrchestrationReactor = Effect.gen(function* () {
@@ -23,6 +24,7 @@ export const makeOrchestrationReactor = Effect.gen(function* () {
   const learningReactor = yield* LearningReactor;
   const providerTurnSupervisor = yield* ProviderTurnSupervisor;
   const threadOrganizationReactor = yield* ThreadOrganizationReactor;
+  const childAccessSyncReactor = yield* ChildAccessSyncReactor;
   const readModelResidency = yield* makeReadModelResidencySweeper();
 
   const start: OrchestrationReactorShape["start"] = Effect.fn("start")(function* () {
@@ -35,6 +37,8 @@ export const makeOrchestrationReactor = Effect.gen(function* () {
     yield* threadWatchReactor.start();
     yield* learningReactor.start();
     yield* threadOrganizationReactor.start();
+    // Children follow their parent's access (child-access-follows-parent plan).
+    yield* childAccessSyncReactor.start();
     // Bounds the engine read model (F-B4): idle threads are evicted and rehydrate on access.
     yield* readModelResidency.start();
   });

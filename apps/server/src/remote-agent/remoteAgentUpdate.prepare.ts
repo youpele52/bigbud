@@ -28,6 +28,10 @@ export class RemoteAgentUpdateUncertainError extends Error {
   readonly _tag = "RemoteAgentUpdateUncertainError";
 }
 
+export class RemoteAgentUpdatePolicyDeniedError extends Error {
+  readonly _tag = "RemoteAgentUpdatePolicyDeniedError";
+}
+
 /** A finite account-service start operation; never the supervisor process owner itself. */
 export type RemoteAgentCandidateLauncher = (
   runtime: RemoteAgentRuntime,
@@ -69,7 +73,10 @@ async function ensureCandidateLaunch(input: {
   readonly control: RemoteAgentControl;
   readonly runtime: RemoteAgentRuntime;
   readonly launch?: RemoteAgentCandidateLauncher;
+  readonly authorizeEffects?: () => Promise<boolean>;
 }): Promise<void> {
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   let state = await input.control.registry.read();
   let launch = state.launches.find((entry) => entry.buildId === remoteAgentBuildId(input.runtime));
   if (launch?.phase === "ready") return;
@@ -79,6 +86,8 @@ async function ensureCandidateLaunch(input: {
 
   let ownsReservation = false;
   if (launch?.phase === "spawn-uncertain" && !hasValidLaunchAttemptId(launch.attemptId)) {
+    if (input.authorizeEffects && !(await input.authorizeEffects()))
+      throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
     // Older coordinators used the full artifact request ID here. It can exceed
     // the launch command's 64-character identity bound, and the command fails
     // before SSH dispatch. Repair that durable reservation before retrying it.
@@ -98,6 +107,8 @@ async function ensureCandidateLaunch(input: {
     });
     launch = state.launches.find((entry) => entry.buildId === remoteAgentBuildId(input.runtime));
   }
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   state = await input.control.registry.update((current) => {
     const existing = current.launches.find(
       (entry) => entry.buildId === remoteAgentBuildId(input.runtime),
@@ -121,6 +132,8 @@ async function ensureCandidateLaunch(input: {
   if (!launch)
     throw new RemoteAgentUpdateUncertainError("Candidate launch reservation is missing.");
   if (ownsReservation) {
+    if (input.authorizeEffects && !(await input.authorizeEffects()))
+      throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
     let output: string;
     try {
       const attemptId = launch.attemptId ?? launchAttemptId(input.runtime);
@@ -143,6 +156,8 @@ async function ensureCandidateLaunch(input: {
       throw new RemoteAgentUpdateUncertainError("Candidate launch reservation is uncertain.");
     }
   }
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   let startup: string;
   try {
     startup = (
@@ -220,6 +235,7 @@ export async function prepareRemoteAgentCandidate(input: {
     runtime: RemoteAgentRuntime,
   ) => RemoteAgentConnection | Promise<RemoteAgentConnection>;
   readonly signal?: AbortSignal;
+  readonly authorizeEffects?: () => Promise<boolean>;
 }): Promise<RemoteAgentPreparationResult> {
   let state = await input.control.registry.read();
   let buildId = buildIdForArtifact(input.artifact);
@@ -250,6 +266,8 @@ export async function prepareRemoteAgentCandidate(input: {
     build.health === "quarantined" ||
     (!build.authenticated && !input.source.allowUntrustedDevelopmentArtifact)
   ) {
+    if (input.authorizeEffects && !(await input.authorizeEffects()))
+      throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
     const result = await input.install({
       executionTargetId: input.target,
       source: input.source,
@@ -260,6 +278,8 @@ export async function prepareRemoteAgentCandidate(input: {
     build = state.builds.find((entry) => entry.id === buildId);
   }
   if (!build) throw new RemoteAgentUpdateUncertainError("Installed candidate was not published.");
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   const epoch = await prepareStagedRemoteAgentCandidate({
     target: input.target,
     requestId: input.requestId,
@@ -267,6 +287,7 @@ export async function prepareRemoteAgentCandidate(input: {
     control: input.control,
     ...(input.launch ? { launch: input.launch } : {}),
     ...(input.connect ? { connect: input.connect } : {}),
+    ...(input.authorizeEffects ? { authorizeEffects: input.authorizeEffects } : {}),
   });
   return {
     status: "ready-for-reconnect",
@@ -283,14 +304,19 @@ export async function prepareStagedRemoteAgentCandidate(input: {
   readonly requestId: string;
   readonly buildId: string;
   readonly control: RemoteAgentControl;
+  readonly authorizeEffects?: () => Promise<boolean>;
   readonly launch?: RemoteAgentCandidateLauncher;
   readonly connect?: (
     target: string,
     runtime: RemoteAgentRuntime,
   ) => RemoteAgentConnection | Promise<RemoteAgentConnection>;
 }): Promise<string> {
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   const runtime = candidateRuntime(await input.control.registry.read(), input.buildId);
   const buildId = input.buildId;
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   await markChecking({
     control: input.control,
     requestId: input.requestId,
@@ -301,7 +327,10 @@ export async function prepareStagedRemoteAgentCandidate(input: {
     control: input.control,
     runtime,
     ...(input.launch ? { launch: input.launch } : {}),
+    ...(input.authorizeEffects ? { authorizeEffects: input.authorizeEffects } : {}),
   });
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   const epoch = await verifyRemoteAgentRuntimeHealth({
     target: input.target,
     runtime,
@@ -317,6 +346,8 @@ export async function prepareStagedRemoteAgentCandidate(input: {
           }),
         )),
   });
+  if (input.authorizeEffects && !(await input.authorizeEffects()))
+    throw new RemoteAgentUpdatePolicyDeniedError("Scheduled candidate permission was revoked.");
   await input.control.registry.update((current) => {
     const launch = current.launches.find((entry) => entry.buildId === buildId);
     if (!launch || launch.phase === "proven-dead")

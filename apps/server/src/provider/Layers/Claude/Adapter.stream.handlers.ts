@@ -28,6 +28,10 @@ import { asRecord } from "./Adapter.sdk.messages.ts";
 import { CLAUDE_AGENT_SDK_VERSION, claudeSdkMessageLabel } from "./Adapter.sdk.ts";
 import { updateClaudeTaskPlan } from "./Adapter.stream.tasks.ts";
 import type { TurnHandlers } from "./Adapter.stream.turn.ts";
+import {
+  countClaudeSdkMessage,
+  isClaudeCommandLifecycleMessage,
+} from "./Adapter.stream.system.misc.ts";
 import { makeSystemHandlers } from "./Adapter.stream.system.ts";
 import { isClaudeAgentTool, makeSubagentHandlers } from "./Adapter.stream.subagents.ts";
 
@@ -334,6 +338,10 @@ export const makeMessageHandlers = (deps: MessageHandlerDeps) => {
         yield* systemHandlers.handleSdkTelemetryMessage(context, message);
         return;
       default:
+        if (isClaudeCommandLifecycleMessage(message)) {
+          yield* countClaudeSdkMessage("command_lifecycle");
+          return;
+        }
         yield* turn.emitRuntimeWarning(
           context,
           `Unhandled Claude Agent SDK ${CLAUDE_AGENT_SDK_VERSION} message '${claudeSdkMessageLabel(message)}'.`,

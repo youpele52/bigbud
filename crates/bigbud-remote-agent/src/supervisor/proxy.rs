@@ -6,7 +6,7 @@ pub fn run_proxy<R: Read + Send, W: Write>(
     output: W,
     socket_path: &Path,
 ) -> io::Result<()> {
-    forward_authenticated_proxy(input, output, UnixStream::connect(socket_path)?)
+    forward_authenticated_proxy(input, output, Stream::connect(socket_path)?)
 }
 
 /// The caller has already authenticated this exact connected socket.
@@ -14,7 +14,7 @@ pub fn run_proxy<R: Read + Send, W: Write>(
 pub(crate) fn forward_authenticated_proxy<R: Read + Send, W: Write>(
     mut input: R,
     mut output: W,
-    mut socket: UnixStream,
+    mut socket: Stream,
 ) -> io::Result<()> {
     let mut socket_writer = socket.try_clone()?;
     std::thread::scope(|scope| {
@@ -31,7 +31,6 @@ pub(crate) fn forward_authenticated_proxy<R: Read + Send, W: Write>(
     })
 }
 
-#[cfg(unix)]
 #[allow(clippy::indexing_slicing)]
 fn forward_socket_to_output<R: Read, W: Write>(reader: &mut R, writer: &mut W) -> io::Result<()> {
     let mut buffer = [0; 16 * 1024];
@@ -45,14 +44,8 @@ fn forward_socket_to_output<R: Read, W: Write>(reader: &mut R, writer: &mut W) -
     }
 }
 
-#[cfg(not(unix))]
-pub fn run_proxy<R: Read + Send, W: Write>(
-    _input: R,
-    _output: W,
-    _socket_path: &Path,
-) -> io::Result<()> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "the remote agent proxy requires Unix-domain sockets on this platform",
-    ))
-}
+#[cfg(windows)]
+#[path = "proxy.windows.rs"]
+mod pipe_proxy;
+#[cfg(windows)]
+pub use pipe_proxy::run_proxy;

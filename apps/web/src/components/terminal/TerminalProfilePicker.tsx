@@ -207,7 +207,7 @@ function PaneProfilePicker({
           Refresh
         </MenuItem>
         <MenuSeparator />
-        <MenuItem onClick={openAutomatic}>Open Automatic terminal</MenuItem>
+        <MenuItem onClick={openAutomatic}>Open automatic terminal</MenuItem>
         <MenuSub>
           <MenuSubTrigger disabled={!!lifecycle}>New terminal</MenuSubTrigger>
           <MenuSubPopup>
@@ -262,7 +262,7 @@ function PaneProfilePicker({
         )}
         {inventory && !exactEnabled && (
           <p className="px-2 py-1 text-xs text-muted-foreground">
-            Exact shell selection is unavailable for this session. Open Automatic terminal uses the
+            Exact shell selection is unavailable for this session. Open automatic terminal uses the
             same target and folder in a new pane.
           </p>
         )}

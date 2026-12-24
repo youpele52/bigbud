@@ -76,6 +76,7 @@ export function attachmentRelativePath(attachment: ChatAttachment): string | nul
     }
     case "path":
     case "thread":
+    case "project":
       return null;
   }
 }

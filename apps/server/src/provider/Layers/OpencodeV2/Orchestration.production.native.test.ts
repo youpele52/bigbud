@@ -33,8 +33,8 @@ it.skipIf(!binary)(
       await app.close();
       throw error;
     });
-    const parent = ThreadId.makeUnsafe("native-production-source");
-    const target = ThreadId.makeUnsafe("native-other-provider-target");
+    const parent = ThreadId.make("native-production-source");
+    const target = ThreadId.make("native-other-provider-target");
     try {
       const before = await readFile(native.configFile);
       const endpoint = (await readV2SharedRegistration(native.file)).endpoint;
@@ -93,7 +93,7 @@ it.skipIf(!binary)(
               canonical.run(
                 canonical.engine.dispatch({
                   type: "thread.create",
-                  commandId: CommandId.makeUnsafe("native-target"),
+                  commandId: CommandId.make("native-target"),
                   threadId: target,
                   projectId: parentThread.projectId,
                   title: "Other provider",
@@ -140,7 +140,7 @@ it.skipIf(!binary)(
               yield* adapter.sendTurn({
                 threadId: parent,
                 input: `Synthetic production ${item.action}`,
-                requestMessageId: MessageId.makeUnsafe(`native-production-${index}`),
+                requestMessageId: MessageId.make(`native-production-${index}`),
               });
               const session = (yield* adapter.listSessions()).find(
                 (session) => session.threadId === parent,

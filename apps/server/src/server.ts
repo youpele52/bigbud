@@ -1,9 +1,23 @@
+import { WorkspaceRecoveryLive } from "./workspace-access/WorkspaceRecovery.ts";
+import { WorkspaceIsolationSelectionLive } from "./workspace-access/WorkspaceIsolationSelection.ts";
+import { WorkspaceLinuxSandboxProbeLive } from "./workspace-access/WorkspaceNativeSandbox.linux.probe.ts";
+import { WorkspaceWindowsSandboxProbeLive } from "./workspace-access/WorkspaceNativeSandbox.windows.probe.ts";
+import { WorkspaceChoiceLive } from "./workspace-access/WorkspaceChoice.ts";
+import { WorkspaceTurnCoordinatorLive } from "./workspace-access/WorkspaceTurnCoordinator.ts";
+import { WorkspaceDestinationResolverLive } from "./workspace-access/WorkspaceDestinationOwners.ts";
+import { WorkspaceTaskAccessLive } from "./workspace-access/WorkspaceTaskAccess.ts";
+import { DeliveryLive } from "./delivery/live.ts";
+import { MaintenanceLive } from "./maintenance/live.ts";
+import {
+  makeRuntimeMaintenanceGate,
+  RuntimeMaintenanceGate,
+} from "./command-admission/RuntimeMaintenanceGate.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import * as FetchHttpClient from "effect/unstable/http/FetchHttpClient";
-import * as HttpRouter from "effect/unstable/http/HttpRouter";
-import * as HttpServer from "effect/unstable/http/HttpServer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 
 import { ServerConfig, type ServerConfigShape } from "./startup/config";
 import { RemoteProfileConfigurationError } from "./startup/config.remote.ts";
@@ -35,15 +49,17 @@ import {
 import { readProductionOwnerProfileFacts } from "./ssh/sshOwnerProductionProfileFacts.ts";
 import { ServerLifecycleEventsLive } from "./startup/serverLifecycleEvents";
 import { withEngineTerminal } from "./server.engineTerminal.ts";
+import { withEngineWorkspaceStores } from "./server.engineWorkspaceStores.ts";
 import { ThreadToolsActivationLive } from "./provider/Layers/OpencodeV2/ThreadToolsActivation.ts";
-import { OpencodeServerManagerLive } from "./provider/Layers/Opencode/ServerManager";
 import { OrchestrationEngineLive } from "./orchestration/Layers/OrchestrationEngine";
 import { WorkspaceModeGateLive } from "./remote-backend/workspaceMode.gate.ts";
 import { ThreadCoordinationGrantsLive } from "./orchestration-tools/Layers/ThreadCoordinationGrants.ts";
 import { CommandGatewayLive } from "./command-gateway/Layers/CommandGateway.ts";
 import { CheckpointDiffQueryLive } from "./checkpointing/Layers/CheckpointDiffQuery";
 import { CheckpointStoreLive } from "./checkpointing/Layers/CheckpointStore";
+import { makeToolUpdateGate, ToolUpdateGate } from "./command-admission/ToolUpdateGate.ts";
 import { makeGitLayerLive } from "./git/Layers/GitComposition.ts";
+import { CommandSuggestionAiLive } from "./terminal/commandSuggestions/CommandSuggestionAi.live.ts";
 import { SshTargetIdSourceLive } from "./git/Layers/GitCore.fetchRoute.hosts.ts";
 import { TerminalManagerLive } from "./terminal/Layers/Manager";
 import { LocalShellProfilesLive } from "./terminal/Layers/LocalShellProfiles.ts";
@@ -59,6 +75,7 @@ import { ProjectFaviconResolverLive } from "./project/Layers/ProjectFaviconResol
 import { makeConfiguredRemoteAgentLayers } from "./remote-agent/remoteAgentServerLayer.ts";
 import { SystemSearchLive } from "./search/Layers/SystemSearch.ts";
 import { RemoteAgentLocalControlLive } from "./remote-agent/remoteAgentLocalControl.layer.ts";
+import { CliProxyLifecycleLive } from "./provider/Layers/CliProxy/Lifecycle.ts";
 import { RemoteBackendDeploymentLive } from "./remote-backend/Layers/RemoteBackendDeployment.ts";
 import { ObservabilityLive } from "./observability/Layers/Observability";
 import { ThreadShellRunnerLive } from "./shell/Layers/ThreadShellRunner";
@@ -98,6 +115,9 @@ import {
 import { RemoteTerminalAvailabilityLive } from "./remote-backend/terminalAvailability.ts";
 import { PtyAdapterLive } from "./server.pty.ts";
 import { TerminalActivityLive } from "./terminal/Layers/TerminalActivity.ts";
+import { CommandHistoryLive } from "./terminal/commandHistory/CommandHistory.live.ts";
+import { DesktopVoiceCleanupChannelLive } from "./voice/cleanupChannel.ts";
+import { DesktopCuaRecoveryChannelLive } from "./computer-use/Layers/CuaDriver.recovery.ts";
 
 const configuredRemoteAgentLayers = makeConfiguredRemoteAgentLayers();
 const RemoteAgentLayerLive = configuredRemoteAgentLayers.services;
@@ -115,6 +135,7 @@ const TerminalPtyLayerLive = configuredRemoteAgentLayers.enabled
   : PtyAdapterLive;
 const TerminalLayerLive = TerminalManagerLive.pipe(
   Layer.provideMerge(TerminalActivityLive),
+  Layer.provideMerge(CommandHistoryLive),
   Layer.provide(TerminalPtyLayerLive),
   Layer.provide(
     ShellLaunchPlannerLive.pipe(
@@ -124,9 +145,8 @@ const TerminalLayerLive = TerminalManagerLive.pipe(
   ),
 );
 
-const OrchestrationEngineLayerLive = withEngineTerminal(
-  OrchestrationEngineLive,
-  TerminalLayerLive,
+const OrchestrationEngineLayerLive = withEngineWorkspaceStores(
+  withEngineTerminal(OrchestrationEngineLive, TerminalLayerLive),
 ).pipe(
   Layer.provide(OrchestrationInfrastructureLayerLive),
   Layer.provide(ProfileComputerUseLive),
@@ -174,55 +194,73 @@ const DirectResourceCleanupLayerLive = DirectResourceCleanupRecoveryLive.pipe(
 );
 
 const RuntimeDependenciesLive = ReactorLayerLive.pipe(
-  Layer.provideMerge(Layer.mergeAll(BackgroundMaintenanceLayerLive, SystemSearchLive)),
-  // Core Services
   Layer.provideMerge(
-    Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive).pipe(
-      Layer.provideMerge(TransferInfrastructureLayerLive),
-    ),
+    Layer.mergeAll(WorkspaceTurnCoordinatorLive, WorkspaceChoiceLive, WorkspaceRecoveryLive),
   ),
-  Layer.provideMerge(GitLayerLive),
-  Layer.provideMerge(OrchestrationLayerLive),
-  Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),
-  // U14: bigbud SSH target ids for selected-mode fetch routing, including background refresh.
-  Layer.provideMerge(
-    SshTargetIdSourceLive.pipe(Layer.provideMerge(ProjectionPersistenceLayerLive)),
-  ),
-  Layer.provideMerge(DiscoveryRegistryLive),
-  Layer.provideMerge(ProviderInfrastructureLayerLive),
-  Layer.provideMerge(Layer.mergeAll(ThreadToolsActivationLive, TerminalLayerLive)),
-  Layer.provideMerge(PersistenceLayerLive),
-  Layer.provideMerge(Layer.mergeAll(KeybindingsLive, DirectResourceCleanupLayerLive)),
-  Layer.provideMerge(ServerSettingsLive),
-  Layer.provideMerge(
-    ThreadShellRunnerLive.pipe(Layer.provide(PtyAdapterLive), Layer.provide(PersistenceLayerLive)),
-  ),
-  Layer.provideMerge(WorkspaceLayerLive),
-  Layer.provideMerge(ProjectFaviconResolverLive),
-  // Retained by the legacy OpenCode text-generation infrastructure.
-  Layer.provideMerge(OpencodeServerManagerLive),
-  // Misc.
-  Layer.provideMerge(ProfileAnalyticsLive),
-  Layer.provideMerge(
-    Layer.mergeAll(ProfileOpenLive, EventLoopLagMonitorLive, Recovery.SleepEvidenceLayerLive),
-  ),
-  Layer.provideMerge(ServerLifecycleEventsLive),
+  Layer.provideMerge(WorkspaceDestinationResolverLive),
   Layer.provideMerge(
     Layer.mergeAll(
-      ProfileMobileControlLive.pipe(Layer.provide(ServerSettingsLive)),
-      ProfileDeliveryLive,
-      ConnectionDiagnosticsLive,
+      WorkspaceTaskAccessLive,
+      WorkspaceIsolationSelectionLive,
+      WorkspaceLinuxSandboxProbeLive,
+      WorkspaceWindowsSandboxProbeLive,
     ),
   ),
-  // One sleep epoch view shared by every evidence source and the recovery coordinator.
-  // The process ledger sits below every layer that spawns provider children; it reaps a dead
-  // backend's orphans in the background at startup. The desktop quit intent sits below the
-  // fd 5 reader that records it and the terminal shutdown path that reads it.
-).pipe(
-  Layer.provideMerge(Recovery.SystemSleepEpochsLive),
-  Layer.provideMerge(AppQuitIntentLive),
-  Layer.provideMerge(ProcessLedgerLive),
-);
+)
+  .pipe(
+    Layer.provideMerge(Layer.mergeAll(BackgroundMaintenanceLayerLive, SystemSearchLive)),
+    // Core Services
+    Layer.provideMerge(
+      Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive).pipe(
+        Layer.provideMerge(TransferInfrastructureLayerLive),
+      ),
+    ),
+    // AI command suggestions need text generation (Git layer) and the terminal layer below.
+    Layer.provideMerge(CommandSuggestionAiLive),
+    Layer.provideMerge(GitLayerLive),
+    Layer.provideMerge(OrchestrationLayerLive),
+    Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),
+    // U14: bigbud SSH target ids for selected-mode fetch routing, including background refresh.
+    Layer.provideMerge(
+      SshTargetIdSourceLive.pipe(Layer.provideMerge(ProjectionPersistenceLayerLive)),
+    ),
+    Layer.provideMerge(DiscoveryRegistryLive),
+    Layer.provideMerge(ProviderInfrastructureLayerLive),
+    Layer.provideMerge(Layer.mergeAll(ThreadToolsActivationLive, TerminalLayerLive)),
+    Layer.provideMerge(PersistenceLayerLive),
+    Layer.provideMerge(Layer.mergeAll(KeybindingsLive, DirectResourceCleanupLayerLive)),
+    Layer.provideMerge(ServerSettingsLive),
+    Layer.provideMerge(
+      ThreadShellRunnerLive.pipe(
+        Layer.provide(PtyAdapterLive),
+        Layer.provide(PersistenceLayerLive),
+      ),
+    ),
+    Layer.provideMerge(WorkspaceLayerLive),
+    Layer.provideMerge(ProjectFaviconResolverLive),
+    // Misc.
+    Layer.provideMerge(ProfileAnalyticsLive),
+    Layer.provideMerge(
+      Layer.mergeAll(ProfileOpenLive, EventLoopLagMonitorLive, Recovery.SleepEvidenceLayerLive),
+    ),
+    Layer.provideMerge(ServerLifecycleEventsLive),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ProfileMobileControlLive.pipe(Layer.provide(ServerSettingsLive)),
+        ProfileDeliveryLive,
+        ConnectionDiagnosticsLive,
+      ),
+    ),
+    // One sleep epoch view shared by every evidence source and the recovery coordinator.
+    // The process ledger sits below every layer that spawns provider children; it reaps a dead
+    // backend's orphans in the background at startup. The desktop quit intent sits below the
+    // fd 5 reader that records it and the terminal shutdown path that reads it.
+  )
+  .pipe(
+    Layer.provideMerge(Recovery.SystemSleepEpochsLive),
+    Layer.provideMerge(AppQuitIntentLive),
+    Layer.provideMerge(ProcessLedgerLive),
+  );
 
 const RuntimeDependenciesWithDrainLive = SshLegacyDrainHandlerLive.pipe(
   Layer.provideMerge(RuntimeDependenciesLive),
@@ -274,12 +312,23 @@ function localServerLayer(config: ServerConfigShape) {
     httpListeningLayer,
     ThreadToolModelSourcesLive,
     RemoteAgentLocalControlLive,
+    DesktopVoiceCleanupChannelLive,
+    DesktopCuaRecoveryChannelLive,
+    MaintenanceLive.pipe(Layer.provide([RemoteBackendDeploymentLive, CliProxyLifecycleLive])),
   );
 
   // The shutdown signal finalizes first, before routes close their WebSocket streams.
   return withServerShutdownSignal(serverApplicationLayer).pipe(
+    Layer.provide(DeliveryLive),
     Layer.provideMerge(RuntimeServicesLive),
     Layer.provideMerge(HttpServerLive),
+    Layer.provide(
+      Layer.sync(RuntimeMaintenanceGate, () =>
+        makeRuntimeMaintenanceGate({ initiallyClosed: false }),
+      ),
+    ),
+    // Holds one provider's new turns while Maintenance updates its tool.
+    Layer.provide(Layer.sync(ToolUpdateGate, makeToolUpdateGate)),
     // One backend per state directory: acquired before the port binds and persistence opens,
     // released after both close.
     Layer.provide(StateDirLockLive),

@@ -73,6 +73,7 @@ describe("CLIProxy native effort forwarding", () => {
           Layer.provideMerge(ServerSettingsService.layerTest()),
           Layer.provideMerge(
             Layer.succeed(CliProxyLifecycle, {
+              restart: async () => "not_owned" as const,
               isClaudeRunnable: async () => ({ _tag: "available" }) as const,
               activate: async () => ({ _tag: "started", reused: false }) as const,
             }),
@@ -89,7 +90,7 @@ describe("CLIProxy native effort forwarding", () => {
           );
           yield* Effect.gen(function* () {
             const adapter = yield* CliProxyAdapter;
-            const threadId = ThreadId.makeUnsafe("cliproxy-effort");
+            const threadId = ThreadId.make("cliproxy-effort");
             const invalid = yield* adapter
               .startSession({
                 threadId,

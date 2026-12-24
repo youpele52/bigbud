@@ -18,8 +18,8 @@ import {
   toTerminalSearchResults,
 } from "./SearchPalette.terminalResults.logic";
 
-const thread = ThreadId.makeUnsafe("thread-1");
-const hidden = ThreadId.makeUnsafe("thread-hidden");
+const thread = ThreadId.make("thread-1");
+const hidden = ThreadId.make("thread-hidden");
 const hit = (overrides: Partial<{ threadId: ThreadId; terminalId: string }> = {}) => ({
   threadId: thread,
   terminalId: "term-2",

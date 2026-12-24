@@ -9,7 +9,7 @@
  */
 import type { PeerAction, PeerPermissionCeiling } from "@bigbud/contracts/server/remotePeer.ts";
 import { Effect } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { evaluatePeerGrant } from "../peer-orchestration/peerPermission.narrowing.ts";
 import { PeerWorkerRefusal } from "../peer-orchestration/peerWorker.status.ts";

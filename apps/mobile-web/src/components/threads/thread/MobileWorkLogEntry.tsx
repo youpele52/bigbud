@@ -1,5 +1,9 @@
 import { type WorkLogEntry } from "@bigbud/shared/workLog";
-import { workEntryDetailBlocks, workEntryPreview } from "@bigbud/shared/workLogPresentation";
+import {
+  formatTestSummary,
+  workEntryDetailBlocks,
+  workEntryPreview,
+} from "@bigbud/shared/workLogPresentation";
 import { useState } from "react";
 import {
   BotIcon,
@@ -71,6 +75,9 @@ export function MobileWorkLogEntry({ entry }: MobileWorkLogEntryProps) {
       <span className="mt-[2px] flex size-4 shrink-0 items-center justify-center text-foreground/80">
         <Icon className="size-3" />
       </span>
+      {entry.commandFailed && (
+        <span className="shrink-0 text-xs leading-5 font-medium text-destructive">Failed</span>
+      )}
       <div className="min-w-0 flex-1">
         <p
           className={cn("truncate text-xs leading-5", workToneClass(entry.tone))}
@@ -79,6 +86,9 @@ export function MobileWorkLogEntry({ entry }: MobileWorkLogEntryProps) {
           <span className="text-foreground/85">{heading}</span>
           {preview ? <span className="text-muted-foreground/65"> - {preview}</span> : null}
         </p>
+        {entry.testSummary && (
+          <p className="text-xs text-muted-foreground">{formatTestSummary(entry.testSummary)}</p>
+        )}
         {blocks.length > 0 ? <MobileWorkEntryDetails blocks={blocks} /> : null}
       </div>
     </div>

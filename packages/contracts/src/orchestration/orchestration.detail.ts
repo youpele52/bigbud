@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   ApprovalRequestId,
@@ -147,13 +147,13 @@ export const GetSelectedThreadDetailResult = Schema.Struct({
   activeTasks: Schema.Array(OrchestrationTask),
   activeTasksTruncated: Schema.Boolean,
   recentAgents: Schema.optional(Schema.Array(OrchestrationTask)).pipe(
-    Schema.withDecodingDefault(() => []),
+    Schema.withDecodingDefault(Effect.sync(() => [])),
   ),
   recentAgentsTruncated: Schema.optional(Schema.Boolean).pipe(
-    Schema.withDecodingDefault(() => false),
+    Schema.withDecodingDefault(Effect.sync(() => false)),
   ),
   delegatedChildren: Schema.optional(Schema.Array(ThreadDetailDelegatedChild)).pipe(
-    Schema.withDecodingDefault(() => []),
+    Schema.withDecodingDefault(Effect.sync(() => [])),
   ),
   checkpoints: Schema.Array(ThreadDetailCheckpoint),
   checkpointsTruncated: Schema.Boolean,

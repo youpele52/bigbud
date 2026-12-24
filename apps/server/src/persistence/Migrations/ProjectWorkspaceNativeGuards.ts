@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 const normalize = (value: string) =>
   process.platform === "win32" ? `lower(replace(${value}, char(92), '/'))` : value;

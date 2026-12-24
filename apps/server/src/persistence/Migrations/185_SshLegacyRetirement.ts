@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Build A schema ceiling for the U5/U8 drain-on-quit record. The retirement
 // record is the durable list of panes and pending items A drained; the marker

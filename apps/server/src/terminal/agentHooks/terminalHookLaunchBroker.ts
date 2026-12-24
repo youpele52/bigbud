@@ -8,7 +8,14 @@ export const TERMINAL_HOOK_LAUNCH_DEADLINE_MS = 750;
 export const TERMINAL_HOOK_LAUNCH_MAX_CONNECTIONS = 16;
 export const TERMINAL_HOOK_LAUNCH_MAX_REGISTRATIONS = 4_096;
 
-export const TERMINAL_HOOK_LAUNCH_PROVIDERS = ["claude", "codex", "copilot", "opencode"] as const;
+export const TERMINAL_HOOK_LAUNCH_PROVIDERS = [
+  "claude",
+  "codex",
+  "copilot",
+  "opencode",
+  "ohMyPi",
+  "pi",
+] as const;
 export type TerminalHookLaunchProvider = (typeof TERMINAL_HOOK_LAUNCH_PROVIDERS)[number];
 
 export interface TerminalHookLaunchRequest {

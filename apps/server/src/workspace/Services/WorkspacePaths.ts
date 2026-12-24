@@ -6,10 +6,10 @@
  *
  * @module WorkspacePaths
  */
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect } from "effect";
 
-export class WorkspaceRootNotExistsError extends Schema.TaggedErrorClass<WorkspaceRootNotExistsError>()(
+export class WorkspaceRootNotExistsError extends Schema.TaggedError<WorkspaceRootNotExistsError>()(
   "WorkspaceRootNotExistsError",
   {
     workspaceRoot: Schema.String,
@@ -21,7 +21,7 @@ export class WorkspaceRootNotExistsError extends Schema.TaggedErrorClass<Workspa
   }
 }
 
-export class WorkspaceRootNotDirectoryError extends Schema.TaggedErrorClass<WorkspaceRootNotDirectoryError>()(
+export class WorkspaceRootNotDirectoryError extends Schema.TaggedError<WorkspaceRootNotDirectoryError>()(
   "WorkspaceRootNotDirectoryError",
   {
     workspaceRoot: Schema.String,
@@ -33,7 +33,7 @@ export class WorkspaceRootNotDirectoryError extends Schema.TaggedErrorClass<Work
   }
 }
 
-export class WorkspacePathOutsideRootError extends Schema.TaggedErrorClass<WorkspacePathOutsideRootError>()(
+export class WorkspacePathOutsideRootError extends Schema.TaggedError<WorkspacePathOutsideRootError>()(
   "WorkspacePathOutsideRootError",
   {
     workspaceRoot: Schema.String,
@@ -45,7 +45,7 @@ export class WorkspacePathOutsideRootError extends Schema.TaggedErrorClass<Works
   }
 }
 
-export class WorkspaceRootInvalidError extends Schema.TaggedErrorClass<WorkspaceRootInvalidError>()(
+export class WorkspaceRootInvalidError extends Schema.TaggedError<WorkspaceRootInvalidError>()(
   "WorkspaceRootInvalidError",
   { workspaceRoot: Schema.String, detail: Schema.String },
 ) {
@@ -94,6 +94,6 @@ export interface WorkspacePathsShape {
 /**
  * WorkspacePaths - Service tag for workspace path normalization and resolution.
  */
-export class WorkspacePaths extends ServiceMap.Service<WorkspacePaths, WorkspacePathsShape>()(
+export class WorkspacePaths extends Context.Service<WorkspacePaths, WorkspacePathsShape>()(
   "t3/workspace/Services/WorkspacePaths",
 ) {}

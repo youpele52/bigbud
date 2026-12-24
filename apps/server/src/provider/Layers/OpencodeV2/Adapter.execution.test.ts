@@ -20,7 +20,7 @@ it("releases blocked canonical publishers before closing owned runtime resources
             Effect.forkScoped,
           );
           yield* Effect.sleep("10 millis");
-          const threadId = ThreadId.makeUnsafe("blocked-publisher");
+          const threadId = ThreadId.make("blocked-publisher");
           yield* adapter.startSession({
             threadId,
             cwd: directory,
@@ -35,7 +35,7 @@ it("releases blocked canonical publishers before closing owned runtime resources
           const publishing = Array.from({ length: 600 }, (_, index) =>
             runtime
               .emit(session, {
-                eventId: EventId.makeUnsafe(`blocked:${index}`),
+                eventId: EventId.make(`blocked:${index}`),
                 provider: "opencodeV2",
                 threadId,
                 type: "runtime.warning",

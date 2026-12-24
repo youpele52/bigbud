@@ -8,6 +8,7 @@ import type {
   InstructionEntryInfo,
   SessionInfo,
   SessionMessageInfo,
+  SessionInboxInfo,
   SessionInboxUser,
   FormDetail,
   PermissionRequest,
@@ -22,7 +23,7 @@ import { SqlitePersistenceMemory } from "../../../persistence/Layers/Sqlite.ts";
 import { makeOwnedClient } from "./Client.ts";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
 import { OpencodeV2Runtime } from "./Runtime.ts";
-import { FixtureEvents } from "./Test.fixtures.ts";
+import { FixtureEvents, fixtureEventSubscription } from "./Test.fixtures.ts";
 import type { V2IsolatedProcessConfig } from "./ServerManager.child.ts";
 
 const response = (data: unknown) =>
@@ -32,7 +33,7 @@ const response = (data: unknown) =>
 export class V2RuntimeHttpFixture {
   readonly sessions = new Map<string, SessionInfo>();
   readonly messages = new Map<string, SessionMessageInfo[]>();
-  readonly inbox = new Map<string, SessionInboxUser[]>();
+  readonly inbox = new Map<string, SessionInboxInfo[]>();
   readonly instructions = new Map<string, InstructionEntryInfo[]>();
   readonly forms = new Map<string, FormDetail[]>();
   readonly permissions = new Map<string, PermissionRequest[]>();
@@ -83,8 +84,8 @@ export class V2RuntimeHttpFixture {
   });
 
   constructor() {
-    this.client.event.subscribe = (options) =>
-      this.source.subscribe(options?.signal ?? new AbortController().signal);
+    this.client.event.subscribe = fixtureEventSubscription(this.source);
+    this.client.config.get = async () => [];
   }
 
   async fetch(url: string, init?: RequestInit) {

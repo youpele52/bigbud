@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionOperationalStateQuery } from "../Services/ProjectionOperationalStateQuery.ts";
@@ -195,9 +195,7 @@ operationalStateLayer("ProjectionOperationalStateQuery", (it) => {
       assert.equal(pinned.pinnedAt, "2026-01-01T00:00:05.000Z");
       assert.isUndefined(startup.threads.find((thread) => thread.id === "thread-dormant"));
 
-      const operational = yield* query.getThreadOperationalState(
-        ThreadId.makeUnsafe("thread-inactive"),
-      );
+      const operational = yield* query.getThreadOperationalState(ThreadId.make("thread-inactive"));
       assert(Option.isSome(operational));
       assert.equal(operational.value.snapshotSequence, 42);
       assert.equal(operational.value.threads[0]?.messages.length, 50);
@@ -205,7 +203,7 @@ operationalStateLayer("ProjectionOperationalStateQuery", (it) => {
       assert.equal(operational.value.threads[0]?.proposedPlans.length, 0);
       assert.equal(operational.value.threads[0]?.checkpoints.length, 0);
 
-      const history = yield* query.getFullThreadHistory(ThreadId.makeUnsafe("thread-inactive"));
+      const history = yield* query.getFullThreadHistory(ThreadId.make("thread-inactive"));
       assert(Option.isSome(history));
       assert.equal(history.value.snapshotSequence, 42);
       assert.equal(history.value.projects.length, 1);
@@ -216,7 +214,7 @@ operationalStateLayer("ProjectionOperationalStateQuery", (it) => {
       assert.equal(history.value.threads[0]?.checkpoints.length, 1);
       assert.equal(history.value.threads[0]?.latestTurn?.turnId, "turn-inactive");
 
-      const missing = yield* query.getFullThreadHistory(ThreadId.makeUnsafe("missing"));
+      const missing = yield* query.getFullThreadHistory(ThreadId.make("missing"));
       assert(Option.isNone(missing));
     }),
   );

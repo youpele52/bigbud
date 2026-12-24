@@ -3,8 +3,8 @@ import { expect, it } from "vitest";
 import { trackPiPromptQueue } from "./Adapter.stream.promptQueue.ts";
 import type { ActivePiSession } from "./Adapter.types.ts";
 
-const first = TurnId.makeUnsafe("first");
-const second = TurnId.makeUnsafe("second");
+const first = TurnId.make("first");
+const second = TurnId.make("second");
 
 it("attributes a pre-0.99 successful acknowledgement without data and rejects stale extension entries", () => {
   const session = {
@@ -44,7 +44,7 @@ it.each([
   "attributes %s using the acknowledged canonical queue, ignoring extension input",
   (_kind, expanded) => {
     const session = {
-      threadId: ThreadId.makeUnsafe("queue"),
+      threadId: ThreadId.make("queue"),
       process: { supportsAgentSettled: true },
       activeTurnId: first,
       queuedTurnIds: [second],

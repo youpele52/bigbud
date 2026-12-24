@@ -13,7 +13,7 @@ const CALLER_THREAD_ID = "thread-list-caller";
 const TOKEN = "thread-list-token";
 
 const emptyListing = {
-  projectId: ProjectId.makeUnsafe("project-list"),
+  projectId: ProjectId.make("project-list"),
   projectTitle: "Project list",
   status: "active" as const,
   limit: 50,
@@ -85,8 +85,8 @@ describe("thread orchestration list_threads route", () => {
 
         assert.equal(response.status, 200);
         expect(listThreads).toHaveBeenCalledWith({
-          callerThreadId: ThreadId.makeUnsafe(CALLER_THREAD_ID),
-          projectId: ProjectId.makeUnsafe("project-other"),
+          callerThreadId: ThreadId.make(CALLER_THREAD_ID),
+          projectId: ProjectId.make("project-other"),
           status: "all",
           limit: 10,
           includeExcerpt: true,
@@ -113,7 +113,7 @@ describe("thread orchestration list_threads route", () => {
 
         assert.equal(response.status, 200);
         expect(listThreads).toHaveBeenCalledWith({
-          callerThreadId: ThreadId.makeUnsafe(CALLER_THREAD_ID),
+          callerThreadId: ThreadId.make(CALLER_THREAD_ID),
           includeExcerpt: false,
         });
       }).pipe(Effect.provide(serverHttpTestLayer)),

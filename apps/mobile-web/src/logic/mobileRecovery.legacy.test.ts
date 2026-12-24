@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeSnapshot } from "./mobileRecovery.test.utils";
 import { readLegacyMobileBaseline } from "./mobileRecovery.legacy";
 
-const selectedThreadId = ThreadId.makeUnsafe("thread-missing");
+const selectedThreadId = ThreadId.make("thread-missing");
 
 function makeClient(threadError: Error) {
   return {

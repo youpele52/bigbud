@@ -9,7 +9,7 @@ import {
 } from "./ChatView.subagents.logic";
 
 const child: OrchestrationTask = {
-  id: RuntimeTaskId.makeUnsafe(`bbv2-owned:${"a".repeat(64)}`),
+  id: RuntimeTaskId.make(`bbv2-owned:${"a".repeat(64)}`),
   kind: "providerSubagent",
   nativeId: "ses_child",
   status: "inProgress",
@@ -49,7 +49,7 @@ it("does not grant family control for other providers or merely observed native 
   expect(
     hasOwnedV2DescendantWork({
       ...thread,
-      providerAgents: [{ ...child, id: RuntimeTaskId.makeUnsafe("observed:child") }],
+      providerAgents: [{ ...child, id: RuntimeTaskId.make("observed:child") }],
     }),
   ).toBe(false);
 });
@@ -66,13 +66,13 @@ it.each(["pending spawn", "recovery uncertainty"])(
     expect(
       getThreadInterruptTurnId({
         ...retained,
-        latestTurn: { turnId: TurnId.makeUnsafe("old-completed-turn") },
+        latestTurn: { turnId: TurnId.make("old-completed-turn") },
       }),
     ).toBeUndefined();
     expect(
       getThreadInterruptTurnId({
         ...retained,
-        session: { ...retained.session, activeTurnId: TurnId.makeUnsafe("current-root") },
+        session: { ...retained.session, activeTurnId: TurnId.make("current-root") },
       }),
     ).toBe("current-root");
     expect(retained.session.status).toBe("ready");
@@ -88,16 +88,16 @@ it.each(["pending spawn", "recovery uncertainty"])(
 it.each(["claudeAgent", "codex", "copilot", "pi", "opencode"] as const)(
   "counts running background subagents on %s and keeps idle Stop off the completed turn",
   (provider) => {
-    const background = { ...child, id: RuntimeTaskId.makeUnsafe(`${provider}:bg`) };
+    const background = { ...child, id: RuntimeTaskId.make(`${provider}:bg`) };
     const idle = {
       ...thread,
       session: { ...thread.session!, provider },
       providerAgents: [
         background,
-        { ...background, id: RuntimeTaskId.makeUnsafe(`${provider}:pending`), status: "pending" },
-        { ...background, id: RuntimeTaskId.makeUnsafe(`${provider}:fg`), background: false },
-        { ...background, id: RuntimeTaskId.makeUnsafe(`${provider}:done`), status: "completed" },
-        { ...background, id: RuntimeTaskId.makeUnsafe(`${provider}:task`), kind: "task" },
+        { ...background, id: RuntimeTaskId.make(`${provider}:pending`), status: "pending" },
+        { ...background, id: RuntimeTaskId.make(`${provider}:fg`), background: false },
+        { ...background, id: RuntimeTaskId.make(`${provider}:done`), status: "completed" },
+        { ...background, id: RuntimeTaskId.make(`${provider}:task`), kind: "task" },
       ] satisfies OrchestrationTask[],
     };
     expect(countRunningBackgroundSubagents(idle)).toBe(2);
@@ -108,7 +108,7 @@ it.each(["claudeAgent", "codex", "copilot", "pi", "opencode"] as const)(
     expect(
       getThreadInterruptTurnId({
         ...idle,
-        latestTurn: { turnId: TurnId.makeUnsafe("old-completed-turn") },
+        latestTurn: { turnId: TurnId.make("old-completed-turn") },
       }),
     ).toBeUndefined();
 
@@ -120,7 +120,7 @@ it.each(["claudeAgent", "codex", "copilot", "pi", "opencode"] as const)(
     expect(
       getThreadInterruptTurnId({
         ...finished,
-        latestTurn: { turnId: TurnId.makeUnsafe("old-completed-turn") },
+        latestTurn: { turnId: TurnId.make("old-completed-turn") },
       }),
     ).toBe("old-completed-turn");
   },
@@ -129,7 +129,7 @@ it.each(["claudeAgent", "codex", "copilot", "pi", "opencode"] as const)(
 it("counts a foreground subagent still running fresh only while the root turn is idle", () => {
   const foreground = {
     ...child,
-    id: RuntimeTaskId.makeUnsafe("codex:child"),
+    id: RuntimeTaskId.make("codex:child"),
     background: false,
     activityFresh: true,
   };
@@ -138,14 +138,14 @@ it("counts a foreground subagent still running fresh only while the root turn is
     session: { ...thread.session!, provider: "codex" as const },
     providerAgents: [
       foreground,
-      { ...foreground, id: RuntimeTaskId.makeUnsafe("codex:stale"), activityFresh: false },
+      { ...foreground, id: RuntimeTaskId.make("codex:stale"), activityFresh: false },
     ],
   };
   expect(countRunningBackgroundSubagents(idle)).toBe(1);
   expect(
     countRunningBackgroundSubagents({
       ...idle,
-      session: { ...idle.session, activeTurnId: TurnId.makeUnsafe("root") },
+      session: { ...idle.session, activeTurnId: TurnId.make("root") },
     }),
   ).toBe(0);
 });

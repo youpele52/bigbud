@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Scope } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProviderTurnAdmissions } from "../../../persistence/Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "../../../persistence/Layers/ProviderTurnAdmissions.ts";
 import { SqlitePersistenceMemory } from "../../../persistence/Layers/Sqlite.ts";

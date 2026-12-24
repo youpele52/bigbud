@@ -9,13 +9,13 @@ import { makeOrchestrationDeliveryHub } from "../orchestration/Layers/Orchestrat
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine";
 import { makeMobileRecoveryFrameStream } from "./wsMobileRecovery";
 
-const threadId = ThreadId.makeUnsafe("mobile-recovery-test-thread");
+const threadId = ThreadId.make("mobile-recovery-test-thread");
 const serverEpoch = "mobile-recovery-test-server";
 
 function event(sequence: number, eventSuffix = String(sequence)): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`mobile-recovery-event-${eventSuffix}`),
+    eventId: EventId.make(`mobile-recovery-event-${eventSuffix}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: "2026-09-09T00:00:00.000Z",
@@ -35,7 +35,7 @@ function oversizedEvent(sequence: number): OrchestrationEvent {
 function sizedEvent(sequence: number, size: number): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`mobile-recovery-oversized-event-${sequence}`),
+    eventId: EventId.make(`mobile-recovery-oversized-event-${sequence}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: "2026-09-09T00:00:00.000Z",
@@ -46,7 +46,7 @@ function sizedEvent(sequence: number, size: number): OrchestrationEvent {
     type: "thread.message-sent",
     payload: {
       threadId,
-      messageId: MessageId.makeUnsafe(`mobile-recovery-oversized-message-${sequence}`),
+      messageId: MessageId.make(`mobile-recovery-oversized-message-${sequence}`),
       role: "user",
       text: "x".repeat(size),
       turnId: null,

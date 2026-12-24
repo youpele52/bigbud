@@ -31,7 +31,7 @@ function workLog(prefix: string, count: number): WorkLogEntry[] {
 
 export function answeredQuestion(): AnsweredUserInput {
   return {
-    requestId: ApprovalRequestId.makeUnsafe("request-accordion"),
+    requestId: ApprovalRequestId.make("request-accordion"),
     createdAt: isoAt(12),
     answeredAt: isoAt(13),
     questions: [
@@ -52,7 +52,7 @@ export function answeredQuestion(): AnsweredUserInput {
 
 export function historicalSubagents(): OrchestrationTask[] {
   return ["first", "second"].map((id) => ({
-    id: RuntimeTaskId.makeUnsafe(`subagent-${id}`),
+    id: RuntimeTaskId.make(`subagent-${id}`),
     kind: "providerSubagent",
     nativeId: id,
     activityFresh: false,
@@ -60,7 +60,7 @@ export function historicalSubagents(): OrchestrationTask[] {
     subject: `Subagent ${id}`,
     source: "observed",
     freshness: { sessionEpoch: "1", sourcePriority: 1, observedOrdinal: 1 },
-    turnId: TurnId.makeUnsafe("turn-accordion"),
+    turnId: TurnId.make("turn-accordion"),
     createdAt: isoAt(12),
     updatedAt: isoAt(14),
   }));

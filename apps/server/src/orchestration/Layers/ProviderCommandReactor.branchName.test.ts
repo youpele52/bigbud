@@ -27,15 +27,15 @@ describe("ProviderCommandReactor branch names", () => {
       },
     });
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-branch-generation");
+    const threadId = ThreadId.make("thread-branch-generation");
     const worktreePath = path.join(baseDir, "worktree");
     fs.mkdirSync(worktreePath);
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-branch-create"),
+        commandId: CommandId.make("cmd-thread-branch-create"),
         threadId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "New thread",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
         interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -48,7 +48,7 @@ describe("ProviderCommandReactor branch names", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-thread-branch"),
+        commandId: CommandId.make("cmd-thread-branch"),
         threadId,
         branch: "bigbud/1234abcd",
         worktreePath,
@@ -71,7 +71,7 @@ describe("ProviderCommandReactor branch names", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-branch-model"),
+        commandId: CommandId.make("cmd-turn-start-branch-model"),
         threadId,
         message: {
           messageId: asMessageId("user-message-branch-model"),

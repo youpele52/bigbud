@@ -28,6 +28,11 @@ export class TerminalInputQueue {
     private readonly maxWriteUnits = TERMINAL_WRITE_MAX_CODE_UNITS,
   ) {}
 
+  /** Nothing queued and nothing in flight. */
+  get idle(): boolean {
+    return this.pending.length === 0 && !this.inFlight;
+  }
+
   get queued(): number {
     return this.pending.length;
   }

@@ -5,7 +5,7 @@ import { validateV2TurnInput } from "./Runtime.input.ts";
 
 it("admits large text unchanged and never resends the same request", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("large-input");
+    const threadId = ThreadId.make("large-input");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -18,7 +18,7 @@ it("admits large text unchanged and never resends the same request", async () =>
     });
     const input = {
       threadId,
-      requestMessageId: MessageId.makeUnsafe("large-request"),
+      requestMessageId: MessageId.make("large-request"),
       input: `START${"x".repeat(240_000)}END`,
     };
     const owner = runtime.get(threadId);

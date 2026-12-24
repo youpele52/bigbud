@@ -28,6 +28,8 @@ export interface DesktopQuitTeardownDeps {
   /** Writes the quit line on fd 5; null when no backend can hear it. */
   readonly sendQuitHint: (reason: DesktopQuitReason) => BackendQuitHint | null;
   readonly ackTimeoutMs?: number;
+  /** Optional idle-safe update-on-normal-quit hook, before hinting or teardown. */
+  readonly tryQuietUpdateOnQuit?: () => Promise<boolean>;
 }
 
 export interface DesktopQuitTeardown {
@@ -43,6 +45,8 @@ export interface DesktopQuitTeardown {
   readonly skipHandshake: (why: string) => void;
   /** OS shutdown or logout: tear down now and quit, with no hint and no wait. */
   readonly quitForSessionEnd: (source: string) => void;
+  /** Continues a user-requested quit after an update handoff fails. */
+  readonly resumeNormalQuit: () => void;
 }
 
 /**
@@ -58,6 +62,9 @@ export function createDesktopQuitTeardown(deps: DesktopQuitTeardownDeps): Deskto
   let teardownComplete = false;
   let pendingHandshake: Promise<void> | null = null;
   let reentrantQuitIssued = false;
+  let quietUpdateAttemptPending = false;
+  let skipQuietUpdateOnce = false;
+  let normalQuitResumeIssued = false;
 
   const prepareForAppQuit = (reason: string) => {
     if (teardownComplete) return;
@@ -104,6 +111,41 @@ export function createDesktopQuitTeardown(deps: DesktopQuitTeardownDeps): Deskto
         prepareForAppQuit("before-quit");
         return;
       }
+      if (quietUpdateAttemptPending) {
+        event.preventDefault();
+        deps.log("quit request ignored while quiet update eligibility is checked");
+        return;
+      }
+      if (
+        deps.tryQuietUpdateOnQuit &&
+        quitReason === "quit" &&
+        state === "idle" &&
+        !skipQuietUpdateOnce
+      ) {
+        event.preventDefault();
+        quietUpdateAttemptPending = true;
+        void Promise.resolve()
+          .then(() => deps.tryQuietUpdateOnQuit!())
+          .then(
+            (handled) => {
+              quietUpdateAttemptPending = false;
+              if (state === "done" || teardownComplete || handled || normalQuitResumeIssued) return;
+              skipQuietUpdateOnce = true;
+              deps.appInstance.quit();
+            },
+            (error: unknown) => {
+              quietUpdateAttemptPending = false;
+              deps.log(
+                `quiet update activation failed: ${error instanceof Error ? error.message : String(error)}`,
+              );
+              if (state === "done" || teardownComplete) return;
+              skipQuietUpdateOnce = true;
+              deps.appInstance.quit();
+            },
+          );
+        return;
+      }
+      if (skipQuietUpdateOnce) skipQuietUpdateOnce = false;
       if (state === "pending") {
         event.preventDefault();
         deps.log("quit request ignored while the quit handshake is pending");
@@ -130,6 +172,13 @@ export function createDesktopQuitTeardown(deps: DesktopQuitTeardownDeps): Deskto
     skipHandshake: (why) => {
       if (state !== "done") deps.log(`quit handshake skipped cause=${why}`);
       state = "done";
+    },
+    resumeNormalQuit: () => {
+      if (state === "done" || teardownComplete || normalQuitResumeIssued) return;
+      quietUpdateAttemptPending = false;
+      skipQuietUpdateOnce = true;
+      normalQuitResumeIssued = true;
+      deps.appInstance.quit();
     },
     quitForSessionEnd: (source) => {
       deps.log(`os session ending source=${source}; quitting without a quit hint`);

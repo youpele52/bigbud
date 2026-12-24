@@ -109,7 +109,8 @@ describe("SSH monitor server authorization", () => {
         closeStatus: () => undefined,
       },
     );
-    const list = () => handlers[WS_METHODS.serverListConnectedSshMonitors]({}, { clientId: 1 });
+    const list = () =>
+      handlers[WS_METHODS.serverListConnectedSshMonitors]({}, { client: { id: 1 } });
     const abort = new AbortController();
     const cancelled = expect(
       Effect.runPromise(list(), { signal: abort.signal }),

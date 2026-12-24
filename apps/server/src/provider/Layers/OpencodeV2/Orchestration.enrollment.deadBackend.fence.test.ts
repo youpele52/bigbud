@@ -1,4 +1,4 @@
-import { Effect, Logger, ServiceMap } from "effect";
+import { Effect, Logger, Context } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeBackendInstance } from "../../../startup/backendInstance.ts";
 import { assertV2PreviousHistoryRetired } from "./Orchestration.enrollment.recovery.ts";
@@ -10,12 +10,12 @@ import { withV2DeadBackendScenario } from "./Orchestration.enrollment.restart.fi
 import type { V2ThreadRecords } from "./Orchestration.records.ts";
 import { bindV2SettlementLogServices } from "./Runtime.settlement.log.ts";
 
-afterEach(() => bindV2SettlementLogServices(ServiceMap.empty()));
+afterEach(() => bindV2SettlementLogServices(Context.empty()));
 
 const captureServerLogs = async (messages: unknown[]) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      bindV2SettlementLogServices(yield* Effect.services());
+      bindV2SettlementLogServices(yield* Effect.context());
     }).pipe(
       Effect.provide(
         Logger.layer([Logger.make(({ message }) => void messages.push(message))], {

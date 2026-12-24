@@ -1,3 +1,5 @@
+import type { TimestampFormat } from "@bigbud/contracts/settings";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import type {
   EventLogFloorHolder,
   EventLogMaintenanceProgress,
@@ -12,8 +14,6 @@ export interface EventLogMaintenanceSummary {
 }
 
 const count = (value: number) => Math.round(value).toLocaleString("en-US");
-
-const timeOf = (iso: string | null) => (iso === null ? null : new Date(iso).toLocaleString());
 
 /** Plain-language names for what keeps old history from being cleaned. */
 const HOLDER_LABELS: Record<EventLogFloorHolder, string> = {
@@ -31,7 +31,10 @@ const HOLDER_LABELS: Record<EventLogFloorHolder, string> = {
 /** One line for Settings > Diagnostics, plus the backlog, rate and last error. */
 export function describeEventLogMaintenance(
   progress: EventLogMaintenanceProgress | null | undefined,
+  timestampFormat: TimestampFormat,
 ): EventLogMaintenanceSummary {
+  const timeOf = (iso: string | null) =>
+    iso === null ? null : formatClock(iso, timestampFormat, "date-time");
   if (!progress) {
     return { text: "Not reported by this server.", details: [], tone: "muted", badge: null };
   }

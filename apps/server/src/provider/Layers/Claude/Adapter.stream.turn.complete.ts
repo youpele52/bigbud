@@ -233,7 +233,11 @@ export const makeTurnCompletionHandlers = (deps: TurnCompletionDeps) => {
       yield* completeTurn(context, "failed", errorMessage);
       return;
     }
-    const status = turnStatusFromResult(message);
+    const reported = turnStatusFromResult(message);
+    const status =
+      reported === "completed" && context.turnState?.lastAssistantAborted
+        ? "interrupted"
+        : reported;
     const errorMessage = status === "completed" ? undefined : result.errors[0];
     if (result.fastModeDisabledReason || result.apiErrorStatus !== undefined) {
       const stamp = yield* makeEventStamp();

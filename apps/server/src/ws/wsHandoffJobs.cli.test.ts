@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { expect } from "vitest";
 
 import { ServerSettingsService } from "./serverSettings.ts";
@@ -34,6 +34,12 @@ function makeFakeCodexBinary(
         '    if [ "$1" = "service_tier=\\"fast\\"" ]; then',
         '      seen_fast_service_tier="1"',
         "    fi",
+        "    shift",
+        "    continue",
+        "  fi",
+        '  if [ "$1" = "--output-schema" ]; then',
+        "    shift",
+        `    cp "$1" "${dir}/schema.json"`,
         "    shift",
         "    continue",
         "  fi",
@@ -110,6 +116,9 @@ it.layer(HandoffCliTestLayer)("generateCodexHandoff", (it) => {
         );
 
         expect(markdown).toBe("# Handoff\n\nBody");
+        // Codex strict structured output needs a closed object schema.
+        const schema = JSON.parse(yield* fileSystem.readFileString(`${tempDir}/schema.json`));
+        expect(schema.additionalProperties).toBe(false);
       }),
     ),
   );

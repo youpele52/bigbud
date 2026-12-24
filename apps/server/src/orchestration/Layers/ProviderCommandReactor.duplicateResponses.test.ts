@@ -16,7 +16,7 @@ import {
   waitFor,
 } from "./ProviderCommandReactor.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 async function harnessWithPendingApproval() {
   const harness = await createHarness();
@@ -24,7 +24,7 @@ async function harnessWithPendingApproval() {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe("cmd-session-set"),
+      commandId: CommandId.make("cmd-session-set"),
       threadId,
       session: {
         threadId,
@@ -41,10 +41,10 @@ async function harnessWithPendingApproval() {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.activity.append",
-      commandId: CommandId.makeUnsafe("cmd-approval-requested"),
+      commandId: CommandId.make("cmd-approval-requested"),
       threadId,
       activity: {
-        id: EventId.makeUnsafe("activity-approval-requested"),
+        id: EventId.make("activity-approval-requested"),
         tone: "approval",
         kind: "approval.requested",
         summary: "Command approval requested",
@@ -59,7 +59,7 @@ async function harnessWithPendingApproval() {
     Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.approval.respond",
-        commandId: CommandId.makeUnsafe(commandId),
+        commandId: CommandId.make(commandId),
         threadId,
         requestId: asApprovalRequestId("approval-request-1"),
         decision: "accept",

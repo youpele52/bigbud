@@ -56,7 +56,7 @@ export function makeHandlePathCheckpointRequested(
           commandId: serverCommandId(`path-checkpoint-${operation}-${tone}`),
           threadId: event.payload.threadId,
           activity: {
-            id: EventId.makeUnsafe(crypto.randomUUID()),
+            id: EventId.make(crypto.randomUUID()),
             tone,
             kind: `path-checkpoint.${operation}.${tone === "info" ? "completed" : "failed"}`,
             summary: `Path checkpoint ${operation}${tone === "info" ? "d" : " failed"}`,

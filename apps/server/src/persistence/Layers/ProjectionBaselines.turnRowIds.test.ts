@@ -1,17 +1,22 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { storedBaselinePayloadSource } from "../ProjectionBaselineRows.ts";
 import { ProjectionBaselineRepository } from "../Services/ProjectionBaselines.ts";
 import { ProjectionBaselineRepositoryLive } from "./ProjectionBaselines.ts";
-import { insertCapturedBaseline } from "./ProjectionBaselines.test.helpers.ts";
+import type { BaselinePayload } from "./ProjectionBaselines.payload.ts";
+import {
+  captureBaselinePayloadJson,
+  insertCapturedBaseline,
+  jsonBaselinePayloadSource,
+} from "./ProjectionBaselines.test.helpers.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 
 const NOW = "2026-11-07T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("row-id-thread");
+const threadId = ThreadId.make("row-id-thread");
 
 const freshRepository = () =>
   Layer.fresh(ProjectionBaselineRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)));
@@ -106,5 +111,30 @@ it.effect("stores turn rows without row_id and restores them with fresh ids", ()
       ["turn-a", "turn-b"],
     );
     assert.equal(yield* baselines.captureDigest(), stored.payloadHash);
+  }).pipe(Effect.provide(freshRepository())),
+);
+
+it.effect("a baseline that lists one turn twice fails and changes nothing", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const baselines = yield* ProjectionBaselineRepository;
+    yield* insertProjectionThreadParent({ sql, threadId, createdAt: NOW });
+    yield* insertTurn("turn-a");
+    const payload = JSON.parse(yield* captureBaselinePayloadJson) as BaselinePayload;
+    const turns = payload.tables.projection_turns!;
+    const repeated = {
+      ...payload,
+      tables: { ...payload.tables, projection_turns: [...turns, ...turns] },
+    };
+    yield* insertTurn("turn-later");
+    const before = yield* baselines.captureDigest();
+
+    const result = yield* Effect.exit(
+      baselines.restorePayload(jsonBaselinePayloadSource(JSON.stringify(repeated)), 0, []),
+    );
+
+    assert.equal(result._tag, "Failure");
+    if (result._tag === "Failure") assert.include(String(result.cause), "UNIQUE");
+    assert.equal(yield* baselines.captureDigest(), before);
   }).pipe(Effect.provide(freshRepository())),
 );

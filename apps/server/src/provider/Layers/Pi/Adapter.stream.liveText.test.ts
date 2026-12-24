@@ -93,7 +93,7 @@ describe("PiAdapter stream integration — live text projection", () => {
     await Effect.runPromise(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-create"),
+        commandId: CommandId.make("cmd-project-create"),
         projectId: asProjectId("project-1"),
         title: "Pi Project",
         workspaceRoot,
@@ -107,7 +107,7 @@ describe("PiAdapter stream integration — live text projection", () => {
     await Effect.runPromise(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-create"),
+        commandId: CommandId.make("cmd-thread-create"),
         threadId: asThreadId("thread-1"),
         projectId: asProjectId("project-1"),
         title: "Pi Thread",
@@ -125,7 +125,7 @@ describe("PiAdapter stream integration — live text projection", () => {
     await Effect.runPromise(
       engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set"),
+        commandId: CommandId.make("cmd-session-set"),
         threadId: asThreadId("thread-1"),
         session: {
           threadId: asThreadId("thread-1"),

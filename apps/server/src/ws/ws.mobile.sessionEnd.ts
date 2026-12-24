@@ -1,6 +1,6 @@
 import { Deferred, Effect } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
-import * as Socket from "effect/unstable/socket/Socket";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as Socket from "effect/socket/Socket";
 
 import type {
   MobileRemoteSessionEndReason,
@@ -86,8 +86,8 @@ export function serveUntilMobileSessionEnds<R>(
         Deferred.await(upgraded).pipe(
           Effect.flatMap((socket) =>
             Effect.scoped(
-              Effect.flatMap(socket.writer, (write) =>
-                write(
+              Effect.flatMap(socket.writer, (writer) =>
+                writer.write(
                   new Socket.CloseEvent(
                     mobileSessionEndedClose(reason).code,
                     mobileSessionEndedClose(reason).reason,

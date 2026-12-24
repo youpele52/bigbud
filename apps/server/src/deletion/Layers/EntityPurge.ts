@@ -1,6 +1,6 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect, FileSystem, Layer, Option, Semaphore } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { CheckpointStore } from "../../checkpointing/Services/CheckpointStore.ts";
 import { safeEntitySegment, threadAttachmentRelativePaths } from "./EntityPurge.assets.ts";
 import { makeEntityPurgeCheckpointOps } from "./EntityPurge.checkpoints.ts";
@@ -171,7 +171,7 @@ const makeEntityPurge = Effect.gen(function* () {
             job.entityKind === "thread" &&
             resource.kind === "attachment" &&
             resource.action === "retain-shared" &&
-            (yield* attachmentIsShared(ThreadId.makeUnsafe(job.entityId), resource));
+            (yield* attachmentIsShared(ThreadId.make(job.entityId), resource));
           if (!retainShared) {
             const removed = yield* purgeResourceOperation("EntityPurge.deleteResources", () =>
               deleteResourceAtomically({ jobId: job.jobId, resolved, resource }),
@@ -194,7 +194,7 @@ const makeEntityPurge = Effect.gen(function* () {
             job.entityKind === "thread" &&
             resource.kind === "attachment" &&
             resource.action === "retain-shared" &&
-            (yield* attachmentIsShared(ThreadId.makeUnsafe(job.entityId), resource));
+            (yield* attachmentIsShared(ThreadId.make(job.entityId), resource));
           yield* purgeResourceOperation("EntityPurge.verifyResources", () =>
             retainShared
               ? verifyResourcePresent({ resolved, resource })
@@ -221,13 +221,11 @@ const makeEntityPurge = Effect.gen(function* () {
       ) {
         yield* captureCheckpointRefs(
           job,
-          yield* queries.readThreadAssets({ threadId: ThreadId.makeUnsafe(job.entityId) }),
+          yield* queries.readThreadAssets({ threadId: ThreadId.make(job.entityId) }),
         );
       }
       const entityId =
-        job.entityKind === "thread"
-          ? ThreadId.makeUnsafe(job.entityId)
-          : ProjectId.makeUnsafe(job.entityId);
+        job.entityKind === "thread" ? ThreadId.make(job.entityId) : ProjectId.make(job.entityId);
       let phase = job.phase;
       let claimedJob = job;
       if (

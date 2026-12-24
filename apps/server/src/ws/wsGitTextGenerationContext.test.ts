@@ -4,17 +4,17 @@ import { ThreadId, ProjectId, EventId } from "@bigbud/contracts";
 import { runThreadAwareGitAction } from "./wsGitTextGenerationContext.ts";
 
 function fixture(workspaceExecutionTargetId?: string) {
-  const threadId = ThreadId.makeUnsafe("thread");
+  const threadId = ThreadId.make("thread");
   const successful = { provider: "claudeAgent", model: "verified-model" };
   const thread = {
     id: threadId,
-    projectId: ProjectId.makeUnsafe("project"),
+    projectId: ProjectId.make("project"),
     worktreePath: "/worktree",
     workspaceExecutionTargetId,
     modelSelection: { provider: "codex", model: "new-unproven-selection" },
     activities: [
       {
-        id: EventId.makeUnsafe("success"),
+        id: EventId.make("success"),
         kind: "text-generation.model-succeeded",
         payload: successful,
       },

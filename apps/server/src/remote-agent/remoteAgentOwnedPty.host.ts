@@ -28,8 +28,8 @@ const NO_FEATURES: RemoteAgentPtyHostFeatures = { screen: false, lifecycle: fals
 export function remoteAgentPtyHostFeatures(
   sent: RemoteAgentPtyCreateLifecycleFields,
 ): RemoteAgentPtyHostFeatures {
-  // Agent hooks run beside any PTY and never imply host lifecycle state.
-  const { agentHooks: _agentHooks, ...lifecycle } = sent;
+  // Agent hooks and prompt markers run beside any PTY and never imply host lifecycle state.
+  const { agentHooks: _agentHooks, shellIntegration: _shellIntegration, ...lifecycle } = sent;
   const any = Object.values(lifecycle).some((value) => value !== undefined && value !== false);
   return any ? { screen: true, lifecycle: true } : NO_FEATURES;
 }
@@ -69,11 +69,22 @@ export function remoteAgentOwnedPtyHostControls(
   process: RemoteAgentPtyProcess,
   features: RemoteAgentPtyHostFeatures,
   remoteHostControls: boolean | undefined,
+  owner: RemoteAgentOwner,
 ): Pick<PtyProcess, "onSequencedData" | "screen" | "lifecycle"> {
   const capabilities = () => maskedCapabilities(process.lifecycle.capabilities(), features);
   const hostWide =
     remoteHostControls && features.lifecycle
-      ? remoteAgentPtyHostWide(() => process.lifecycle.currentConnection())
+      ? remoteAgentPtyHostWide(
+          () => process.lifecycle.currentConnection(),
+          [
+            {
+              resourceId: owner.resourceId,
+              epoch: owner.epoch,
+              digest: owner.digest,
+              ...(process.pid > 0 ? { pid: process.pid } : {}),
+            },
+          ],
+        )
       : undefined;
   return {
     onSequencedData: (callback) => process.onSequencedData(callback),

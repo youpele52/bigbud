@@ -6,7 +6,7 @@ import type { ProviderThreadSubagentRef } from "../Services/ProviderAdapter.ts";
 import type { ResolveRoutableSession } from "./ProviderService.operations.ts";
 import { makeStopThreadSubagents } from "./ProviderService.threadSubagentStop.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 const subagents: ReadonlyArray<ProviderThreadSubagentRef> = [
   { nativeId: "fg", background: false },
   { nativeId: "bg", background: true },

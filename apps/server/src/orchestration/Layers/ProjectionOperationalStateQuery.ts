@@ -1,6 +1,6 @@
 import { OrchestrationReadModel, type ProjectId, type ThreadId } from "@bigbud/contracts";
 import { Effect, Layer, Option, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   isPersistenceError,

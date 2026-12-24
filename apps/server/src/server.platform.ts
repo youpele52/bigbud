@@ -13,7 +13,7 @@ function tcpHttpServerLive(port: number, host: string | undefined) {
         return BunHttpServer.layer({
           port,
           ...(host ? { hostname: host } : {}),
-          webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
+          websocket: { maxPayloadLength: WS_MAX_INBOUND_MESSAGE_BYTES },
         });
       }
       const [NodeHttpServer, NodeHttp] = yield* Effect.all([
@@ -24,7 +24,7 @@ function tcpHttpServerLive(port: number, host: string | undefined) {
         host,
         port,
         ...NodeHttp.nodeHttpServerShutdownOptions,
-        webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
+        websocket: { maxPayload: WS_MAX_INBOUND_MESSAGE_BYTES },
       });
     }),
   );
@@ -54,7 +54,7 @@ export function remoteUnixHttpServerLive(path: string) {
         );
         return BunHttpServer.layer({
           unix: path,
-          webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
+          websocket: { maxPayloadLength: WS_MAX_INBOUND_MESSAGE_BYTES },
         });
       }
       const [NodeHttpServer, NodeHttp] = yield* Effect.all([
@@ -64,7 +64,7 @@ export function remoteUnixHttpServerLive(path: string) {
       return NodeHttpServer.layer(NodeHttp.createShutdownAwareHttpServer, {
         path,
         ...NodeHttp.nodeHttpServerShutdownOptions,
-        webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
+        websocket: { maxPayload: WS_MAX_INBOUND_MESSAGE_BYTES },
       });
     }),
   );

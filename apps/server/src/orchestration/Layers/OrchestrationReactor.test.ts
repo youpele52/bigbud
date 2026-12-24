@@ -9,6 +9,7 @@ import { SchedulerReactor } from "../Services/SchedulerReactor.ts";
 import { ThreadWatchReactor } from "../Services/ThreadWatchReactor.ts";
 import { LearningReactor } from "../Services/LearningReactor.ts";
 import { ThreadOrganizationReactor } from "../Services/ThreadOrganizationReactor.ts";
+import { ChildAccessSyncReactor } from "../Services/ChildAccessSyncReactor.ts";
 import { ProviderTurnSupervisor } from "../Services/ProviderTurnSupervisor.ts";
 import { makeOrchestrationReactor } from "./OrchestrationReactor.ts";
 
@@ -80,6 +81,14 @@ describe("OrchestrationReactor", () => {
           }),
         ),
         Layer.provideMerge(
+          Layer.succeed(ChildAccessSyncReactor, {
+            start: () => {
+              started.push("child-access-sync-reactor");
+              return Effect.void;
+            },
+          }),
+        ),
+        Layer.provideMerge(
           Layer.succeed(LearningReactor, {
             start: () => {
               started.push("learning-reactor");
@@ -112,6 +121,7 @@ describe("OrchestrationReactor", () => {
       "thread-watch-reactor",
       "learning-reactor",
       "thread-organization-reactor",
+      "child-access-sync-reactor",
     ]);
 
     await Effect.runPromise(Scope.close(scope, Exit.void));

@@ -1,5 +1,5 @@
 import { Cause, Exit, Option, Tracer } from "effect";
-import { OtlpResource, OtlpTracer } from "effect/unstable/observability";
+import { OtlpResource, OtlpTracer } from "effect/observability";
 
 import { compactTraceAttributes } from "./Attributes.ts";
 

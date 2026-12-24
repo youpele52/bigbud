@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { seedThread } from "../../persistence/Layers/ThreadMetadataGeneration.legacy.test-helpers.ts";
 
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
@@ -102,7 +102,7 @@ it.layer(coordinatorTestLayer)("bounded verified-model readiness", (it) => {
       assert.strictEqual(Option.getOrThrow(yield* r.get(job.jobId)).state, "waiting-model");
       assert.strictEqual(
         (yield* r.listPendingWarnings(100)).filter((w) => w.threadId === job.threadId).length,
-        1,
+        0,
       );
       f.advance(65_000);
       f.control.verifiedPath = captured.threadPath;

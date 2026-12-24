@@ -3,7 +3,7 @@
 
 use super::transport::{PinnedSsh, ssh_failure};
 use super::v1::ErrorCode;
-use bigbud_remote_agent::pty::{
+use bigbud_terminal::pty::{
     CloseOutcome, PtyError, PtyEvent, PtyHandle, PtyJob, PtyState, pending_cleanup_settled,
     run_events,
 };

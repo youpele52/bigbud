@@ -1,6 +1,6 @@
 import { CommandId, ProjectId, ThreadId, type OrchestrationCommand } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,10 +16,10 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const projectId = ProjectId.makeUnsafe("eviction-project");
+const projectId = ProjectId.make("eviction-project");
 const createdAt = "2026-11-18T00:00:00.000Z";
 const ids = (count: number, prefix = "evict") =>
-  Array.from({ length: count }, (_, index) => ThreadId.makeUnsafe(`${prefix}-${index}`));
+  Array.from({ length: count }, (_, index) => ThreadId.make(`${prefix}-${index}`));
 const bounds = { maxResidentThreads: 10, idleTtlMs: 60_000, minResidencyMs: 1_000, batch: 200 };
 
 /** A real engine over SQLite whose residency clock the test drives. */
@@ -69,7 +69,7 @@ describe("OrchestrationEngine read-model eviction (F-B4)", () => {
       await run(
         dispatch(engine, {
           type: "thread.meta.update",
-          commandId: CommandId.makeUnsafe("evicted-rename"),
+          commandId: CommandId.make("evicted-rename"),
           threadId: gone[1]!,
           title: "Renamed after eviction",
         }),
@@ -89,13 +89,13 @@ describe("OrchestrationEngine read-model eviction (F-B4)", () => {
 
   it("hydrates an evicted descendant for subtree deletion and keeps ancestor chains whole", () =>
     withDatabase("bigbud-evict-subtree-", async (dbPath) => {
-      const root = ThreadId.makeUnsafe("evict-root");
-      const child = ThreadId.makeUnsafe("evict-child");
+      const root = ThreadId.make("evict-root");
+      const child = ThreadId.make("evict-child");
       const { clock, run, engine, evict, resident, runtime } = await start(dbPath, [root]);
       await run(
         dispatch(engine, {
           ...createCommands(projectId, [child])[1]!,
-          commandId: CommandId.makeUnsafe("create-child"),
+          commandId: CommandId.make("create-child"),
           parentThread: { threadId: root, projectId, title: "Root" },
         } as OrchestrationCommand),
       );
@@ -121,7 +121,7 @@ describe("OrchestrationEngine read-model eviction (F-B4)", () => {
       await run(
         dispatch(engine, {
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("ready-session"),
+          commandId: CommandId.make("ready-session"),
           threadId: ready!,
           session: {
             threadId: ready!,
@@ -138,7 +138,7 @@ describe("OrchestrationEngine read-model eviction (F-B4)", () => {
       await run(
         dispatch(engine, {
           type: "thread.pin",
-          commandId: CommandId.makeUnsafe("pin"),
+          commandId: CommandId.make("pin"),
           threadId: pinned!,
           createdAt,
         } as OrchestrationCommand),
@@ -170,7 +170,7 @@ describe("OrchestrationEngine read-model eviction (F-B4)", () => {
         Effect.gen(function* () {
           yield* dispatch(second.engine, {
             type: "thread.meta.update",
-            commandId: CommandId.makeUnsafe(`mixed-rename-${index}`),
+            commandId: CommandId.make(`mixed-rename-${index}`),
             threadId,
             title: `Mixed ${index}`,
           });

@@ -8,11 +8,11 @@ import { now, readModel, threadId } from "../deciderThreads.turn.queue.test.help
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
 import { failUnhandledTurnStart } from "./ProviderCommandReactor.turnStartBackstop.ts";
 
-const messageId = MessageId.makeUnsafe("message-ab");
+const messageId = MessageId.make("message-ab");
 
 const event = {
   sequence: 12,
-  eventId: EventId.makeUnsafe("turn-start-requested-ab"),
+  eventId: EventId.make("turn-start-requested-ab"),
   type: "thread.turn-start-requested",
   aggregateKind: "thread",
   aggregateId: threadId,
@@ -36,7 +36,7 @@ function engineWith(pendingMessageId: string | null) {
     pendingTurnStart:
       pendingMessageId === null
         ? null
-        : { messageId: MessageId.makeUnsafe(pendingMessageId), requestedAt: now },
+        : { messageId: MessageId.make(pendingMessageId), requestedAt: now },
   });
   const engine = {
     getReadModel: () => Effect.succeed(model),

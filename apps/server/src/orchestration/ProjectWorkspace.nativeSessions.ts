@@ -7,7 +7,7 @@ import {
 import type { ProviderAdapterShape } from "../provider/Services/ProviderAdapter.ts";
 import type { ProviderAdapterError } from "../provider/Errors.ts";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { ProviderAdapterRegistryShape } from "../provider/Services/ProviderAdapterRegistry.ts";
 import type { OrchestrationEngineShape } from "./Services/OrchestrationEngine.ts";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
@@ -94,7 +94,7 @@ export function prepareIdleProjectWorkspaceSessions(
           const timestamp = new Date().toISOString();
           yield* engine.dispatch({
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe(`workspace-stop-${crypto.randomUUID()}`),
+            commandId: CommandId.make(`workspace-stop-${crypto.randomUUID()}`),
             threadId: thread.id,
             createdAt: timestamp,
             expectedSessionEpoch: thread.session.sessionEpoch ?? 0,

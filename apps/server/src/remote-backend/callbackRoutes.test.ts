@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { expect, it } from "vitest";
 
 import { RemoteCallbackRoutesLive } from "../server.remote.callbacks.ts";

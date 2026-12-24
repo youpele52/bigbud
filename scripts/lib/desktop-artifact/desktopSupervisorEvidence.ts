@@ -45,7 +45,9 @@ export function writeDesktopSupervisorArtifactEvidence(input: {
   const metadataResult = spawnSync("cargo", ["metadata", "--locked", "--format-version", "1"], {
     cwd: input.repoRoot,
     encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
   });
+  if (metadataResult.error) throw metadataResult.error;
   if (metadataResult.status !== 0) {
     throw new Error(`cargo metadata failed: ${metadataResult.stderr.trim()}`);
   }

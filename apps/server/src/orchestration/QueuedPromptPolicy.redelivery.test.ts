@@ -5,7 +5,7 @@ import { now, readModel } from "./deciderThreads.turn.queue.test.helpers.ts";
 import { redeliveryQueuePosition } from "./QueuedPromptPolicy.logic.ts";
 
 const queued = (id: string, alreadySent?: boolean) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   text: id,
   createdAt: now,
   ...(alreadySent ? { alreadySent } : {}),
@@ -26,8 +26,8 @@ describe("redeliveryQueuePosition", () => {
     const thread = readModel({
       queuedPrompts: [queued("a"), queued("b"), queued("c")],
       pendingInterruptFlushIntent: {
-        intentId: CommandId.makeUnsafe("send-now"),
-        queuedPromptIds: [MessageId.makeUnsafe("a"), MessageId.makeUnsafe("b")],
+        intentId: CommandId.make("send-now"),
+        queuedPromptIds: [MessageId.make("a"), MessageId.make("b")],
         requestedAt: now,
       },
     }).threads[0]!;

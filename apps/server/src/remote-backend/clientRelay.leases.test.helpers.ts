@@ -10,6 +10,7 @@ import { openRemoteBackendRelayProfileOwner } from "./clientRelay.profileOwner.t
 import type { ResolvedRemoteBackendRelayProfile } from "./clientRelay.profiles.ts";
 import { encodeLocalSupervisorServiceConfig } from "./localSupervisorService.config.ts";
 import type { ClientRelayOwnerExit, ClientRelaySshOwner } from "./clientRelay.ssh.owner.ts";
+import { NODE_TYPESCRIPT_EXEC_ARGV } from "../utils/nodeTypeScriptExecArgv.testUtils.ts";
 export interface RelayFixtureCalls {
   children: ChildProcess[];
   args: string[];
@@ -94,7 +95,7 @@ export async function makeLeaseFixture(
   // relay entry against this fixture's HOME, private token and backend socket.
   const helper = "/fixture-helper/remoteBackendClientRelay.mjs";
   calls.args = [
-    "--experimental-transform-types",
+    ...NODE_TYPESCRIPT_EXEC_ARGV,
     fileURLToPath(new URL("./clientRelay.entry.ts", import.meta.url)),
     authorityId,
   ];

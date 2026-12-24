@@ -11,11 +11,15 @@ export async function activateRemoteAgentFresh(
   executionTargetId: string,
   requestId: string,
   coordinator?: RemoteAgentUpdateCoordinatorShape,
+  options: { readonly explicitManual?: boolean; readonly exactBuildId?: string } = {},
 ) {
   const result = await remoteAgentAdmission.fresh(
     executionTargetId,
     requestId,
-    async () => (await coordinator?.prepareForAdmission(executionTargetId, requestId)) ?? {},
+    async () =>
+      (await (options.explicitManual
+        ? coordinator?.prepareManualForAdmission(executionTargetId, requestId, options.exactBuildId)
+        : coordinator?.prepareForAdmission(executionTargetId, requestId))) ?? {},
   );
   coordinator?.enqueue({
     target: executionTargetId,
@@ -23,6 +27,19 @@ export async function activateRemoteAgentFresh(
     authenticated: true,
   });
   const owner = result.state.admissions.find((entry) => entry.id === result.connectionId)!;
+  const bound = result.state.builds.find((entry) => entry.id === owner.buildId);
+  if (
+    bound?.authenticated &&
+    bound.health === "healthy" &&
+    owner.phase === "ready" &&
+    owner.outcome !== "fallback" &&
+    owner.requestedBuildId === bound.id
+  ) {
+    // Notification delivery is independent from an already committed connection.
+    await coordinator
+      ?.activated?.(executionTargetId, bound.id, bound.runtime.version)
+      .catch(() => undefined);
+  }
   scheduleRemoteAgentCleanup(executionTargetId);
   return {
     ...remoteAgentRuntimeSummary({

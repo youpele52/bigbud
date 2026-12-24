@@ -1,14 +1,14 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as ServiceMap from "effect/ServiceMap";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as Context from "effect/Context";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ServerConfig } from "../startup/config.ts";
 
 /** Classified before any migration runs. An empty settings file alone is never new-install proof.
  * Verification workspaces/custom migration loaders without this context default to existing.
  */
-export class OrganizationMigrationContext extends ServiceMap.Service<
+export class OrganizationMigrationContext extends Context.Service<
   OrganizationMigrationContext,
   {
     readonly newInstallation: boolean;

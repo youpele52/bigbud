@@ -13,7 +13,7 @@ import { publishTerminalOutput } from "../../terminal/TerminalOutputStream";
 import { ToastProvider, toastManager } from "../../ui/toast";
 import { useTerminalLayout } from "./chat-view/terminalLayout.hooks";
 
-const THREAD_ID = ThreadId.makeUnsafe("layout-session");
+const THREAD_ID = ThreadId.make("layout-session");
 const mocks = vi.hoisted(() => ({
   open: vi.fn(async () => ({
     threadId: "layout-session",

@@ -12,8 +12,8 @@ import { RENAME_THREAD_TOOL_PARAMETERS } from "./threadRenameTool.shared.ts";
 import { confirmationRequiredResult } from "./ThreadCoordinationConfirmation.result.ts";
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 
-const caller = ThreadId.makeUnsafe("canonical-caller");
-const target = ThreadId.makeUnsafe("canonical-target");
+const caller = ThreadId.make("canonical-caller");
+const target = ThreadId.make("canonical-target");
 
 function harness() {
   const rename = vi.fn((input: Parameters<ThreadOrchestrationToolDispatcherShape["rename"]>[0]) =>
@@ -28,7 +28,7 @@ afterEach(() => setThreadOrchestrationToolDispatcher(null));
 it("routes Codex default and optional-target rename with a fixed caller and trusted invocation identity", async () => {
   const { rename, dispatcher } = harness();
   setThreadOrchestrationToolDispatcher(dispatcher);
-  const source = MessageId.makeUnsafe("source");
+  const source = MessageId.make("source");
   const handler = createCodexThreadOrchestrationDynamicToolHandler(caller, source);
   const call = (args: Record<string, unknown>) =>
     handler({
@@ -108,7 +108,7 @@ it("routes Copilot SDK handlers through the same canonical caller/target contrac
 it("prints a confirmation_required rename payload in Codex and Copilot instead of a rename", async () => {
   const refusal = confirmationRequiredResult({
     code: "BB-INPROC00",
-    projectId: ProjectId.makeUnsafe("project-b"),
+    projectId: ProjectId.make("project-b"),
     projectTitle: "B",
     targetIsRemote: true,
   });
@@ -118,7 +118,7 @@ it("prints a confirmation_required rename payload in Codex and Copilot instead o
   setThreadOrchestrationToolDispatcher(dispatcher);
   const codex = await createCodexThreadOrchestrationDynamicToolHandler(
     caller,
-    MessageId.makeUnsafe("source"),
+    MessageId.make("source"),
   )({
     namespace: "bigbud_orchestration",
     tool: "rename_thread",

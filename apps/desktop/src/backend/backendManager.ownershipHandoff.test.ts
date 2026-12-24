@@ -40,10 +40,10 @@ vi.mock("../env/pathResolver", () => ({
   resolveBackendNodeExecutable: () => "/node",
   resolvePackagedBundledAgentsDir: () => null,
   resolvePackagedBundledSkillsDir: () => null,
-  resolvePackagedOpencodeBinaryDir: () => null,
   resolvePackagedWorkspaceAgentBinary: () => null,
   resolvePackagedDesktopSupervisorBinary: () => null,
   resolvePackagedSshOwnerBinary: () => null,
+  resolvePackagedProviderSandboxBinary: () => null,
 }));
 vi.mock("./backendProcess", () => ({ killBackendProcess: mocks.kill }));
 vi.mock("./backendModulesStartup", () => ({
@@ -81,7 +81,17 @@ it.skipIf(process.platform === "win32")(
       signalCode: null,
       stdout: null,
       stderr,
-      stdio: [null, null, stderr, bootstrap, status, hints, requests, acknowledgments],
+      stdio: [
+        null,
+        null,
+        stderr,
+        bootstrap,
+        status,
+        hints,
+        requests,
+        acknowledgments,
+        new PassThrough(),
+      ],
     });
     let envelope = "";
     bootstrap.on("data", (data) => {
@@ -105,8 +115,8 @@ it.skipIf(process.platform === "win32")(
     });
     try {
       await Manager.startBackend();
-      expect(JSON.parse(envelope)).toMatchObject({ ownershipHandoff: true });
-      expect(mocks.spawn.mock.calls[0]![2].stdio).toHaveLength(8);
+      expect(JSON.parse(envelope)).toMatchObject({ ownershipHandoff: true, cleanupFd: 8 });
+      expect(mocks.spawn.mock.calls[0]![2].stdio).toHaveLength(10);
       Manager.scheduleBackendRestart("queued-before-handoff");
       expect(Manager.restartTimer).not.toBeNull();
       const request = `${JSON.stringify({ operation: "a".repeat(32), identity: JSON.stringify([4242, "start-v2:test:42", "machine", "nonce", "/state"]) })}\n`;

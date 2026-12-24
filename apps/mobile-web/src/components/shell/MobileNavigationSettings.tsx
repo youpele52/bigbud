@@ -1,3 +1,9 @@
+import { formatClock } from "@bigbud/shared/clock";
+import {
+  mobileClockLabels,
+  setMobileTimestampFormat,
+  useMobileTimestampFormat,
+} from "../../hooks/useMobileTimestampFormat";
 import { MobileHostDirectorySettings } from "./MobileHostDirectorySettings";
 import { MobileLegacyHostUpgrade } from "./MobileLegacyHostUpgrade";
 import { RefreshCwIcon } from "lucide-react";
@@ -38,10 +44,13 @@ export function MobileNavigationSettings({
   onRetry,
   onForget,
 }: MobileNavigationSettingsProps) {
+  const timestampFormat = useMobileTimestampFormat();
   const { theme, setTheme } = useTheme();
   const [confirmForget, setConfirmForget] = useState(false);
   const origin = session ? sanitizeMobileBackendOrigin(session.backendBaseUrl) : null;
-  const expiresAt = session ? new Date(session.expiresAt).toLocaleString() : "Not paired";
+  const expiresAt = session
+    ? formatClock(session.expiresAt, timestampFormat, "date-time")
+    : "Not paired";
   const lastRefresh = recoveryState.lastRefreshedAt ?? recoveryState.lastSynchronizedAt;
 
   if (confirmForget) {
@@ -110,6 +119,25 @@ export function MobileNavigationSettings({
             </SelectPopup>
           </Select>
         </div>
+        <div className="grid gap-1 text-xs text-muted-foreground">
+          <label htmlFor="mobile-clock">Time format</label>
+          <Select value={timestampFormat} onValueChange={setMobileTimestampFormat}>
+            <SelectTrigger
+              id="mobile-clock"
+              variant="muted-outline"
+              className="min-h-11 w-full text-sm"
+            >
+              <SelectValue>{mobileClockLabels[timestampFormat]}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup alignItemWithTrigger={false}>
+              {Object.entries(mobileClockLabels).map(([value, label]) => (
+                <SelectItem hideIndicator className="min-h-11 text-sm" key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
       </section>
       <MobileHostDirectorySettings />
       <section className="grid min-w-0 grid-cols-1 gap-2">
@@ -146,10 +174,7 @@ export function MobileNavigationSettings({
             <dd className="text-foreground">
               {lastRefresh === null
                 ? "None yet"
-                : new Date(lastRefresh).toLocaleTimeString([], {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+                : formatClock(lastRefresh, timestampFormat, "minutes")}
             </dd>
           </div>
           <div>

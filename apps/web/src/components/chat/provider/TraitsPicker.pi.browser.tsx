@@ -31,29 +31,63 @@ describe("TraitsPicker (Pi)", () => {
     document.body.innerHTML = "";
   });
 
-  it("shows Pi default on a fresh selection and persists the first explicit choice", async () => {
-    const onModelOptionsChange = vi.fn<(options: PiModelOptions | undefined) => void>();
+  it("displays native Max once and allows returning to the OMP default", async () => {
+    const onModelOptionsChange = vi.fn();
+    const base = PI_MODELS[0]!;
     const screen = await render(
       <TraitsPicker
-        provider="pi"
-        models={PI_MODELS}
-        model="reasoning-model"
+        provider="ohMyPi"
+        models={[
+          {
+            ...base,
+            capabilities: {
+              ...base.capabilities!,
+              reasoningEffortLevels: [{ value: "max", label: "Max", isDefault: true }],
+            },
+          },
+        ]}
+        model={base.slug}
+        modelOptions={{ thinkingLevel: "max" }}
         prompt=""
         onPromptChange={() => undefined}
-        onModelOptionsChange={onModelOptionsChange as never}
+        onModelOptionsChange={onModelOptionsChange}
       />,
     );
-
-    await expect.element(page.getByRole("button", { name: /Pi default/ })).toBeVisible();
-    await page.getByRole("button", { name: /Pi default/ }).click();
-    await expect.element(page.getByRole("menuitemradio", { name: "Pi default" })).toBeVisible();
-    await expect.element(page.getByRole("menuitemradio", { name: "High" })).toBeVisible();
-    expect(page.getByRole("menuitemradio", { name: "Minimal" }).query()).toBeNull();
-    expect(page.getByRole("menuitemradio", { name: "Extra High" }).query()).toBeNull();
-
-    await page.getByRole("menuitemradio", { name: "High" }).click();
-    expect(onModelOptionsChange).toHaveBeenCalledWith({ thinkingLevel: "high" });
-
+    await page.getByRole("button", { name: "Max", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "oh-my-pi default" }).click();
+    expect(onModelOptionsChange).toHaveBeenCalledWith(undefined);
     await screen.unmount();
   });
+
+  it.each([
+    ["pi", "Pi default"],
+    ["ohMyPi", "oh-my-pi default"],
+  ] as const)(
+    "shows %s default on a fresh selection and persists the first explicit choice",
+    async (provider, label) => {
+      const onModelOptionsChange = vi.fn<(options: PiModelOptions | undefined) => void>();
+      const screen = await render(
+        <TraitsPicker
+          provider={provider}
+          models={PI_MODELS}
+          model="reasoning-model"
+          prompt=""
+          onPromptChange={() => undefined}
+          onModelOptionsChange={onModelOptionsChange as never}
+        />,
+      );
+
+      await expect.element(page.getByRole("button", { name: label })).toBeVisible();
+      await page.getByRole("button", { name: label }).click();
+      await expect.element(page.getByRole("menuitemradio", { name: label })).toBeVisible();
+      await expect.element(page.getByRole("menuitemradio", { name: "High" })).toBeVisible();
+      expect(page.getByRole("menuitemradio", { name: "Minimal" }).query()).toBeNull();
+      expect(page.getByRole("menuitemradio", { name: "Extra High" }).query()).toBeNull();
+
+      await page.getByRole("menuitemradio", { name: "High" }).click();
+      expect(onModelOptionsChange).toHaveBeenCalledWith({ thinkingLevel: "high" });
+
+      await screen.unmount();
+    },
+  );
 });

@@ -1,3 +1,9 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
+import {
+  compatibleIsolation,
+  currentPrivateRuntime,
+  privateProvider,
+} from "../../workspace-access/WorkspacePrivateRuntime.ts";
 import { type ProviderSession, type ThreadId } from "@bigbud/contracts";
 import { Duration, Effect, Exit, Option } from "effect";
 
@@ -30,6 +36,7 @@ type UpsertSessionBinding = (
   session: ProviderSession,
   threadId: ThreadId,
   extra?: {
+    readonly providerModeSelection?: ProviderModeSelection | null | undefined;
     readonly modelSelection?: unknown;
   },
 ) => Effect.Effect<void, ProviderSessionDirectoryWriteError>;
@@ -49,6 +56,7 @@ export function makeStartSessionInternal(input: {
   };
   readonly getProviderCapabilities: ProviderCapabilitiesResolver;
   readonly isProviderComposed: (provider: ProviderSession["provider"]) => boolean;
+  readonly isToolUpdating?: ((provider: ProviderSession["provider"]) => boolean) | undefined;
   readonly stopStaleSessionsForThread: (args: {
     readonly threadId: ThreadId;
     readonly currentProvider: ProviderSession["provider"];
@@ -72,6 +80,11 @@ export function makeStartSessionInternal(input: {
       );
     yield* assertProviderWorktreeIdentity(threadId);
     const prepared = yield* prepareProviderSession(input, threadId, rawInput, persistedBinding);
+    if (!(yield* compatibleIsolation(threadId, prepared.provider, persistedBinding)))
+      return yield* toValidationError(
+        "ProviderService.startSession",
+        "An isolated thread cannot start an ordinary or different provider session.",
+      );
     const startInput =
       prepared.provider === "opencodeV2"
         ? {
@@ -137,7 +150,19 @@ export function makeStartSessionInternal(input: {
       });
 
       return yield* Effect.gen(function* () {
+        const runtime = yield* currentPrivateRuntime;
+        // If the server exits between admission and adapter readiness, a fresh
+        // restart must still recognize this as an isolated session.
+        const fence =
+          runtime?.provider === "claudeAgent"
+            ? { threadId, isolatedClaude: true }
+            : runtime?.provider === "copilot"
+              ? { threadId, isolatedCopilot: true }
+              : runtime?.provider === "pi"
+                ? { threadId, isolatedPi: true }
+                : undefined;
         yield* input.directory.upsert({
+          ...(fence ? { resumeCursor: fence } : {}),
           threadId,
           provider: startInput.provider,
           providerRuntimeExecutionTargetId: startInput.providerRuntimeExecutionTargetId,
@@ -170,6 +195,17 @@ export function makeStartSessionInternal(input: {
             "ProviderService.startSession",
             `Provider '${startInput.provider}' session startup timed out after ${Duration.toSeconds(PROVIDER_SESSION_START_TIMEOUT)}s before the first turn could be sent.`,
           ));
+        if (
+          runtime &&
+          (privateProvider(adapterSession.resumeCursor) !== runtime.provider ||
+            adapterSession.threadId !== threadId ||
+            adapterSession.sessionEpoch === undefined ||
+            !runtime.qualified(threadId, adapterSession.sessionEpoch))
+        )
+          return yield* toValidationError(
+            "ProviderService.startSession",
+            "The private provider did not attest its session.",
+          );
         if (adapterSession.provider !== adapter.provider) {
           return yield* toValidationError(
             "ProviderService.startSession",
@@ -203,6 +239,7 @@ export function makeStartSessionInternal(input: {
           currentProvider: adapter.provider,
         });
         yield* input.upsertSessionBinding(session, threadId, {
+          providerModeSelection: startInput.providerModeSelection ?? null,
           modelSelection: startInput.modelSelection,
         });
         yield* input.analytics.record("provider.session.started", {

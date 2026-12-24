@@ -8,6 +8,10 @@
  *   before continuing) and `refused` (an error, never a summary); `route`
  *   replaces `path` and is never mapped to it; `escalation {target, reason}`
  *   maps `pixel→px`, `foreground`, `page`, and drops `session`.
+ * - 0.76.3 adds `committed ∈ {committed, not_committed, unproven, null}`: any
+ *   present value other than `committed` (including unknown ones) downgrades
+ *   a confirmed effect to `unverifiable` and drops `verified`, so an unproven
+ *   write is never reported as a verified effect.
  */
 import type {
   ComputerUseActionOutcome,
@@ -50,10 +54,15 @@ function mapEscalation(value: unknown): ComputerUseActionOutcome["escalation"] {
 export function actionOutcome(value: unknown): ComputerUseActionOutcome | undefined {
   const record = asRecord(value);
   if (!record) return undefined;
-  const effect = mapEffect(record.effect);
+  const unproven =
+    record.committed !== undefined && record.committed !== null && record.committed !== "committed";
+  const mapped = mapEffect(record.effect);
+  const effect = unproven && mapped === "confirmed" ? "unverifiable" : mapped;
   const escalation = mapEscalation(record.escalation);
   const outcome = {
-    ...(typeof record.verified === "boolean" ? { verified: record.verified } : {}),
+    ...(typeof record.verified === "boolean" && !(unproven && record.verified)
+      ? { verified: record.verified }
+      : {}),
     ...(effect ? { effect } : {}),
     ...(ComputerUseDeliveryPaths.includes(record.path as ComputerUseDeliveryPath)
       ? { path: record.path as ComputerUseDeliveryPath }

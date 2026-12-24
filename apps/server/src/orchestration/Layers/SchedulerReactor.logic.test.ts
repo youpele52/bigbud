@@ -12,7 +12,7 @@ import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option, Stream } from "effect";
 import { describe, expect, it as vitestIt } from "vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { AutomationScheduleRepositoryLive } from "../../persistence/Layers/AutomationScheduleRepository.ts";
 import { AutomationScheduleRepository } from "../../persistence/Services/AutomationScheduleRepository.ts";
@@ -54,11 +54,11 @@ function makeOrchestrationEngineMock(
 
 function makeRun(overrides: Partial<AutomationRun> = {}): AutomationRun {
   return {
-    runId: AutomationRunId.makeUnsafe("run-logic"),
-    automationId: AutomationId.makeUnsafe("auto-logic"),
-    threadId: ThreadId.makeUnsafe("thread-logic"),
-    messageId: MessageId.makeUnsafe("msg-logic"),
-    commandId: CommandId.makeUnsafe("cmd-logic"),
+    runId: AutomationRunId.make("run-logic"),
+    automationId: AutomationId.make("auto-logic"),
+    threadId: ThreadId.make("thread-logic"),
+    messageId: MessageId.make("msg-logic"),
+    commandId: CommandId.make("cmd-logic"),
     triggerKind: "scheduled",
     scheduledFor: "2026-06-16T10:00:00.000Z",
     status: "started",
@@ -139,19 +139,19 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-dispatch");
-      const threadId = ThreadId.makeUnsafe("thread-dispatch");
+      const automationId = AutomationId.make("auto-dispatch");
+      const threadId = ThreadId.make("thread-dispatch");
       const run = makeRun({
         automationId,
         threadId,
-        runId: AutomationRunId.makeUnsafe("run-dispatch"),
-        messageId: MessageId.makeUnsafe("msg-dispatch"),
-        commandId: CommandId.makeUnsafe("cmd-dispatch"),
+        runId: AutomationRunId.make("run-dispatch"),
+        messageId: MessageId.make("msg-dispatch"),
+        commandId: CommandId.make("cmd-dispatch"),
       });
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-dispatch"),
+        projectId: ProjectId.make("project-dispatch"),
         targetThreadId: threadId,
         title: "Dispatch",
         prompt: "Do work",
@@ -212,21 +212,21 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-dispatch-fail");
-      const threadId = ThreadId.makeUnsafe("thread-dispatch-fail");
+      const automationId = AutomationId.make("auto-dispatch-fail");
+      const threadId = ThreadId.make("thread-dispatch-fail");
       const run = makeRun({
         automationId,
         threadId,
-        runId: AutomationRunId.makeUnsafe("run-dispatch-fail"),
-        messageId: MessageId.makeUnsafe("msg-dispatch-fail"),
-        commandId: CommandId.makeUnsafe("cmd-dispatch-fail"),
+        runId: AutomationRunId.make("run-dispatch-fail"),
+        messageId: MessageId.make("msg-dispatch-fail"),
+        commandId: CommandId.make("cmd-dispatch-fail"),
         triggerKind: "manual",
         scheduledFor: null,
       });
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-dispatch-fail"),
+        projectId: ProjectId.make("project-dispatch-fail"),
         targetThreadId: threadId,
         title: "Once",
         prompt: "Run once",
@@ -279,13 +279,13 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-complete-fail");
-      const threadId = ThreadId.makeUnsafe("thread-complete-fail");
-      const runId = AutomationRunId.makeUnsafe("run-complete-fail");
+      const automationId = AutomationId.make("auto-complete-fail");
+      const threadId = ThreadId.make("thread-complete-fail");
+      const runId = AutomationRunId.make("run-complete-fail");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-complete-fail"),
+        projectId: ProjectId.make("project-complete-fail"),
         targetThreadId: threadId,
         title: "Once",
         prompt: "Run once",
@@ -300,8 +300,8 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
         runId,
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-complete-fail"),
-        commandId: CommandId.makeUnsafe("cmd-complete-fail"),
+        messageId: MessageId.make("msg-complete-fail"),
+        commandId: CommandId.make("cmd-complete-fail"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
@@ -335,14 +335,14 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-complete-success");
-      const threadId = ThreadId.makeUnsafe("thread-complete-success");
-      const runId = AutomationRunId.makeUnsafe("run-complete-success");
-      const terminalEventId = EventId.makeUnsafe("event-complete-success");
+      const automationId = AutomationId.make("auto-complete-success");
+      const threadId = ThreadId.make("thread-complete-success");
+      const runId = AutomationRunId.make("run-complete-success");
+      const terminalEventId = EventId.make("event-complete-success");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-complete-success"),
+        projectId: ProjectId.make("project-complete-success"),
         targetThreadId: threadId,
         title: "Hourly",
         prompt: "Run",
@@ -357,8 +357,8 @@ logicTestLayer("SchedulerReactor.logic dispatch", (it) => {
         runId,
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-complete-success"),
-        commandId: CommandId.makeUnsafe("cmd-complete-success"),
+        messageId: MessageId.make("msg-complete-success"),
+        commandId: CommandId.make("cmd-complete-success"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",

@@ -1,5 +1,5 @@
 import { Effect, Layer, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { PeerPairing } from "@bigbud/contracts/server/remotePeer.pairing.ts";
 
 import { toPersistenceDecodeCauseError, toPersistenceSqlError } from "../Errors.ts";

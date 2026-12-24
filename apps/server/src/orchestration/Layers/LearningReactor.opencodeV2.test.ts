@@ -18,8 +18,8 @@ vi.mock("./LearningReactor.process.ts", () => ({
 
 for (const durable of [false, true]) {
   it(`schedules V2 completion learning only for the explicit durable adapter (${durable})`, async () => {
-    const threadId = ThreadId.makeUnsafe("v2-scheduler");
-    const turnId = TurnId.makeUnsafe("v2-scheduler-turn");
+    const threadId = ThreadId.make("v2-scheduler");
+    const turnId = TurnId.make("v2-scheduler-turn");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",

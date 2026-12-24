@@ -11,7 +11,7 @@ export interface RuntimeActivitySequence {
 }
 
 function taskActivityId(taskId: string, kind: string) {
-  return EventId.makeUnsafe(`task:${taskId}:${kind}`);
+  return EventId.make(`task:${taskId}:${kind}`);
 }
 
 /** Maps provider-neutral task lifecycle events to work-log activities. */

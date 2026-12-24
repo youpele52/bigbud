@@ -8,6 +8,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 import pkg from "./package.json" with { type: "json" };
 import { mobileDiscoveryPlugin } from "./src/dev/mobileDiscoveryPlugin";
+import { whatsNewPlugin } from "./src/dev/whatsNewPlugin";
 
 const port = Number(process.env.PORT ?? DEFAULT_WEB_PORT);
 const sourcemapEnv = process.env.BIGBUD_WEB_SOURCEMAP?.trim().toLowerCase();
@@ -22,6 +23,7 @@ const buildSourcemap =
 export default defineConfig({
   plugins: [
     mobileDiscoveryPlugin(fileURLToPath(new URL("../..", import.meta.url))),
+    whatsNewPlugin(fileURLToPath(new URL("../../docs/CHANGELOG.md", import.meta.url))),
     tanstackRouter(),
     react(),
     babel({

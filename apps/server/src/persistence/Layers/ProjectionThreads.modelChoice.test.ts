@@ -1,7 +1,7 @@
 import { EventId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadActivityRepository } from "../Services/ProjectionThreadActivities.ts";
 import { ProjectionThreadRepository } from "../Services/ProjectionThreads.ts";
@@ -24,7 +24,7 @@ const setThread = (
   options: { readonly started?: boolean; readonly deleted?: boolean } = {},
 ) =>
   Effect.gen(function* () {
-    yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe(threadId) });
+    yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make(threadId) });
     yield* sql`
       UPDATE projection_threads SET
         model_selection_json = ${JSON.stringify(model)},
@@ -77,8 +77,8 @@ layer("delegated model choice persistence reads", (it) => {
       const activities = yield* ProjectionThreadActivityRepository;
       const add = (threadId: string, id: string, kind: string, choiceId: string) =>
         activities.upsert({
-          activityId: EventId.makeUnsafe(id),
-          threadId: ThreadId.makeUnsafe(threadId),
+          activityId: EventId.make(id),
+          threadId: ThreadId.make(threadId),
           turnId: null,
           tone: "info",
           kind,
@@ -113,8 +113,8 @@ layer("delegated model choice persistence reads", (it) => {
       const activities = yield* ProjectionThreadActivityRepository;
       const add = (threadId: string, id: string, choiceId: string, createdAt: string) =>
         activities.upsert({
-          activityId: EventId.makeUnsafe(id),
-          threadId: ThreadId.makeUnsafe(threadId),
+          activityId: EventId.make(id),
+          threadId: ThreadId.make(threadId),
           turnId: null,
           tone: "info",
           kind: "delegation.model-choice-requested",

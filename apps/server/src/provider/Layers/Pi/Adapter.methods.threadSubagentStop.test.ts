@@ -7,7 +7,7 @@ import { ProviderAdapterRequestError } from "../../Errors.ts";
 import type { ActivePiSession } from "./Adapter.types.ts";
 import { makePiStopThreadSubagents, piAsyncRunIds } from "./Adapter.methods.threadSubagentStop.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 describe("piAsyncRunIds", () => {
   vitestIt("takes each background run once from the decoded first native ID segment", () => {

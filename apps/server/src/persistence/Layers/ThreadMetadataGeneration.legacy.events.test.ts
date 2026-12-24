@@ -1,6 +1,6 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "vitest";
 
 import {
@@ -11,16 +11,16 @@ import {
 } from "../../orchestration/Layers/OrchestrationEngine.test.runtime.ts";
 import { makeLegacyMetadataEvidenceReader } from "./ThreadMetadataGeneration.legacy.ts";
 
-const threadId = ThreadId.makeUnsafe("legacy-events");
+const threadId = ThreadId.make("legacy-events");
 const at = "2026-11-09T10:00:00.000Z";
 const commandAt = "2026-11-09T10:00:01.000Z";
 const activityCommand = (suffix: string, kind = "text-generation.model-succeeded") => ({
   type: "thread.activity.append" as const,
-  commandId: CommandId.makeUnsafe(`provider:event:${suffix}:${crypto.randomUUID()}`),
+  commandId: CommandId.make(`provider:event:${suffix}:${crypto.randomUUID()}`),
   threadId,
   createdAt: commandAt,
   activity: {
-    id: EventId.makeUnsafe(`text-generation-model:${suffix}`),
+    id: EventId.make(`text-generation-model:${suffix}`),
     tone: "info" as const,
     kind,
     summary: "Verified metadata evidence",
@@ -31,7 +31,7 @@ const activityCommand = (suffix: string, kind = "text-generation.model-succeeded
 });
 const initialize = async (runtime: ReturnType<typeof createRuntime>) => {
   const engine = await engineFor(runtime);
-  for (const command of createCommands(ProjectId.makeUnsafe("legacy-events-project"), [threadId]))
+  for (const command of createCommands(ProjectId.make("legacy-events-project"), [threadId]))
     await runtime.runPromise(engine.dispatch(command));
   return engine;
 };

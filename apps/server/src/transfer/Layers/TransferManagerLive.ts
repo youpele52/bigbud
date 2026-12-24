@@ -1,6 +1,6 @@
 import { Effect, Layer } from "effect";
 import * as Semaphore from "effect/Semaphore";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { coldStartEvent } from "../transferManager.recovery.ts";
 import { listHiddenTransferHistory, makeHistoryClearer } from "../transferJournal.history.ts";
 import { makeTransferExecutionMetadata } from "../transferManager.executionMetadata.ts";
@@ -191,7 +191,7 @@ const makeTransferManager = Effect.gen(function* () {
           }),
         );
 
-  const runSqlEffect = Effect.runPromiseWith(yield* Effect.services());
+  const runSqlEffect = Effect.runPromiseWith(yield* Effect.context());
   execution = new TransferManagerScheduler({
     create: (spec) => runSqlEffect(create(spec)),
     list: () => runSqlEffect(listSnapshots()),

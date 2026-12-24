@@ -17,7 +17,6 @@ import { ThreadErrorBanner } from "../../common/ThreadErrorBanner";
 import { AccessModeInfoBanner } from "../../common/AccessModeInfoBanner";
 import { MessagesTimeline } from "../../messages/MessagesTimeline";
 import { DelegatedChildrenCard } from "../../agents/DelegatedChildrenCard";
-import { ChatAgentActivityFeed } from "../../agents/ChatAgentActivityFeed";
 import { makeSubagentStopHandler } from "../../agents/SubagentRow.stop";
 import { isFreshActiveProviderAgent } from "../../agents/agentActivity.presentation";
 import { ThreadReaderOutline } from "../../scroller/ThreadReaderOutline";
@@ -26,6 +25,7 @@ import { PullRequestThreadDialog } from "../../plan/PullRequestThreadDialog";
 import { ScrollToBottomPill } from "../../common/ScrollToBottomPill";
 import { ActivityStatusIndicator } from "../../common/ActivityStatusIndicator";
 import { ChatViewMainComposer } from "./ChatViewMainComposer";
+import { ChatViewTimelineEndFeeds } from "./ChatViewTimelineEndFeeds";
 import { ChatCitationProvider } from "../../common/ChatCitationProvider";
 import { useChatViewContentHandlers } from "./ChatViewContent.handlers";
 import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
@@ -238,6 +238,7 @@ export function ChatViewChatBody({
                     activeTurnStartedAt={thread.activeWorkStartedAt}
                     scrollContainer={runtime.scrollBehavior.messagesScrollElement}
                     timelineEntries={timeline.timelineEntries}
+                    maintenanceActivities={timeline.maintenanceActivities}
                     historicalAgents={(base.activeThread!.providerAgents ?? []).filter(
                       (agent) => !isFreshActiveProviderAgent(agent),
                     )}
@@ -283,10 +284,14 @@ export function ChatViewChatBody({
                     }}
                     onReaderPositionChange={runtime.scrollBehavior.updateReaderPosition}
                   />
-                  <ChatAgentActivityFeed
+                  <ChatViewTimelineEndFeeds
+                    base={base}
+                    thread={thread}
+                    interactions={interactions}
+                    runtime={runtime}
                     agents={base.activeThread!.providerAgents ?? []}
-                    nowIso={thread.nowIso}
                     onStopSubagent={onStopSubagent}
+                    canAnswer={!retainedHistory}
                   />
                 </div>
 

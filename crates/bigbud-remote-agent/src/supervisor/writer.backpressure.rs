@@ -110,6 +110,6 @@ impl OutboundWriter {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "writer.backpressure.tests.rs"]
 mod tests;

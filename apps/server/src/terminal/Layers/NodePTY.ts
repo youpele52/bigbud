@@ -152,7 +152,7 @@ export const layer = Layer.effect(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
-    const runFork = Effect.runForkWith(yield* Effect.services());
+    const runFork = Effect.runForkWith(yield* Effect.context());
     const loaded = yield* Effect.tryPromise({
       try: () => import("node-pty"),
       catch: (cause) => ptySpawnErrorFromThrown("node-pty", cause),

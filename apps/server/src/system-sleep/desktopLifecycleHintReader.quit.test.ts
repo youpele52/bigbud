@@ -53,7 +53,7 @@ describe("desktop quit hints", () => {
     const result = await run(
       Effect.gen(function* () {
         const intent = yield* AppQuitIntent;
-        const runSync = Effect.runSyncWith(yield* Effect.services<never>());
+        const runSync = Effect.runSyncWith(yield* Effect.context<never>());
         const pipe = new PassThrough();
         pipe.write(line({ kind: "suspend", sequence: 1, occurredAt: T0, online: true }));
         pipe.write(quitLine(2, "update"));

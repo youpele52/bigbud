@@ -66,7 +66,11 @@ export function parseStateDirLockRecord(raw: string): StateDirLockRecord | undef
 }
 
 /** Same machine by stable machine id when both sides carry one; otherwise by hostname (older
- * records, platforms without an id), which a network rename can defeat: then it fails closed. */
+ * records, platforms without an id), which a network rename can defeat: then it fails closed.
+ * This is also the Windows upgrade path: records written before Windows had a machine id
+ * (MachineGuid) carry none and keep the hostname rule they were written under; every record the
+ * upgraded backend writes carries the id, and an id-bearing record is never matched on hostname
+ * while this process has an id. */
 export function isSameStateDirLockHost(
   owner: Pick<StateDirLockRecord, "hostname" | "machineId">,
   probe: StateDirLockProbe,

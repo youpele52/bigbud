@@ -40,5 +40,5 @@ export function shellInventoryErrorText(cause: unknown): string {
   const detail = (cause as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string" && detail.trim()) return detail.trim();
   if (cause instanceof Error && cause.message) return cause.message;
-  return "Couldn't list this terminal's shells. Open Automatic terminal still starts your login shell.";
+  return "Couldn't list this terminal's shells. Open automatic terminal still starts your login shell.";
 }

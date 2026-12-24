@@ -23,6 +23,7 @@
     "thread-tools:manifest:check": "bun scripts/generateThreadToolImplementationManifest.ts --check",
     "thread-tools:native-qualification:check": "bun scripts/checkThreadToolNativeQualifications.ts --check",
     "thread-tools:native-qualification:prepare": "bun scripts/prepareThreadToolNativeQualification.ts",
+    "antigravity:qualify": "bun scripts/antigravityQualification/main.ts",
     "start": "node dist/bin.mjs",
     "prepare": "node -e \"if (process.env.CF_PAGES || process.env.CLOUDFLARE) process.exit(0); process.exit(require('child_process').spawnSync('effect-language-service', ['patch'], { stdio: 'inherit', shell: true }).status ?? 1)\"",
     "prepack": "node scripts/verifyWorkspaceAgentPackage.ts",
@@ -37,17 +38,16 @@
     "soak:terminal-host": "bun scripts/terminalHostSoak.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.310",
+    "@anthropic-ai/claude-agent-sdk": "0.3.352",
     "@anthropic-ai/sdk": "0.115.0",
-    "@earendil-works/pi-coding-agent": "1.4.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-bun": "catalog:",
-    "@github/copilot": "1.0.105",
-    "@github/copilot-sdk": "1.0.28",
+    "@github/copilot": "1.0.129",
+    "@microsoft/copilot-sdk": "2.0.16",
     "@muse-code/sdk": "1.4.14",
-    "@opencode-ai/sdk": "^1.17.13",
-    "@opencode/client": "2.1.4",
+    "@opencode/client": "2.6.6",
     "@pierre/diffs": "^1.2.12",
     "@xterm/addon-serialize": "0.15.0-beta.301",
     "@xterm/addon-unicode11": "0.10.0-beta.301",
@@ -56,8 +56,10 @@
     "effect-acp": "workspace:*",
     "node-pty": "^1.1.0",
     "open": "^10.1.0",
+    "parse5": "8.1.1",
     "playwright": "^1.58.2",
-    "yaml": "^2.8.3"
+    "yaml": "^2.8.3",
+    "zod": "4.3.6"
   },
   "devDependencies": {
     "@bigbud/contracts": "workspace:*",
@@ -75,6 +77,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": "^22.16 || ^23.11 || >=24.10"
+    "node": "^22.19 || ^23.11 || >=24.10"
   }
 }

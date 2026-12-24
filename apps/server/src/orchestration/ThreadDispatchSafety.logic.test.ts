@@ -9,12 +9,12 @@ import {
 import { requestedPayload } from "./deciderThreads.delegationModelChoice.test.helpers.ts";
 
 const now = "2026-08-13T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("dispatch-safety-thread");
+const threadId = ThreadId.make("dispatch-safety-thread");
 
 function thread(overrides: Partial<OrchestrationThread> = {}): OrchestrationThread {
   return {
     id: threadId,
-    projectId: ProjectId.makeUnsafe("dispatch-safety-project"),
+    projectId: ProjectId.make("dispatch-safety-project"),
     title: "Dispatch safety",
     elevatorSummary: null,
     elevatorSummaryMessageCount: 0,
@@ -69,7 +69,7 @@ describe("thread dispatch safety", () => {
     "blocks any session status when an active turn is preserved",
     (status) => {
       const candidate = thread({
-        session: { ...session(status), activeTurnId: TurnId.makeUnsafe(`turn-${status}`) },
+        session: { ...session(status), activeTurnId: TurnId.make(`turn-${status}`) },
       });
       expect(hasActiveThreadTurnOrSession(candidate)).toBe(true);
       expect(isThreadTurnDispatchBlocked(candidate)).toBe(true);
@@ -120,7 +120,7 @@ describe("thread dispatch safety", () => {
         thread({
           session: {
             ...session("error"),
-            activeTurnId: TurnId.makeUnsafe("unconfirmed-turn"),
+            activeTurnId: TurnId.make("unconfirmed-turn"),
             reason,
           },
         }),

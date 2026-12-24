@@ -5,6 +5,8 @@ import { page } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
+import { rememberIsolation } from "../view/ChatView.workspaceIsolation";
 import { ProviderStatusBanner } from "./ProviderStatusBanner";
 import { useThreadNoticeDismissalStore } from "../../../stores/ui/threadNoticeDismissal.store";
 
@@ -70,7 +72,7 @@ describe("ProviderStatusBanner", () => {
       <ProviderStatusBanner status={provider({ message: "The first status message" })} />,
     );
 
-    await expect.element(page.getByRole("alert")).toHaveTextContent("The first status message");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("The first status message");
     await page.getByLabelText("Dismiss provider status").click();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 
@@ -83,6 +85,28 @@ describe("ProviderStatusBanner", () => {
         status={provider({ provider: "codex", message: "Independent provider" })}
       />,
     );
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Independent provider");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Independent provider");
   });
+});
+
+it("hides only the standard login warning on the matching confirmed isolated chat", async () => {
+  const id = ThreadId.make("private-chat");
+  const status = provider({
+    provider: "codex",
+    auth: { status: "unauthenticated" },
+    status: "error",
+  });
+  const screen = await render(<ProviderStatusBanner threadId={id} status={status} />);
+  try {
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    rememberIsolation(id, true, "codex", false);
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    rememberIsolation(id, true, "codex");
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    await screen.rerender(<ProviderStatusBanner threadId="ordinary" status={status} />);
+    await expect.element(page.getByRole("alert")).toBeVisible();
+  } finally {
+    rememberIsolation(id, false);
+    await screen.unmount();
+  }
 });

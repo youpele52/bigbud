@@ -153,7 +153,7 @@ export function createTerminalOwnershipRpcFixture(input: {
       outcomes.set(command.commandId, { threadId: command.threadId, sequence });
       input.emitEvent({
         sequence,
-        eventId: EventId.makeUnsafe(`message-${sequence}`),
+        eventId: EventId.make(`message-${sequence}`),
         aggregateKind: "thread",
         aggregateId: command.threadId,
         occurredAt: command.createdAt,
@@ -186,7 +186,7 @@ export function createTerminalOwnershipRpcFixture(input: {
       outcomes.set(command.commandId, { threadId: command.threadId, sequence });
       input.emitEvent({
         sequence,
-        eventId: EventId.makeUnsafe(`thread-metadata-${sequence}`),
+        eventId: EventId.make(`thread-metadata-${sequence}`),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: snapshot.updatedAt,

@@ -5,7 +5,7 @@ import type { Project } from "../../models/types";
 
 function project(target: string): Project {
   return {
-    id: ProjectId.makeUnsafe("project-1"),
+    id: ProjectId.make("project-1"),
     name: "Remote",
     cwd: "/workspace",
     workspaceExecutionTargetId: target as NonNullable<Project["workspaceExecutionTargetId"]>,
@@ -26,7 +26,7 @@ describe("project context menu", () => {
     expect(items.map((item) => item.label)).toEqual([
       "Rename remote workspace",
       "Edit remote workspace",
-      "Copy Workspace Path",
+      "Copy workspace path",
       "Reconnect",
       "Disconnect",
       "Remove remote workspace",
@@ -98,7 +98,7 @@ describe("project context menu", () => {
     expect(items.map((item) => item.label)).toEqual([
       "Rename project",
       "Edit project",
-      "Copy Project Path",
+      "Copy project path",
       "Remove project",
     ]);
   });

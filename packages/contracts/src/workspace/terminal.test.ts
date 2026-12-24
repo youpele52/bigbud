@@ -315,6 +315,10 @@ describe("TerminalEvent", () => {
         hasRunningSubprocess: true,
       }),
     ).toBe(true);
+    const unknown = { type: "activity", threadId: "t", terminalId: DEFAULT_TERMINAL_ID };
+    const base = { ...unknown, createdAt: new Date().toISOString(), hasRunningSubprocess: false };
+    expect(decodes(TerminalEvent, { ...base, subprocessKnown: false })).toBe(true);
+    expect(decodes(TerminalEvent, { ...base, subprocessKnown: "no" })).toBe(false);
   });
 
   it("accepts a cleared terminal agent identity", () => {

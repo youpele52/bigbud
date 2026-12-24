@@ -102,8 +102,8 @@ describe("mobile URL selection and pairing", () => {
   it("shows Local when unavailable and follows listener changes through polling", async () => {
     listenerUrl = null;
     const screen = await mount();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("local");
-    await expect.element(screen.getByRole("status")).toHaveTextContent("unavailable");
+    await expect.element(screen.getByTestId("mode")).toMatchTextContent("local");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("unavailable");
     await expect.element(screen.getByRole("button", { name: "Pair", exact: true })).toBeDisabled();
     await expect.element(screen.getByRole("button", { name: "Local", exact: true })).toBeVisible();
     listenerUrl = "http://localhost:5743";
@@ -111,10 +111,10 @@ describe("mobile URL selection and pairing", () => {
       .element(screen.getByRole("textbox", { name: "Mobile app URL" }))
       .toHaveValue(listenerUrl);
     await screen.getByRole("button", { name: "Pair", exact: true }).click();
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("5743/mobile#pair");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("5743/mobile#pair");
     listenerUrl = null;
     await screen.getByRole("button", { name: "Discover" }).click();
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("none");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("none");
     await expect.element(screen.getByRole("textbox", { name: "Mobile app URL" })).toHaveValue("");
     await expect.element(screen.getByRole("button", { name: "Pair", exact: true })).toBeDisabled();
   });
@@ -127,7 +127,7 @@ describe("mobile URL selection and pairing", () => {
     listenerUrl = "http://localhost:5744";
     const before = fetchMock.mock.calls.length;
     await screen.getByRole("button", { name: "Pair", exact: true }).click();
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("5744/mobile#pair");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("5744/mobile#pair");
     expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
     expect(mocks.createPairing).toHaveBeenCalledWith(
       expect.objectContaining({ baseUrl: listenerUrl }),
@@ -141,9 +141,9 @@ describe("mobile URL selection and pairing", () => {
       .toHaveValue(listenerUrl!);
     listenerUrl = null;
     await screen.getByRole("button", { name: "Pair", exact: true }).click();
-    await expect.element(screen.getByRole("status")).toHaveTextContent("unavailable");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("unavailable");
     expect(mocks.createPairing).not.toHaveBeenCalled();
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("none");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("none");
   });
 
   it("preserves custom input across Tailscale updates, backend changes, and reload", async () => {
@@ -152,7 +152,9 @@ describe("mobile URL selection and pairing", () => {
       .getByRole("textbox", { name: "Mobile app URL" })
       .fill("http://localhost:5950/custom");
     await screen.getByRole("button", { name: "Tailscale", exact: true }).click();
-    await expect.element(screen.getByTestId("backend")).toHaveTextContent("https://desktop.ts.net");
+    await expect
+      .element(screen.getByTestId("backend"))
+      .toMatchTextContent("https://desktop.ts.net");
     await screen.getByRole("button", { name: "Local backend", exact: true }).click();
     await expect
       .element(screen.getByRole("textbox", { name: "Mobile app URL" }))
@@ -163,7 +165,7 @@ describe("mobile URL selection and pairing", () => {
     });
     await screen.unmount();
     const restored = await mount();
-    await expect.element(restored.getByTestId("mode")).toHaveTextContent("custom");
+    await expect.element(restored.getByTestId("mode")).toMatchTextContent("custom");
     await expect
       .element(restored.getByRole("textbox", { name: "Mobile app URL" }))
       .toHaveValue("http://localhost:5950/custom");
@@ -172,15 +174,15 @@ describe("mobile URL selection and pairing", () => {
   it("persists explicit Local and hosted choices while keeping the custom draft", async () => {
     localStorage.setItem(MOBILE_WEB_BASE_URL_STORAGE_KEY, "http://192.168.1.24:5850/companion");
     const screen = await mount();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("custom");
+    await expect.element(screen.getByTestId("mode")).toMatchTextContent("custom");
     await screen.getByRole("button", { name: "Local", exact: true }).click();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("local");
+    await expect.element(screen.getByTestId("mode")).toMatchTextContent("local");
     expect(JSON.parse(localStorage.getItem(MOBILE_WEB_SELECTION_STORAGE_KEY)!)).toEqual({
       mode: "local",
       customUrl: "http://192.168.1.24:5850/companion",
     });
     await screen.getByRole("button", { name: "bigbud", exact: true }).click();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("hosted");
+    await expect.element(screen.getByTestId("mode")).toMatchTextContent("hosted");
     await screen.getByRole("button", { name: "Custom", exact: true }).click();
     await expect
       .element(screen.getByRole("textbox", { name: "Mobile app URL" }))
@@ -193,7 +195,7 @@ describe("mobile URL selection and pairing", () => {
       JSON.stringify({ mode: "hosted", customUrl: "https://custom.example" }),
     );
     const screen = await mount();
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Select Local");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Select Local");
     expect(fetchMock).not.toHaveBeenCalled();
     await screen.getByRole("button", { name: "Local", exact: true }).click();
     await expect.poll(() => fetchMock.mock.calls.length, { timeout: 1_000 }).toBeGreaterThan(0);
@@ -204,7 +206,7 @@ describe("mobile URL selection and pairing", () => {
     const fetchCount = fetchMock.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 2_100));
     expect(fetchMock).toHaveBeenCalledTimes(fetchCount);
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Select Local");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Select Local");
     listenerUrl = "http://localhost:5745";
     await screen.getByRole("button", { name: "Local", exact: true }).click();
     await expect
@@ -233,13 +235,13 @@ describe("mobile URL selection and pairing", () => {
     resolveDiscovery(Response.json({ url: listenerUrl }));
     await expect.element(screen.getByRole("button", { name: "Pair", exact: true })).toBeEnabled();
     expect(mocks.createPairing).not.toHaveBeenCalled();
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("none");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("none");
   });
 
   it("keeps automatic Local selected when Tailscale becomes the backend", async () => {
     const screen = await mount();
     await screen.getByRole("button", { name: "Tailscale", exact: true }).click();
-    await expect.element(screen.getByTestId("mode")).toHaveTextContent("local");
+    await expect.element(screen.getByTestId("mode")).toMatchTextContent("local");
     await expect
       .element(screen.getByRole("textbox", { name: "Mobile app URL" }))
       .toHaveValue(listenerUrl!);
@@ -257,11 +259,11 @@ describe("mobile URL selection and pairing", () => {
     await screen.getByRole("button", { name: "Pair", exact: true }).click();
     await expect
       .element(screen.getByTestId("link"))
-      .toHaveTextContent("https://mobile.bigbud.app/mobile#pair");
+      .toMatchTextContent("https://mobile.bigbud.app/mobile#pair");
     await screen
       .getByRole("textbox", { name: "Mobile app URL" })
       .fill("https://custom.example/app");
-    await expect.element(screen.getByTestId("link")).toHaveTextContent("none");
+    await expect.element(screen.getByTestId("link")).toMatchTextContent("none");
   });
 
   it.each(["selection", "listener", "backend"])(
@@ -289,7 +291,7 @@ describe("mobile URL selection and pairing", () => {
       } else {
         listenerUrl = null;
         await screen.getByRole("button", { name: "Discover" }).click();
-        await expect.element(screen.getByRole("status")).toHaveTextContent("unavailable");
+        await expect.element(screen.getByRole("status")).toMatchTextContent("unavailable");
         // Even if the same listener returns, its old in-flight link must stay invalidated.
         listenerUrl = "http://localhost:5742";
         await screen.getByRole("button", { name: "Discover" }).click();
@@ -299,7 +301,7 @@ describe("mobile URL selection and pairing", () => {
       }
       resolvePairing({ pairUrl: "https://stale.example/mobile" });
       await expect.element(screen.getByRole("button", { name: "Pair", exact: true })).toBeEnabled();
-      await expect.element(screen.getByTestId("link")).toHaveTextContent("none");
+      await expect.element(screen.getByTestId("link")).toMatchTextContent("none");
     },
   );
 });

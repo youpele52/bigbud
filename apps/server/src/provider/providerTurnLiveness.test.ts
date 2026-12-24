@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { isMeaningfulProviderProgress, isTerminalProviderEvent } from "./providerTurnLiveness.ts";
 
 const base = {
-  eventId: EventId.makeUnsafe("liveness-event"),
+  eventId: EventId.make("liveness-event"),
   provider: "codex" as const,
-  threadId: ThreadId.makeUnsafe("liveness-thread"),
-  turnId: TurnId.makeUnsafe("liveness-turn"),
+  threadId: ThreadId.make("liveness-thread"),
+  turnId: TurnId.make("liveness-turn"),
   createdAt: "2026-08-13T00:00:00.000Z",
 };
 

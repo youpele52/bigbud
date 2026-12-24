@@ -55,10 +55,10 @@ vi.mock("../../../hooks/useSettings", () => ({ useSettings: () => mocks.settings
 vi.mock("../../../lib/threadMaterialization", () => ({ ensureThreadMaterialized: vi.fn() }));
 
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
-const LOCAL_PROJECT = ProjectId.makeUnsafe("gate-local");
-const REMOTE_PROJECT = ProjectId.makeUnsafe("gate-remote");
-const LOCAL = ThreadId.makeUnsafe("local-thread");
-const REMOTE = ThreadId.makeUnsafe("remote-thread");
+const LOCAL_PROJECT = ProjectId.make("gate-local");
+const REMOTE_PROJECT = ProjectId.make("gate-remote");
+const LOCAL = ThreadId.make("local-thread");
+const REMOTE = ThreadId.make("remote-thread");
 const project = (id: ProjectId, target: string) =>
   ({
     id,

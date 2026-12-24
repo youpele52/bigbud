@@ -1,5 +1,5 @@
-import * as Rpc from "effect/unstable/rpc/Rpc";
-import * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { WS_METHODS } from "../constants/websocket.constant";
 import {
   ProviderProvisionInput,

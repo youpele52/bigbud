@@ -78,10 +78,10 @@ describe("queued prompts behind a requested but unbound turn", () => {
   it("blocks a direct send behind the pending start by queueing it", async () => {
     const next = await apply(ready, {
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("send-d"),
+      commandId: CommandId.make("send-d"),
       threadId,
       message: {
-        messageId: MessageId.makeUnsafe("direct-d"),
+        messageId: MessageId.make("direct-d"),
         role: "user",
         text: "D",
         attachments: [],
@@ -105,7 +105,7 @@ describe("pending-start exits never wedge the queue", () => {
   it("clears and flushes when the turn start fails", async () => {
     const failed = await applyWithLifecycleFlush(ready, {
       type: "thread.turn.start.failed",
-      commandId: CommandId.makeUnsafe("start-failed"),
+      commandId: CommandId.make("start-failed"),
       threadId,
       context: "provider-turn-start",
       detail: "Provider rejected the turn.",
@@ -135,7 +135,7 @@ describe("pending-start exits never wedge the queue", () => {
   it("clears when the user stops the session, leaving the held queue to Send now", async () => {
     let model = await apply(ready, {
       type: "thread.session.stop",
-      commandId: CommandId.makeUnsafe("stop"),
+      commandId: CommandId.make("stop"),
       threadId,
       createdAt: now,
     });
@@ -145,10 +145,10 @@ describe("pending-start exits never wedge the queue", () => {
     expect(queuedIds(model)).toEqual(["queued-c"]);
     model = await apply(model, {
       type: "thread.queued-prompt.flush",
-      commandId: CommandId.makeUnsafe("send-now"),
+      commandId: CommandId.make("send-now"),
       threadId,
-      messageIds: [MessageId.makeUnsafe("queued-c")],
-      messageId: MessageId.makeUnsafe("send-now-message"),
+      messageIds: [MessageId.make("queued-c")],
+      messageId: MessageId.make("send-now-message"),
       userRelease: true,
       createdAt: now,
     });
@@ -159,7 +159,7 @@ describe("pending-start exits never wedge the queue", () => {
     const messageId = continuationMessageId(ready);
     const requeued = await apply(ready, {
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe("busy-requeue"),
+      commandId: CommandId.make("busy-requeue"),
       threadId,
       message: { messageId, text: "A\n\nB" },
       runtimeMode: "full-access",
@@ -195,10 +195,10 @@ describe("pending-start exits never wedge the queue", () => {
       vi.setSystemTime(serverTime);
       return apply(ready, {
         type: "thread.queued-prompt.flush",
-        commandId: CommandId.makeUnsafe(`send-now-${serverTime}`),
+        commandId: CommandId.make(`send-now-${serverTime}`),
         threadId,
-        messageIds: [MessageId.makeUnsafe("queued-c")],
-        messageId: MessageId.makeUnsafe("send-now-message"),
+        messageIds: [MessageId.make("queued-c")],
+        messageId: MessageId.make("send-now-message"),
         userRelease: true,
         createdAt: clientCreatedAt,
       });
@@ -221,13 +221,13 @@ describe("pending-start exits never wedge the queue", () => {
   it("keeps the gate through archive, clears on the start's own exit, and flushes once restored", async () => {
     let model = await apply(ready, {
       type: "thread.archive",
-      commandId: CommandId.makeUnsafe("archive"),
+      commandId: CommandId.make("archive"),
       threadId,
     });
     expect(thread(model).pendingTurnStart?.messageId).toBe(continuationMessageId(ready));
     const failed = await applyWithLifecycleFlush(model, {
       type: "thread.turn.start.failed",
-      commandId: CommandId.makeUnsafe("archived-start-failed"),
+      commandId: CommandId.make("archived-start-failed"),
       threadId,
       context: "provider-turn-start",
       detail: "Provider rejected the turn.",
@@ -238,7 +238,7 @@ describe("pending-start exits never wedge the queue", () => {
     expect(thread(failed.model).pendingTurnStart).toBeNull();
     model = await apply(failed.model, {
       type: "thread.unarchive",
-      commandId: CommandId.makeUnsafe("unarchive"),
+      commandId: CommandId.make("unarchive"),
       threadId,
     });
     const restored = await applyWithLifecycleFlush(model, sessionSet(model, "ready"));
@@ -249,11 +249,11 @@ describe("pending-start exits never wedge the queue", () => {
   it("keeps the gate when an unrelated message's start fails", async () => {
     const failed = await applyWithLifecycleFlush(ready, {
       type: "thread.turn.start.failed",
-      commandId: CommandId.makeUnsafe("other-start-failed"),
+      commandId: CommandId.make("other-start-failed"),
       threadId,
       context: "provider-turn-start",
       detail: "Another message failed.",
-      messageId: MessageId.makeUnsafe("older-message"),
+      messageId: MessageId.make("older-message"),
       createdAt: now,
     });
     expect(failed.flushed).toBe(false);
@@ -273,7 +273,7 @@ describe("pending-start exits never wedge the queue", () => {
   it("ignores a bound activity for a different message", async () => {
     const other = await applyWithLifecycleFlush(
       ready,
-      userTurnBound(MessageId.makeUnsafe("older-message"), "turn-old"),
+      userTurnBound(MessageId.make("older-message"), "turn-old"),
     );
     expect(other.flushed).toBe(false);
     expect(queuedIds(other.model)).toEqual(["queued-c"]);

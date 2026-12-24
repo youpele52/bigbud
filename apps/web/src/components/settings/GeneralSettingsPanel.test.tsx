@@ -77,18 +77,13 @@ describe("GeneralSettingsPanel terminal group", () => {
     expect(terminalSections.map(({ title }) => title)).toEqual([
       "Appearance",
       "Shell",
+      "Command suggestions",
       "Running terminals",
       "Scrolling",
       "Paste",
       "Agent activity",
     ]);
-    expect(sections[0]?.rows).toEqual([
-      "What should bigbud call you?",
-      "Theme",
-      "Time format",
-      "Open web links in bigbud",
-      "Diff line wrapping",
-    ]);
+    expect(sections[0]?.rows).toEqual(["What should bigbud call you?", "Open web links in bigbud"]);
     expect(sections[2]?.rows).toEqual([
       "Keep Present focused",
       "Present target",
@@ -107,9 +102,15 @@ describe("GeneralSettingsPanel terminal group", () => {
         "Terminal theme (light appearance)",
         "Terminal ligatures",
         "Terminal inline images",
+        "Predictive typing",
         "Terminal GPU rendering",
       ],
-      ["Default shell profile", "Terminal history suggestions"],
+      ["Default shell profile"],
+      [
+        "Command suggestions from history",
+        "When your shell shows its own suggestions",
+        "AI command suggestions",
+      ],
       ["Run terminals in the background host (preview)", "Keep terminals running after quitting"],
       ["Terminal scroll speed", "Terminal fast scroll speed", "Full-screen app scroll speed"],
       ["Largest pasted file", "Clipboard requests from terminal programs"],

@@ -14,8 +14,8 @@ import { makeComputerUseStop } from "./computerUseStop.ts";
 import { makeComputerUseActivity } from "./Layers/ComputerUseActivity.ts";
 import type { CuaDriverShape } from "./Services/CuaDriver.ts";
 
-export const threadId = (id: string) => ThreadId.makeUnsafe(`thread-${id}`);
-export const turnId = (id: string) => TurnId.makeUnsafe(`turn-${id}`);
+export const threadId = (id: string) => ThreadId.make(`thread-${id}`);
+export const turnId = (id: string) => TurnId.make(`turn-${id}`);
 
 type ReadModelThread = OrchestrationReadModel["threads"][number];
 
@@ -28,7 +28,7 @@ export function makeThread(
   const at = "2026-10-28T00:00:00.000Z";
   return {
     id,
-    projectId: ProjectId.makeUnsafe("project-computer-use-stop"),
+    projectId: ProjectId.make("project-computer-use-stop"),
     title: "Computer use stop",
     elevatorSummary: "",
     elevatorSummaryMessageCount: 0,

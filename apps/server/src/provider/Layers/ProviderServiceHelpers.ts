@@ -11,6 +11,7 @@ import { Effect, Schema, SchemaIssue } from "effect";
 import { ProviderValidationError } from "../Errors.ts";
 import { resolveProviderSessionExecutionTargets } from "../providerSessionExecutionTargets.ts";
 import type { ProviderRuntimeBinding } from "../Services/ProviderSessionDirectory.ts";
+import { CALLER_INPUT_PARSE_OPTIONS } from "@bigbud/shared/callerInputParseOptions";
 
 export const ProviderRollbackConversationInput = Schema.Struct({
   threadId: ThreadId,
@@ -34,7 +35,10 @@ export const decodeInputOrValidationError = <S extends Schema.Top>(input: {
   readonly schema: S;
   readonly payload: unknown;
 }) =>
-  Schema.decodeUnknownEffect(input.schema)(input.payload).pipe(
+  Schema.decodeUnknownEffect(
+    input.schema,
+    CALLER_INPUT_PARSE_OPTIONS,
+  )(input.payload).pipe(
     Effect.mapError(
       (schemaError) =>
         new ProviderValidationError({

@@ -7,6 +7,9 @@ import { v2RuntimeStatus } from "./Runtime.status.ts";
 import { captureV2OperationAuthority } from "./Client.guard.ts";
 import { v2SettlementHoldCounts, type V2SettlementHoldReason } from "./Runtime.activation.hold.ts";
 import { logV2SettlementDiagnostic } from "./Runtime.settlement.log.ts";
+import { hasV2ProviderTurnWork } from "./Runtime.providerTurns.ts";
+
+const subagentPoll = new WeakMap<V2RuntimeSession, number>();
 
 type Pending = {
   token: NonNullable<NonNullable<V2RuntimeSession["activation"]>["token"]>;
@@ -68,6 +71,11 @@ export function shouldPollV2Runtime(owner: V2RuntimeSession, now = Date.now()) {
         owner.lease.hub.isDirty(owner.native.id)))
   )
     return true;
+  // Stream hints drive subagent reports and the parent's own replies; this is a bounded fallback.
+  if (hasV2ProviderTurnWork(owner) && now >= (subagentPoll.get(owner) ?? 0)) {
+    subagentPoll.set(owner, now + 3000);
+    return true;
+  }
   if (!hasV2RetainedReservation(owner)) return false;
   const state = observation(owner, now);
   if (now < state.next) return false;

@@ -9,7 +9,7 @@ import type {
 } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { assert } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { withMobileTooLargeNotice } from "../../mobile/mobileRecordBounds.ts";
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
@@ -44,7 +44,7 @@ const checkpointFilesJson = JSON.stringify(checkpointFiles);
 
 const getBaseline = Effect.fn("getBaseline")(function* (threadId: string) {
   const snapshotQuery = yield* ProjectionSnapshotQuery;
-  const baseline = yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.makeUnsafe(threadId));
+  const baseline = yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.make(threadId));
   const selected = baseline.selectedThread;
   assert.equal(selected?.status, "present");
   const summary = baseline.snapshot.threads.find((thread) => thread.id === threadId);
@@ -198,7 +198,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery.mobile.records", (it) => {
         { id: `${thread}-approval`, kind: "approval.requested", payload: approvalPayload, at: 1 },
         { id: `${thread}-question`, kind: "user-input.requested", payload: questionPayload, at: 2 },
       ].map((entry) => ({
-        id: EventId.makeUnsafe(entry.id),
+        id: EventId.make(entry.id),
         tone: "info",
         kind: entry.kind,
         summary: entry.kind,

@@ -3,13 +3,13 @@ import { lstat, readdir, stat } from "node:fs/promises";
 import Path from "node:path";
 import { promisify } from "node:util";
 import type { CopilotRuntimeInstallation } from "@bigbud/contracts/server/copilotRuntime";
-import { resolveCopilotRuntimeInvocation } from "./Adapter.types.cli.ts";
+import { resolveCopilotRuntimeInvocation, sdkRuntimeInvocation } from "./Adapter.types.cli.ts";
 import {
   readManagedCopilotVersion,
   readManagedCopilotRuntime,
 } from "@bigbud/shared/copilotRuntime.paths";
-import { resolveCopilotRuntimeRelease } from "./Runtime.release.ts";
-import { packagedCopilotVersion, sdkCopilotExecutable } from "./Runtime.executable.ts";
+import { COPILOT_RUNTIME_VERSION, resolveCopilotRuntimeRelease } from "./Runtime.release.ts";
+import { packagedCopilotVersion } from "./Runtime.executable.ts";
 import { resolveNodeExecutable } from "../../../utils/nodeExecutable.ts";
 
 const probes = new Map<string, { stamp: string; until: number; value: Promise<string | null> }>();
@@ -50,6 +50,15 @@ export function localCopilotRelease() {
     arch: process.arch,
     isMusl: isMuslHost(),
   });
+}
+
+/** Host target for managed-runtime reads; `undefined` on platforms without a Copilot build. */
+export function localCopilotTarget(): string | undefined {
+  try {
+    return localCopilotRelease().target;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function runtimeInstalledSize(directory: string): Promise<number> {
@@ -94,10 +103,8 @@ export async function discoverCopilotRuntime(
 ) {
   let invocation: ReturnType<typeof resolveCopilotRuntimeInvocation>;
   try {
-    invocation = resolveCopilotRuntimeInvocation(binaryPath, {
-      managedRoot: root,
-      isElectron: true,
-    });
+    // Resolve exactly as clients do, so the compatibility cache keys the path that is spawned.
+    invocation = resolveCopilotRuntimeInvocation(binaryPath, { managedRoot: root });
   } catch {
     /* The SDK-native package is a usable legacy source even without the standalone CLI. */
   }
@@ -106,8 +113,9 @@ export async function discoverCopilotRuntime(
     invocation?.source ?? "missing";
   if (!path && binaryPath === "copilot") {
     try {
-      path = sdkCopilotExecutable(localCopilotRelease().target);
-      if (path) source = "sdk";
+      const sdk = sdkRuntimeInvocation(localCopilotRelease().packageName);
+      path = sdk?.path;
+      if (sdk) source = sdk.source;
     } catch {
       /* Unsupported platform. */
     }
@@ -128,7 +136,8 @@ export async function discoverCopilotRuntime(
     if (!file.isFile()) throw new Error("Copilot executable is not a regular file.");
     const version =
       source === "managed"
-        ? (readManagedCopilotRuntime(root)?.version ?? null)
+        ? (readManagedCopilotRuntime(root, COPILOT_RUNTIME_VERSION, localCopilotTarget())
+            ?.version ?? null)
         : (packagedCopilotVersion(path) ??
           (options.probe
             ? await probeVersion(path, `${file.mtimeMs}:${file.size}`, source === "sdk")

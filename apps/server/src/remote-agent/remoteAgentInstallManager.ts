@@ -56,26 +56,15 @@ export interface RemoteAgentInstallSource {
   readonly localTrustOverride?: true;
 }
 
-export interface RemoteAgentInstallResult {
-  readonly runtimeSummary: ReturnType<typeof remoteAgentRuntimeSummary>;
-  readonly status: "staged";
-  /** Where verified bytes came from: uploaded, already managed, or the manual inbox. */
-  readonly placement: "upload" | "managed" | "inbox";
-  /** A manual inbox candidate exists for this digest but does not match the signed build. */
-  readonly inboxConflict: boolean;
-  readonly platform: RemoteAgentPlatformInfo;
-  readonly targetTriple: RemoteAgentTargetTriple;
-  readonly artifact: RemoteAgentArtifact;
-  readonly paths: RemoteAgentInstallPaths;
-  /** Remote shell path understood by RemoteAgentConnection.ssh. */
-  readonly binaryPath: string;
-}
-
-export interface RemoteAgentResolvedArtifact {
-  readonly platform: RemoteAgentPlatformInfo;
-  readonly targetTriple: RemoteAgentTargetTriple;
-  readonly artifact: RemoteAgentArtifact;
-}
+import type {
+  RemoteAgentInstallResult,
+  RemoteAgentResolvedArtifact,
+} from "./remoteAgentInstallManager.result.ts";
+export type {
+  RemoteAgentInstallResult,
+  RemoteAgentResolvedArtifact,
+} from "./remoteAgentInstallManager.result.ts";
+import { remoteAgentArtifactBuildId } from "./remoteAgentRuntime.ts";
 
 interface RemoteAgentInstallManagerDependencies {
   readonly openControl: (executionTargetId: string) => Promise<RemoteAgentControl>;
@@ -167,6 +156,7 @@ export function makeRemoteAgentInstallManager(
     ...(owner ? makeOwnerRemoteAgentInstallDependencies(owner) : {}),
     ...overrides,
   };
+  const baseDependencies = dependencies;
   const installTails = new Map<string, Promise<void>>();
 
   const withInstallLock = async <A>(executionTargetId: string, run: () => Promise<A>) => {
@@ -192,8 +182,12 @@ export function makeRemoteAgentInstallManager(
     readonly executionTargetId: string;
     readonly source: RemoteAgentInstallSource;
     readonly verifySignature?: boolean;
+    readonly helperOwner?: ReturnType<typeof remoteAgentOwnerSelection>;
   }): Promise<RemoteAgentResolvedArtifact> => {
-    const platform = await dependencies.probePlatform(input.executionTargetId);
+    const probe = input.helperOwner
+      ? makeOwnerRemoteAgentInstallDependencies(input.helperOwner).probePlatform!
+      : dependencies.probePlatform;
+    const platform = await probe(input.executionTargetId);
     if (!platform.targetTriple) {
       throw new RemoteAgentInstallManagerError(
         `Remote agent is unsupported on ${platform.operatingSystem}/${platform.architecture}.`,
@@ -247,11 +241,21 @@ export function makeRemoteAgentInstallManager(
       return cleanupRemoteAgentBuilds(control, referencedBuildIds, executionTargetId);
     },
     install: (input: {
+      readonly helperOwner?: ReturnType<typeof remoteAgentOwnerSelection>;
       readonly executionTargetId: string;
       readonly source: RemoteAgentInstallSource;
       readonly signal?: AbortSignal;
     }): Promise<RemoteAgentInstallResult> =>
       withInstallLock(input.executionTargetId, async () => {
+        const helper = input.helperOwner;
+        if (
+          helper &&
+          (input.source.allowUntrustedDevelopmentArtifact || input.source.localTrustOverride)
+        )
+          throw new Error("Terminal setup requires a trusted release.");
+        const dependencies = helper
+          ? { ...baseDependencies, ...makeOwnerRemoteAgentInstallDependencies(helper) }
+          : baseDependencies;
         if (input.signal?.aborted) {
           throw input.signal.reason ?? new DOMException("caller", "AbortError");
         }
@@ -272,7 +276,9 @@ export function makeRemoteAgentInstallManager(
         }
         let control = await dependencies.openControl(input.executionTargetId);
         // An interrupted removal finishes first; bytes it deleted are uploaded fresh instead.
-        if (await (dependencies.resumeRemoval ?? resumeRemoteAgentRemoval)(control)) {
+        if (helper && (await control.registry.read()).removal)
+          throw new Error("Remote agent removal is in progress.");
+        if (!helper && (await (dependencies.resumeRemoval ?? resumeRemoteAgentRemoval)(control))) {
           control = await dependencies.openControl(input.executionTargetId);
           if (adopt) {
             adopt = false;
@@ -284,8 +290,10 @@ export function makeRemoteAgentInstallManager(
           control,
           artifact,
           authenticated: !input.source.allowUntrustedDevelopmentArtifact,
+          terminalOnly: !!helper,
           ...(input.signal ? { signal: input.signal } : {}),
           prepareCapacity: async (capacity) => {
+            if (helper) return "not-needed";
             let referencedBuildIds: (() => Promise<ReadonlySet<string>>) | undefined;
             if (dependencies.referencedBuildIds) {
               referencedBuildIds = () => dependencies.referencedBuildIds!(input.executionTargetId);
@@ -342,8 +350,12 @@ export function makeRemoteAgentInstallManager(
             return installed;
           },
         });
+        const registry = await control.registry.read();
+        const installed =
+          helper && registry.builds.find((b) => b.id === remoteAgentArtifactBuildId(artifact));
         return {
-          runtimeSummary: remoteAgentRuntimeSummary(await control.registry.read()),
+          ...(installed ? { helperRuntime: installed.runtime } : {}),
+          runtimeSummary: remoteAgentRuntimeSummary(registry),
           status: "staged",
           placement: adopt && placedAdoptable ? placed : "upload",
           inboxConflict: placed === "inbox-conflict",

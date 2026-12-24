@@ -14,7 +14,7 @@
  */
 import os from "node:os";
 
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { machineIdentity } from "@bigbud/shared/machineIdentity";
 import {
@@ -126,10 +126,9 @@ export interface WorkspaceModeGateShape {
   readonly forget: (executionTargetId: string) => void;
 }
 
-export class WorkspaceModeGate extends ServiceMap.Service<
-  WorkspaceModeGate,
-  WorkspaceModeGateShape
->()("bigbud/remote-backend/WorkspaceModeGate") {}
+export class WorkspaceModeGate extends Context.Service<WorkspaceModeGate, WorkspaceModeGateShape>()(
+  "bigbud/remote-backend/WorkspaceModeGate",
+) {}
 
 export function makeWorkspaceModeGate(options: WorkspaceModeGateOptions): WorkspaceModeGateShape {
   const ttl = options.cacheTtlMs ?? 5 * 60_000;
@@ -240,6 +239,9 @@ export const WorkspaceModeGateLive = Layer.effect(
     const config = yield* ServerConfig;
     return makeWorkspaceModeGate({
       serverMode: config.mode,
+      // The owner id is recorded for diagnosis only; reservations are shared per mode and
+      // conversion checks the mode, never this id. So a Windows backend whose id moves from the
+      // hostname to MachineGuid on upgrade keeps every reservation it held, with no rewrite.
       owner: workspaceModeOwnerId(machineIdentity() ?? os.hostname(), config.stateDir),
       // W7: SSH reservations run through the live production owner (Request 47/48).
       sshStore: (target) => makeProductionSshWorkspaceModeStore(target),

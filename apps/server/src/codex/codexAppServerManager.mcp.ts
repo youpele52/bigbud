@@ -1,3 +1,5 @@
+import type { StartSessionOps } from "./codexAppServerManager.startSession.ts";
+import type { CodexSessionContext } from "./codexAppServerManager.types.ts";
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -85,3 +87,50 @@ export function hasReadyMcpServers(
 }
 
 export { sleep };
+
+const MCP_SERVER_STATUS_RETRY_DELAY_MS = 150;
+const MCP_SERVER_STATUS_TIMEOUT_MS = 4_000;
+
+export async function waitForMcpServersReady(
+  context: CodexSessionContext,
+  ops: Pick<StartSessionOps, "emitLifecycleEvent" | "sendRequest">,
+  expectedServerNames: ReadonlyArray<string>,
+): Promise<void> {
+  if (expectedServerNames.length === 0) {
+    return;
+  }
+
+  const deadline = Date.now() + MCP_SERVER_STATUS_TIMEOUT_MS;
+  do {
+    let status: unknown;
+    try {
+      status = await ops.sendRequest(
+        context,
+        "mcpServerStatus/list",
+        {
+          detail: "toolsAndAuthOnly",
+          cursor: null,
+          limit: 100,
+        },
+        1_000,
+      );
+    } catch (error) {
+      ops.emitLifecycleEvent(
+        context,
+        "session/mcpStatusUnavailable",
+        error instanceof Error ? error.message : "Codex MCP server status probe failed.",
+      );
+      return;
+    }
+    if (hasReadyMcpServers(status, expectedServerNames)) {
+      return;
+    }
+    await sleep(MCP_SERVER_STATUS_RETRY_DELAY_MS);
+  } while (Date.now() < deadline);
+
+  ops.emitLifecycleEvent(
+    context,
+    "session/mcpStatusPending",
+    `Codex MCP servers were not ready before thread start: ${expectedServerNames.join(", ")}.`,
+  );
+}

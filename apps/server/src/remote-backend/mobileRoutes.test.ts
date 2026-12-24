@@ -1,6 +1,6 @@
 import { Effect, Layer, Redacted } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { expect, it } from "vitest";
 import { ServerConfig } from "../startup/config.ts";
 import { makeWorkspaceFileDownloadRouteLayer } from "../ws/http.workspaceDownload.ts";

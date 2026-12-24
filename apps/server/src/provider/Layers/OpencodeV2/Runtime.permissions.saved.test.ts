@@ -102,7 +102,7 @@ it("shared Full access starts, sends and reconnects with an existing read grant,
       enableLocalTools: true,
     });
     const start = {
-      threadId: ThreadId.makeUnsafe("saved-read-full"),
+      threadId: ThreadId.make("saved-read-full"),
       cwd: directory,
       runtimeMode: "full-access" as const,
       modelSelection: {
@@ -116,7 +116,7 @@ it("shared Full access starts, sends and reconnects with an existing read grant,
       const owner = runtime.get(start.threadId);
       await runtime.send({
         threadId: start.threadId,
-        requestMessageId: MessageId.makeUnsafe("one"),
+        requestMessageId: MessageId.make("one"),
         input: "offline prompt",
       });
       await expect.poll(() => owner.terminalDelivered).toBe(true);

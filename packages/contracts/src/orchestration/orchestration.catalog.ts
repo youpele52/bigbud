@@ -22,6 +22,7 @@ import {
   OrchestrationLatestTurnState,
   OrchestrationSessionStatus,
   OrchestrationThreadPurpose,
+  ParentThreadReference,
 } from "./orchestration.thread";
 import { ThreadRecovery } from "./orchestration.recovery";
 import { ThreadNotificationSafety } from "./orchestration.notificationSafety";
@@ -95,6 +96,10 @@ export const ThreadSummary = Schema.Struct({
   isDelegated: Schema.Boolean,
   isAwaitingApproval: Schema.Boolean,
   isAwaitingUserInput: Schema.optional(Schema.Boolean),
+  /** Absent for a thread without a parent. */
+  parentThread: Schema.optional(ParentThreadReference),
+  /** Whether a child's access follows its parent. Absent means true (the default). */
+  accessFollowsParent: Schema.optional(Schema.Boolean),
 });
 export type ThreadSummary = typeof ThreadSummary.Type;
 

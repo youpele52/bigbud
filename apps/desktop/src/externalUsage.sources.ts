@@ -9,6 +9,7 @@ import { uncombinedCountersFromRow } from "./externalUsage.counters.ts";
 import { orderClaudeEntries } from "./externalUsage.sources.order.ts";
 import { copilotCheckpointDelta, parseCopilotShutdownLine } from "./externalUsage.copilot.ts";
 import { parseCursorUsageLine } from "./externalUsage.cursor.ts";
+import { grokSessionsRoot, scanGrokUsage } from "./externalUsage.grok.ts";
 import type {
   DesktopExternalUsageProvider,
   DesktopExternalUsageProviderSummary,
@@ -62,7 +63,7 @@ function baseSummary(
 }
 
 async function scanJsonlRoot(
-  provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "pi",
+  provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "ohMyPi" | "pi",
   root: string,
   reader: Reader,
   shouldContinue: () => boolean,
@@ -329,12 +330,27 @@ export async function readExternalUsageSources(
       shouldContinue,
     ),
     scanJsonlRoot(
-      "cursor",
-      Path.join(home, ".cursor", "projects"),
-      (line, context) => parseCursorUsageLine(line, context.sessionPath),
+      "ohMyPi",
+      Path.join(home, ".omp", "agent", "sessions"),
+      (line) => parseProviderUsageJsonl(line, 1, "ohMyPi").records[0] ?? null,
       shouldContinue,
-      "agent-transcripts",
     ),
+    // One provider, two hosts: legacy Cursor CLI transcripts and Grok Build session files.
+    Promise.all([
+      scanJsonlRoot(
+        "cursor",
+        Path.join(home, ".cursor", "projects"),
+        (line, context) => parseCursorUsageLine(line, context.sessionPath),
+        shouldContinue,
+        "agent-transcripts",
+      ),
+      scanGrokUsage(grokSessionsRoot(home), shouldContinue),
+    ]).then(([cursor, grok]) => ({
+      ...cursor,
+      records: [...cursor.records, ...grok.records],
+      partial: cursor.partial || grok.partial,
+      detected: cursor.detected || grok.detected,
+    })),
     scanJsonlRoot(
       "copilot",
       Path.join(
@@ -350,7 +366,9 @@ export async function readExternalUsageSources(
     ),
   ]);
   const providers: DesktopExternalUsageProviderSummary[] = sources.map((source, index) => {
-    const provider = (["claude", "codex", "muse", "pi", "cursor", "copilot"] as const)[index]!;
+    const provider = (["claude", "codex", "muse", "pi", "ohMyPi", "cursor", "copilot"] as const)[
+      index
+    ]!;
     return baseSummary(
       provider,
       !source.detected

@@ -2,8 +2,9 @@ import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { WsRpcGroup } from "@bigbud/contracts";
 import { Clock, Effect, Layer, Schedule } from "effect";
-import { HttpServer } from "effect/unstable/http";
-import { RpcClient, RpcSerialization } from "effect/unstable/rpc";
+import { HttpServer } from "effect/http";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as NetAddress from "effect/net/NetAddress";
 
 export const wsRpcProtocolLayer = (wsUrl: string) =>
   RpcClient.layerProtocolSocket().pipe(
@@ -37,14 +38,14 @@ export const withRetriedWsRpcClient = <A, E, R>(
 export const getHttpServerUrl = (pathname = "") =>
   Effect.gen(function* () {
     const server = yield* HttpServer.HttpServer;
-    const address = server.address as HttpServer.TcpAddress;
+    const address = server.address as NetAddress.InetAddress;
     return `http://127.0.0.1:${address.port}${pathname}`;
   });
 
 export const getWsServerUrl = (pathname = "") =>
   Effect.gen(function* () {
     const server = yield* HttpServer.HttpServer;
-    const address = server.address as HttpServer.TcpAddress;
+    const address = server.address as NetAddress.InetAddress;
     return `ws://127.0.0.1:${address.port}${pathname}`;
   });
 

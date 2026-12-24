@@ -6,7 +6,7 @@ import { V2ResponseSizeError } from "./Client.response.ts";
 
 it("oversized retained-media pages narrow only their read window, retain identities, and never redispatch admission", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("media-history");
+    const threadId = ThreadId.make("media-history");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -39,7 +39,7 @@ it("oversized retained-media pages narrow only their read window, retain identit
 
 it("leaves an oversized single-message page unconfirmed instead of retrying the same bound", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("media-single-too-large");
+    const threadId = ThreadId.make("media-single-too-large");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -64,7 +64,7 @@ it.each([
   }),
 ])("does not disguise a transport or lookalike error as an oversized page: %j", async (error) => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("media-transport-error");
+    const threadId = ThreadId.make("media-transport-error");
     await runtime.start({
       threadId,
       cwd: directory,

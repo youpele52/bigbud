@@ -41,7 +41,7 @@ describe("worker peer delegate", () => {
     expect(children.map((thread) => thread.id)).toEqual([first.json.childThreadId]);
     // The child-creating command carries the namespaced id; receipts committed it exactly once.
     const events = await fixture.system.run(
-      fixture.system.engine.readEventsByCommandId!(CommandId.makeUnsafe(commandId)),
+      fixture.system.engine.readEventsByCommandId!(CommandId.make(commandId)),
     );
     expect(events.filter((event) => event.type === "thread.created")).toHaveLength(1);
     // The same identity with a different request is a conflict, never a second child.

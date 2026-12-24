@@ -76,7 +76,7 @@ describe("SSH drain consent over the WebSocket contracts", () => {
     mocks.decide.mockRejectedValueOnce(new Error("decision lost"));
     const screen = await render(<SshLegacyDrainConsentHost />);
     await screen.getByRole("button", { name: "Save and close" }).click();
-    await expect.element(screen.getByRole("alert")).toHaveTextContent("decision lost");
+    await expect.element(screen.getByRole("alert")).toMatchTextContent("decision lost");
     mocks.decide.mockResolvedValue({ status: "accepted", decision: "drain-now" });
     await screen.getByRole("button", { name: "Retry" }).click();
     await expect.element(screen.getByText("Parser work")).toBeVisible();

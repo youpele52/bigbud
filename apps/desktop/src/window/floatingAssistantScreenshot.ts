@@ -44,7 +44,7 @@ export class FloatingAssistantScreenshot {
     const restoreHidden = () => {
       if (!isCurrent()) return;
       for (const window of hidden) {
-        if (!window.isDestroyed() && !window.isVisible()) window.showInactive();
+        if (this.options.registry.isOpen(window) && !window.isVisible()) window.showInactive();
       }
     };
     try {
@@ -77,6 +77,12 @@ export class FloatingAssistantScreenshot {
       }
       this.#capturing = false;
       restoreHidden();
+      const previousChat = this.options.registry.get("compact-chat");
+      if (
+        hidden.some((window) => !this.options.registry.isOpen(window)) &&
+        (!previousChat || !this.options.registry.isOpen(previousChat))
+      )
+        return;
       const chat = await this.options.openChat();
       if (isCurrent() && !chat.isDestroyed()) {
         chat.webContents.send(desktopIpcChannels.compactScreenshotAvailable);

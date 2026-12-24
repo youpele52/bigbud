@@ -4,7 +4,7 @@ import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/
 import { expect, it, vi } from "vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -26,10 +26,10 @@ it.skipIf(!existsSync(binary))(
     withDatabase("inyosira-real-bridge-", async (path) => {
       vi.stubEnv("BIGBUD_THREAD_ORGANIZATION_BINARY", binary);
       const runtime = createRuntime(path);
-      const threadId = ThreadId.makeUnsafe("bridge-thread");
+      const threadId = ThreadId.make("bridge-thread");
       try {
         const engine = await engineFor(runtime);
-        for (const command of createCommands(ProjectId.makeUnsafe("bridge-project"), [threadId]))
+        for (const command of createCommands(ProjectId.make("bridge-project"), [threadId]))
           await runtime.runPromise(engine.dispatch(command));
         const backend: typeof BackendInstance.Service = {
           nonce: "bridge-test",
@@ -64,10 +64,10 @@ it.skipIf(!existsSync(binary))(
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.activity.append",
-              commandId: CommandId.makeUnsafe("bridge-request"),
+              commandId: CommandId.make("bridge-request"),
               threadId,
               activity: {
-                id: EventId.makeUnsafe("bridge-approval"),
+                id: EventId.make("bridge-approval"),
                 kind: "approval.requested",
                 turnId: null,
                 tone: "info",

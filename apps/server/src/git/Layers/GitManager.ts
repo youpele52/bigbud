@@ -174,19 +174,16 @@ export const makeGitManager = Effect.fn("makeGitManager")(function* () {
     };
   });
 
-  const localStatusResultCache = yield* Cache.makeWith({
+  const localStatusResultCache = yield* Cache.makeWith(readLocalStatus, {
     capacity: STATUS_RESULT_CACHE_CAPACITY,
-    lookup: readLocalStatus,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? LOCAL_STATUS_CACHE_TTL : Duration.zero),
   });
-  const remoteStatusResultCache = yield* Cache.makeWith({
+  const remoteStatusResultCache = yield* Cache.makeWith(readRemoteStatus, {
     capacity: STATUS_RESULT_CACHE_CAPACITY,
-    lookup: readRemoteStatus,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? REMOTE_STATUS_CACHE_TTL : Duration.zero),
   });
-  const statusResultCache = yield* Cache.makeWith({
+  const statusResultCache = yield* Cache.makeWith(readStatus, {
     capacity: STATUS_RESULT_CACHE_CAPACITY,
-    lookup: readStatus,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? LOCAL_STATUS_CACHE_TTL : Duration.zero),
   });
 

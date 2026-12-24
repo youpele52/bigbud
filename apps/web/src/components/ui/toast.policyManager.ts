@@ -9,10 +9,11 @@ import {
   isConditionSuppressed,
   isProgressOutcome,
   resolveToastStoreTimeout,
+  type ToastLifetimeData,
   toastSeverityRank,
 } from "./toast.policy";
 
-export interface ToastPolicyData {
+export interface ToastPolicyData extends ToastLifetimeData {
   /** Identity of an ongoing condition; see `TOAST_CONDITION_COOLDOWN_MS`. */
   conditionKey?: string | undefined;
 }
@@ -43,7 +44,7 @@ function resolvePromiseOptions<Value>(
 }
 
 function storeTimeoutOf(toast: AnyUpdateOptions): number {
-  return resolveToastStoreTimeout(toast.type, toast.timeout);
+  return resolveToastStoreTimeout(toast.type, toast.timeout, toast.data as ToastPolicyData);
 }
 
 function withoutTimeout(updates: AnyUpdateOptions): AnyUpdateOptions {

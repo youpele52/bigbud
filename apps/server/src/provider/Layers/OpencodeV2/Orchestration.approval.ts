@@ -26,11 +26,23 @@ export class V2ThreadApprovals {
     for (const item of this.pending.values()) item.settle(false);
   }
 
-  async require(key: string, intent: unknown, assertCurrent: () => void, signal: AbortSignal) {
+  async require(
+    key: string,
+    intent: unknown,
+    assertCurrent: () => void,
+    signal: AbortSignal,
+    requiresPolicyApproval: () => Promise<boolean>,
+  ) {
     assertCurrent();
     signal.throwIfAborted();
     const mode = this.session.executionPolicy?.canonicalMode ?? this.session.session.runtimeMode;
-    if (mode !== "disabled" && v2CanonicalActionIsAutomatic(mode, "orchestration")) return;
+    let policyForced = false;
+    if (mode !== "disabled" && v2CanonicalActionIsAutomatic(mode, "orchestration")) {
+      policyForced = await requiresPolicyApproval();
+      assertCurrent();
+      signal.throwIfAborted();
+      if (!policyForced) return "automatic";
+    }
     if (this.pending.size >= 16) throw new Error("V2 canonical pending approval capacity reached.");
     const id = `bbv2-thread:${createHash("sha256").update(key).digest("hex")}`;
     if (this.pending.has(id)) throw new Error("V2 canonical approval already pending.");
@@ -40,11 +52,11 @@ export class V2ThreadApprovals {
     });
     const event: Extract<ProviderRuntimeEvent, { type: "request.opened" }> = {
       ...runtimeEventBase(this.session, id),
-      requestId: RuntimeRequestId.makeUnsafe(id),
+      requestId: RuntimeRequestId.make(id),
       type: "request.opened",
       payload: {
         requestType: "command_execution_approval",
-        detail: `bigbud ${mode} canonical thread action`,
+        detail: `bigbud ${mode} canonical thread action${policyForced ? " (OpenCode policy requires approval)" : ""}`,
         args: { executionIntent: intent },
         sessionApprovalAvailable: false,
         executionIntent: { format: "json", content: JSON.stringify(intent, null, 2) },
@@ -77,7 +89,7 @@ export class V2ThreadApprovals {
       this.session,
       {
         ...runtimeEventBase(this.session, `${id}:resolved`),
-        requestId: RuntimeRequestId.makeUnsafe(id),
+        requestId: RuntimeRequestId.make(id),
         type: "request.resolved",
         payload: { requestType: item.event.payload.requestType, decision },
       },

@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import migration from "../persistence/Migrations/147_ProjectWorkspaceNativeTransitions.ts";
@@ -48,7 +48,7 @@ it.effect(
       VALUES (${thread}, 'opencodeV2', 'opencodeV2', 'stopped', 'now', ${JSON.stringify(cursor)}, '{"cwd":"/old","preserved":true}')`;
       const binding = {
         provider: "opencodeV2" as const,
-        threadId: ThreadId.makeUnsafe("v2-thread"),
+        threadId: ThreadId.make("v2-thread"),
         nativeSessionId: "native",
         storageIdentity: "storage",
         location: "/old",

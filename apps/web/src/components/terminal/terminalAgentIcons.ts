@@ -6,8 +6,12 @@ import { PROVIDER_ICON_BY_PROVIDER } from "../chat/provider/ProviderModelPicker.
 import type { Icon } from "../Icons";
 import { HerdrIcon } from "./HerdrIcon";
 
-const TERMINAL_ONLY_AGENT_ICONS: Record<TerminalOnlyAgentKind, Icon> = { herdr: HerdrIcon };
-const TERMINAL_ONLY_AGENT_NAMES: Record<TerminalOnlyAgentKind, string> = { herdr: "herdr" };
+const TERMINAL_ONLY_AGENT_ICONS: Record<TerminalOnlyAgentKind, Icon> = {
+  herdr: HerdrIcon,
+};
+const TERMINAL_ONLY_AGENT_NAMES: Record<TerminalOnlyAgentKind, string> = {
+  herdr: "herdr",
+};
 
 function isTerminalOnly(kind: TerminalAgentKind): kind is TerminalOnlyAgentKind {
   return Object.hasOwn(TERMINAL_ONLY_AGENT_ICONS, kind);

@@ -1,3 +1,7 @@
+import type {
+  WorkspaceItemReference,
+  WorkspaceReference,
+} from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import type { TerminalFinishedItem } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import type { TerminalSplitLayout } from "../../lib/terminalSplitLayout";
 import type {
@@ -24,6 +28,7 @@ import type { ThreadDetailDelegatedChild } from "@bigbud/contracts/orchestration
 import type { DelegationModelChoiceLinkedSummary } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import type { DelegatedModelChoiceRecord } from "@bigbud/shared/delegatedModelChoice";
 import type { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type { ThreadForkOrigin } from "@bigbud/contracts/orchestration/orchestration.fork.ts";
 import type {
   ThreadRecovery,
@@ -76,6 +81,8 @@ export interface ChatFileAttachment {
   sizeBytes: number;
   /** Original file path (desktop) or server-side copy path (web/base64). */
   sourcePath?: string;
+  /** Note or kanban card identity preserved when the server inlines a readable item. */
+  workspaceItem?: WorkspaceItemReference;
 }
 
 export interface ChatPathAttachment {
@@ -85,6 +92,8 @@ export interface ChatPathAttachment {
   mimeType: string;
   sizeBytes: 0;
   path: string;
+  workspace?: WorkspaceReference;
+  workspaceItem?: WorkspaceItemReference;
   entryKind: "file" | "directory";
 }
 
@@ -99,11 +108,23 @@ export interface ChatThreadAttachment {
   watchForCompletion?: boolean;
 }
 
+/** A dropped bigbud project: identity only, the server resolves its host, path and threads. */
+export interface ChatProjectAttachment {
+  type: "project";
+  id: string;
+  name: string;
+  mimeType: "application/x-bigbud-project-reference";
+  sizeBytes: 0;
+  projectId: ProjectId;
+  title: string;
+}
+
 export type ChatAttachment =
   | ChatImageAttachment
   | ChatFileAttachment
   | ChatPathAttachment
-  | ChatThreadAttachment;
+  | ChatThreadAttachment
+  | ChatProjectAttachment;
 
 export interface ChatMessageReplyTarget {
   messageId: MessageId;
@@ -225,6 +246,11 @@ export interface Thread {
   modelSelection: HistoricalModelSelection;
   runtimeMode: RuntimeMode;
   interactionMode: ProviderInteractionMode;
+  /** Provider-native mode choice; null or absent derives it from the legacy values. */
+  providerModeSelection?: ProviderModeSelection | null;
+  pendingSelection?: ProviderModeSelection | null;
+  /** Whether a child's access follows its parent; absent means it does. Read only with `parentThread`. */
+  accessFollowsParent?: boolean;
   session: ThreadSession | null;
   messages: ChatMessage[];
   proposedPlans: ProposedPlan[];

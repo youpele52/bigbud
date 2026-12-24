@@ -78,7 +78,7 @@ it("warm switches retain GPU contexts and measurable emulators, then expiry rele
   resetTerminalStore();
   vi.clearAllMocks();
   for (const id of ["a", "b"])
-    useTerminalStateStore.getState().setTerminalOpen(ThreadId.makeUnsafe(id), true);
+    useTerminalStateStore.getState().setTerminalOpen(ThreadId.make(id), true);
   const opened = vi.spyOn(Terminal.prototype, "open");
   const disposed = vi.spyOn(Terminal.prototype, "dispose");
   const addonDisposed = vi.spyOn(WebglAddon.prototype, "dispose");
@@ -194,7 +194,7 @@ it("warm switches retain GPU contexts and measurable emulators, then expiry rele
     expect(terminals.every((terminal) => terminal.buffer.active.length > terminal.rows)).toBe(true);
 
     // An intentional logical close still animates and tears down only the closed drawer.
-    useTerminalStateStore.getState().setTerminalOpen(ThreadId.makeUnsafe("a"), false);
+    useTerminalStateStore.getState().setTerminalOpen(ThreadId.make("a"), false);
     await expect
       .poll(
         () =>

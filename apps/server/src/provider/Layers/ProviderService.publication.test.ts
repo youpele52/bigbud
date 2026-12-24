@@ -8,9 +8,9 @@ function event(type: ProviderRuntimeEvent["type"], id: string = type): ProviderR
   return {
     provider: "opencodeV2",
     type,
-    eventId: EventId.makeUnsafe(id),
-    threadId: ThreadId.makeUnsafe("canonical-owned"),
-    turnId: TurnId.makeUnsafe("canonical-turn"),
+    eventId: EventId.make(id),
+    threadId: ThreadId.make("canonical-owned"),
+    turnId: TurnId.make("canonical-turn"),
     createdAt: new Date().toISOString(),
     payload: type === "turn.completed" ? { state: "completed" } : { delta: "fixture" },
   } as ProviderRuntimeEvent;

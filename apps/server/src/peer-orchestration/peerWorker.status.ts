@@ -22,7 +22,7 @@ import type { PeerChild } from "../persistence/Services/PeerChildren.ts";
 import { peerChildWaiting } from "./peerWorker.waiting.ts";
 
 /** A typed peer refusal; the route answers `{ error: { code, message } }`. */
-export class PeerWorkerRefusal extends Schema.TaggedErrorClass<PeerWorkerRefusal>()(
+export class PeerWorkerRefusal extends Schema.TaggedError<PeerWorkerRefusal>()(
   "PeerWorkerRefusal",
   { code: Schema.String, message: Schema.String },
 ) {

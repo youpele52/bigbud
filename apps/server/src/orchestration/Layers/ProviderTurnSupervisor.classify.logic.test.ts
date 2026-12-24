@@ -17,8 +17,8 @@ import {
   type TurnFailureObservation,
 } from "./ProviderTurnSupervisor.classify.logic.ts";
 
-const threadId = ThreadId.makeUnsafe("t");
-const turnId = TurnId.makeUnsafe("turn");
+const threadId = ThreadId.make("t");
+const turnId = TurnId.make("turn");
 
 function activity(
   kind: string,
@@ -27,7 +27,7 @@ function activity(
   turn: TurnId | null = turnId,
 ): OrchestrationThreadActivity {
   return {
-    id: EventId.makeUnsafe(`${kind}-${summary}-${itemId ?? "none"}`),
+    id: EventId.make(`${kind}-${summary}-${itemId ?? "none"}`),
     tone: "tool",
     kind,
     summary,
@@ -39,7 +39,7 @@ function activity(
 
 const intent: ThreadRecoveryIntent = {
   threadId,
-  messageId: MessageId.makeUnsafe("m"),
+  messageId: MessageId.make("m"),
   provider: "claudeAgent",
   turnId,
   disposition: "active",
@@ -87,7 +87,7 @@ describe("findToolsInFlight", () => {
   it("ignores other turns", () => {
     expect(
       findToolsInFlight(
-        [activity("tool.started", "Old started", "x", TurnId.makeUnsafe("older"))],
+        [activity("tool.started", "Old started", "x", TurnId.make("older"))],
         turnId,
       ),
     ).toEqual([]);
@@ -139,7 +139,7 @@ describe("classifyTurnFailure", () => {
     expect(
       classifyTurnFailure({
         intent,
-        observation: failure("x", TurnId.makeUnsafe("other")),
+        observation: failure("x", TurnId.make("other")),
         inSleepWindow: true,
       }),
     ).toBe("ordinary");

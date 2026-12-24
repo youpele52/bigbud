@@ -29,7 +29,7 @@ describe("signed adoption of previously staged managed artifacts", () => {
   it("automatically authenticates the matching managed build before connecting", async () => {
     const f = setup();
     await f.manager.install({ executionTargetId: f.target, source: unsignedSource });
-    const prepared = await f.coordinator.prepareForAdmission(f.target, "authenticate");
+    const prepared = await f.coordinator.prepareManualForAdmission(f.target, "authenticate");
     expect(prepared.warning).toBeUndefined();
     const connected = await f.admission.fresh(f.target, "authenticate", prepared);
     expect(
@@ -43,9 +43,9 @@ describe("signed adoption of previously staged managed artifacts", () => {
     const f = setup();
     await f.manager.install({ executionTargetId: f.target, source: unsignedSource });
     f.verifyInstalledAgent.mockRejectedValueOnce(new Error("installed identity mismatch"));
-    await expect(f.coordinator.prepareForAdmission(f.target, "recheck-failed")).rejects.toThrow(
-      "installed identity mismatch",
-    );
+    await expect(
+      f.coordinator.prepareManualForAdmission(f.target, "recheck-failed"),
+    ).rejects.toThrow("installed identity mismatch");
     expect((await f.control.registry.read()).builds[0]?.authenticated).toBe(false);
     expect(f.control.run).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("signed adoption of previously staged managed artifacts", () => {
       }),
     );
     const before = await f.control.registry.read();
-    const prepared = await f.coordinator.prepareForAdmission(f.target, "legacy");
+    const prepared = await f.coordinator.prepareManualForAdmission(f.target, "legacy");
     expect(prepared.requestedBuildId).not.toBe(legacyId);
     const connected = await f.admission.fresh(f.target, "legacy", prepared);
     expect(connected.state.current).toBe(prepared.requestedBuildId);

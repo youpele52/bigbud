@@ -35,7 +35,7 @@ describe("ActivityStatusIndicator reconnect status", () => {
       reconnectMaxAttempts: 8,
     };
     const screen = await render(indicator());
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Reconnecting 4/8");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Reconnecting 4/8");
     expect(document.querySelector(".text-warning .lucide-wifi")).not.toBeNull();
     const reconnectingShimmer = document.querySelector<HTMLElement>(".shimmer");
     expect(reconnectingShimmer).not.toBeNull();
@@ -46,10 +46,10 @@ describe("ActivityStatusIndicator reconnect status", () => {
     expect(document.querySelector("[data-agent-working-blob]")).toBeNull();
     mocks.status = { ...mocks.status, reconnectPhase: "attempting", reconnectAttemptCount: 5 };
     await screen.rerender(indicator());
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Reconnecting 5/8");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Reconnecting 5/8");
     mocks.status = { ...mocks.status, phase: "connected", reconnectPhase: "idle" };
     await screen.rerender(indicator());
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Thinking");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Thinking");
     expect(document.querySelector(".lucide-wifi")).toBeNull();
     expect(document.querySelector(".agent-working-ellipsis")).not.toBeNull();
     expect(document.querySelector("[data-agent-working-blob]")?.getAttribute("data-state")).toBe(
@@ -72,7 +72,7 @@ describe("ActivityStatusIndicator reconnect status", () => {
         ...override,
       };
       const screen = await render(indicator());
-      await expect.element(screen.getByRole("status")).toHaveTextContent("Thinking");
+      await expect.element(screen.getByRole("status")).toMatchTextContent("Thinking");
       expect(document.querySelector(".lucide-wifi")).toBeNull();
     },
   );
@@ -81,7 +81,7 @@ describe("ActivityStatusIndicator reconnect status", () => {
 it("prioritizes reconnecting over compaction and restores the provider activity after recovery", async () => {
   mocks.status = { ...getWsConnectionStatus(), hasConnected: true, phase: "connected" };
   const screen = await render(indicator(true));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Compacting");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Compacting");
   expect(document.querySelector(".text-warning")?.textContent).toBe("Compacting");
   const compactingShimmer = document.querySelector<HTMLElement>(".shimmer");
   expect(compactingShimmer).not.toBeNull();
@@ -94,14 +94,14 @@ it("prioritizes reconnecting over compaction and restores the provider activity 
     reconnectAttemptCount: 2,
   };
   await screen.rerender(indicator(true));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Reconnecting 2/8");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Reconnecting 2/8");
   expect(document.querySelector(".text-warning")?.textContent).toBe("Reconnecting 2/8");
 
   mocks.status = { ...mocks.status, phase: "connected", reconnectPhase: "idle" };
   await screen.rerender(indicator(true));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Compacting");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Compacting");
   await screen.rerender(indicator(false));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Thinking");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Thinking");
   expect(document.querySelector(".text-warning")).toBeNull();
 });
 
@@ -115,8 +115,8 @@ it("keeps elapsed time alongside compaction status", async () => {
       nowIso="2026-09-12T12:01:00Z"
     />,
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Compacting");
-  await expect.element(screen.getByRole("status")).toHaveTextContent("1m");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Compacting");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("1m");
 });
 
 it("renders the secondary memory label without foreground elapsed time", async () => {
@@ -129,8 +129,8 @@ it("renders the secondary memory label without foreground elapsed time", async (
       nowIso="2026-09-13T12:04:00Z"
     />,
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Reviewing memory");
-  await expect.element(screen.getByRole("status")).not.toHaveTextContent("0s");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Reviewing memory");
+  await expect.element(screen.getByRole("status")).not.toMatchTextContent("0s");
 });
 
 it.each([
@@ -146,7 +146,7 @@ it.each([
       isSessionCompacting({ orchestrationStatus: "running", reason: "context.compacting" }),
     ),
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Compacting");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Compacting");
   await screen.rerender(indicator(isSessionCompacting(session)));
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Thinking");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Thinking");
 });

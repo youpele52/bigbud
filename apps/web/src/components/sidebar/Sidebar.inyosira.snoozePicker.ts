@@ -1,3 +1,5 @@
+import type { TimestampFormat } from "@bigbud/contracts/core/settings.ts";
+import { formatClock } from "@bigbud/shared/clock";
 import type { ThreadId } from "@bigbud/contracts";
 import {
   THREAD_SNOOZE_MAX_MINUTES,
@@ -45,5 +47,5 @@ export function parseSnoozeDuration(input: string): SnoozeDurationParse {
   return { ok: true, minutes };
 }
 
-export const formatSnoozeWakeTime = (date: Date) =>
-  date.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+export const formatSnoozeWakeTime = (date: Date, timestampFormat: TimestampFormat) =>
+  formatClock(date, timestampFormat, "weekday");

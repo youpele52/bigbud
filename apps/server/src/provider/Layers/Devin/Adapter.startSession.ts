@@ -1,7 +1,9 @@
+import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, Exit, Scope } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
+import { initialAcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import { type DevinAdapterShape } from "../../Services/Devin/Adapter.ts";
 import type { RemoteAgentPtyResolver } from "../../../remote-agent/remoteAgentPtyAdapter.ts";
 import { prepareAcpThreadOrchestrationBridge } from "../../../orchestration-tools/orchestrationMcpBridge.session.ts";
@@ -13,26 +15,20 @@ import {
   type PendingApproval,
   type PendingUserInput,
   ApprovalRequestId,
-  RuntimeRequestId,
-  Deferred,
   ProviderAdapterValidationError,
   ProviderAdapterProcessError,
-  acpPermissionOutcome,
   mapAcpToAdapterError,
-  makeAcpRequestOpenedEvent,
-  makeAcpRequestResolvedEvent,
-  parsePermissionRequest,
   makeAcpNativeLoggers,
   makeDevinAcpRuntime,
   DEVIN_RESUME_VERSION,
   PROVIDER,
   applyRequestedSessionConfiguration,
   parseDevinResume,
-  selectAutoApprovedPermissionOption,
 } from "./Adapter.helpers.ts";
-import { forkNotificationFiber, logNative } from "./Adapter.startSession.events.ts";
+import { forkNotificationFiber } from "./Adapter.startSession.events.ts";
 import { DEVIN_ELICITATION_CAPABILITIES } from "./Adapter.elicitation.logic.ts";
 import { registerDevinElicitationHandler } from "./Adapter.startSession.elicitation.ts";
+import { makeDevinPermissionHandler } from "./Adapter.startSession.permissions.ts";
 
 interface StartSessionDeps {
   readonly childProcessSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
@@ -94,7 +90,13 @@ export function makeStartSessionEffect(
     yield* Effect.addFinalizer(() =>
       sessionScopeTransferred ? Effect.void : Scope.close(sessionScope, Exit.void),
     );
-    let ctx!: DevinSessionContext;
+    let ctx: DevinSessionContext | undefined;
+    const providerTurnDeps = {
+      provider: PROVIDER,
+      nowIso: deps.nowIso,
+      makeEventStamp: deps.makeEventStamp,
+      offerRuntimeEvent: deps.offerRuntimeEvent,
+    };
 
     const acpNativeLoggers = makeAcpNativeLoggers({
       nativeEventLogger: deps.nativeEventLogger,
@@ -134,10 +136,13 @@ export function makeStartSessionEffect(
       childProcessSpawner: deps.childProcessSpawner,
       cwd: workspaceSession.sessionCwd,
       spawnCwd: workspaceSession.processCwd,
-      // Devin only offers ask_user_question to clients that advertise form elicitation.
+      // Devin only offers ask_user_question to clients that advertise form elicitation. ACP v1
+      // subagents are opted in last (plan Phase 4 step 1): the session filter and child routing
+      // keep child updates out of the parent's reply.
       clientCapabilities: {
         ...workspaceSession.remoteBridge?.clientCapabilities,
         elicitation: DEVIN_ELICITATION_CAPABILITIES,
+        subagents: {},
       },
       ...(resumeSessionId ? { resumeSessionId } : {}),
       mcpServers: orchestration.mcpServers,
@@ -161,76 +166,26 @@ export function makeStartSessionEffect(
       if (workspaceSession.remoteBridge) {
         yield* workspaceSession.remoteBridge.registerHandlers(acp);
       }
-      yield* acp.handleRequestPermission((params) =>
-        Effect.gen(function* () {
-          yield* logNative(deps, input.threadId, "session/request_permission", params);
-          if (input.runtimeMode === "full-access") {
-            const autoApprovedOptionId = selectAutoApprovedPermissionOption(params);
-            if (autoApprovedOptionId !== undefined) {
-              return {
-                outcome: {
-                  outcome: "selected" as const,
-                  optionId: autoApprovedOptionId,
-                },
-              };
-            }
-          }
-          const permissionRequest = parsePermissionRequest(params);
-          const requestId = ApprovalRequestId.makeUnsafe(crypto.randomUUID());
-          const runtimeRequestId = RuntimeRequestId.makeUnsafe(requestId);
-          const decision =
-            yield* Deferred.make<import("@bigbud/contracts").ProviderApprovalDecision>();
-          pendingApprovals.set(requestId, { decision, kind: permissionRequest.kind });
-          yield* deps.offerRuntimeEvent(
-            makeAcpRequestOpenedEvent({
-              stamp: yield* deps.makeEventStamp(),
-              session: { sessionEpoch },
-              provider: PROVIDER,
-              threadId: input.threadId,
-              turnId: ctx?.activeTurnId,
-              requestId: runtimeRequestId,
-              permissionRequest,
-              detail: permissionRequest.detail ?? JSON.stringify(params).slice(0, 2000),
-              args: params,
-              source: "acp.jsonrpc",
-              method: "session/request_permission",
-              rawPayload: params,
-            }),
-          );
-          const resolved = yield* Deferred.await(decision);
-          pendingApprovals.delete(requestId);
-          yield* deps.offerRuntimeEvent(
-            makeAcpRequestResolvedEvent({
-              stamp: yield* deps.makeEventStamp(),
-              session: { sessionEpoch },
-              provider: PROVIDER,
-              threadId: input.threadId,
-              turnId: ctx?.activeTurnId,
-              requestId: runtimeRequestId,
-              permissionRequest,
-              decision: resolved,
-            }),
-          );
-          return {
-            outcome:
-              resolved === "cancel"
-                ? ({ outcome: "cancelled" } as const)
-                : {
-                    outcome: "selected" as const,
-                    optionId: acpPermissionOutcome(resolved),
-                  },
-          };
+      yield* acp.handleRequestPermission(
+        makeDevinPermissionHandler({
+          ...providerTurnDeps,
+          acp,
+          threadId: input.threadId,
+          sessionEpoch,
+          pendingApprovals,
+          nativeEventLogger: deps.nativeEventLogger,
+          getContext: () => ctx,
+          autoApprove: acpAutoApproval(input),
         }),
       );
       yield* registerDevinElicitationHandler({
+        ...providerTurnDeps,
         acp,
         threadId: input.threadId,
         sessionEpoch,
         pendingUserInputs,
         nativeEventLogger: deps.nativeEventLogger,
-        getActiveTurnId: () => ctx?.activeTurnId,
-        makeEventStamp: deps.makeEventStamp,
-        offerRuntimeEvent: deps.offerRuntimeEvent,
+        getContext: () => ctx,
       });
       const session = yield* acp.start();
       workspaceSession.remoteBridge?.bindCaller?.(session.sessionId);
@@ -246,6 +201,7 @@ export function makeStartSessionEffect(
       runtime: acp,
       runtimeMode: input.runtimeMode,
       interactionMode: undefined,
+      providerModeSelection: input.providerModeSelection,
       modelSelection: devinModelSelection,
       mapError: ({ cause, method }) =>
         mapAcpToAdapterError(PROVIDER, input.threadId, method, cause),
@@ -273,6 +229,7 @@ export function makeStartSessionEffect(
     } satisfies import("@bigbud/contracts").ProviderSession;
 
     ctx = {
+      autoApprove: acpAutoApproval(input),
       threadId: input.threadId,
       sessionEpoch,
       session,
@@ -285,6 +242,7 @@ export function makeStartSessionEffect(
       turns: [],
       lastPlanFingerprint: undefined,
       activeTurnId: undefined,
+      ...initialAcpTurnState(),
       stopped: false,
     };
 

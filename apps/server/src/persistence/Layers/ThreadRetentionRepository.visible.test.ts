@@ -2,7 +2,7 @@ import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionProjectRepository } from "../Services/ProjectionProjects.ts";
 import { ProjectionThreadRepository } from "../Services/ProjectionThreads.ts";
@@ -18,7 +18,7 @@ const repositories = Layer.mergeAll(
   ThreadRetentionRepositoryLive,
 ).pipe(Layer.provideMerge(SqlitePersistenceMemory));
 const layer = it.layer(repositories);
-const projectId = ProjectId.makeUnsafe("retention-visible-project");
+const projectId = ProjectId.make("retention-visible-project");
 const oldAt = "2026-01-01T00:00:00.000Z";
 const cutoffAt = "2026-02-01T00:00:00.000Z";
 const now = "2026-03-01T00:00:00.000Z";
@@ -55,7 +55,7 @@ layer("thread retention visible recency", (it) => {
       yield* seedProject();
       const threads = yield* ProjectionThreadRepository;
       yield* threads.upsert({
-        threadId: ThreadId.makeUnsafe("stale-chat"),
+        threadId: ThreadId.make("stale-chat"),
         projectId,
         title: "stale-chat",
         purpose: "standard",
@@ -93,7 +93,7 @@ layer("thread retention visible recency", (it) => {
       assert.equal(preview.eligibleCount, 1);
       assert.equal(preview.oldestEligibleAgeAt, oldAt);
       assert.deepEqual(yield* repository.selectNextPage({ cutoffAt, limit: 10 }), [
-        { threadId: ThreadId.makeUnsafe("stale-chat"), lastActivityAt: oldAt },
+        { threadId: ThreadId.make("stale-chat"), lastActivityAt: oldAt },
       ]);
     }),
   );
@@ -104,7 +104,7 @@ layer("thread retention visible recency", (it) => {
       yield* seedProject();
       const threads = yield* ProjectionThreadRepository;
       yield* threads.upsert({
-        threadId: ThreadId.makeUnsafe("bad-json"),
+        threadId: ThreadId.make("bad-json"),
         projectId,
         title: "bad-json",
         purpose: "standard",

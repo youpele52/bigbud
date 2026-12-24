@@ -1,6 +1,6 @@
 import type { BrowserResult, VisibleBrowserCommand } from "@bigbud/contracts";
 import { Deferred, Effect, Layer, PubSub, Ref, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   holdThreadLease,
   releaseThreadLease,

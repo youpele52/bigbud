@@ -14,8 +14,8 @@ import type { WsRpcContext } from "./wsRpcContext.ts";
 import { makeWsRpcAutomationHandlers } from "./wsRpcHandlers.automation.ts";
 import { AutomationScheduleNotFoundError } from "../persistence/Errors.ts";
 
-const projectId = ProjectId.makeUnsafe("automation-lifecycle-project");
-const targetThreadId = ThreadId.makeUnsafe("automation-lifecycle-thread");
+const projectId = ProjectId.make("automation-lifecycle-project");
+const targetThreadId = ThreadId.make("automation-lifecycle-thread");
 const normalInput = {
   projectId,
   targetThreadId,
@@ -34,6 +34,13 @@ function makeAutomationHandlers(input: {
   readonly dispatch?: WsRpcContext["dispatchNormalizedCommand"];
 }) {
   return makeWsRpcAutomationHandlers({
+    serverSettings: {
+      getSettings: Effect.succeed({
+        defaultAgentAccess: "approval-required",
+        providerModeDefaults: {},
+      }),
+    },
+    providerRegistry: { getProviders: Effect.succeed([]) },
     automationScheduleRepository: {
       create: input.create ?? (() => Effect.die("not implemented")),
       getById: () => Effect.succeed(Option.some({ targetThreadId, deletedAt: null } as never)),
@@ -90,6 +97,27 @@ describe("automation-owned thread lifecycle", () => {
     expect(commands[1]?.threadId).toBe(schedules[1]?.targetThreadId);
   });
 
+  it("starts owned threads at the saved default when access is omitted", async () => {
+    const commands: unknown[] = [];
+    const handlers = makeAutomationHandlers({
+      create: (input) => Effect.succeed(input as never),
+      dispatch: (command) => {
+        commands.push(command);
+        return Effect.succeed({ sequence: 1 });
+      },
+    });
+    await Effect.runPromise(
+      handlers[WS_METHODS.serverCreateOwnedAutomation]({
+        ...normalInput,
+        modelSelection: { provider: "codex", model: "gpt-5.4" },
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      }),
+    );
+    expect(commands[0]).toMatchObject({ type: "thread.create", runtimeMode: "approval-required" });
+  });
+
   it("does not expose ownership in the public creation contract", () => {
     const decode = Schema.decodeUnknownSync(ServerCreateAutomationInput);
 
@@ -99,7 +127,7 @@ describe("automation-owned thread lifecycle", () => {
   });
 
   it("rejects ordinary deletion of an owned thread with its owner ID", async () => {
-    const ownerId = AutomationId.makeUnsafe("automation-owner");
+    const ownerId = AutomationId.make("automation-owner");
     let dispatchCount = 0;
     const dispatch = () => {
       dispatchCount += 1;
@@ -155,7 +183,7 @@ describe("automation-owned thread lifecycle", () => {
 
     await Effect.runPromise(
       handlers[WS_METHODS.serverDeleteAutomation]({
-        automationId: AutomationId.makeUnsafe("final-owner"),
+        automationId: AutomationId.make("final-owner"),
       }),
     );
 
@@ -172,13 +200,13 @@ describe("automation-owned thread lifecycle", () => {
     const handlers = makeAutomationHandlers({
       delete: () => Effect.succeed(true),
       getOwningAutomationId: () =>
-        Effect.succeed(Option.some(AutomationId.makeUnsafe("remaining-owner"))),
+        Effect.succeed(Option.some(AutomationId.make("remaining-owner"))),
       dispatch,
     });
 
     await Effect.runPromise(
       handlers[WS_METHODS.serverDeleteAutomation]({
-        automationId: AutomationId.makeUnsafe("removed-owner"),
+        automationId: AutomationId.make("removed-owner"),
       }),
     );
 
@@ -191,7 +219,7 @@ describe("automation-owned thread lifecycle", () => {
       create: () =>
         Effect.fail(
           new AutomationScheduleNotFoundError({
-            automationId: AutomationId.makeUnsafe("failed-owner"),
+            automationId: AutomationId.make("failed-owner"),
           }),
         ),
       dispatch: (command) => {

@@ -83,9 +83,8 @@ export const makeShellProfiles = Effect.fn("makeShellProfiles")(function* (
     const profiles = yield* discoverRemote(target).pipe(Effect.mapError(discoveryError));
     return yield* validateInventory(host, profiles);
   });
-  const cache = yield* Cache.makeWith({
+  const cache = yield* Cache.makeWith(probeRemote, {
     capacity: MAX_SHELL_PROFILE_HOSTS,
-    lookup: probeRemote,
     timeToLive: (exit) => (exit._tag === "Success" ? SHELL_PROFILE_TTL : "0 millis"),
   });
   return {

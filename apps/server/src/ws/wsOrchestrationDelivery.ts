@@ -25,7 +25,7 @@ export function makeOrchestrationDeliveryStream(input: {
   readonly isServerShuttingDown?: () => boolean;
 }) {
   return Effect.gen(function* () {
-    const services = yield* Effect.services<never>();
+    const services = yield* Effect.context<never>();
     const runPromise = Effect.runPromiseWith(services);
     const canonicalStream = yield* makeOrderedOrchestrationDomainEventStream({
       orchestrationEngine: input.orchestrationEngine,

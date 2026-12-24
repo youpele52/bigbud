@@ -34,10 +34,10 @@ vi.mock("../env/pathResolver", () => ({
   resolveBackendNodeExecutable: () => "/usr/bin/node",
   resolvePackagedBundledAgentsDir: () => null,
   resolvePackagedBundledSkillsDir: () => null,
-  resolvePackagedOpencodeBinaryDir: () => null,
   resolvePackagedWorkspaceAgentBinary: () => null,
   resolvePackagedDesktopSupervisorBinary: () => null,
   resolvePackagedSshOwnerBinary: () => null,
+  resolvePackagedProviderSandboxBinary: () => null,
 }));
 vi.mock("./backendProcess", () => ({ killBackendProcess: mocks.kill }));
 vi.mock("./backendShutdown", () => ({
@@ -93,7 +93,17 @@ function fakeChild() {
     pid: 4242,
     stdout: null,
     stderr,
-    stdio: [null, null, stderr, bootstrap, new PassThrough(), new PassThrough()],
+    stdio: [
+      null,
+      null,
+      stderr,
+      bootstrap,
+      new PassThrough(),
+      new PassThrough(),
+      new PassThrough(),
+      new PassThrough(),
+      new PassThrough(),
+    ],
   });
   return { child, envelope: () => JSON.parse(envelope) as Record<string, unknown> };
 }
@@ -155,13 +165,17 @@ describe("backend manager start", () => {
     await starting;
     expect(mocks.spawn).not.toHaveBeenCalled();
   });
-  it("spawns with eight stdio entries and announces lifecycle and ownership pipes", async () => {
+  it("reserves separate lifecycle, ownership and voice cleanup pipes", async () => {
     await startBackend();
     expect(mocks.spawn).toHaveBeenCalledTimes(1);
     const stdio = mocks.spawn.mock.calls[0]![2].stdio as ReadonlyArray<string>;
-    expect(stdio).toHaveLength(8);
-    expect(stdio.slice(3)).toEqual(["pipe", "pipe", "pipe", "pipe", "pipe"]);
-    expect(children[0]!.envelope()).toMatchObject({ mode: "desktop", lifecycleHintFd: 5 });
+    expect(stdio).toHaveLength(10);
+    expect(stdio.slice(3)).toEqual(["pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"]);
+    expect(children[0]!.envelope()).toMatchObject({
+      mode: "desktop",
+      lifecycleHintFd: 5,
+      cleanupFd: 8,
+    });
     expect(children[0]!.envelope()).not.toHaveProperty("startReason");
     // The legacy Cua runtime resolves under its own base; the server home stays `baseDir`.
     expect(mocks.runtime).toHaveBeenCalledWith("/tmp/cua-base", "test");

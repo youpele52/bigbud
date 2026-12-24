@@ -38,7 +38,45 @@ function decoded(name: string) {
   return { ...value, lease: Uint8Array.from(value.lease) };
 }
 
+const runtime = {
+  generation: "g-5e17",
+  version: "0.9.0",
+  sha256: SHA,
+  buildDigest: "build:5e17",
+  targetTriple: "aarch64-unknown-linux-gnu",
+  binaryPath: `${ROOT}/bin/0.9.0/${SHA}/bigbud-remote-agent`,
+  statePath: STATE,
+  socketPath: `${STATE}/supervisor.sock`,
+  logPath: `${STATE}/supervisor.log`,
+  origin: "managed",
+} as const;
+
 describe("U25 agent control codec", () => {
+  it("uses mutually exclusive runtime fields and distinct grants for scoped and supervisor modes", () => {
+    const token = new Uint8Array(32).fill(0x26);
+    const scoped = {
+      kind: "agentScopedWorkspaceLeaseOpen" as const,
+      lease: token,
+      runtime,
+      registrySha256: "ab".repeat(32),
+    };
+    const helper = { kind: "agentTerminalHelperLeaseOpen", lease: token, runtime } as const;
+    expect(encode({ ...helper, ensureRunning: false })).toBe(encode(helper));
+    expect(
+      frames
+        .get("agent_terminal_helper_start")
+        ?.endsWith(encode({ ...helper, ensureRunning: true })),
+    ).toBe(true);
+    expect(frames.get("agent_scoped_workspace_open")?.endsWith(encode(scoped))).toBe(true);
+    expect(frames.get("agent_terminal_helper_open")?.endsWith(encode(helper))).toBe(true);
+    expect(
+      frames
+        .get("agent_proxy_lease_open")
+        ?.endsWith(encode({ kind: "agentProxyLeaseOpen", lease: token, runtime })),
+    ).toBe(true);
+    expect(() => encode({ ...scoped, registrySha256: "" })).toThrow();
+  });
+
   it("encodes exactly the golden open, status and cancel requests", () => {
     const observe = encode({
       kind: "agentControlOpen",
@@ -47,18 +85,7 @@ describe("U25 agent control codec", () => {
         kind: "supervisorObserve",
         observeMode: "candidateStartup",
         attemptId: "launch-g-5e17",
-        runtime: {
-          generation: "g-5e17",
-          version: "0.9.0",
-          sha256: SHA,
-          buildDigest: "build:5e17",
-          targetTriple: "aarch64-unknown-linux-gnu",
-          binaryPath: `${ROOT}/bin/0.9.0/${SHA}/bigbud-remote-agent`,
-          statePath: STATE,
-          socketPath: `${STATE}/supervisor.sock`,
-          logPath: `${STATE}/supervisor.log`,
-          origin: "managed",
-        },
+        runtime,
       },
     });
     expect(frames.get("agent_control_open")?.endsWith(observe)).toBe(true);

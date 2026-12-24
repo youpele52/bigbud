@@ -1,3 +1,4 @@
+import { PROVIDER_DISPLAY_NAMES } from "@bigbud/contracts";
 import { memo, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { Button } from "../../ui/button";
@@ -37,6 +38,7 @@ export const TraitsPicker = memo(function TraitsPicker({
   const {
     caps,
     effort,
+    usesThinkingLevel,
     thinkingLevel,
     thinkingLevels,
     ultracodeEnabled,
@@ -56,7 +58,7 @@ export const TraitsPicker = memo(function TraitsPicker({
       ? "Effort"
       : null;
   const thinkingLevelLabel =
-    provider === "pi" && thinkingLevel
+    usesThinkingLevel && thinkingLevel
       ? {
           off: "Thinking Off",
           minimal: "Minimal",
@@ -64,23 +66,26 @@ export const TraitsPicker = memo(function TraitsPicker({
           medium: "Medium",
           high: "High",
           xhigh: "Extra High",
+          max: "Max",
         }[thinkingLevel]
-      : provider === "pi" && thinkingLevels.length > 0
-        ? "Pi default"
+      : usesThinkingLevel && thinkingLevels.length > 0
+        ? `${PROVIDER_DISPLAY_NAMES[provider]} default`
         : null;
   const contextWindowLabel =
     contextWindowOptions.length > 1 && contextWindow !== defaultContextWindow
       ? (contextWindowOptions.find((option) => option.value === contextWindow)?.label ?? null)
       : null;
   const triggerLabel = [
-    provider === "pi" ? thinkingLevelLabel : null,
-    ultrathinkPromptControlled
-      ? "Ultrathink"
-      : effortLabel
-        ? effortLabel
-        : thinkingEnabled === null
-          ? null
-          : `Thinking ${thinkingEnabled ? "On" : "Off"}`,
+    usesThinkingLevel ? thinkingLevelLabel : null,
+    provider === "ohMyPi"
+      ? null
+      : ultrathinkPromptControlled
+        ? "Ultrathink"
+        : effortLabel
+          ? effortLabel
+          : thinkingEnabled === null
+            ? null
+            : `Thinking ${thinkingEnabled ? "On" : "Off"}`,
     ...(caps.supportsFastMode && fastModeEnabled ? ["Fast"] : []),
     ...(ultracodeEnabled ? ["Ultracode"] : []),
     ...(contextWindowLabel ? [contextWindowLabel] : []),

@@ -57,17 +57,54 @@ fn pane_identity(request: &v1::PtyCreateRequest) -> Option<super::pty_handlers::
     })
 }
 
-/// Adds the agent-hook integration environment, layered over this host's environment and the
-/// request's overrides. Failure only leaves the PTY uninstrumented.
+/// The shell integration a create asks this host to install.
 #[cfg(unix)]
-fn with_agent_hooks(
+#[derive(Debug, Clone, Copy)]
+enum PaneIntegration<'a> {
+    /// Agent hooks, which include the markers (`terminal.agent-status` 1.0).
+    Hooks(&'a v1::TerminalAgentHooks),
+    /// Markers alone (`terminal.shell-integration` 1.0).
+    Markers(&'a v1::TerminalShellIntegration),
+}
+
+/// Never for a local launch: the local desktop host takes no integration from the wire. With
+/// both fields `agent_hooks` wins, because hooks already carry the markers.
+#[cfg(unix)]
+fn pane_integration(request: &v1::PtyCreateRequest) -> Option<PaneIntegration<'_>> {
+    if request.local_launch {
+        return None;
+    }
+    request
+        .agent_hooks
+        .as_ref()
+        .map(PaneIntegration::Hooks)
+        .or_else(|| {
+            request
+                .shell_integration
+                .as_ref()
+                .map(PaneIntegration::Markers)
+        })
+}
+
+/// Adds the integration environment, layered over this host's environment and the request's
+/// overrides. Failure only leaves the PTY uninstrumented.
+#[cfg(unix)]
+fn with_integration(
     pty_id: &str,
-    hooks: &v1::TerminalAgentHooks,
+    integration: PaneIntegration<'_>,
     mut environment: Vec<(String, String)>,
 ) -> Vec<(String, String)> {
     let mut base: std::collections::HashMap<String, String> = std::env::vars().collect();
     base.extend(environment.iter().cloned());
-    if let Some(extra) = crate::terminal_hook_remote::prepare_pane(pty_id, hooks, &base) {
+    let extra = match integration {
+        PaneIntegration::Hooks(hooks) => {
+            crate::terminal_hook_remote::prepare_pane(pty_id, hooks, &base)
+        }
+        PaneIntegration::Markers(markers) => {
+            crate::terminal_hook_remote::prepare_markers(markers, &base)
+        }
+    };
+    if let Some(extra) = extra {
         environment.extend(extra);
     }
     environment
@@ -109,6 +146,9 @@ impl AgentSession {
         }
         if !self.is_accepting_work() {
             return Err(SessionError::Restarting);
+        }
+        if self.is_terminal_helper() && !terminal_host::helper_create_allowed(&request) {
+            return Err(SessionError::UnexpectedMessage);
         }
         if request.pty_id.is_empty() {
             return Err(SessionError::Pty("PTY ID is required".to_owned()));
@@ -153,10 +193,20 @@ impl AgentSession {
             process_environment_from_entries(&request.environment)?
         };
         #[cfg(unix)]
-        let environment = match request.agent_hooks.as_ref().filter(|_| !local_launch) {
-            Some(hooks) => with_agent_hooks(&request.pty_id, hooks, environment),
+        let environment = match pane_integration(&request) {
+            Some(integration) => with_integration(&request.pty_id, integration, environment),
             None => environment,
         };
+        #[cfg(windows)]
+        {
+            if !local_launch || !request.profile_launch {
+                return Err(SessionError::Pty(
+                    "Windows requires a validated local shell".to_owned(),
+                ));
+            }
+            pty_profile::validate_windows(&request.shell, &request.args, &environment)?;
+        }
+        #[cfg(not(windows))]
         if request.profile_launch {
             pty_profile::validate(&request.shell, &request.args)?;
         }
@@ -245,3 +295,7 @@ impl AgentSession {
 #[cfg(all(test, unix))]
 #[path = "pty_create.tests.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "pty_create.integration.tests.rs"]
+mod integration_tests;

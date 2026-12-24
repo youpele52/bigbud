@@ -18,7 +18,7 @@ import {
 } from "@bigbud/shared/DevLauncher";
 
 import { Effect, Stream } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import { DevRunnerError } from "./dev-runner.lib.ts";
 

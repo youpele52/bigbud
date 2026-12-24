@@ -84,7 +84,7 @@ describe("MessagesTimelineDelegatedProvenance", () => {
             kind: "message",
             createdAt: "2026-07-29T12:00:00.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-delegated-1"),
+              id: MessageId.make("message-delegated-1"),
               role: "user",
               text: prompt,
               createdAt: "2026-07-29T12:00:00.000Z",

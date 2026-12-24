@@ -40,7 +40,7 @@ describe("createOrchestraOperations", () => {
   it("does not fail a child thread after dispatch just because projection is not visible yet", async () => {
     const operations = createOrchestraOperations({
       activeProject: {
-        id: ProjectId.makeUnsafe("project-1"),
+        id: ProjectId.make("project-1"),
         name: "Project",
         cwd: "/tmp/project",
         defaultModelSelection: null,

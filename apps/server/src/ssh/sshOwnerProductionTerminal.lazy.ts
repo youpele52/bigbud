@@ -34,6 +34,7 @@ import { OWNER_REATTACH_WAIT_MS } from "./sshOwnerProductionRetry.ts";
  */
 
 export interface LazyProductionTerminalOptions {
+  readonly helperEnabled?: (target: string) => boolean;
   readonly hookPolicy?: DirectSshHookPolicy;
   readonly read: () => SshOwnerTerminalRegistration | undefined;
   readonly hookRead?: () => SshOwnerProductionRegistration | undefined;

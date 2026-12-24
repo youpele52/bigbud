@@ -10,8 +10,8 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const projectId = ProjectId.makeUnsafe("idle-project");
-const settledThread = ThreadId.makeUnsafe("idle-settled-thread");
+const projectId = ProjectId.make("idle-project");
+const settledThread = ThreadId.make("idle-settled-thread");
 const createdAt = "2026-11-18T00:00:00.000Z";
 
 /**
@@ -46,7 +46,7 @@ describe("OrchestrationEngine idle project after restart", () => {
       const { runtime, engine } = await restarted(dbPath);
       await runtime.runPromise(
         engine.dispatch({
-          ...createCommands(projectId, [ThreadId.makeUnsafe("idle-new-thread")])[1]!,
+          ...createCommands(projectId, [ThreadId.make("idle-new-thread")])[1]!,
           createdAt,
         } as never),
       );
@@ -72,8 +72,8 @@ describe("OrchestrationEngine idle project after restart", () => {
         second.runPromise(
           secondEngine.dispatch({
             type: "project.create",
-            commandId: CommandId.makeUnsafe("duplicate-root"),
-            projectId: ProjectId.makeUnsafe("duplicate-root-project"),
+            commandId: CommandId.make("duplicate-root"),
+            projectId: ProjectId.make("duplicate-root-project"),
             title: "Duplicate",
             workspaceRoot,
             createdAt,
@@ -83,7 +83,7 @@ describe("OrchestrationEngine idle project after restart", () => {
       await second.runPromise(
         secondEngine.dispatch({
           type: "project.meta.update",
-          commandId: CommandId.makeUnsafe("idle-rename"),
+          commandId: CommandId.make("idle-rename"),
           projectId,
           title: "Renamed after restart",
         }),
@@ -102,7 +102,7 @@ describe("OrchestrationEngine idle project after restart", () => {
       const accepted = await runtime.runPromise(
         engine.dispatch({
           type: "project.delete",
-          commandId: CommandId.makeUnsafe("idle-delete"),
+          commandId: CommandId.make("idle-delete"),
           projectId,
         }),
       );

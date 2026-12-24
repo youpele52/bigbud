@@ -2,6 +2,7 @@ import path from "node:path";
 import {
   assertV2RequiredToolPolicies,
   assertV2RawPolicyProjection,
+  v2ConfigDocumentInfos,
   v2NativePolicyStatements,
   v2NativePolicyDecision,
 } from "./PluginSetup.policy.native.ts";
@@ -45,17 +46,9 @@ export async function inspectV2PluginControls(
     ...(registration?.tools ?? []),
   ];
   // Canonical policies are validated before filesystem inspection or publication.
-  assertV2RequiredToolPolicies(
-    entries.flatMap((entry) =>
-      entry.type === "document" ? [entry.info as unknown as Record<string, unknown>] : [],
-    ),
-    names,
-  );
-  const policies = v2NativePolicyStatements(
-    entries.flatMap((entry) =>
-      entry.type === "document" ? [entry.info as unknown as Record<string, unknown>] : [],
-    ),
-  ).map(normalizeV2NativePolicy);
+  const infos = v2ConfigDocumentInfos(entries);
+  assertV2RequiredToolPolicies(infos, names);
+  const policies = v2NativePolicyStatements(infos).map(normalizeV2NativePolicy);
   if (
     v2NativePolicyDecision(
       policies,

@@ -2,7 +2,7 @@ import {
   DELEGATION_MODEL_CHOICE_REQUESTED_ACTIVITY_KIND,
   DELEGATION_MODEL_CHOICE_RESOLVED_ACTIVITY_KIND,
 } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /**
  * The one definition of "unresolved delegated model-choice request": two materialized CTEs for a

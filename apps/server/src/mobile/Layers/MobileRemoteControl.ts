@@ -267,6 +267,18 @@ const makeMobileRemoteControl = Effect.gen(function* () {
         }
 
         const createdAt = nowIso();
+        // The consumed invite owns the destination, not the loopback proxy hop or
+        // caller-controlled forwarding headers. Keep HTTP for legacy local web pairings.
+        const backend = URL.parse(record.value.backendBaseUrl);
+        if (
+          !backend ||
+          (backend.protocol !== "https:" && backend.protocol !== "http:") ||
+          backend.origin !== record.value.backendBaseUrl ||
+          backend.port === "0"
+        ) {
+          return yield* Effect.fail(new Error("Invalid mobile pairing origin."));
+        }
+        const websocketOrigin = `${backend.protocol === "https:" ? "wss:" : "ws:"}//${backend.host}`;
         const sessionId = crypto.randomUUID();
         const token = crypto.randomUUID();
         const session: SessionRecord = {
@@ -285,7 +297,7 @@ const makeMobileRemoteControl = Effect.gen(function* () {
           ...record.value,
           exchangedAt: createdAt,
         } satisfies PairingRecord);
-        return toSessionRecord(session);
+        return { ...toSessionRecord(session), websocketOrigin };
       }).pipe(
         exclusive,
         Effect.mapError((cause) => toError(cause, "Failed to exchange mobile pairing.")),

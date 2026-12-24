@@ -29,7 +29,7 @@ export function metadataCommandId(
   operation: MetadataCapturedContext["operation"],
   attemptId: string,
 ) {
-  return CommandId.makeUnsafe(
+  return CommandId.make(
     operation === "title"
       ? `server:thread-title-rename:${attemptId}`
       : `server:thread-elevator-summary-update:${attemptId}`,
@@ -80,7 +80,7 @@ export const makeMetadataResultCommand = Effect.fn("makeMetadataResultCommand")(
     });
   return {
     type: "thread.meta.update",
-    commandId: CommandId.makeUnsafe(payload.commandId),
+    commandId: CommandId.make(payload.commandId),
     threadId: job.threadId,
     ...(context.operation === "title"
       ? { title: attempt.result }

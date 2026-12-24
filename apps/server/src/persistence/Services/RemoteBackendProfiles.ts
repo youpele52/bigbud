@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import {
   RemoteBackendAuthorityId,
@@ -44,7 +44,7 @@ export const RemoteBackendProfileRecord = Schema.Struct({
 });
 export type RemoteBackendProfileRecord = typeof RemoteBackendProfileRecord.Type;
 
-export class RemoteBackendProfileConflict extends Schema.TaggedErrorClass<RemoteBackendProfileConflict>()(
+export class RemoteBackendProfileConflict extends Schema.TaggedError<RemoteBackendProfileConflict>()(
   "RemoteBackendProfileConflict",
   { detail: Schema.String },
 ) {}
@@ -74,7 +74,7 @@ export interface RemoteBackendProfilesShape {
   ) => Effect.Effect<RemoteBackendProfileRecord, RemoteBackendProfileError>;
 }
 
-export class RemoteBackendProfiles extends ServiceMap.Service<
+export class RemoteBackendProfiles extends Context.Service<
   RemoteBackendProfiles,
   RemoteBackendProfilesShape
 >()("bigbud/persistence/RemoteBackendProfiles") {}

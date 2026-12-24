@@ -81,6 +81,45 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("host-backed session
       }),
   );
 
+  it.effect(
+    "a late viewer cannot borrow a pending screen from before its output subscription",
+    () =>
+      Effect.gen(function* () {
+        const adapter = new FakeHostAdapter();
+        const { manager } = yield* makeHostManager(adapter);
+        yield* manager.open(openInput());
+        const process = adapter.processes[0] as FakeHostProcess;
+        process.emitHost("first");
+        yield* Effect.promise(flush);
+        const firstGate = Promise.withResolvers<void>();
+        process.snapshotGate = firstGate.promise;
+        const early = yield* subscribeView(manager);
+        process.emitHost("between");
+        yield* Effect.promise(flush);
+
+        // The late view never received "between" as an event. Its screen must include it,
+        // even when the earlier renderer releases its still-pending attachment.
+        process.snapshotGate = undefined;
+        const late = yield* subscribeView(manager);
+        early.handle.unsubscribe(0);
+        yield* Effect.promise(flush);
+        expect(late.texts()).toEqual(["[screen 2]"]);
+        expect(process.snapshotRequests.map((request) => request.attachRenderer)).toEqual([
+          true,
+          true,
+        ]);
+        expect(process.viewStates.at(-1)?.rendererAttached).toBe(true);
+        firstGate.resolve();
+        process.emitHost("after");
+        yield* Effect.promise(flush);
+        expect(early.texts()).toEqual([]);
+        expect(late.texts()).toEqual(["[screen 2]", "after"]);
+        late.handle.unsubscribe(5);
+        yield* Effect.promise(flush);
+        expect(process.viewStates.at(-1)?.rendererAttached).toBe(false);
+      }),
+  );
+
   it.effect("keeps the in-process stream unchanged without a host screen", () =>
     Effect.gen(function* () {
       const adapter = new FakeHostAdapter();

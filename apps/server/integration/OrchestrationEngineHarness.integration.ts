@@ -48,6 +48,7 @@ import { SchedulerReactor } from "../src/orchestration/Services/SchedulerReactor
 import { ThreadWatchReactor } from "../src/orchestration/Services/ThreadWatchReactor.ts";
 import { LearningReactor } from "../src/orchestration/Services/LearningReactor.ts";
 import { ThreadOrganizationReactor } from "../src/orchestration/Services/ThreadOrganizationReactor.ts";
+import { ChildAccessSyncReactor } from "../src/orchestration/Services/ChildAccessSyncReactor.ts";
 import {
   RuntimeReceiptBus,
   type OrchestrationRuntimeReceipt,
@@ -273,6 +274,9 @@ export const makeOrchestrationIntegrationHarness = (
     const threadOrganizationReactorLayer = Layer.succeed(ThreadOrganizationReactor, {
       start: () => Effect.void,
     });
+    const childAccessSyncReactorLayer = Layer.succeed(ChildAccessSyncReactor, {
+      start: () => Effect.void,
+    });
     const orchestrationReactorLayer = OrchestrationReactorLive.pipe(
       Layer.provideMerge(runtimeIngestionLayer),
       Layer.provideMerge(providerCommandReactorLayer),
@@ -281,6 +285,7 @@ export const makeOrchestrationIntegrationHarness = (
       Layer.provideMerge(threadWatchReactorLayer),
       Layer.provideMerge(learningReactorLayer),
       Layer.provideMerge(threadOrganizationReactorLayer),
+      Layer.provideMerge(childAccessSyncReactorLayer),
       Layer.provideMerge(ProviderTurnSupervisorLive.pipe(Layer.provide(runtimeServicesLayer))),
     );
     const clockLayer = options?.testClock ? TestClock.layer() : Layer.empty;

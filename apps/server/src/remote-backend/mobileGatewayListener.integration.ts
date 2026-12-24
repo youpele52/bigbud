@@ -90,7 +90,7 @@ export async function runListenerIntegration() {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Effect.services<MobileGatewayListenerServices>();
+          const services = yield* Effect.context<MobileGatewayListenerServices>();
           const owner = yield* RemoteMobileGatewayOwner,
             status = yield* RemoteMobileGatewayStatus;
           const base = yield* ServerConfig;
@@ -109,7 +109,7 @@ export async function runListenerIntegration() {
                 nonce: "listener-real-one",
                 externalOrigin: origin,
                 port: 49323,
-              }).pipe(Effect.provideServices(services)),
+              }).pipe(Effect.provideContext(services)),
             )
               .then(
                 () => ({ ok: true as const }),

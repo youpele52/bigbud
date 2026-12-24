@@ -1,10 +1,10 @@
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 
 import { BackendInstance } from "../startup/backendInstance.ts";
 import { loadRemoteBackendIdentity, type RemoteBackendIdentity } from "./authority.ts";
 import { RemoteBackendAuthorityError } from "./authority.record.ts";
 
-export class RemoteBackendIdentityService extends ServiceMap.Service<
+export class RemoteBackendIdentityService extends Context.Service<
   RemoteBackendIdentityService,
   RemoteBackendIdentity
 >()("bigbud/remote-backend/Identity") {}

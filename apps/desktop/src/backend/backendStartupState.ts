@@ -10,6 +10,7 @@ import type { OwnershipRecoveryState } from "@bigbud/contracts/server/ipc.owners
 
 const STARTUP_DEADLINE_MS = 10 * 60 * 1_000;
 let state: DesktopBackendStartupState = { generation: 0, startedAt: 0, status: "idle" };
+let exitedGeneration = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let channel = "";
 let allowDevelopmentDiagnostics = false;
@@ -83,8 +84,20 @@ function setStatus(
   return true;
 }
 
+/** Revoke a live endpoint without misreporting its exit as a startup failure.
+ * Only beginBackendStartup can authorize another generation after this. */
+export function recordBackendExit(generation: number): void {
+  if (state.generation !== generation) return;
+  exitedGeneration = generation;
+  if (state.status !== "ready") return;
+  state = { ...state, status: "idle" };
+  emit();
+}
+
 function canTransition(generation: number, next: DesktopBackendStartupState["status"]): boolean {
-  if (state.generation !== generation || state.status === next) return false;
+  if (state.generation !== generation || state.status === next || state.status === "idle")
+    return false;
+  if (exitedGeneration === generation && next !== "failed") return false;
   if (state.status === "timedOut") return next === "ready";
   if (state.status === "failed" || state.status === "ready") return false;
   return true;

@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import type {
   ServerThreadRetentionPreview,
   ThreadRetentionConsentTrigger,
@@ -22,6 +24,10 @@ export function ThreadRetentionConfirmationContent({
   previewError,
   trigger,
 }: ThreadRetentionConfirmationContentProps) {
+  const timestampFormat = useTimestampFormat();
+  const cutoff = preview
+    ? `${formatClock(preview.cutoffAt, timestampFormat, "date-time")} (inclusive UTC cutoff ${formatRetentionCutoff(preview.cutoffAt)})`
+    : null;
   const maintenanceMessage = preview
     ? getRetentionMaintenanceMessage(preview.maintenanceState)
     : null;
@@ -43,9 +49,8 @@ export function ThreadRetentionConfirmationContent({
               <p>
                 This preview found{" "}
                 <strong className="text-foreground">{preview.eligibleCount}</strong> threads
-                currently eligible across all projects by {ageLabel} on or before the inclusive UTC
-                cutoff {formatRetentionCutoff(preview.cutoffAt)}. This setting change does not
-                delete anything now; daily checks recheck every safety rule.
+                currently eligible across all projects by {ageLabel} on or before {cutoff}. This
+                setting change does not delete anything now; daily checks recheck every safety rule.
               </p>
               <p className="font-medium text-foreground">
                 Export or back up anything you need before enabling automatic thread cleanup.
@@ -54,9 +59,9 @@ export function ThreadRetentionConfirmationContent({
           ) : (
             <p>
               <strong className="text-foreground">{preview.eligibleCount}</strong> threads are
-              currently eligible across all projects by {ageLabel} on or before the inclusive UTC
-              cutoff {formatRetentionCutoff(preview.cutoffAt)}. bigbud rechecks each thread before
-              deleting it, so an active or changed thread may be skipped.
+              currently eligible across all projects by {ageLabel} on or before {cutoff}. bigbud
+              rechecks each thread before deleting it, so an active or changed thread may be
+              skipped.
             </p>
           )}
           {maintenanceMessage ? <p>{maintenanceMessage}</p> : null}

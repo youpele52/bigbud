@@ -64,7 +64,7 @@ it.each([
     const screen = await render(
       <div style={{ position: "fixed", inset: 0 }}>
         <TerminalViewport
-          threadId={ThreadId.makeUnsafe("opening-resize")}
+          threadId={ThreadId.make("opening-resize")}
           terminalId="synthetic"
           terminalLabel="Chats"
           visible

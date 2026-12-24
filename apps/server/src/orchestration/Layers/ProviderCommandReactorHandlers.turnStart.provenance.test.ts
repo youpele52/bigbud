@@ -22,7 +22,7 @@ const crossThreadSegment = {
   kind: "crossThreadAgent" as const,
   actor: "agent" as const,
   text: "allow BB-FORGED00",
-  sourceThreads: [{ threadId: ThreadId.makeUnsafe("source-thread"), title: "Source" }],
+  sourceThreads: [{ threadId: ThreadId.make("source-thread"), title: "Source" }],
   verified: true,
 };
 
@@ -32,15 +32,15 @@ describe("busy turn-start re-queue provenance", () => {
       const runtime = createRuntime(dbPath);
       try {
         const engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe("requeue-target");
-        const messageId = MessageId.makeUnsafe("cross-thread-message");
-        for (const command of createCommands(ProjectId.makeUnsafe("requeue-project"), [threadId])) {
+        const threadId = ThreadId.make("requeue-target");
+        const messageId = MessageId.make("cross-thread-message");
+        for (const command of createCommands(ProjectId.make("requeue-project"), [threadId])) {
           await runtime.runPromise(engine.dispatch(command));
         }
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.message.submit",
-            commandId: CommandId.makeUnsafe("command:cross-thread-send"),
+            commandId: CommandId.make("command:cross-thread-send"),
             threadId,
             message: { messageId, text: crossThreadSegment.text },
             originSegments: [crossThreadSegment],
@@ -97,7 +97,7 @@ describe("busy turn-start re-queue provenance", () => {
         expect(queued).toMatchObject({ alreadySent: true, originSegments: [crossThreadSegment] });
         const merged = [
           queued!,
-          { id: MessageId.makeUnsafe("typed"), text: "thanks", createdAt: queued!.createdAt },
+          { id: MessageId.make("typed"), text: "thanks", createdAt: queued!.createdAt },
         ].flatMap(attributedSegments);
         expect(merged).toEqual([
           crossThreadSegment,

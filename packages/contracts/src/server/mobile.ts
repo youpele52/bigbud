@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { IsoDateTime, ThreadId, TrimmedNonEmptyString } from "../core/baseSchemas";
 
@@ -20,18 +20,20 @@ export type ServerMobileRemotePairing = typeof ServerMobileRemotePairing.Type;
 
 export const ServerCreateMobileRemotePairingInput = Schema.Struct({
   scope: MobileRemoteControlScope.pipe(
-    Schema.withDecodingDefault(() => "thread-control" as const satisfies MobileRemoteControlScope),
+    Schema.withDecodingDefault(
+      Effect.sync(() => "thread-control" as const satisfies MobileRemoteControlScope),
+    ),
   ),
   baseUrl: TrimmedNonEmptyString,
   backendBaseUrl: TrimmedNonEmptyString,
 });
 export type ServerCreateMobileRemotePairingInput = typeof ServerCreateMobileRemotePairingInput.Type;
 
-export class ServerMobileRemoteError extends Schema.TaggedErrorClass<ServerMobileRemoteError>()(
+export class ServerMobileRemoteError extends Schema.TaggedError<ServerMobileRemoteError>()(
   "ServerMobileRemoteError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -75,7 +77,7 @@ export type MobilePairingStatus = typeof MobilePairingStatus.Type;
 
 export const MobilePairingExchangeRequest = Schema.Struct({
   secret: TrimmedNonEmptyString,
-  label: TrimmedNonEmptyString.pipe(Schema.withDecodingDefault(() => "mobile-device")),
+  label: TrimmedNonEmptyString.pipe(Schema.withDecodingDefault(Effect.sync(() => "mobile-device"))),
 });
 export type MobilePairingExchangeRequest = typeof MobilePairingExchangeRequest.Type;
 

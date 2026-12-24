@@ -44,9 +44,9 @@ import { makeThread } from "../../stores/main/main.store.test.helpers";
 import { useSearchStore } from "../../stores/ui";
 import { SearchPaletteDialogContent } from "./SearchPalette.content";
 
-const THREAD_ID = ThreadId.makeUnsafe("saved-thread");
+const THREAD_ID = ThreadId.make("saved-thread");
 const QUERY = "needle";
-const OLD_MESSAGE_ID = MessageId.makeUnsafe("saved-message-1");
+const OLD_MESSAGE_ID = MessageId.make("saved-message-1");
 
 const focusRuntime = { scrollBehavior: { scrollToMessage }, scheduleComposerFocus: vi.fn() };
 
@@ -103,7 +103,7 @@ function oldMessageDetail(): GetSelectedThreadDetailResult {
 
 function hit(index: number) {
   return {
-    messageId: MessageId.makeUnsafe(`saved-message-${index}`),
+    messageId: MessageId.make(`saved-message-${index}`),
     threadId: THREAD_ID,
     projectId: makeThread().projectId,
     threadTitle: "Saved thread",
@@ -261,7 +261,7 @@ describe("saved-message palette search", () => {
     await renderPalette({ focusOldMessage: true });
     await page.getByText("needle result 1").click();
 
-    await expect.element(page.getByTestId("focused-message")).toHaveTextContent(OLD_MESSAGE_ID);
+    await expect.element(page.getByTestId("focused-message")).toMatchTextContent(OLD_MESSAGE_ID);
     expect(getSelectedThreadDetail).toHaveBeenCalledWith({
       threadId: THREAD_ID,
       messageAnchorId: OLD_MESSAGE_ID,

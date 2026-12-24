@@ -88,6 +88,6 @@ describe("reconnect toast semantics", () => {
   });
 
   it("turns green on success", () => {
-    expect(buildRecoveredToast(null, null).type).toBe("success");
+    expect(buildRecoveredToast(null, null, "locale").type).toBe("success");
   });
 });

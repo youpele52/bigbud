@@ -38,6 +38,7 @@ export interface MobileThreadState {
   readonly setUserInputQuestionIndexByRequestId: Dispatch<SetStateAction<QuestionIndexByRequestId>>;
   readonly pendingModelSelection: ModelSelection | null;
   readonly setPendingModelSelection: Dispatch<SetStateAction<ModelSelection | null>>;
+  readonly setDraftThread: (draft: MobileDraftThread) => void;
   readonly draftThread: MobileDraftThread | null;
   readonly submitted: MobileComposerDraft["submitted"];
   readonly revision: number;
@@ -243,6 +244,12 @@ export function useMobileThreadState(input: {
     clearNewThread,
     clearSubmittedIfRevision,
     decisionSubmitted: composition.decisionSubmitted ?? null,
+    setDraftThread: (draft) =>
+      update((current) =>
+        current.newThread?.threadId === draft.threadId
+          ? advanceMobileComposerDraft(current, { newThread: draft })
+          : current,
+      ),
     draftThread: composition.newThread,
     pendingModelSelection: composition.modelSelection,
     prompt: composition.prompt,

@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { Argument, Flag } from "effect/unstable/cli";
+import { Argument, Flag } from "effect/cli";
 
 import {
   RemoteAgentBackendUnavailableError,
@@ -17,16 +17,16 @@ import {
 import { version } from "../../package.json" with { type: "json" };
 
 /** Arguments, output and exit-code handling shared by every `bigbud remote-agent` command. */
-export const targetArgument = Argument.string("target").pipe(
+export const targetArgument = Argument.String("target").pipe(
   Argument.withDescription("Saved remote target ID or SSH host alias (host or user@host)."),
 );
 export const sharedFlags = {
-  json: Flag.boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.optional),
-  baseDir: Flag.string("base-dir").pipe(
+  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.optional),
+  baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription("bigbud base directory (defaults to BIGBUD_HOME or ~/.bigbud)."),
     Flag.optional,
   ),
-  dev: Flag.boolean("dev").pipe(
+  dev: Flag.Boolean("dev").pipe(
     Flag.withDescription("Talk to the development backend instead of the installed app."),
     Flag.optional,
   ),

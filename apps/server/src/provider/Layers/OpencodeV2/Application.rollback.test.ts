@@ -20,7 +20,7 @@ it("common enabled:false blocks acquisition/dispatch without consent/new fields,
           expect(snapshot.message).toContain(V2_SHARED_DOWNGRADE_WARNING);
           const start = yield* Effect.result(
             registration.adapterService.startSession({
-              threadId: ThreadId.makeUnsafe("disabled-old-compatible"),
+              threadId: ThreadId.make("disabled-old-compatible"),
               runtimeMode: "approval-required",
             }),
           );

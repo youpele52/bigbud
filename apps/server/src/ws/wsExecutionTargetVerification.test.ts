@@ -21,7 +21,7 @@ import {
   verifyExecutionTargetEffect,
 } from "./wsExecutionTargetVerification.ts";
 
-const executionTargetId = ExecutionTargetId.makeUnsafe("ssh:host=dev-vps&transport=agent");
+const executionTargetId = ExecutionTargetId.make("ssh:host=dev-vps&transport=agent");
 
 describe("remote workspace setup copy", () => {
   it("names the remote workspace when installation is required", async () => {
@@ -64,7 +64,7 @@ describe("remote workspace setup copy", () => {
     const result = await Effect.runPromise(
       installRemoteAgentEffect(
         {
-          executionTargetId: ExecutionTargetId.makeUnsafe("ssh:host=dev-vps&transport=direct-ssh"),
+          executionTargetId: ExecutionTargetId.make("ssh:host=dev-vps&transport=direct-ssh"),
         },
         {},
       ).pipe(Effect.flip),
@@ -75,7 +75,7 @@ describe("remote workspace setup copy", () => {
   });
 
   describe("app Install through the shared operation registry (D6)", () => {
-    const target = ExecutionTargetId.makeUnsafe("ssh:host=dev-vps&transport=agent");
+    const target = ExecutionTargetId.make("ssh:host=dev-vps&transport=agent");
     const installer = { install: vi.fn() };
 
     it.each([

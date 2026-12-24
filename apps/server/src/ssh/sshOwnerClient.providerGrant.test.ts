@@ -16,7 +16,7 @@ import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 const targetId = "ssh:host=fixture&auth=ssh-key&transport=direct-ssh";
 const binary = "/opt/bigbud/pi";
 const workspace = "/tmp/bigbud-provider-workspace";
-const threadId = ThreadId.makeUnsafe("thread-provider-service");
+const threadId = ThreadId.make("thread-provider-service");
 const lease = new Uint8Array(32).fill(7);
 
 function duplexRecorder() {

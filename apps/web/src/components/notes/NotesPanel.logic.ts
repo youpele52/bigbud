@@ -47,6 +47,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [notes, setNotes] = useState<ReadonlyArray<NotesListItem>>([]);
+  const [compactDetailOpen, setCompactDetailOpen] = useState(false);
   const [selectedContent, setSelectedContent] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [noteContentsById, setNoteContentsById] = useState<Record<NoteId, string>>({});
@@ -74,7 +75,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
   const resolvedScope = projectId ? scope : "global";
 
   const loadNotes = useCallback(
-    async (nextSelectedNoteId?: string | null) => {
+    async (nextSelectedNoteId?: string | null, openDetail = false) => {
       setLoading(true);
       setError(null);
       try {
@@ -88,6 +89,9 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
         const nextSelected =
           result.notes.find((note) => note.noteId === resolvedSelectedNoteId)?.noteId ?? null;
         setSelectedNoteId(nextSelected);
+        if (openDetail || !nextSelected) {
+          setCompactDetailOpen(nextSelected !== null);
+        }
       } catch (nextError) {
         setError(nextError instanceof Error ? nextError.message : "Failed to load notes.");
       } finally {
@@ -144,6 +148,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
           }
         } else {
           setSelectedNoteId(null);
+          setCompactDetailOpen(false);
         }
       }
     } catch {
@@ -312,6 +317,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
     resolvedScope,
     selectedNote,
     selectedNoteId,
+    setCompactDetailOpen,
     setError,
     setNoteContentsById,
     setNotes,
@@ -342,6 +348,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
     annotationText,
     cancelRename,
     commitRename,
+    compactDetailOpen,
     cwd: workspaceRoot ?? undefined,
     editorRef,
     error,
@@ -364,6 +371,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
     selectedNote,
     selectedNoteId,
     setAnnotationRange,
+    setCompactDetailOpen,
     setPreviewMode,
     setRenamingTitle,
     setScope,

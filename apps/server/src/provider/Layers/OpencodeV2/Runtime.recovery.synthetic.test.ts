@@ -4,7 +4,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 
 it("explains intervening synthetic input without claiming its idle/output or releasing the accepted admission", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("synthetic-correlation");
+    const threadId = ThreadId.make("synthetic-correlation");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -20,7 +20,7 @@ it("explains intervening synthetic input without claiming its idle/output or rel
     const input = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("accepted"),
+      requestMessageId: MessageId.make("accepted"),
       input: "first",
     };
     await runtime.send(input);
@@ -38,7 +38,7 @@ it("explains intervening synthetic input without claiming its idle/output or rel
     expect(session.row?.state).toBe("accepted");
     expect(events.some((event) => event.type === "turn.completed")).toBe(false);
     await expect(
-      runtime.send({ ...input, requestMessageId: MessageId.makeUnsafe("blocked") }),
+      runtime.send({ ...input, requestMessageId: MessageId.make("blocked") }),
     ).rejects.toThrow();
     expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(1);
   });

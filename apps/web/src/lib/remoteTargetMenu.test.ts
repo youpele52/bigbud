@@ -53,7 +53,7 @@ describe("buildRemoteTargetMenuItems", () => {
 
   it("the workspace menu and the thread menu show identical remote items (parity)", () => {
     const project = {
-      id: ProjectId.makeUnsafe("project-1"),
+      id: ProjectId.make("project-1"),
       name: "Remote",
       cwd: "/srv",
       workspaceExecutionTargetId: SSH,

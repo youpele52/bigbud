@@ -15,12 +15,12 @@ describe("ProviderCommandReactor deletion failure reasons", () => {
 
   it("says which runtime cleanup blocked a deletion, on the activity and the restore event", async () => {
     const harness = await createHarness({ terminalCloseFailure: TERMINAL_REASON });
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("delete-blocked-by-terminal"),
+        commandId: CommandId.make("delete-blocked-by-terminal"),
         threadId,
       }),
     );

@@ -8,7 +8,7 @@ import {
 import type { Thread } from "../../../models/types";
 
 const thread = {
-  id: ThreadId.makeUnsafe("thread-1"),
+  id: ThreadId.make("thread-1"),
   messages: [{ id: "message-1" }],
   modelSelection: { provider: "codex", model: "gpt-5" },
   runtimeMode: "full-access",
@@ -43,7 +43,7 @@ describe("canQueueComposerPrompt", () => {
     ).toBe(false);
     expect(canQueueComposerPrompt(input({ planFollowUp: true }))).toBe(false);
     expect(
-      canQueueComposerPrompt(input({ bootstrapSourceThreadId: ThreadId.makeUnsafe("source") })),
+      canQueueComposerPrompt(input({ bootstrapSourceThreadId: ThreadId.make("source") })),
     ).toBe(false);
     expect(canQueueComposerPrompt(input({ isComposerShellMode: true }))).toBe(false);
   });

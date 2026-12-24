@@ -17,10 +17,10 @@ describe("ProviderCommandReactor canonical thread deletion", () => {
   it("restores a replacement baseline across sparse deleted-thread gaps", async () => {
     const harness = await createHarness();
     const now = new Date().toISOString();
-    const rootThreadId = ThreadId.makeUnsafe("thread-1");
-    const childThreadId = ThreadId.makeUnsafe("thread-delete-child");
-    const grandchildThreadId = ThreadId.makeUnsafe("thread-delete-grandchild");
-    const retainedThreadId = ThreadId.makeUnsafe("thread-delete-retained");
+    const rootThreadId = ThreadId.make("thread-1");
+    const childThreadId = ThreadId.make("thread-delete-child");
+    const grandchildThreadId = ThreadId.make("thread-delete-grandchild");
+    const retainedThreadId = ThreadId.make("thread-delete-retained");
 
     for (const [threadId, title, parentThread] of [
       [childThreadId, "Surviving child", rootThreadId],
@@ -30,7 +30,7 @@ describe("ProviderCommandReactor canonical thread deletion", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe(`cmd-${threadId}-create`),
+          commandId: CommandId.make(`cmd-${threadId}-create`),
           threadId,
           projectId: asProjectId("project-1"),
           title,
@@ -55,7 +55,7 @@ describe("ProviderCommandReactor canonical thread deletion", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-thread-canonical-delete"),
+        commandId: CommandId.make("cmd-thread-canonical-delete"),
         threadId: rootThreadId,
       }),
     );

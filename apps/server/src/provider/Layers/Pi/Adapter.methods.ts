@@ -23,7 +23,13 @@ import type { PiAdapterMethodDependencies } from "./Adapter.methods.types.ts";
 import { isPiProcessAlive, toMessage } from "./Adapter.utils.ts";
 import { promptDispatchFailureClass } from "../../providerTurnDispatch.ts";
 import { canReadManagedProviderPaths } from "../../../attachments/providerAttachments.managed.ts";
-import { settleHandledPiPrompt } from "./Adapter.stream.settled.ts";
+import {
+  clearPiAwaitingAcceptance,
+  releasePiAwaitedTurn,
+  settleHandledPiPrompt,
+  settlePiRunIfIdle,
+} from "./Adapter.stream.settled.ts";
+import { closePiProviderInitiatedTurn } from "./Adapter.stream.providerInitiatedTurn.ts";
 
 export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
   const { prepareAttachments, stopSessionRecord } = createPiMethodSetup({
@@ -72,13 +78,21 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
 
     if (session.pendingUserInputs.size > 0)
       return yield* holdUndispatchedInteraction(PROVIDER, session.sessionEpoch);
-    const turnId = TurnId.makeUnsafe(`pi-turn-${randomUUID()}`);
+    // Only a turn Pi started on its own can be closed by a new prompt.
+    const closedProviderTurn = yield* closePiProviderInitiatedTurn({ ...deps, session });
+    const turnId = TurnId.make(`pi-turn-${randomUUID()}`);
     session.lastPlanFingerprint = undefined;
     const queuedWhileRunning = session.activeTurnId !== undefined;
+    // Pi rejects a plain prompt while its own reply still streams.
+    const steer = queuedWhileRunning || (closedProviderTurn && session.agentRunning);
     if (queuedWhileRunning) {
       session.queuedTurnIds.push(turnId);
     } else {
       session.activeTurnId = turnId;
+      if (steer) {
+        clearPiAwaitingAcceptance(session);
+        session.awaitingAcceptanceTurnId = turnId;
+      }
     }
     session.updatedAt = new Date().toISOString();
     session.turns.push({ id: turnId, items: [] });
@@ -91,6 +105,7 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
     }
 
     const aliveBeforeDispatch = isPiProcessAlive(session.process);
+    let endedRunReleased = false;
     const response = yield* Effect.tryPromise({
       try: () =>
         session.process.request<{ disposition?: string }>({
@@ -98,7 +113,7 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
           type: "prompt",
           message: prepared.text,
           ...(images.length > 0 ? { images } : {}),
-          ...(queuedWhileRunning ? { streamingBehavior: "steer" as const } : {}),
+          ...(steer ? { streamingBehavior: "steer" as const } : {}),
         }),
       catch: (cause) => {
         const failureClass = promptDispatchFailureClass({
@@ -125,6 +140,7 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
         Effect.sync(() => {
           session.pendingPromptTurnIds?.delete(turnId);
           session.pendingPromptQueueStarts?.delete(turnId);
+          endedRunReleased = releasePiAwaitedTurn(session, turnId);
           if (queuedWhileRunning) {
             const queuedTurnIndex = session.queuedTurnIds.findIndex(
               (queuedTurnId) => queuedTurnId === turnId,
@@ -145,10 +161,30 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
           }
         }),
       ),
+      Effect.tapError(
+        Effect.fn("emitPiReadyAfterRejectedPrompt")(function* () {
+          if (!endedRunReleased) return;
+          yield* deps.emit([
+            yield* deps.makeSyntheticEvent(
+              session.threadId,
+              session.sessionEpoch,
+              "session.state.changed",
+              { state: "ready", reason: "prompt.rejected" },
+            ),
+          ]);
+        }),
+      ),
     );
 
-    if (response.data?.disposition === "handled") {
+    const disposition = response.data?.disposition;
+    if (disposition === "handled") {
       yield* settleHandledPiPrompt({ ...deps, session, turnId });
+    } else if (session.awaitingAcceptanceTurnId === turnId) {
+      session.awaitingAcceptanceAcknowledged = true;
+      // Pi before 0.99 sends no disposition, and consumed input never gets a user message.
+      if (disposition === undefined) {
+        yield* settlePiRunIfIdle({ ...deps, session, aborted: false });
+      }
     }
     return {
       threadId: input.threadId,
@@ -160,6 +196,8 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
   const interruptTurn: PiAdapterShape["interruptTurn"] = Effect.fn("interruptTurn")(
     function* (threadId, _turnId) {
       const session = yield* requireSession(threadId);
+      // An aborted run may never accept a steered prompt; let its end events settle the turn.
+      clearPiAwaitingAcceptance(session);
       yield* Effect.tryPromise({
         try: () => session.process.write({ type: "abort" }),
         catch: (cause) =>
@@ -170,6 +208,10 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
             cause,
           }),
       });
+      // An idle Pi has no run to abort and may send no end event.
+      if (session.activeTurnId || session.agentRunning) {
+        yield* settlePiRunIfIdle({ ...deps, session, aborted: true });
+      }
     },
   );
 

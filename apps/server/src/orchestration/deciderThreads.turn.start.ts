@@ -24,6 +24,8 @@ import {
   verifiedOrchestraAssignmentSegments,
 } from "./ThreadMessageOrigin.logic.ts";
 import { requireThreadAttachmentsSupported } from "./ThreadAttachmentAdmission.ts";
+import { followedTurnModes } from "./threadAccess.turn.ts";
+import { ProviderHold, turnProvider } from "./ProviderHold.ts";
 
 export function requireThreadReadyForMutation(input: {
   readonly thread: OrchestrationThread;
@@ -71,7 +73,11 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
   });
   yield* requireThreadReadyForMutation({ thread: targetThread, command });
   yield* requireThreadAttachmentsSupported(targetThread, command);
-  if (isThreadTurnDispatchBlocked(targetThread)) {
+  const isProviderHeld = yield* ProviderHold;
+  if (
+    isThreadTurnDispatchBlocked(targetThread) ||
+    isProviderHeld(turnProvider(targetThread, command))
+  ) {
     // The thread got busy after the coordinator's idle check: user activity wins.
     if (hasSleepRecoveryOrigin(command.message)) {
       return yield* new OrchestrationCommandInvariantError({
@@ -117,6 +123,12 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
     targetThread,
   });
   const sourceProposedPlan = references.sourceProposedPlan;
+  // A child that follows its parent never changes access through a turn's modes.
+  const access = followedTurnModes(readModel, targetThread, {
+    runtimeMode: command.runtimeMode,
+    interactionMode: command.interactionMode,
+    providerModeSelection: command.providerModeSelection,
+  });
   const claimedOrchestraAssignment = command.message.originSegments?.some(
     (segment) => segment.kind === "orchestraAssignment",
   );
@@ -165,7 +177,10 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
       ...(references.replyTo !== undefined ? { replyTo: references.replyTo } : {}),
       ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
       ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
-      runtimeMode: command.runtimeMode,
+      ...(access.providerModeSelection
+        ? { providerModeSelection: access.providerModeSelection }
+        : {}),
+      runtimeMode: access.runtimeMode,
       interactionMode: command.interactionMode,
       ...(command.bootstrapSourceThreadId !== undefined
         ? { bootstrapSourceThreadId: command.bootstrapSourceThreadId }

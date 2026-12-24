@@ -34,7 +34,7 @@ describe("shouldShowMobileEmptyState", () => {
 });
 
 describe("hasOlderMobileHistory", () => {
-  const threadId = ThreadId.makeUnsafe("thread-a");
+  const threadId = ThreadId.make("thread-a");
   const state = {
     ...initialMobileRecoveryState("current"),
     selectedThreadId: threadId,
@@ -43,7 +43,7 @@ describe("hasOlderMobileHistory", () => {
 
   it("shows the note only for the selected thread the baseline flagged", () => {
     expect(hasOlderMobileHistory(state, threadId)).toBe(true);
-    expect(hasOlderMobileHistory(state, ThreadId.makeUnsafe("thread-b"))).toBe(false);
+    expect(hasOlderMobileHistory(state, ThreadId.make("thread-b"))).toBe(false);
     expect(
       hasOlderMobileHistory({ ...state, selectedThreadHasOlderHistory: false }, threadId),
     ).toBe(false);

@@ -57,6 +57,29 @@ describe("managed Copilot runtime installer", () => {
     expect(await readdir(Path.join(root, ".staging"))).toEqual([]);
   });
 
+  it("persists a job-bound ownership marker before fetching and cleans ordinary failures", async () => {
+    const root = await storage();
+    const fixture = runtimeFixture();
+    const jobId = randomUUID();
+    const fetch = async () => {
+      const [entry] = await readdir(Path.join(root, ".staging"));
+      const marker = JSON.parse(
+        await readFile(Path.join(root, ".staging", entry!, ".bigbud-partial.json"), "utf8"),
+      );
+      expect(marker).toMatchObject({
+        kind: "bigbud.copilot.partial.v1",
+        jobId,
+        version: fixture.release.version,
+        integrity: fixture.release.integrity,
+      });
+      throw new Error("fixture network failure");
+    };
+    await expect(
+      installCopilotRuntime({ root, release: fixture.release, jobId, fetch }),
+    ).rejects.toThrow("fixture network failure");
+    expect(await readdir(Path.join(root, ".staging"))).toEqual([]);
+  });
+
   it("coordinates concurrent installers and avoids re-downloading an owned version", async () => {
     const root = await storage();
     const fixture = runtimeFixture();

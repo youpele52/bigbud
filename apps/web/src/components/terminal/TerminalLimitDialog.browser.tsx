@@ -34,7 +34,7 @@ it("asks before closing the oldest terminal and evicts only on the destructive b
     await expect.element(dialog).toBeVisible();
     await expect
       .element(dialog)
-      .toHaveTextContent(
+      .toMatchTextContent(
         "You have 24 terminals running, the most bigbud allows. Opening another one requires closing one first.",
       );
     await expect

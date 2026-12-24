@@ -13,7 +13,7 @@ import { ComputerUseError } from "../computer-use/Services/ComputerUse.ts";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import { computerUseViaOrchestration } from "./ThreadComputerUseTools.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 function readModel(): OrchestrationReadModel {
   return {
@@ -23,7 +23,7 @@ function readModel(): OrchestrationReadModel {
     threads: [
       {
         id: THREAD_ID,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Computer use lifecycle",
         elevatorSummary: "Computer use lifecycle",
         elevatorSummaryMessageCount: 0,

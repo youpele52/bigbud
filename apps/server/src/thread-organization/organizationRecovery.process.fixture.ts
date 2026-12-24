@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -18,7 +18,7 @@ import { organizationOwner } from "./organizationOwner.ts";
 const [path, binary, phase, oldId] = process.argv.slice(2);
 if (!path || !binary || !phase) throw new Error("missing recovery fixture arguments");
 process.env.BIGBUD_THREAD_ORGANIZATION_BINARY = binary;
-const threadId = ThreadId.makeUnsafe("process-recovery-thread");
+const threadId = ThreadId.make("process-recovery-thread");
 const runtime = createRuntime(path);
 const engine = await engineFor(runtime);
 const ledger = await runtime.runPromise(makeThreadOrganizationOperations);
@@ -34,16 +34,16 @@ const backend: typeof BackendInstance.Service = {
   classifyOwner: () => "dead",
 };
 if (phase !== "recover") {
-  for (const command of createCommands(ProjectId.makeUnsafe("process-recovery"), [threadId]))
+  for (const command of createCommands(ProjectId.make("process-recovery"), [threadId]))
     await runtime.runPromise(engine.dispatch(command));
   const at = new Date().toISOString();
   await runtime.runPromise(
     engine.dispatch({
       type: "thread.activity.append",
-      commandId: CommandId.makeUnsafe("process-request"),
+      commandId: CommandId.make("process-request"),
       threadId,
       activity: {
-        id: EventId.makeUnsafe("process-approval"),
+        id: EventId.make("process-approval"),
         kind: "approval.requested",
         turnId: null,
         tone: "info",

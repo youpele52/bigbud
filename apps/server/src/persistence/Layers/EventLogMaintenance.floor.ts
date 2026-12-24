@@ -32,7 +32,7 @@
  */
 import type { EventLogFloorHolder } from "@bigbud/contracts/server/eventLogMaintenance.ts";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 import { orchestrationSequenceFrontierSql } from "../OrchestrationSequenceFrontier.ts";

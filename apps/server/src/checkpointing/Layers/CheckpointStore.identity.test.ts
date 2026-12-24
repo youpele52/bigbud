@@ -124,7 +124,7 @@ it.layer(TestLayer)("CheckpointStore repository identity", (it) => {
       yield* fs.rename(repo, path.join(root, "original-repo"));
       yield* fs.makeDirectory(repo);
       yield* initRepo(repo);
-      const ref = checkpointRefForThreadTurn(ThreadId.makeUnsafe("replacement"), 1);
+      const ref = checkpointRefForThreadTurn(ThreadId.make("replacement"), 1);
       const git = yield* GitCore;
       yield* git.execute({
         operation: "CheckpointStore.identity.test.addReplacementRef",
@@ -175,7 +175,7 @@ it.layer(TestLayer)("CheckpointStore repository identity", (it) => {
           yield* Effect.exit(
             store.listThreadCheckpointRefs({
               cwd: repo,
-              threadId: ThreadId.makeUnsafe("common-dir-substitution"),
+              threadId: ThreadId.make("common-dir-substitution"),
               identity,
             }),
           ),

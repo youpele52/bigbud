@@ -12,6 +12,7 @@ function resetStore() {
     recentFolders: {},
     recentFolderKeys: [],
     previewPath: null,
+    previewDismissed: false,
     previewPosition: null,
     fileOpenRequest: null,
     directoryNavigationRequest: null,
@@ -31,6 +32,17 @@ describe("files panel history store", () => {
     expect(useFilesPanelStore.getState().histories["project:a::local"]?.entries).toEqual([
       entry("src/a.ts"),
     ]);
+  });
+
+  it("preserves dismissal on the same workspace without blocking another workspace", () => {
+    const store = useFilesPanelStore.getState();
+    store.setWorkspaceKey("a");
+    store.openPreview(entry("a.md"));
+    store.closePreview();
+    store.setWorkspaceKey("a");
+    expect(useFilesPanelStore.getState().previewDismissed).toBe(true);
+    store.setWorkspaceKey("b");
+    expect(useFilesPanelStore.getState().previewDismissed).toBe(false);
   });
 
   it("keeps independent scroll positions when a file is visited twice", () => {

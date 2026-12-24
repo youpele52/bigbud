@@ -141,3 +141,39 @@ describe("prepareSeedMessagesForBranch", () => {
     expect(seeded[0]?.text).toContain("read the handoff document");
   });
 });
+
+describe("prepareSeedMessages workspace item identity", () => {
+  it("preserves workspaceItem on file and path attachments", () => {
+    const workspaceItem = { kind: "note", id: "note-1", projectId: null } as const;
+    const [seeded] = prepareSeedMessages([
+      message("m1", "user", {
+        attachments: [
+          {
+            type: "file",
+            id: "f1",
+            name: "Plan.md",
+            mimeType: "text/markdown",
+            sizeBytes: 12,
+            sourcePath: "/state/notes/plan.md",
+            workspaceItem,
+          },
+          {
+            type: "path",
+            id: "p1",
+            name: "Plan.md",
+            mimeType: "text/markdown",
+            sizeBytes: 0,
+            path: "/state/notes/plan.md",
+            entryKind: "file",
+            workspaceItem,
+          },
+        ],
+      }),
+    ]);
+    expect(
+      seeded?.attachments?.map((attachment) =>
+        "workspaceItem" in attachment ? attachment.workspaceItem : undefined,
+      ),
+    ).toEqual([workspaceItem, workspaceItem]);
+  });
+});

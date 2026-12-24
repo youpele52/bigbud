@@ -1,7 +1,7 @@
 import { CheckpointRef, MessageId, ProjectId, TurnId } from "@bigbud/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, ManagedRuntime, Metric } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ComputerUse } from "../../computer-use/Services/ComputerUse.ts";
 import { OrchestrationCommandReceiptRepositoryLive } from "../../persistence/Layers/OrchestrationCommandReceipts.ts";
@@ -27,10 +27,10 @@ import {
   type WorkspaceModeGateShape,
 } from "../../remote-backend/workspaceMode.gate.ts";
 
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asMessageId = (value: string): MessageId => MessageId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
-export const asCheckpointRef = (value: string): CheckpointRef => CheckpointRef.makeUnsafe(value);
+export const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+export const asMessageId = (value: string): MessageId => MessageId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
+export const asCheckpointRef = (value: string): CheckpointRef => CheckpointRef.make(value);
 
 export function now(): string {
   return new Date().toISOString();

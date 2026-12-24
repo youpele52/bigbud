@@ -14,6 +14,7 @@ import type { ServerProviderSessionModelSwitch } from "@bigbud/contracts/server/
 export const PROVIDER_SESSION_MODEL_SWITCH: {
   readonly [Provider in ProviderKind]: ServerProviderSessionModelSwitch;
 } = {
+  antigravity: "in-session",
   claudeAgent: "in-session",
   cliProxy: "unsupported",
   codex: "in-session",
@@ -21,7 +22,8 @@ export const PROVIDER_SESSION_MODEL_SWITCH: {
   cursor: "in-session",
   devin: "in-session",
   muse: "in-session",
-  opencode: "in-session",
+  opencode: "unsupported",
   opencodeV2: "in-session",
+  ohMyPi: "in-session",
   pi: "in-session",
 };

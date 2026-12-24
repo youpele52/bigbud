@@ -73,7 +73,7 @@ it("shows a failed create's SSH output under the inline error's Details", async 
   await page.getByRole("menuitem", { name: "New file" }).click();
   await page.getByRole("textbox", { name: "New file name" }).fill("notes.md");
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByRole("alert")).toHaveTextContent("The SSH connection failed.");
+  await expect.element(page.getByRole("alert")).toMatchTextContent("The SSH connection failed.");
   await userEvent.click(page.getByText("Details", { exact: true }));
   await expect.element(page.getByText(RAW)).toBeVisible();
 });

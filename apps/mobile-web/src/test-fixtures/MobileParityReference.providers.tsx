@@ -27,10 +27,12 @@ const modelOptions: Record<ProviderKind, ReadonlyArray<ModelOption>> = {
   copilot: [],
   cursor: [],
   devin: [],
+  antigravity: [],
   muse: [],
   opencode: [],
   opencodeV2: [],
   pi: [],
+  ohMyPi: [],
 };
 for (const provider of providers) {
   modelOptions[provider.provider] = provider.models.map(({ slug, name }) => ({

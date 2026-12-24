@@ -9,7 +9,7 @@ const selection = {
   subProviderID: "opencode",
   model: "synthetic-model",
 } as const;
-const threadId = ThreadId.makeUnsafe("native-provider-failure");
+const threadId = ThreadId.make("native-provider-failure");
 
 it.each([
   {
@@ -67,7 +67,7 @@ it.each([
       });
       const input = {
         threadId,
-        requestMessageId: MessageId.makeUnsafe("provider-failed-request"),
+        requestMessageId: MessageId.make("provider-failed-request"),
         input: "synthetic only",
       };
       await runtime.send(input);

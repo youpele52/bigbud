@@ -51,6 +51,7 @@ pub(super) fn directory(path: &Path, modes: &[u32]) -> Result<()> {
 #[derive(Clone, Copy)]
 pub(super) enum FileKind {
     Private,
+    #[cfg(unix)]
     Epoch,
     ManagedExecutable,
     Executable,
@@ -100,10 +101,12 @@ pub(super) fn read_private(path: &Path, maximum: u64) -> Result<Vec<u8>> {
     read_bounded(path, maximum, FileKind::Private)
 }
 
+#[cfg(unix)]
 pub(super) fn read_epoch(path: &Path) -> Result<Vec<u8>> {
     read_bounded(path, 256, FileKind::Epoch)
 }
 
+#[cfg(unix)]
 pub(super) fn private_file(path: &Path) -> Result<()> {
     drop(open(path, FileKind::Private)?);
     Ok(())

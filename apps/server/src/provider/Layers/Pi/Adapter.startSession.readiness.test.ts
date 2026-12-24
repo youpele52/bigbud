@@ -18,7 +18,7 @@ import { createPiRpcProcess } from "./RpcProcess.ts";
 
 describe("Pi start-session readiness", () => {
   it("fails and stops the process when the initial RPC handshake times out", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-pi-readiness-timeout");
+    const threadId = ThreadId.make("thread-pi-readiness-timeout");
     const stop = vi.fn(async () => undefined);
     vi.mocked(createPiRpcProcess).mockResolvedValueOnce({
       child: { once: vi.fn() } as never,

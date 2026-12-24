@@ -1,7 +1,7 @@
 import { CommandId, ProjectId, ThreadId, type OrchestrationCommand } from "@bigbud/contracts";
 import { ThreadOrganization } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { threadOrganizationJsonSql } from "../../persistence/Layers/ProjectionThreads.organization.ts";
@@ -12,8 +12,8 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const projectId = ProjectId.makeUnsafe("project-organization");
-const threadId = ThreadId.makeUnsafe("thread-organization");
+const projectId = ProjectId.make("project-organization");
+const threadId = ThreadId.make("thread-organization");
 const createdAt = "2026-10-30T00:00:00.000Z";
 
 type OrganizationCommand = Extract<
@@ -29,7 +29,7 @@ type OrganizationCommandBody = OrganizationCommand extends infer C
 function command(id: string, body: OrganizationCommandBody): OrchestrationCommand {
   return {
     ...body,
-    commandId: CommandId.makeUnsafe(id),
+    commandId: CommandId.make(id),
     threadId,
     createdAt,
   } as OrchestrationCommand;
@@ -140,7 +140,7 @@ describe("OrchestrationEngine thread organization", () => {
       );
       await dispatch({
         type: "thread.archive",
-        commandId: CommandId.makeUnsafe("cmd-archive"),
+        commandId: CommandId.make("cmd-archive"),
         threadId,
       });
       expect(await persistedOrganization(runtime)).toMatchObject({ state: "later", snooze: null });
@@ -150,7 +150,7 @@ describe("OrchestrationEngine thread organization", () => {
 
       await dispatch({
         type: "thread.unarchive",
-        commandId: CommandId.makeUnsafe("cmd-unarchive"),
+        commandId: CommandId.make("cmd-unarchive"),
         threadId,
       });
       expect(await persistedOrganization(runtime)).toMatchObject({

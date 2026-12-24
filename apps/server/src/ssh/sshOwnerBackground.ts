@@ -1,4 +1,4 @@
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 /**
  * Background owner work: automatic polls nobody is looking at (the remote Git status stream,
@@ -41,7 +41,7 @@ export function isPromptSignal(signal: AbortSignal | undefined): boolean {
 }
 
 /** Set for an Effect region whose owner requests are automatic, not the user's own action. */
-export const SshOwnerBackground = ServiceMap.Reference<boolean>("bigbud/ssh/SshOwnerBackground", {
+export const SshOwnerBackground = Context.Reference<boolean>("bigbud/ssh/SshOwnerBackground", {
   defaultValue: () => false,
 });
 

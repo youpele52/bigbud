@@ -58,7 +58,7 @@ const makeProjectSetupScriptRunner = Effect.gen(function* () {
       if (input.projectId)
         yield* ensureOrchestrationProjectState(
           orchestrationEngine,
-          ProjectId.makeUnsafe(input.projectId),
+          ProjectId.make(input.projectId),
         );
       else if (input.projectCwd)
         yield* ensureOrchestrationWorkspaceProjects(orchestrationEngine, input.projectCwd);

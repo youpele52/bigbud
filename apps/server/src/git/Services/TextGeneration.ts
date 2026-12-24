@@ -6,7 +6,7 @@
  *
  * @module TextGeneration
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 import type { ChatAttachment, ModelSelection, ProviderKind } from "@bigbud/contracts";
 
@@ -132,6 +132,33 @@ export interface PromptSuggestionGenerationResult {
   actualModelSelection?: ModelSelection;
 }
 
+/** What an AI terminal command suggestion may see; already redacted, never terminal output. */
+export interface TerminalCommandSuggestionContext {
+  /** The command line typed so far. */
+  readonly line: string;
+  /** Working folder from the latest prompt marker, when known. */
+  readonly folder?: string | undefined;
+  /** Newest first; empty while history suggestions are off. */
+  readonly recentCommands: ReadonlyArray<string>;
+  /** `zsh`, `bash`, `fish`, `pwsh`, `cmd` or `unknown`. */
+  readonly shell: string;
+  /** `macos`, `linux`, `windows` or `unknown`. */
+  readonly os: string;
+}
+
+export interface TerminalCommandSuggestionGenerationInput extends InternalTextGenerationContext {
+  /** An empty private folder, never the terminal's folder. */
+  cwd: string;
+  context: TerminalCommandSuggestionContext;
+  /** What model and provider to use for generation. */
+  modelSelection: ModelSelection;
+}
+
+export interface TerminalCommandSuggestionGenerationResult {
+  /** The full completed line, unchecked; the caller validates it. */
+  command: string;
+}
+
 export interface TextGenerationService {
   generateCommitMessage(
     input: CommitMessageGenerationInput,
@@ -189,11 +216,19 @@ export interface TextGenerationShape {
   readonly generatePromptSuggestion: (
     input: PromptSuggestionGenerationInput,
   ) => Effect.Effect<PromptSuggestionGenerationResult, TextGenerationError>;
+
+  /**
+   * Complete a terminal command line (AI command suggestions). Optional: only providers that run
+   * tool-free and leave no session behind implement it; without it there is no suggestion.
+   */
+  readonly generateTerminalCommandSuggestion?: (
+    input: TerminalCommandSuggestionGenerationInput,
+  ) => Effect.Effect<TerminalCommandSuggestionGenerationResult, TextGenerationError>;
 }
 
 /**
  * TextGeneration - Service tag for commit and PR text generation.
  */
-export class TextGeneration extends ServiceMap.Service<TextGeneration, TextGenerationShape>()(
+export class TextGeneration extends Context.Service<TextGeneration, TextGenerationShape>()(
   "t3/git/Services/TextGeneration",
 ) {}

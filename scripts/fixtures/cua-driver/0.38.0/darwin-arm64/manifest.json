@@ -1,0 +1,616 @@
+{
+  "version": "cua-driver 0.38.0",
+  "manifest": {
+    "binary_path": "<TEMP_DIR>/extract/cua-driver",
+    "binary_version": "0.38.0",
+    "features": {
+      "portal_capture": false,
+      "portal_input": false,
+      "wayland_native": false
+    },
+    "mcp_invocation": {
+      "args": ["mcp"],
+      "command": "<TEMP_DIR>/extract/cua-driver"
+    },
+    "schema_version": "1",
+    "subcommands": [
+      {
+        "args": [
+          {
+            "description": "Select an explicit daemon socket or named-pipe endpoint.",
+            "name": "--socket",
+            "type": "string"
+          },
+          {
+            "description": "Own the runtime in the MCP process; on macOS this explicitly accepts host TCC attribution. Mutually exclusive with --socket.",
+            "name": "--direct",
+            "type": "flag"
+          },
+          {
+            "description": "Select the Claude Code computer-use compat tool surface.",
+            "name": "--claude-code-computer-use-compat",
+            "type": "flag"
+          },
+          {
+            "description": "Declare embedding-host mode. Without --direct, requires the host's private service through --socket instead of auto-launching the standalone app.",
+            "name": "--embedded",
+            "type": "flag"
+          },
+          {
+            "description": "Advisory host bundle id label echoed in check_permissions output.",
+            "name": "--host-bundle-id",
+            "type": "string"
+          },
+          {
+            "description": "Pre-authorize a residual standard-mode boundary for a newly launched runtime. Supported value: existing-profile.",
+            "name": "--grant",
+            "type": "repeatable-string"
+          }
+        ],
+        "description": "Run the MCP stdio server: direct runtime on Windows/Linux, app-daemon proxy on macOS, or explicit service with --socket.",
+        "name": "mcp"
+      },
+      {
+        "args": [
+          {
+            "description": "Override the listen socket path.",
+            "name": "--socket",
+            "type": "string"
+          },
+          {
+            "description": "Immutable daemon authorization mode: standard, bounded, or unrestricted.",
+            "name": "--permission-mode",
+            "type": "string"
+          },
+          {
+            "description": "Pre-authorize a residual standard-mode boundary. Supported value: existing-profile.",
+            "name": "--grant",
+            "type": "repeatable-string"
+          },
+          {
+            "description": "Select unrestricted mode and acknowledge its risk.",
+            "name": "--dangerously-bypass-approvals",
+            "type": "flag"
+          },
+          {
+            "description": "Optional narrow-only tool/resource ceiling; required in bounded mode.",
+            "name": "--capability-manifest",
+            "type": "string"
+          },
+          {
+            "description": "Trusted-launcher confirmation that the exact capability manifest was reviewed.",
+            "name": "--approve-capability-manifest",
+            "type": "flag"
+          },
+          {
+            "description": "Deprecated alias for --capability-manifest.",
+            "name": "--session-policy",
+            "type": "string"
+          },
+          {
+            "description": "Deprecated alias for --approve-capability-manifest.",
+            "name": "--approve-session-policy",
+            "type": "flag"
+          },
+          {
+            "description": "Skip the macOS TCC first-launch gate.",
+            "name": "--no-permissions-gate",
+            "type": "flag"
+          },
+          {
+            "description": "Forwarded by the MCP proxy when the client asked for the compat surface.",
+            "name": "--claude-code-computer-use-compat",
+            "type": "flag"
+          },
+          {
+            "description": "Run embedded inside a host app: inherit the host's TCC grants, never prompt or relaunch. Also CUA_DRIVER_EMBEDDED=1.",
+            "name": "--embedded",
+            "type": "flag"
+          },
+          {
+            "description": "Advisory host bundle id label echoed in check_permissions output.",
+            "name": "--host-bundle-id",
+            "type": "string"
+          },
+          {
+            "description": "Admit the encrypted local Computer History early preview for this daemon launch.",
+            "name": "--experimental-history",
+            "type": "flag"
+          }
+        ],
+        "description": "Run the long-lived daemon — backs the proxy/auto-relaunch path on macOS and the autostart Session 1+ daemon on Windows.",
+        "name": "serve"
+      },
+      {
+        "args": [
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Stop a running daemon by sending it a shutdown request.",
+        "name": "stop"
+      },
+      {
+        "args": [
+          {
+            "description": "Exact session id to stop and revoke.",
+            "name": "--session",
+            "type": "string"
+          },
+          {
+            "description": "Stop and revoke every live session.",
+            "name": "--all",
+            "type": "flag"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Revoke one session or every live authorization scope without minting new authority.",
+        "name": "revoke"
+      },
+      {
+        "args": [
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Report daemon status (running / not / unhealthy).",
+        "name": "status"
+      },
+      {
+        "args": [
+          {
+            "description": "Only: list. Default: list.",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Emit the machine-readable session summary.",
+            "name": "--json",
+            "type": "flag"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "List content-free lifecycle summaries for sessions owned by the daemon runtime.",
+        "name": "sessions"
+      },
+      {
+        "args": [],
+        "description": "Print the canonical tool name + one-line summary for every registered MCP tool.",
+        "name": "list-tools"
+      },
+      {
+        "args": [
+          {
+            "description": "Tool name.",
+            "name": "tool",
+            "type": "positional-string"
+          }
+        ],
+        "description": "Print a single tool's full description + JSON input schema.",
+        "name": "describe"
+      },
+      {
+        "args": [
+          {
+            "description": "Tool name.",
+            "name": "tool",
+            "type": "positional-string"
+          },
+          {
+            "description": "Tool input JSON (or read from stdin).",
+            "name": "json-args",
+            "type": "positional-json"
+          },
+          {
+            "description": "Write image content to this path instead of emitting base64.",
+            "name": "--screenshot-out-file",
+            "type": "string"
+          },
+          {
+            "description": "Override the required daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Invoke a single tool through the required running daemon.",
+        "name": "call"
+      },
+      {
+        "args": [
+          {
+            "description": "One of: claude, codex, cursor, hermes, antigravity, openclaw, opencode, pi, prime-agent, qwen, droid, zcode. Omit for the generic snippet.",
+            "name": "--client",
+            "type": "string"
+          },
+          {
+            "description": "With --client, do not install the cua-driver skill pack for that agent.",
+            "name": "--no-skills",
+            "type": "flag"
+          }
+        ],
+        "description": "Print client-specific connection guidance (MCP config where supported) and, with --client, install the skill pack for that agent.",
+        "name": "mcp-config"
+      },
+      {
+        "args": [
+          {
+            "description": "Pretty-print the JSON.",
+            "name": "--pretty",
+            "type": "flag"
+          }
+        ],
+        "description": "Emit this machine-readable description of the CLI surface.",
+        "name": "manifest"
+      },
+      {
+        "args": [
+          {
+            "description": "One of: start, stop, status, render. Default: status.",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Recording sub-API: start | stop | status | render.",
+        "name": "recording"
+      },
+      {
+        "args": [
+          {
+            "description": "enable | disable | pause | resume | status | flush | list [limit] | show <sequence> | delete --yes",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          },
+          {
+            "description": "Emit machine-readable output.",
+            "name": "--json",
+            "type": "flag"
+          },
+          {
+            "description": "Confirm irreversible deletion of encrypted chunks and their native credential-store key.",
+            "name": "--yes",
+            "type": "flag"
+          }
+        ],
+        "description": "Encrypted, metadata-only Computer History early-preview lifecycle and local inspection controls.",
+        "name": "history"
+      },
+      {
+        "args": [
+          {
+            "description": "Pretty-print.",
+            "name": "--pretty",
+            "type": "flag"
+          },
+          {
+            "description": "Output type.",
+            "name": "--type",
+            "type": "string"
+          }
+        ],
+        "description": "Dump every registered tool's docs as one document (markdown by default, JSON with --type json).",
+        "name": "dump-docs"
+      },
+      {
+        "args": [
+          {
+            "description": "Apply the update.",
+            "name": "--apply",
+            "type": "flag"
+          },
+          {
+            "description": "Emit the structured check payload.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Check GitHub for a newer release; with --apply, download and install via the canonical installer.",
+        "name": "update"
+      },
+      {
+        "args": [
+          {
+            "description": "Emit the structured check payload.",
+            "name": "--json",
+            "type": "flag"
+          },
+          {
+            "description": "Force a fresh GitHub round-trip.",
+            "name": "--no-cache",
+            "type": "flag"
+          }
+        ],
+        "description": "Read-only release-check verb (mirror of the check_for_update MCP tool).",
+        "name": "check-update"
+      },
+      {
+        "args": [
+          {
+            "description": "status | set. Default: status.",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "stable | nightly (required for set).",
+            "name": "channel",
+            "type": "positional-string"
+          },
+          {
+            "description": "Emit machine-readable channel state.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Inspect or persist the stable/nightly release channel.",
+        "name": "channel"
+      },
+      {
+        "args": [
+          {
+            "description": "Machine-readable doctor report.",
+            "name": "--json",
+            "type": "flag"
+          },
+          {
+            "description": "macOS: make LaunchServices forget every other copy of CuaDriver.app (no files are deleted).",
+            "name": "--fix",
+            "type": "flag"
+          }
+        ],
+        "description": "Self-diagnose probes for runtime prerequisites (permissions, accessibility, capture, etc.).",
+        "name": "doctor"
+      },
+      {
+        "args": [],
+        "description": "Emit a developer-focused diagnostic dump suitable for bug reports.",
+        "name": "diagnose"
+      },
+      {
+        "args": [
+          {
+            "description": "status | grant",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Machine-readable payload.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Inspect / raise TCC permission grants (macOS).",
+        "name": "permissions"
+      },
+      {
+        "args": [
+          {
+            "description": "show | get | set | reset",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Config key (for get/set).",
+            "name": "key",
+            "type": "positional-string"
+          },
+          {
+            "description": "Config value (for set).",
+            "name": "value",
+            "type": "positional-string"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Read / write the persistent driver config.",
+        "name": "config"
+      },
+      {
+        "args": [
+          {
+            "description": "enable | disable | status | reset-id | inspect",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Fixed event name for inspect.",
+            "name": "event",
+            "type": "positional-string"
+          },
+          {
+            "description": "Emit machine-readable status or inspection output.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Inspect or change content-free telemetry and its pseudonymous installation identity.",
+        "name": "telemetry"
+      },
+      {
+        "args": [
+          {
+            "description": "validate | build | inspect | preview | install | list | uninstall",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Source .lottie archive, compiled .cua-theme artifact, or theme id (uninstall).",
+            "name": "path",
+            "type": "positional-string"
+          },
+          {
+            "description": "Output path (build, preview).",
+            "name": "--output",
+            "type": "string"
+          },
+          {
+            "description": "Allow the reserved com.example development namespace (validate, build).",
+            "name": "--development",
+            "type": "flag"
+          },
+          {
+            "description": "Emit machine-readable JSON (inspect, list).",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Validate, compile, inspect, preview, install, list or remove a local cursor theme (trusted local authoring).",
+        "name": "cursor-theme"
+      },
+      {
+        "args": [
+          {
+            "description": "motion",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Public label of the session that owns the cursor (required).",
+            "name": "--session",
+            "type": "string"
+          },
+          {
+            "description": "signature_arc | spring_settle | magnetic | comet_swoop | adaptive | classic",
+            "name": "--style",
+            "type": "string"
+          },
+          {
+            "description": "native | fitts | fixed",
+            "name": "--timing",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated name=on|off|default for trail, glow, magnet, ripple, squish.",
+            "name": "--effects",
+            "type": "string"
+          },
+          {
+            "description": "Move duration in milliseconds for fixed timing.",
+            "name": "--glide-ms",
+            "type": "string"
+          },
+          {
+            "description": "Override the daemon socket path.",
+            "name": "--socket",
+            "type": "string"
+          }
+        ],
+        "description": "Set a session cursor's motion style, timing and effects through set_agent_cursor_motion.",
+        "name": "cursor"
+      },
+      {
+        "args": [
+          {
+            "description": "enable | disable | status | kick",
+            "name": "subcommand",
+            "type": "positional-string"
+          }
+        ],
+        "description": "Platform-native auto-start so `cua-driver serve` comes up on every logon.",
+        "name": "autostart"
+      },
+      {
+        "args": [
+          {
+            "description": "install | update | uninstall | status | path. Default: status.",
+            "name": "subcommand",
+            "type": "positional-string"
+          }
+        ],
+        "description": "Manage the cua-driver agent skill pack (install / update / uninstall / status / path).",
+        "name": "skills"
+      },
+      {
+        "args": [
+          {
+            "description": "list | inspect | status | install | update | remove. Default: list.",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Registry extension name.",
+            "name": "name",
+            "type": "positional-string"
+          },
+          {
+            "description": "Signed local catalog; its target-specific archive path is resolved relative to this file.",
+            "name": "--catalog",
+            "type": "string"
+          },
+          {
+            "description": "Developer-only unsigned local archive; requires --allow-unsigned-local and cannot claim verified identity.",
+            "name": "--archive",
+            "type": "string"
+          },
+          {
+            "description": "Explicitly opt into an unverified developer install.",
+            "name": "--allow-unsigned-local",
+            "type": "flag"
+          },
+          {
+            "description": "Run the installed extension self-test during status.",
+            "name": "--self-test",
+            "type": "flag"
+          },
+          {
+            "description": "Emit machine-readable inspection output.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Inspect and manage signed, target-specific optional extensions on macOS, Linux, and Windows. Verified installs bind publisher identity, Ed25519 key validity and signed rotation metadata, provenance, component licenses/notices, corresponding-source revisions, and exact catalog, archive, manifest, file, original-model, and converted-model hashes.",
+        "name": "extension"
+      },
+      {
+        "args": [
+          {
+            "description": "Only: parse.",
+            "name": "subcommand",
+            "type": "positional-string"
+          },
+          {
+            "description": "Local PNG path.",
+            "name": "--image",
+            "type": "string"
+          },
+          {
+            "description": "Local capture source metadata JSON path.",
+            "name": "--capture",
+            "type": "string"
+          },
+          {
+            "description": "Required; emit canonical visual-regions JSON with local-input provenance.",
+            "name": "--json",
+            "type": "flag"
+          }
+        ],
+        "description": "Parse a local PNG through the installed optional perception extension without creating Driver capture or action authority.",
+        "name": "perception"
+      }
+    ]
+  },
+  "artifactSha256": "2bb8dc4a7e69185ffd04c4a9c0eab590bd2c54b72c2c1be13ab675be4f487732"
+}

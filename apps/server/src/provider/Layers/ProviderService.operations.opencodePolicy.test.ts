@@ -12,8 +12,8 @@ import { makeRunStopAll } from "./ProviderService.operations.ts";
 it.each(["running", "stopped"] as const)(
   "shutdown retains a %s legacy binding while stopping active providers normally",
   async (status) => {
-    const legacyId = ThreadId.makeUnsafe("legacy-shutdown");
-    const activeId = ThreadId.makeUnsafe("active-shutdown");
+    const legacyId = ThreadId.make("legacy-shutdown");
+    const activeId = ThreadId.make("active-shutdown");
     const legacy: ProviderRuntimeBinding = {
       threadId: legacyId,
       provider: "opencode",

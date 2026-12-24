@@ -4,6 +4,7 @@ import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "../core/base
 import { ModelCapabilities } from "../core/model";
 import { SERVER_DISCOVERY_PROVIDER_LABELS } from "../constants/provider.constant";
 import { ProviderKind, ProviderInteractionMode, RuntimeMode } from "../orchestration/orchestration";
+import { ServerProviderModeGroups } from "./server.providerModes";
 import { ServerProviderUsageLimits } from "./usageLimits";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
@@ -210,6 +211,7 @@ export const ServerProvider = Schema.Struct({
         id: TrimmedNonEmptyString,
         name: TrimmedNonEmptyString,
         description: Schema.optional(Schema.String),
+        mode: Schema.optional(Schema.Literals(["primary", "subagent", "all"])),
         systemPromptHash: Schema.optional(TrimmedNonEmptyString),
       }),
     ),
@@ -242,6 +244,11 @@ export const ServerProvider = Schema.Struct({
   supportedInteractionModes: Schema.optional(Schema.Array(ProviderInteractionMode)),
   /** Human-readable reason an unlisted mode is unavailable, shown next to the disabled control. */
   unsupportedModeReason: Schema.optional(TrimmedNonEmptyString),
+  /**
+   * Mode groups the composer renders for this provider. Absent (older servers) means
+   * the client renders the legacy Mode and Access menus.
+   */
+  modeGroups: Schema.optional(ServerProviderModeGroups),
   supportsSteer: Schema.optional(Schema.Boolean),
   supportsAttachments: Schema.optional(Schema.Boolean),
   /** Per-subagent Stop is available (Stop-all is separate and unchanged). */

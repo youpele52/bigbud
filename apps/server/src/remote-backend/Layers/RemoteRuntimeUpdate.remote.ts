@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { version } from "../../../package.json" with { type: "json" };
 import { join } from "node:path";
 import { Deferred, Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   makeRuntimeMaintenanceGate,

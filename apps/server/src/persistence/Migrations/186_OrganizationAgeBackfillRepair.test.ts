@@ -5,7 +5,7 @@ import { join } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -73,6 +73,9 @@ it.effect("repairs a drifted 148 backfill table so the projection baseline can a
         yield* runMigrations({ toMigrationInclusive: 186 });
         for (let pages = 0; pages < 10; pages++) if (yield* backfillOrganizationAgePage(sql)) break;
         assert.equal((yield* ageRow("stuck"))?.provenance, "known");
+        // Today's candidates need the current schema and a finished usage backfill.
+        yield* runMigrations();
+        yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
         assert.isTrue(Option.isSome(yield* createCandidateAtHead));
       }).pipe(Effect.provide(fileLayer(filename)));
       return Effect.andThen(drifted, repaired);

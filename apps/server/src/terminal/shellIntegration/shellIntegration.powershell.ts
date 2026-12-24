@@ -4,7 +4,7 @@ import { AGENT_SKIP_LISTS } from "./shellIntegration.agents.ts";
 /** Relative path of the PowerShell integration inside the integration directory. */
 export const POWERSHELL_INTEGRATION_FILE = path.join("powershell", "bigbud.ps1");
 
-const PROVIDERS = ["claude", "codex", "copilot", "opencode"] as const;
+const PROVIDERS = ["claude", "codex", "copilot", "opencode", "omp", "pi"] as const;
 
 /**
  * Agent wrappers for Windows PowerShell panes. Each calls the real tool unchanged unless this
@@ -26,6 +26,14 @@ if (-not ($env:BIGBUD_TERMINAL_AGENT_HOOKS -and $env:BIGBUD_TERMINAL_LAUNCH_SOCK
     (Test-Path -LiteralPath $env:BIGBUD_TERMINAL_LAUNCHER_BINARY -PathType Leaf))) { return }
 
 function global:__bigbud_agent_skip([string]$Skip, [object[]]$Arguments) {
+  if ($Skip -eq '${AGENT_SKIP_LISTS.opencode}') {
+    if ($Arguments.Count -lt 4 -or $Arguments[0] -cne 'run' -or $Arguments[1] -cne '--standalone' -or
+        $Arguments[2] -cnotin '--session','-s' -or $Arguments[3] -cnotmatch '^ses_[A-Za-z0-9_-]{1,124}\\z') { return $true }
+    for ($i = 4; $i -lt $Arguments.Count; $i++) {
+      if (([string]$Arguments[$i]).StartsWith('-')) { return $true }
+    }
+    return $false
+  }
   $names = $Skip -split '\\|'
   foreach ($argument in $Arguments) {
     if ($names -contains [string]$argument) { return $true }

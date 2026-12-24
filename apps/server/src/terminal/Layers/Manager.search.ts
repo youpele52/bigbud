@@ -71,7 +71,7 @@ export class TerminalSearchIndex {
           break;
         }
         hits.push({
-          threadId: ThreadId.makeUnsafe(session.threadId),
+          threadId: ThreadId.make(session.threadId),
           terminalId: session.terminalId,
           // Lower-casing can change the length of a few characters; never point past the line.
           ...clipLine(line, Math.min(matchStart, line.length), query.length),

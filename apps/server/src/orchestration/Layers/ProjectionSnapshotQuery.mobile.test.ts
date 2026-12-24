@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ORCHESTRATION_PROJECTOR_NAMES } from "./ProjectionPipeline.ts";
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
@@ -13,7 +13,7 @@ const activeThreadA = `mobile-thread-a-${fixture}`;
 const activeThreadB = `mobile-thread-b-${fixture}`;
 const archivedThread = `mobile-thread-archived-${fixture}`;
 const deletedThread = `mobile-thread-deleted-${fixture}`;
-const threadId = (value: string) => ThreadId.makeUnsafe(value);
+const threadId = (value: string) => ThreadId.make(value);
 
 projectionSnapshotLayer("ProjectionSnapshotQuery.mobile", (it) => {
   it.effect("limits summaries in SQL and hydrates only the selected history", () =>

@@ -7,6 +7,7 @@ import {
   type ProviderRuntimeEvent,
   type TurnId,
 } from "@bigbud/contracts";
+import { sameWorkspacePath } from "../../checkpointing/sameWorkspacePath.ts";
 import { Effect } from "effect";
 
 import type { CheckpointStoreError } from "../../checkpointing/Errors.ts";
@@ -108,7 +109,7 @@ export function makeCaptureCheckpointFromTurnCompletion(
       (checkpoint) => checkpoint.turnId === turnId && checkpoint.status === "missing",
     );
     const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
-    const workspaceScoped = checkpointCwd !== defaultCwd;
+    const workspaceScoped = !(yield* sameWorkspacePath(checkpointCwd, defaultCwd));
     const currentTurnCount = thread.checkpoints.reduce(
       (maxTurnCount, checkpoint) => Math.max(maxTurnCount, checkpoint.checkpointTurnCount),
       0,
@@ -204,6 +205,7 @@ export function makeCaptureCheckpointFromPlaceholder(
     });
     if (!checkpointCwd) return;
     const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
+    const workspaceScoped = !(yield* sameWorkspacePath(checkpointCwd, defaultCwd));
 
     yield* captureAndDispatchCheckpoint({
       threadId,
@@ -211,7 +213,7 @@ export function makeCaptureCheckpointFromPlaceholder(
       thread,
       cwd: checkpointCwd,
       turnCount: checkpointTurnCount,
-      workspaceScoped: checkpointCwd !== defaultCwd,
+      workspaceScoped,
       priorCheckpoints: thread.checkpoints,
       status: "ready",
       assistantMessageId: event.payload.assistantMessageId ?? undefined,

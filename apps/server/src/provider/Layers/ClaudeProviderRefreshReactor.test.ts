@@ -9,9 +9,9 @@ import {
 } from "./ClaudeProviderRefreshReactor.logic.ts";
 
 const base = {
-  eventId: EventId.makeUnsafe("event-1"),
+  eventId: EventId.make("event-1"),
   createdAt: "2026-10-16T00:00:00.000Z",
-  threadId: ThreadId.makeUnsafe("thread-1"),
+  threadId: ThreadId.make("thread-1"),
 };
 
 describe("Claude provider refresh triggers", () => {

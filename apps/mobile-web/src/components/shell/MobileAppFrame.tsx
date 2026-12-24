@@ -1,6 +1,6 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_THREAD_TITLE } from "@bigbud/shared/String";
 
 import type { MobileHeaderBreadcrumbSegment } from "../../logic/mobileHeader.logic";
@@ -24,7 +24,11 @@ import {
   type MobileNavigationView,
 } from "./MobileNavigationSheet.logic";
 
+import type { OrchestrationReadModel } from "@bigbud/contracts";
+import { attentionEntries } from "../../logic/mobileAttention.logic";
+
 interface MobileAppFrameProps {
+  readonly snapshot: OrchestrationReadModel | undefined;
   readonly children: ReactNode;
   readonly session: StoredMobileSession | null;
   readonly setSession: (session: StoredMobileSession | null) => void;
@@ -41,6 +45,7 @@ interface MobileAppFrameProps {
 
 export function MobileAppFrame({
   children,
+  snapshot,
   session,
   setSession,
   title,
@@ -64,6 +69,15 @@ export function MobileAppFrame({
   const [retainedView, setRetainedView] = useState<MobileNavigationView | null>(() => view);
   const navigationView = view ?? retainedView;
   const navigationOpen = view !== null;
+  const canShowAttention =
+    !isPairing &&
+    recoveryState.freshness === "current" &&
+    recoveryState.actionsAvailable &&
+    connection.transport === "open";
+  const attention = useMemo(
+    () => (canShowAttention && snapshot ? attentionEntries(session, snapshot) : []),
+    [canShowAttention, session, snapshot],
+  );
 
   useEffect(() => {
     if (!session || isPairing) {
@@ -139,6 +153,7 @@ export function MobileAppFrame({
             onNew={onNew}
             onOpenNavigation={() => updateView({ kind: "chats" }, false)}
             navigationOpen={navigationOpen}
+            needsYou={attention.length > 0}
             showBack={showBack}
             showLogo={showLogo}
             title={conversationTitle}
@@ -163,6 +178,8 @@ export function MobileAppFrame({
       </div>
       {!isPairing && session && navigationView ? (
         <MobileNavigationSheet
+          attention={attention}
+          snapshot={snapshot}
           onClose={() => {
             if (view) {
               updateView(null, true);

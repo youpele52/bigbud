@@ -1,5 +1,5 @@
 import { EventId, ThreadId } from "@bigbud/contracts";
-import { Effect } from "effect";
+import { Effect, Fiber, Scope } from "effect";
 import type { SessionConfigOption } from "effect-acp/schema";
 import { expect, it, vi } from "vitest";
 
@@ -9,6 +9,11 @@ import type { DevinSessionContext } from "../Layers/Devin/Adapter.helpers.ts";
 import { makeSendTurnEffect as devinTurn } from "../Layers/Devin/Adapter.sendTurn.ts";
 import { createFakeAcpSessionRuntime } from "./AcpSessionRuntime.test.helpers.ts";
 import { ExactDelegatedAcpEffort } from "./acpSessionEffort.ts";
+import { initialAcpTurnState, type AcpTurnState } from "./AcpTurnSettlement.ts";
+
+/** `sendTurn` returns once the turn started; the prompt call is recorded when this settles. */
+const promptSettled = (ctx: AcpTurnState) =>
+  Effect.suspend(() => (ctx.turnFiber ? Fiber.join(ctx.turnFiber) : Effect.void));
 
 it.each(
   (["cursor", "devin"] as const).flatMap((provider) =>
@@ -17,7 +22,7 @@ it.each(
     ),
   ),
 )("%s configures effort before its first prompt (%s)", async (provider, mode) => {
-  const threadId = ThreadId.makeUnsafe("delegated-acp-effort");
+  const threadId = ThreadId.make("delegated-acp-effort");
   const now = "2026-11-23T00:00:00.000Z";
   const calls: Array<unknown> = [];
   let selected = false;
@@ -81,6 +86,7 @@ it.each(
     turns: [],
     lastPlanFingerprint: undefined,
     activeTurnId: undefined,
+    ...initialAcpTurnState(),
     stopped: false,
   };
   const session = {
@@ -96,8 +102,9 @@ it.each(
     attachmentsDir: "/tmp",
     nowIso: Effect.succeed(now),
     makeEventStamp: () =>
-      Effect.succeed({ eventId: EventId.makeUnsafe("fixture-event"), createdAt: now }),
+      Effect.succeed({ eventId: EventId.make("fixture-event"), createdAt: now }),
     offerRuntimeEvent: () => Effect.void,
+    turnScope: Effect.runSync(Scope.make()),
   };
   const input = { threadId, input: "First prompt" };
   const choice = { model: "wanted", options: { reasoning: "xhigh" } };
@@ -116,7 +123,10 @@ it.each(
         cursorTurn(
           { ...deps, requireSession: () => Effect.succeed(ctx) },
           { ...input, modelSelection: { ...choice, provider } },
-        ).pipe(provideEffort),
+        ).pipe(
+          Effect.tap(() => promptSettled(ctx)),
+          provideEffort,
+        ),
       );
     } else {
       const ctx: DevinSessionContext = {
@@ -128,7 +138,10 @@ it.each(
         devinTurn(
           { ...deps, requireSession: () => Effect.succeed(ctx) },
           { ...input, modelSelection: { ...choice, provider } },
-        ).pipe(provideEffort),
+        ).pipe(
+          Effect.tap(() => promptSettled(ctx)),
+          provideEffort,
+        ),
       );
     }
   };

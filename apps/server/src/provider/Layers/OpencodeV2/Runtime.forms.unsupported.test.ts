@@ -23,7 +23,7 @@ function unsupportedForm(sessionID: string): FormDetail {
 
 it("unsupported presentation cancels once with an actionable warning, never fabricates an answer or waiting UI", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("unsupported-form");
+    const threadId = ThreadId.make("unsupported-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -48,7 +48,7 @@ it("unsupported presentation cancels once with an actionable warning, never fabr
 
 it("a form answered while cancellation waits is not cancelled and no undispatched mutation is quarantined", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("unsupported-form-stale");
+    const threadId = ThreadId.make("unsupported-form-stale");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -80,7 +80,7 @@ it("a form answered while cancellation waits is not cancelled and no undispatche
 
 it("lost cancellation acknowledgement quarantines the namespace without retrying cancellation or answering", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("unsupported-form-lost");
+    const threadId = ThreadId.make("unsupported-form-lost");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -101,7 +101,7 @@ it("lost cancellation acknowledgement quarantines the namespace without retrying
 
 it("settings disable and failed warning delivery both reject cancellation before native mutation", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("unsupported-form-fence");
+    const threadId = ThreadId.make("unsupported-form-fence");
     await runtime.start({
       threadId,
       cwd: directory,

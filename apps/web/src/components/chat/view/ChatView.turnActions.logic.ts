@@ -8,6 +8,7 @@ import { useCallback, useState } from "react";
 import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "../../../rpc/nativeApi";
 import type { SessionPhase, Thread } from "../../../models/types";
+import { respondToApproval } from "./ChatView.approvalResponse";
 import { buildSendNowInterruptCommand } from "./ChatView.promptQueue.logic";
 import { getThreadInterruptTurnId } from "./ChatView.subagents.logic";
 
@@ -142,32 +143,16 @@ export function useTurnActions({
 
   const onRespondToApproval = useCallback(
     async (requestId: ApprovalRequestId, decision: ProviderApprovalDecision) => {
-      const api = readNativeApi();
-      if (!api || !activeThreadId) return;
+      if (!readNativeApi() || !activeThreadId) return;
 
       setRespondingRequestIds((existing) =>
         existing.includes(requestId) ? existing : [...existing, requestId],
       );
-      await Promise.race([
-        api.orchestration.dispatchCommand({
-          type: "thread.approval.respond",
-          commandId: newCommandId(),
-          threadId: activeThreadId,
-          requestId,
-          decision,
-          createdAt: new Date().toISOString(),
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Approval response timed out. Please try again.")),
-            15_000,
-          ),
-        ),
-      ]).catch((err: unknown) => {
-        setStoreThreadError(
-          activeThreadId,
-          err instanceof Error ? err.message : "Failed to submit approval decision.",
-        );
+      await respondToApproval({
+        threadId: activeThreadId,
+        requestId,
+        decision,
+        setThreadError: setStoreThreadError,
       });
       setRespondingRequestIds((existing) => existing.filter((id) => id !== requestId));
     },

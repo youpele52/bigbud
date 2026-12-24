@@ -1,6 +1,7 @@
 import { toJsonSchemaObject } from "../../../git/Utils.ts";
 import { ThreadToolRequest } from "../../../ws/http.threadTools.schema.ts";
 import { V2_ORCHESTRATION_ACTIONS } from "./Execution.orchestration.ts";
+import { V2_CODING_TOOLS } from "./Coding.tools.ts";
 
 const orchestrationSchema = toJsonSchemaObject(ThreadToolRequest) as {
   properties: Record<string, unknown>;
@@ -24,16 +25,6 @@ const fields = {
   command: { type: "string" },
   request: { ...orchestrationSchema, properties: requestFields },
 };
-export const V2_CODING_TOOLS = [
-  "read",
-  "list",
-  "write",
-  "edit",
-  "skill",
-  "check",
-  "shell",
-  "orchestration",
-] as const;
 
 /** Exact pinned Promise plugin contract; runtime supplies session/message/call IDs, never the model. */
 export function renderV2CodingPlugin(url: string, token: string) {

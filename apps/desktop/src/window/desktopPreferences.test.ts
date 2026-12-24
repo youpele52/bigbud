@@ -89,6 +89,19 @@ describe("DesktopPreferencesStore", () => {
     expect(store.get().externalUsageConsentVersion).toBe(0);
   });
 
+  it("persists the chosen icon independently of its seasonal override", () => {
+    const directory = createTemporaryDirectory();
+    const store = new DesktopPreferencesStore(directory, () => undefined);
+    const appIcon = { icon: "silent", seasonal: true } as const;
+    store.update({ appIcon }, { requirePersistence: true });
+    expect(new DesktopPreferencesStore(directory, () => undefined).get().appIcon).toEqual(appIcon);
+    FS.mkdirSync(Path.join(directory, "desktop-preferences.json.tmp"));
+    expect(() =>
+      store.update({ appIcon: { icon: "classic", seasonal: false } }, { requirePersistence: true }),
+    ).toThrow();
+    expect(store.get().appIcon).toEqual(appIcon);
+  });
+
   it("persists the chrome hand caller", () => {
     const directory = createTemporaryDirectory();
     const store = new DesktopPreferencesStore(directory, () => undefined);

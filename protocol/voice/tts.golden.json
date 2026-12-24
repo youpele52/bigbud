@@ -1,0 +1,10 @@
+[
+  {
+    "header": [208, 0, 0, 0, 10, 205, 1],
+    "json": "{\"type\":\"speak\",\"id\":\"00000000-0000-4000-8000-000000000001\",\"text\":\"Café. Next\",\"offset\":7,\"final\":false,\"voice\":null,\"language\":\"en\",\"rate\":1,\"includeCode\":false,\"includePaths\":false,\"includeUrls\":false}"
+  },
+  {
+    "header": [103, 0, 0, 0, 10, 101],
+    "json": "{\"type\":\"spoken\",\"id\":\"00000000-0000-4000-8000-000000000001\",\"offset\":7,\"epoch\":\"local\",\"sequence\":1}"
+  }
+]

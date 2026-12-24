@@ -107,6 +107,7 @@ export async function createRuntimeSession(
           undefined,
           localTools,
           options.config.sharedService.registrationFile,
+          runtimeTarget === "local" && workspaceTarget === "local",
         )
       : v2LocalToolPolicy(input.runtimeMode, localTools, Boolean(options.codingBridge), {
           nativeWorkspace: runtimeTarget === workspaceTarget,
@@ -300,8 +301,14 @@ export async function createRuntimeSession(
           throw new Error("V2 native session ownership rejected.");
         }
         assertV2Model(native.model, model);
+        // Adopted legacy history keeps its conserved policy, so native subagents stay denied.
         if (shared?.row.identityKind === "adopted-legacy-v1")
-          permissions = conservedSharedPolicy(native.permissions, permissions);
+          permissions = conservedSharedPolicy(
+            native.permissions,
+            permissions.map((rule) =>
+              rule.action === "subagent" ? { ...rule, effect: "deny" as const } : rule,
+            ),
+          );
         if (options.threadBridge && localTools)
           assertV2ThreadPolicy({ toolPolicy: permissions, native });
         if (shared && sharedRow) await shared.verify(sharedRow);

@@ -17,7 +17,7 @@ describe("deriveComposerSendState", () => {
       terminalContexts: [
         {
           id: "ctx-expired",
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           terminalId: "default",
           terminalLabel: "Terminal 1",
           lineStart: 4,
@@ -41,7 +41,7 @@ describe("deriveComposerSendState", () => {
       terminalContexts: [
         {
           id: "ctx-expired",
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           terminalId: "default",
           terminalLabel: "Terminal 1",
           lineStart: 4,
@@ -108,9 +108,9 @@ describe("readBangShellInput", () => {
 });
 
 describe("hasServerAcknowledgedLocalDispatch", () => {
-  const projectId = ProjectId.makeUnsafe("project-1");
+  const projectId = ProjectId.make("project-1");
   const previousLatestTurn = {
-    turnId: TurnId.makeUnsafe("turn-1"),
+    turnId: TurnId.make("turn-1"),
     state: "completed" as const,
     requestedAt: "2026-03-29T00:00:00.000Z",
     startedAt: "2026-03-29T00:00:01.000Z",
@@ -128,7 +128,7 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
 
   it("does not clear local dispatch before server state changes", () => {
     const localDispatch = createLocalDispatchSnapshot({
-      id: ThreadId.makeUnsafe("thread-1"),
+      id: ThreadId.make("thread-1"),
       codexThreadId: null,
       projectId,
       title: "Thread",
@@ -189,7 +189,7 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
 
   it("clears local dispatch when a new turn is already settled", () => {
     const localDispatch = createLocalDispatchSnapshot({
-      id: ThreadId.makeUnsafe("thread-1"),
+      id: ThreadId.make("thread-1"),
       codexThreadId: null,
       projectId,
       title: "Thread",
@@ -216,7 +216,7 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
         phase: "ready",
         latestTurn: {
           ...previousLatestTurn,
-          turnId: TurnId.makeUnsafe("turn-2"),
+          turnId: TurnId.make("turn-2"),
           requestedAt: "2026-03-29T00:01:00.000Z",
           startedAt: "2026-03-29T00:01:01.000Z",
           completedAt: "2026-03-29T00:01:30.000Z",
@@ -234,7 +234,7 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
 
   it("clears local dispatch when the session changes without an observed running phase", () => {
     const localDispatch = createLocalDispatchSnapshot({
-      id: ThreadId.makeUnsafe("thread-1"),
+      id: ThreadId.make("thread-1"),
       codexThreadId: null,
       projectId,
       title: "Thread",

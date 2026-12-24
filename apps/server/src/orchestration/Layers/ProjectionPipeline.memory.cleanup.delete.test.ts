@@ -21,7 +21,7 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-project-mem
         const projectionPipeline = yield* OrchestrationProjectionPipeline;
         const eventStore = yield* OrchestrationEventStore;
         const { stateDir } = yield* ServerConfig;
-        const projectId = ProjectId.makeUnsafe("project-memory-delete");
+        const projectId = ProjectId.make("project-memory-delete");
         const now = new Date().toISOString();
         const memoryDirectory = resolveProjectMemoryDirectoryPath({
           path,
@@ -38,13 +38,13 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-project-mem
 
         yield* appendAndProject({
           type: "project.created",
-          eventId: EventId.makeUnsafe("evt-project-memory-created"),
+          eventId: EventId.make("evt-project-memory-created"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-project-memory-created"),
+          commandId: CommandId.make("cmd-project-memory-created"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-project-memory-created"),
+          correlationId: CorrelationId.make("cmd-project-memory-created"),
           metadata: {},
           payload: {
             projectId,
@@ -61,13 +61,13 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-project-mem
 
         yield* appendAndProject({
           type: "project.deletion-requested",
-          eventId: EventId.makeUnsafe("evt-project-memory-delete-requested"),
+          eventId: EventId.make("evt-project-memory-delete-requested"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-project-memory-delete-requested"),
+          commandId: CommandId.make("cmd-project-memory-delete-requested"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-project-memory-delete-requested"),
+          correlationId: CorrelationId.make("cmd-project-memory-delete-requested"),
           metadata: {},
           payload: { projectId, deletingAt: now },
         });
@@ -75,13 +75,13 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-project-mem
 
         yield* appendAndProject({
           type: "project.deletion-failed",
-          eventId: EventId.makeUnsafe("evt-project-memory-delete-failed"),
+          eventId: EventId.make("evt-project-memory-delete-failed"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-project-memory-delete-failed"),
+          commandId: CommandId.make("cmd-project-memory-delete-failed"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-project-memory-delete-failed"),
+          correlationId: CorrelationId.make("cmd-project-memory-delete-failed"),
           metadata: {},
           payload: { projectId, updatedAt: now },
         });
@@ -89,13 +89,13 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-project-mem
 
         yield* appendAndProject({
           type: "project.deleted",
-          eventId: EventId.makeUnsafe("evt-project-memory-deleted"),
+          eventId: EventId.make("evt-project-memory-deleted"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-project-memory-deleted"),
+          commandId: CommandId.make("cmd-project-memory-deleted"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-project-memory-deleted"),
+          correlationId: CorrelationId.make("cmd-project-memory-deleted"),
           metadata: {},
           payload: { projectId, deletedAt: now },
         });

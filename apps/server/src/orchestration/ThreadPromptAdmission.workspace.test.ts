@@ -23,9 +23,9 @@ const selected: NextTurnWorkspace = {
   identity: "4:2",
   executionTargetId: "local",
 };
-const threadId = ThreadId.makeUnsafe("queued-workspace-thread");
+const threadId = ThreadId.make("queued-workspace-thread");
 const prompt: OrchestrationQueuedPrompt = {
-  id: MessageId.makeUnsafe("queued-workspace-message"),
+  id: MessageId.make("queued-workspace-message"),
   text: "Run in the selected worktree",
   createdAt: "2026-12-08T12:00:00.000Z",
   nextTurnWorkspace: selected,
@@ -41,7 +41,7 @@ it("retains the workspace captured with a queued prompt when it is flushed later
   const command = queuedPromptToTurnStartCommand({
     prompt,
     thread,
-    commandId: CommandId.makeUnsafe("queue-flush"),
+    commandId: CommandId.make("queue-flush"),
     createdAt: "2026-12-08T12:01:00.000Z",
   });
   expect(command.nextTurnWorkspace).toEqual(selected);
@@ -50,7 +50,7 @@ it("retains the workspace captured with a queued prompt when it is flushed later
 it("keeps workspace-bound prompts separate and out of an already-running turn", () => {
   const other = {
     ...prompt,
-    id: MessageId.makeUnsafe("other"),
+    id: MessageId.make("other"),
     nextTurnWorkspace: { ...selected, cwd: "/repo/other" },
   };
   expect(compatibleQueuedPrefix([prompt, other])).toEqual([prompt]);
@@ -61,7 +61,7 @@ it("rejects replaying the same queued message ID with a different workspace", ()
   expect(
     queuedPromptMatchesCommand(prompt, {
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("retry"),
+      commandId: CommandId.make("retry"),
       threadId,
       message: {
         messageId: prompt.id,

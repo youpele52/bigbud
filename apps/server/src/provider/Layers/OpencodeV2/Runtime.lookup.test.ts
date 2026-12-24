@@ -22,7 +22,7 @@ for (const body of [{}, { data: null }, { data: {} }, { data: { id: "ses_bad", l
         .spyOn(http.client.session, "get")
         .mockImplementation((...args) => bad.session.get(...args));
       const shared = new OpencodeV2Runtime(sharedV2FixtureOptions(runtime, http));
-      const threadId = ThreadId.makeUnsafe("malformed-lookup");
+      const threadId = ThreadId.make("malformed-lookup");
       try {
         await expect(
           shared.start({

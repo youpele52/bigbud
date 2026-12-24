@@ -16,15 +16,15 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const projectId = ProjectId.makeUnsafe("inyosira-idle");
-const quietThread = ThreadId.makeUnsafe("inyosira-idle-quiet");
-const busyThread = ThreadId.makeUnsafe("inyosira-idle-busy");
+const projectId = ProjectId.make("inyosira-idle");
+const quietThread = ThreadId.make("inyosira-idle-quiet");
+const busyThread = ThreadId.make("inyosira-idle-busy");
 const createdAt = "2026-10-30T00:00:00.000Z";
 
 const idle = (id: string, threadId: ThreadId, expectedRevision: number) =>
   ({
     type: "thread.organization.idle",
-    commandId: CommandId.makeUnsafe(id),
+    commandId: CommandId.make(id),
     threadId,
     expectedRevision,
     fromState: "present",
@@ -74,7 +74,7 @@ describe("Inyosira idle cleanup in the engine", () => {
         await run(
           engine.dispatch({
             type: "thread.organization.move",
-            commandId: CommandId.makeUnsafe("manual-later"),
+            commandId: CommandId.make("manual-later"),
             threadId: quietThread,
             state: "later",
             createdAt,
@@ -132,10 +132,10 @@ describe("Inyosira idle cleanup in the engine", () => {
         await run(
           engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("busy-turn"),
+            commandId: CommandId.make("busy-turn"),
             threadId: busyThread,
             message: {
-              messageId: MessageId.makeUnsafe("busy-message"),
+              messageId: MessageId.make("busy-message"),
               role: "user",
               text: "keep going",
               attachments: [],

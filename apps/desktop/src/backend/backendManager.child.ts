@@ -4,6 +4,7 @@ import {
   getBackendStartupState,
   recordBackendStartupDevelopmentDiagnostics,
   recordBackendStartupFailure,
+  recordBackendExit,
 } from "./backendStartupState";
 import {
   createBackendStartupDiagnostics,
@@ -31,10 +32,10 @@ export function attachBackendChildLifecycle(
   const restartUnlessBlocked = (reason: string) => {
     if (options.getIsQuitting() || options.isExpectedExit()) return;
     const state = getBackendStartupState();
+    if (state.generation !== generation) return;
     if (
-      state.generation === generation &&
-      (state.failureReason === "state_directory_in_use" ||
-        state.failureReason === "state_directory_owner_unverified")
+      state.failureReason === "state_directory_in_use" ||
+      state.failureReason === "state_directory_owner_unverified"
     ) {
       logLifecycle("restart_blocked", `generation=${generation} reason=${state.failureReason}`);
       return;
@@ -70,7 +71,9 @@ export function attachBackendChildLifecycle(
 
   // `exit` can precede fd4/stderr draining. `close` preserves a late typed ownership failure
   // before retry policy runs, rather than overwriting it with a generic child-exit failure.
+  child.once("exit", () => recordBackendExit(generation));
   child.on("close", (code, signal) => {
+    recordBackendExit(generation);
     options.onDisconnected();
     const stderrTail = options.getStderrTail();
     logLifecycle(

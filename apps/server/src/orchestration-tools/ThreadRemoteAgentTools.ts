@@ -10,11 +10,7 @@ class RemoteAgentToolError extends Data.TaggedError("RemoteAgentToolError")<{
   readonly message: string;
 }> {}
 
-/**
- * Bounded in-call follow so a quick install returns its outcome directly. It stays well under
- * the shortest provider tool-call limit (OpenCode bridges abort at 10 s), so a long install still
- * hands the agent its operation ID to follow instead of erroring and inviting a duplicate install.
- */
+// Return the operation ID before a slow install can time out and invite a duplicate.
 export const REMOTE_AGENT_TOOL_FOLLOW_MS = 5_000;
 
 function toolRequest(input: RemoteAgentToolInput): RemoteAgentControlRequest | string {

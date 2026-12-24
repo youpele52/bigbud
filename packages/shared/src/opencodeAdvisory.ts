@@ -6,7 +6,7 @@ export const OPENCODE_RETAINED_HISTORY_ADVISORY =
 
 /** Actionable notice for a native service older than the version bigbud supports. */
 export function opencodeUpdateAdvice(current: string, supported: string): string {
-  return `OpenCode ${current} is older than ${supported}, the version bigbud supports. Run "opencode upgrade", then restart your OpenCode service; it stays usable until then.`;
+  return `OpenCode ${current} is older than ${supported}, the version bigbud supports. Update the active service through its original installer when it is idle. The CLI on PATH may be a different installation.`;
 }
 
 /** Match only the complete authored suffix, never a substring inside a primary error. */

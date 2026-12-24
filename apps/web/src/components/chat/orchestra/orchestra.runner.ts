@@ -7,7 +7,8 @@ import {
 } from "@bigbud/contracts";
 import { truncate } from "@bigbud/shared/String";
 import { buildExplicitExecutionTargets } from "~/lib/providerExecutionTargets";
-import { generateHandoffDocument, HandoffError, buildHandoffSeedMessage } from "~/lib/handoff";
+import { generateHandoffDocument, HandoffError } from "~/lib/handoff";
+import { buildHandoffSeedMessage } from "~/lib/handoff.seed";
 import { newCommandId, newMessageId, newThreadId } from "~/lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "~/lib/orchestrationCommandRecovery";
 import { isLatestTurnSettled } from "~/logic/session";

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { toPersistenceSqlError } from "../persistence/Errors.ts";
 import { buildOrganizationFacts, type OrganizationOwnerFacts } from "./organizationFacts.build.ts";
 import { orchestrationSequenceFrontierSql } from "../persistence/OrchestrationSequenceFrontier.ts";

@@ -250,8 +250,10 @@ fn produce_live(
     match serialized {
         Ok(snapshot) => {
             let transfer = SnapshotTransfer::from_snapshot(request, snapshot, "live");
-            // Cached only if no chunk, resize or rebuild raced the fence.
-            if transfer.header.accepted && lifecycle.screen_epoch() == epoch {
+            // Serialize publication with on_exit so a late worker cannot repopulate a retired
+            // PTY's cache slot. The cache-hit path releases the cache before locking this state.
+            let state = lifecycle.lock();
+            if transfer.header.accepted && !state.exited && lifecycle.screen_epoch() == epoch {
                 host.snapshot_cache
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)

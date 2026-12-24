@@ -1,8 +1,9 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { DirectResourceCleanupRepositoryShape } from "../Services/DirectResourceCleanupRepository.ts";
 import { directCleanupProofDigest } from "../../deletion/Layers/DirectResourceCleanup.proof.ts";
+import { toErrorWithSqlCause } from "../Errors.ts";
 
 export function makeDirectResourceCleanupReconciliation(
   sql: SqlClient.SqlClient,
@@ -45,7 +46,7 @@ export function makeDirectResourceCleanupReconciliation(
           ))
         ORDER BY plan.created_at, plan.operation_id
         LIMIT ${Math.max(1, Math.min(100, Math.floor(input.limit)))}
-      `.pipe(Effect.mapError((error) => new Error(String(error)))),
+      `.pipe(Effect.mapError(toErrorWithSqlCause)),
     blockPrepared: (operationId, errorCode, at) =>
       sql`
         UPDATE direct_resource_cleanup_plans SET state = 'blocked',
@@ -54,7 +55,7 @@ export function makeDirectResourceCleanupReconciliation(
         RETURNING operation_id
       `.pipe(
         Effect.map((rows) => rows.length === 1),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     listRecoverableIntents: (input) =>
       sql<{
@@ -81,7 +82,7 @@ export function makeDirectResourceCleanupReconciliation(
               AND intent.intent_id > ${input.intentAfter}))
         ORDER BY intent.deletion_requested_at, intent.intent_id
         LIMIT ${Math.max(1, Math.min(100, Math.floor(input.limit)))}
-      `.pipe(Effect.mapError((error) => new Error(String(error)))),
+      `.pipe(Effect.mapError(toErrorWithSqlCause)),
     listCanonicalPruning: (limit) =>
       sql<{
         readonly operationId: string;
@@ -96,7 +97,7 @@ export function makeDirectResourceCleanupReconciliation(
         WHERE proof.aggregate_kind IN ('thread', 'project') AND proof.canonical_pruned_at IS NULL
           AND plan.state IN ('ready', 'running', 'retry', 'completed', 'blocked')
         ORDER BY proof.event_sequence LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}
-      `.pipe(Effect.mapError((error) => new Error(String(error)))),
+      `.pipe(Effect.mapError(toErrorWithSqlCause)),
     markCanonicalPruned: (operationId, at, aggregateKind = "thread") =>
       sql<{ readonly operationId: string }>`
         UPDATE direct_resource_cleanup_proofs SET canonical_pruned_at = ${at}
@@ -109,7 +110,7 @@ export function makeDirectResourceCleanupReconciliation(
             ? Effect.void
             : Effect.fail(new Error("canonical pruning checkpoint was not recorded")),
         ),
-        Effect.mapError((error) => new Error(String(error))),
+        Effect.mapError(toErrorWithSqlCause),
       ),
     reconcilePrepared: (at, expectedPlatform) =>
       sql
@@ -235,6 +236,6 @@ export function makeDirectResourceCleanupReconciliation(
             return rows.length;
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
   };
 }

@@ -5,7 +5,7 @@ vi.mock("../../remote-agent/remoteAgentInstall.maintenance.ts", async () => {
 });
 import { it, expect } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import {
   RemoteAgentRuntimeBindingsLive,

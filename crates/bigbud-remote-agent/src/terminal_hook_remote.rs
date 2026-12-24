@@ -4,6 +4,9 @@
 //! owner (reducer and authenticated ingress), a private launch broker for the shell wrappers,
 //! and a poll thread that turns reduced snapshots into `TerminalAgentStatus` frames for the
 //! PTY's subscribers. Observation failures never affect the PTY itself.
+//!
+//! A marker-only PTY (`terminal.shell-integration` 1.0) shares the private directory for its
+//! files but never starts or touches this runtime.
 #[path = "terminal_hook_remote.broker.rs"]
 mod broker;
 #[path = "terminal_hook_remote.files.rs"]
@@ -11,7 +14,7 @@ pub mod files;
 
 use crate::terminal_hook_owner::HookOwner;
 use bigbud_protocol::v1;
-use bigbud_terminal_hooks::Status;
+use bigbud_terminal::hooks::Status;
 use std::collections::HashMap;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::PathBuf;
@@ -37,6 +40,7 @@ pub(crate) struct Runtime {
     next: u64,
 }
 
+static PRIVATE_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
 static RUNTIME: OnceLock<Option<Arc<Mutex<Runtime>>>> = OnceLock::new();
 static SINK: Mutex<Option<StatusSink>> = Mutex::new(None);
 
@@ -54,8 +58,10 @@ pub fn set_status_sink(sink: StatusSink) {
 fn runtime_dir() -> std::io::Result<PathBuf> {
     // SAFETY: `geteuid` has no preconditions and cannot fail.
     let uid = unsafe { libc::geteuid() };
-    // Short and fixed: Unix socket paths are length-limited.
-    let dir = PathBuf::from(format!("/tmp/bbh-{uid}-{}", std::process::id()));
+    // exec preserves the PID but not the listeners. Never reuse or unlink another
+    // runtime's socket paths, even after an in-place host upgrade.
+    let nonce = broker::new_token().ok_or_else(|| std::io::Error::other("hook directory nonce"))?;
+    let dir = PathBuf::from(format!("/tmp/bbh-{uid}-{}-{nonce:.16}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let metadata = std::fs::symlink_metadata(&dir)?;
     if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
@@ -64,10 +70,15 @@ fn runtime_dir() -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
+/// This process's owner-only directory, created once for hook and marker-only panes alike.
+fn private_dir() -> Option<&'static PathBuf> {
+    PRIVATE_DIR.get_or_init(|| runtime_dir().ok()).as_ref()
+}
+
 fn runtime() -> Option<Arc<Mutex<Runtime>>> {
     RUNTIME
         .get_or_init(|| {
-            let dir = runtime_dir().ok()?;
+            let dir = private_dir()?.clone();
             let owner = HookOwner::bind(&dir.join("c")).ok()?;
             let runtime = Arc::new(Mutex::new(Runtime {
                 dir: dir.clone(),
@@ -124,6 +135,31 @@ pub fn prepare_pane(
     Some(env)
 }
 
+/// Extra environment for a marker-only PTY, or `None` to launch it uninstrumented. Installs the
+/// files and sets only the marker variables: no hook owner, broker, launch token or pane slot,
+/// so there is nothing to release and no upgrade to inhibit.
+pub fn prepare_markers(
+    integration: &v1::TerminalShellIntegration,
+    base: &HashMap<String, String>,
+) -> Option<Vec<(String, String)>> {
+    let dir = files::install(private_dir()?, &integration.files).ok()?;
+    files::marker_environment(&dir, base)
+}
+
+/// The upgrading supervisor holds the frozen session through exec, excluding PTY creation.
+/// The separate SSH relay process never upgrades. Brokers can only launch for registered
+/// panes; release revokes their credentials under this same lock. Idle sockets are CLOEXEC.
+pub(crate) fn active() -> bool {
+    RUNTIME
+        .get()
+        .and_then(Option::as_ref)
+        .is_some_and(|runtime| {
+            runtime.lock().map_or(true, |runtime| {
+                !runtime.by_pty.is_empty() || !runtime.panes.is_empty()
+            })
+        })
+}
+
 /// Retire the pane's registration and any live launch. Running agents are not touched.
 pub fn release_pane(pty_id: &str) {
     let Some(runtime) = RUNTIME.get().cloned().flatten() else {
@@ -148,6 +184,7 @@ fn state(status: Status) -> &'static str {
         Status::Idle => "idle",
         Status::Working => "working",
         Status::NeedsApproval => "needs-approval",
+        Status::NeedsInput => "needs-input",
         Status::Finished => "finished",
         Status::Error => "error",
     }

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { ProviderTurnAdmissions } from "../Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "./ProviderTurnAdmissions.ts";
@@ -57,7 +57,7 @@ it.layer(layer)("admission retention deletion fence", (it) => {
       Effect.gen(function* () {
         const journal = yield* ProviderTurnAdmissions;
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("deleting-owner");
+        const threadId = ThreadId.make("deleting-owner");
         yield* insertProjectionThreadParent({ sql, threadId });
         const fixture = admissionFixture("deleting-accepted");
         const input = {

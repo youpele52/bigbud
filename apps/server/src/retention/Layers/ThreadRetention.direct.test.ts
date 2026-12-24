@@ -19,7 +19,7 @@ import { retentionRun, runnerRepository } from "./ThreadRetention.direct.test.he
 
 describe("runDirectThreadRetention", () => {
   it("carries a valid manual 7-day preview challenge into an eligible Delete Now command", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-seven-day-thread");
+    const threadId = ThreadId.make("retention-seven-day-thread");
     const challengeToken = "valid-seven-day-preview";
     let issuedChallenge:
       | { readonly token: string; readonly policy: "7-days"; readonly cutoffAt: string }
@@ -162,7 +162,7 @@ describe("runDirectThreadRetention", () => {
   });
 
   it("claims a retention run item then dispatches thread.retention-delete", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-thread");
+    const threadId = ThreadId.make("retention-thread");
     let deleted = false;
     const dispatch = vi.fn(() =>
       Effect.sync(() => {
@@ -226,7 +226,7 @@ describe("runDirectThreadRetention", () => {
   });
 
   it("uses the preview cutoff and treats a remaining deletedAt marker as deleted", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-cutoff-thread");
+    const threadId = ThreadId.make("retention-cutoff-thread");
     const cutoffAt = "2026-07-01T00:00:00.000Z";
     const selectNextPage = vi.fn((input: { readonly cutoffAt: string }) =>
       Effect.succeed(
@@ -276,7 +276,7 @@ describe("runDirectThreadRetention", () => {
   });
 
   it("does not count a still-deleting timeout as skipped", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-pending-thread");
+    const threadId = ThreadId.make("retention-pending-thread");
     const transitionRun = vi.fn(() => Effect.succeed(true));
     let page = 0;
 
@@ -319,7 +319,7 @@ describe("runDirectThreadRetention", () => {
   });
 
   it("does not treat a not-yet-requested delete as skipped", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-idle-thread");
+    const threadId = ThreadId.make("retention-idle-thread");
     let page = 0;
 
     const result = await Effect.runPromise(
@@ -357,7 +357,7 @@ describe("runDirectThreadRetention", () => {
   });
 
   it("counts a delete as skipped after deletingAt clears", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-skipped-thread");
+    const threadId = ThreadId.make("retention-skipped-thread");
     let page = 0;
     let reads = 0;
 

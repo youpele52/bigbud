@@ -1,3 +1,5 @@
+import { reconcileCodexMode } from "./codexAppServerManager.modes.ts";
+import { retireCodexDestination } from "./codexAppServerManager.destination.ts";
 import { EventEmitter } from "node:events";
 
 import {
@@ -10,7 +12,7 @@ import {
   type ProviderTurnStartResult,
   type ProviderUserInputAnswers,
 } from "@bigbud/contracts";
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 import {
   attachProcessListeners,
@@ -98,7 +100,7 @@ export class CodexAppServerManager extends EventEmitter<CodexAppServerManagerEve
   private readonly pendingStarts = new CodexPendingStarts();
 
   private runPromise: (effect: Effect.Effect<unknown, never>) => Promise<unknown>;
-  constructor(services?: ServiceMap.ServiceMap<never>) {
+  constructor(services?: Context.Context<never>) {
     super();
     this.runPromise = services ? Effect.runPromiseWith(services) : Effect.runPromise;
   }
@@ -257,6 +259,9 @@ export class CodexAppServerManager extends EventEmitter<CodexAppServerManagerEve
     this.sessions.delete(threadId);
   }
 
+  setRuntimeMode(expected: ProviderSession, mode: ProviderSession["runtimeMode"]) {
+    return reconcileCodexMode(this.sessions.get(expected.threadId), expected, mode);
+  }
   listSessions(): ProviderSession[] {
     return Array.from(this.sessions.values(), ({ session }) => ({
       ...session,
@@ -382,6 +387,7 @@ export class CodexAppServerManager extends EventEmitter<CodexAppServerManagerEve
   }
 
   private updateSession(context: CodexSessionContext, updates: Partial<ProviderSession>): void {
+    if (updates.status === "error" || updates.status === "ready") retireCodexDestination(context);
     context.session = {
       ...context.session,
       ...updates,

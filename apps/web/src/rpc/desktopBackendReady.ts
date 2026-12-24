@@ -31,7 +31,7 @@ export function waitForDesktopBackendReady(
     ? undefined
     : window.desktopBridge,
   signal?: AbortSignal,
-  options?: { readonly waitForRestart?: boolean },
+  options?: { readonly waitForRestart?: boolean; readonly onReady?: (generation: number) => void },
 ): Promise<void> {
   if (!bridge?.getBackendStartupState || !bridge.onBackendStartupState) {
     return Promise.resolve();
@@ -40,11 +40,13 @@ export function waitForDesktopBackendReady(
   return new Promise((resolve, reject) => {
     let settled = false;
     let receivedUpdate = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let unsubscribe: (() => void) | undefined;
     let abort = noop;
     const finish = (error?: Error) => {
       if (settled) return;
       settled = true;
+      clearTimeout(retry);
       unsubscribe?.();
       signal?.removeEventListener("abort", abort);
       if (error) reject(error);
@@ -56,8 +58,11 @@ export function waitForDesktopBackendReady(
       finish(error);
     };
     const applyState = (state: DesktopBackendStartupState) => {
-      if (isReady(state)) finish();
-      else if (state.status === "failed" && !options?.waitForRestart) {
+      if (settled) return;
+      if (isReady(state)) {
+        finish();
+        options?.onReady?.(state.generation);
+      } else if (state.status === "failed" && !options?.waitForRestart) {
         finish(new DesktopBackendStartupError(state));
       }
     };
@@ -75,13 +80,21 @@ export function waitForDesktopBackendReady(
       return;
     }
     signal?.addEventListener("abort", abort, { once: true });
-    void bridge
-      .getBackendStartupState()
-      .then((state) => {
+    // A restart may already be ready, with no further broadcast to wake us if
+    // invoke failed. Retry only the failed snapshot, never a successful denial.
+    let delay = 250;
+    const read = async () => {
+      if (settled || receivedUpdate) return;
+      try {
+        const state = await bridge.getBackendStartupState();
         if (!receivedUpdate) applyState(state);
-      })
-      .catch(() => {
-        // Keep waiting for the subscribed authoritative state update.
-      });
+      } catch {
+        if (!settled && !receivedUpdate && options?.waitForRestart) {
+          retry = setTimeout(() => void read(), delay);
+          delay = Math.min(delay * 2, 5000);
+        }
+      }
+    };
+    void read();
   });
 }

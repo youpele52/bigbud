@@ -1,12 +1,9 @@
 import { type ProviderKind } from "@bigbud/contracts";
-import type { FloatingAssistantCaller } from "@bigbud/contracts/server/ipc.ts";
 import { useEffect, useMemo, useState } from "react";
 
 import { ProviderModelPicker } from "~/components/chat/provider/ProviderModelPicker";
+import { modelOptionValue } from "~/components/chat/provider/ProviderModelPicker.models";
 import { PROVIDER_DESCRIPTORS } from "~/components/chat/provider/providerDescriptors";
-import { MASCOT_ANIMATIONS } from "~/components/floating-assistant/mascotAssets";
-import { BigbudLogo } from "~/components/sidebar/SidebarProjectItem";
-import { Radio, RadioGroup } from "~/components/ui/radio-group";
 import { getProviderModels } from "~/models/provider";
 import {
   COMPACT_CHAT_MODEL_PREFERENCE_STORAGE_KEY,
@@ -17,6 +14,7 @@ import { BACKEND_SCOPED_STORAGE_OPTIONS, useLocalStorage } from "~/hooks/useLoca
 import { useServerProviders } from "~/rpc/serverState";
 
 import { Switch } from "../ui/switch";
+import { FloatingAssistantAppearanceRow } from "./FloatingAssistantAppearanceRow";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 
 const EMPTY_PROVIDERS: ReturnType<typeof useServerProviders> = [];
@@ -24,7 +22,6 @@ const EMPTY_PROVIDERS: ReturnType<typeof useServerProviders> = [];
 export function FloatingAssistantSettingsSection() {
   const bridge = window.desktopBridge;
   const [enabled, setEnabled] = useState(true);
-  const [caller, setCaller] = useState<FloatingAssistantCaller>("matte");
   const providers = useServerProviders() ?? EMPTY_PROVIDERS;
   const [modelPreference, setModelPreference] = useLocalStorage(
     COMPACT_CHAT_MODEL_PREFERENCE_STORAGE_KEY,
@@ -46,17 +43,19 @@ export function FloatingAssistantSettingsSection() {
     modelPreference?.provider ??
     providers.find((provider) => provider.enabled)?.provider ??
     "codex";
-  const selectedModel =
-    modelPreference?.model ?? modelOptionsByProvider[selectedProvider][0]?.slug ?? "";
+  const firstModel = modelOptionsByProvider[selectedProvider][0];
+  const selectedModel = modelPreference
+    ? modelOptionValue({
+        slug: modelPreference.model,
+        subProviderID: modelPreference.subProviderID,
+      })
+    : firstModel
+      ? modelOptionValue(firstModel)
+      : "";
 
   useEffect(() => {
     if (!bridge?.getFloatingAssistantEnabled) return;
     void bridge.getFloatingAssistantEnabled().then(setEnabled);
-  }, [bridge]);
-
-  useEffect(() => {
-    if (!bridge?.getFloatingAssistantCaller) return;
-    void bridge.getFloatingAssistantCaller().then(setCaller);
   }, [bridge]);
 
   if (!bridge?.setFloatingAssistantEnabled) return null;
@@ -64,7 +63,7 @@ export function FloatingAssistantSettingsSection() {
     <SettingsSection title="Floating assistant">
       <SettingsRow
         title="Enable floating assistant"
-        description="Keeps bigbud running after the main window closes. Quit bigbud stops active local work."
+        description="An open floating chat or mascot keeps bigbud running after the main window closes. Quit bigbud stops active local work."
         control={
           <Switch
             tone="success"
@@ -112,41 +111,7 @@ export function FloatingAssistantSettingsSection() {
           />
         }
       />
-      <SettingsRow
-        title="Floating chat caller"
-        description="Choose the button that opens floating chat. Matte black is the default."
-      >
-        <RadioGroup
-          value={caller}
-          className="mt-3 grid gap-2 sm:grid-cols-3"
-          onValueChange={(value) => {
-            if (value !== "chrome" && value !== "logo" && value !== "matte") return;
-            const update = bridge?.setFloatingAssistantCaller;
-            if (!update) return;
-            const previous = caller;
-            setCaller(value);
-            void update(value).then((updated) => {
-              if (!updated) setCaller(previous);
-            });
-          }}
-        >
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/70 px-3 py-2.5">
-            <Radio value="logo" />
-            <BigbudLogo className="h-4" />
-            <span className="text-sm font-medium">bigbud logo</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/70 px-3 py-2.5">
-            <Radio value="matte" />
-            <img src={MASCOT_ANIMATIONS.matte.okay} alt="" className="size-8 object-contain" />
-            <span className="text-sm font-medium">Matte black</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/70 px-3 py-2.5">
-            <Radio value="chrome" />
-            <img src={MASCOT_ANIMATIONS.chrome.okay} alt="" className="size-8 object-contain" />
-            <span className="text-sm font-medium">Chrome</span>
-          </label>
-        </RadioGroup>
-      </SettingsRow>
+      <FloatingAssistantAppearanceRow />
     </SettingsSection>
   );
 }

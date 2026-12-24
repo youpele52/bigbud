@@ -1,6 +1,6 @@
 import { MessageId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas";
 import { Effect, Fiber, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { ProviderTurnAdmissionsLive } from "../../../persistence/Layers/ProviderTurnAdmissions.ts";
@@ -19,8 +19,8 @@ import {
 } from "../../../orchestration/Layers/ProviderRuntimeIngestion.test.helpers.ts";
 import { deferred, makeMuseTestHost, startInput } from "./Adapter.failures.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const turnId = TurnId.makeUnsafe("queued-turn");
+const threadId = ThreadId.make("thread-1");
+const turnId = TurnId.make("queued-turn");
 const now = "2026-10-29T00:00:00.000Z";
 const layer = Layer.mergeAll(
   ProviderTurnAdmissionsLive,
@@ -64,7 +64,7 @@ describe("Muse simultaneous resume recovery and buffered lifecycle delivery", ()
             const reserved = yield* admissions.reserve({
               namespace: "foreground",
               ownerThreadId: threadId,
-              requestMessageId: MessageId.makeUnsafe("queued-request"),
+              requestMessageId: MessageId.make("queued-request"),
               nativeAdmissionId: turnId,
               turnId,
               fingerprint: "fp",

@@ -1,7 +1,7 @@
 import { CommandId, ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationBootstrapRecipeRepositoryLive } from "../Layers/OrchestrationBootstrapRecipes.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -43,10 +43,10 @@ it.layer(
           assert.equal(columns.find((column) => column.name === name)?.notnull, 0);
         }
         const legacy = {
-          parentCommandId: CommandId.makeUnsafe("legacy-parent"),
+          parentCommandId: CommandId.make("legacy-parent"),
           recipeVersion: "bootstrap-worktree/v1" as const,
           executionTargetId: "local",
-          projectId: ProjectId.makeUnsafe("project-1"),
+          projectId: ProjectId.make("project-1"),
           projectCwd: "/repo/project",
           baseBranch: "main",
           requestedBranch: null,
@@ -63,7 +63,7 @@ it.layer(
         });
         const submission = {
           ...legacy,
-          parentCommandId: CommandId.makeUnsafe("create-only-parent"),
+          parentCommandId: CommandId.make("create-only-parent"),
           recipeVersion: "bootstrap-submission/v1" as const,
           originalPayloadDigestVersion: "command-digest/v1",
           originalPayloadDigest: "original-payload-digest",

@@ -133,7 +133,9 @@ macOS only.
 3. Quit with the default setting while the remote host is unreachable (block SSH first), then check the remote shells after 11 minutes.
 4. Start bigbud without `BIGBUD_TERMINAL_HOST=1` and repeat item 6 on the remote workspace.
 
-**Expected:** the same results as on the local host, including the quit close in item 4 (the remote host gets the close-all within the 3-second quit budget). Memory pressure follows the container's cgroup limit, not the machine's total memory. In step 3 the remote host closes its managed terminals itself after its 10-minute orphan timer. In step 4 nothing is idle-closed: without the flag remote terminals behave as before. An agent older than protocol 1.9 also behaves as before.
+5. With two separate clients on one disposable supervisor, quit one in default mode; verify the other client's original shell responds to fresh input.
+
+**Expected:** the same results as on the local host, including the quit close in item 4 (only verified owned terminals are targeted within the 3-second budget; ambiguous ownership reports incomplete cleanup, never a shared close-all). Memory pressure follows the container's cgroup limit, not the machine's total memory. In step 3 the remote host closes its managed terminals itself after its 10-minute orphan timer. In step 4 nothing is idle-closed: without the flag remote terminals behave as before. An agent older than protocol 1.9 also behaves as before.
 
 ## 13. Direct SSH terminals
 
@@ -153,7 +155,8 @@ macOS only.
 
   Pass when the report's `pass` is `true`: RSS growth ≤ 10% after the first hour, no growth in file descriptors or workspace roots, zero unexpected closes, zero `modelInvalid`, restore p95 ≤ 150 ms, ≥ 99.5% cell-identical restores. Keep the machine awake (`caffeinate -dimsu` on macOS).
 
-- **Release bench on an idle machine:** `bun run --cwd apps/server benchmark:terminal-host -- --runs 3`. Pass: ingest median ≥ 50 MiB/s and peak RSS ≤ 256 MiB.
+- **Idle reference:** `bun run --cwd apps/server benchmark:terminal-host -- --calibrate --runs 3`. Only a non-null `criteria.referenceMiBps` can inform the [November 28 target decision](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-21-terminal-lifecycle-plan.md#L679). Record and review the proposed target before applying it. Calibration cannot qualify a build.
+- **Independent release verification:** `bun run --cwd apps/server benchmark:terminal-host -- --runs 3`. Require `criteria.qualified` to be true: at least three complete idle samples, each meeting the active ingest target (50 MiB/s pending recalibration), < 2% projected CPU at 100 KB/s, mixed and dense serialization p95 ≤ 15 ms, and peak RSS ≤ 256 MiB. Keep the separate real-PTY flow tests; they are not a substitute for this screen-model benchmark.
 - **Dogfood:** at least 2 people use `BIGBUD_TERMINAL_HOST=1` for 7 days. Pass: no lost-terminal reports caused by the host.
 
 ## Results

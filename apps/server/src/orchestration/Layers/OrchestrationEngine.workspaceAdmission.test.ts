@@ -5,7 +5,7 @@ import { CommandId, ThreadId, DEFAULT_PROVIDER_INTERACTION_MODE } from "@bigbud/
 import { afterEach, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { withWorktreeAccess } from "../../git/Layers/WorktreeAccess.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { asProjectId, createOrchestrationSystem, now } from "./OrchestrationEngine.test.helpers.ts";
 
 vi.mock("node:fs/promises", async (original) => {
@@ -26,11 +26,11 @@ it.each(["success", "copy-failure", "commit-failure"] as const)(
     const destination = await fs.mkdtemp(path.join(tmpdir(), "bigbud-workspace-admission-"));
     cleanup.push(() => fs.rm(destination, { recursive: true, force: true }));
     const projectId = asProjectId("admission-project");
-    const threadId = ThreadId.makeUnsafe("admission-thread");
+    const threadId = ThreadId.make("admission-thread");
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("create"),
+        commandId: CommandId.make("create"),
         projectId,
         title: "Managed",
         workspaceRoot: null,
@@ -43,7 +43,7 @@ it.each(["success", "copy-failure", "commit-failure"] as const)(
     await system.run(
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("thread"),
+        commandId: CommandId.make("thread"),
         threadId,
         projectId,
         title: "Owner",
@@ -109,7 +109,7 @@ it.each(["success", "copy-failure", "commit-failure"] as const)(
     const dispatch = system.run(
       system.engine.dispatch({
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe("transfer"),
+        commandId: CommandId.make("transfer"),
         projectId,
         title: project.title,
         executionTargetId: "local",

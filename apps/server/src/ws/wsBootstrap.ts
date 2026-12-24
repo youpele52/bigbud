@@ -102,7 +102,7 @@ export function makeDispatchBootstrapThreadCommand(
     >,
   ): Effect.Effect<{ readonly sequence: number }, OrchestrationDispatchCommandError> {
     return Effect.gen(function* () {
-      const services = yield* Effect.services();
+      const services = yield* Effect.context();
       const runFork = Effect.runForkWith(services);
       const bootstrap = command.bootstrap;
       const { bootstrap: _bootstrap, ...finalTurnStartCommand } = command;
@@ -270,6 +270,9 @@ export function makeDispatchBootstrapThreadCommand(
               modelSelection: bootstrap.createThread.modelSelection,
               runtimeMode: bootstrap.createThread.runtimeMode,
               interactionMode: bootstrap.createThread.interactionMode,
+              ...(bootstrap.createThread.providerModeSelection
+                ? { providerModeSelection: bootstrap.createThread.providerModeSelection }
+                : {}),
               branch: bootstrap.createThread.branch,
               worktreePath: bootstrap.createThread.worktreePath,
               ...(bootstrap.createThread.worktreeBinding

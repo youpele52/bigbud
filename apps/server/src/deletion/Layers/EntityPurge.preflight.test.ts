@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { EntityPurge } from "../Services/EntityPurge.ts";
 import { EntityPurgeLive } from "./EntityPurge.ts";
@@ -74,7 +74,7 @@ it.layer(testLayer)("entity purge baseline preflight", (it) => {
             entity_kind, entity_id, deletion_sequence, deleted_at, covered_by_baseline_sequence
           ) VALUES ('thread', ${threadId}, ${sequence}, ${now}, ${sequence})
         `;
-        jobs.push(yield* purge.requestThread(ThreadId.makeUnsafe(threadId)));
+        jobs.push(yield* purge.requestThread(ThreadId.make(threadId)));
       }
 
       yield* purge.runBatch(jobs);
@@ -103,7 +103,7 @@ it.layer(testLayer)("entity purge baseline preflight", (it) => {
           '{"provider":"codex","model":"test"}', 'full-access', 'default', ${now}, ${now}
         )
       `;
-      const job = yield* purge.requestThread(ThreadId.makeUnsafe("no-marker-thread"));
+      const job = yield* purge.requestThread(ThreadId.make("no-marker-thread"));
       yield* purge.runBatch([job]);
       assert.deepEqual(preflightSequences, []);
     }),
@@ -148,7 +148,7 @@ it.layer(testLayer)("entity purge baseline preflight", (it) => {
             entity_kind, entity_id, deletion_sequence, deleted_at, covered_by_baseline_sequence
           ) VALUES ('thread', ${threadId}, ${sequence}, ${now}, ${sequence})
         `;
-        jobs.push(yield* purge.requestThread(ThreadId.makeUnsafe(threadId)));
+        jobs.push(yield* purge.requestThread(ThreadId.make(threadId)));
       }
       yield* Effect.all(
         jobs.map((job) => purge.run(job)),
@@ -302,7 +302,7 @@ it.layer(testLayer)("entity purge baseline preflight", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const job = yield* purge.requestThread(ThreadId.makeUnsafe("missing-marker-thread"));
+      const job = yield* purge.requestThread(ThreadId.make("missing-marker-thread"));
 
       for (let attempt = 0; attempt < 5; attempt += 1) {
         yield* sql`

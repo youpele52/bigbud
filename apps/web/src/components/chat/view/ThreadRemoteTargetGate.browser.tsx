@@ -44,7 +44,7 @@ const PASSWORD_PROMPT = {
 };
 const PASSWORD_ERROR =
   "SSH password is required for root@ice-2-kg. Re-enter it before using this target.";
-const PROJECT_ID = ProjectId.makeUnsafe("project-remote-gate");
+const PROJECT_ID = ProjectId.make("project-remote-gate");
 const project = {
   id: PROJECT_ID,
   name: "ice-2-kg",
@@ -55,15 +55,15 @@ const project = {
 } as unknown as Project;
 const thread = (id: string, extra: Partial<Thread> = {}) =>
   ({
-    id: ThreadId.makeUnsafe(id),
+    id: ThreadId.make(id),
     projectId: PROJECT_ID,
     worktreePath: null,
     messages: [],
     activities: [],
     ...extra,
   }) as unknown as Thread;
-const THREAD_A = ThreadId.makeUnsafe("remote-gate-a");
-const THREAD_B = ThreadId.makeUnsafe("remote-gate-b");
+const THREAD_A = ThreadId.make("remote-gate-a");
+const THREAD_B = ThreadId.make("remote-gate-b");
 
 function Gate({ threadId }: { readonly threadId: ThreadId }) {
   return (

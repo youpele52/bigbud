@@ -13,7 +13,7 @@ vi.mock("../ui/toast.manager", async (importOriginal) => ({
 
 it("renders no terminal overlay and owns progress toast lifecycle", async () => {
   const props = {
-    threadId: ThreadId.makeUnsafe("terminal-status"),
+    threadId: ThreadId.make("terminal-status"),
     terminalId: "terminal-1",
     terminalLabel: "Terminal 1",
     visible: true,

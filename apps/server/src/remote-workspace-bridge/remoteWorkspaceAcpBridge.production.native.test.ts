@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Ref } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { expect, it } from "vitest";
 
 import { withCursorAcpRuntime } from "../provider/acp/CursorAcpSupport.ts";

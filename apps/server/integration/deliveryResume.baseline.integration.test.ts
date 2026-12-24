@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DESKTOP_SUPERVISOR_REPLAY_BUDGETS } from "../src/desktop-supervisor/desktopSupervisorConfig.ts";

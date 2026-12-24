@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
 import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc.providerProvisioning.ts";
 import { Effect, Layer, Option } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 
 import {
   grantsRuntimeUpdateSetupAuthority,

@@ -66,7 +66,7 @@ pub(super) fn accept(pipe: &OwnedHandle, stopped: &AtomicBool) -> io::Result<()>
     )
     .map(|_| ())
 }
-pub(super) fn started(process: HANDLE) -> io::Result<u64> {
+pub(crate) fn started(process: HANDLE) -> io::Result<u64> {
     let mut creation = FILETIME::default();
     let mut exit = FILETIME::default();
     let mut kernel = FILETIME::default();

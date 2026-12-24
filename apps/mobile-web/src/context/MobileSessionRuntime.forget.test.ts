@@ -52,7 +52,7 @@ function saveUncertain(backendBaseUrl = session.backendBaseUrl) {
     threadId: "same-thread",
   });
   const draft = createMobileComposerDraft({
-    threadId: ThreadId.makeUnsafe("same-thread"),
+    threadId: ThreadId.make("same-thread"),
     prompt: "private draft",
   });
   expect(
@@ -61,7 +61,7 @@ function saveUncertain(backendBaseUrl = session.backendBaseUrl) {
       submitted: {
         command: {
           type: "thread.turn.interrupt",
-          commandId: CommandId.makeUnsafe("original-command"),
+          commandId: CommandId.make("original-command"),
           threadId: draft.threadId,
           createdAt: draft.updatedAt,
         },

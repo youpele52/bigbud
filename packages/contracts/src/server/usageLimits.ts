@@ -67,6 +67,7 @@ export const ServerProviderUsageLimits = Schema.Struct({
     "claude-agent-sdk",
     "codex-app-server",
     "cursor-dashboard",
+    "grok-cli",
     "opencode-go-api",
     "muse-msp",
   ]),

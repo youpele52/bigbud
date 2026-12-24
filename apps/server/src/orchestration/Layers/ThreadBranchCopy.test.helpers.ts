@@ -8,7 +8,7 @@ import {
 import type { StartThreadBranchInput } from "@bigbud/contracts/orchestration/orchestration.branchCopy.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ComputerUse } from "../../computer-use/Services/ComputerUse.ts";
 import { OrchestrationCommandReceiptRepositoryLive } from "../../persistence/Layers/OrchestrationCommandReceipts.ts";
@@ -24,13 +24,13 @@ import { OrchestrationEngineLive } from "./OrchestrationEngine.ts";
 import { OrchestrationProjectionPipelineLive } from "./ProjectionPipeline.ts";
 import { ThreadBranchCopyLive } from "./ThreadBranchCopy.ts";
 
-export const PROJECT = ProjectId.makeUnsafe("branch-copy-project");
-export const SOURCE = ThreadId.makeUnsafe("branch-copy-source");
+export const PROJECT = ProjectId.make("branch-copy-project");
+export const SOURCE = ThreadId.make("branch-copy-source");
 const BASE_MS = Date.parse("2026-01-01T00:00:00.000Z");
 
 export const at = (index: number) => new Date(BASE_MS + index * 1_000).toISOString();
 export const sourceMessageId = (index: number) =>
-  MessageId.makeUnsafe(`source-${String(index).padStart(5, "0")}`);
+  MessageId.make(`source-${String(index).padStart(5, "0")}`);
 
 export function makeBranchCopyRuntime() {
   const engine = OrchestrationEngineLive.pipe(
@@ -55,7 +55,7 @@ export function makeBranchCopyRuntime() {
   const engineOf = () => run(Effect.service(OrchestrationEngineService));
   const copyOf = () => run(Effect.service(ThreadBranchCopy));
   const sql = <A, E>(query: (sql: SqlClient.SqlClient) => Effect.Effect<A, E>) =>
-    run(Effect.flatMap(SqlClient.SqlClient.asEffect(), query));
+    run(Effect.flatMap(SqlClient.SqlClient, query));
 
   /** A source thread whose projection holds `messages` (written straight to the projection). */
   const seedSource = async (
@@ -65,7 +65,7 @@ export function makeBranchCopyRuntime() {
     await run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("branch-copy-project-create"),
+        commandId: CommandId.make("branch-copy-project-create"),
         projectId: PROJECT,
         title: "Branch copy",
         workspaceRoot: "/tmp/branch-copy",
@@ -98,7 +98,7 @@ export function makeBranchCopyRuntime() {
     upToMessageId: MessageId | null,
   ): StartThreadBranchInput => ({
     sourceThreadId: SOURCE,
-    branchThreadId: ThreadId.makeUnsafe(branchThreadId),
+    branchThreadId: ThreadId.make(branchThreadId),
     upToMessageId,
     title: "Source (A)",
     modelSelection: { provider: "codex", model: "gpt-5.4" },
@@ -113,7 +113,7 @@ export function makeBranchCopyRuntime() {
   const waitForCopy = async (branchThreadId: string) => {
     const copy = await copyOf();
     for (let attempt = 0; attempt < 2_000; attempt += 1) {
-      const status = await run(copy.status(ThreadId.makeUnsafe(branchThreadId)));
+      const status = await run(copy.status(ThreadId.make(branchThreadId)));
       if (status && status.state !== "copying") return status;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
@@ -145,7 +145,7 @@ export function makeBranchCopyRuntime() {
 
 export const createCommand = (threadId: ThreadId, title: string) => ({
   type: "thread.create" as const,
-  commandId: CommandId.makeUnsafe(`create-${threadId}`),
+  commandId: CommandId.make(`create-${threadId}`),
   threadId,
   projectId: PROJECT,
   title,

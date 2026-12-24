@@ -56,18 +56,27 @@ export function makeMetadataCoordinator(dependencies: MetadataCoordinatorDepende
         }),
       ),
     );
-    if (metadataWarningRequired(context.configuredPrimary, attempts, context.primaryPath !== null))
-      yield* r.enqueueWarning({
-        jobId,
-        warningId: `metadata-warning:${metadataFingerprint(job.configEpoch)}`,
-        at,
-      });
+    // Call this only once the thread model can no longer recover the job.
+    const warnAboutPrimary = metadataWarningRequired(
+      context.configuredPrimary,
+      attempts,
+      context.primaryPath !== null,
+    )
+      ? r.enqueueWarning({
+          jobId,
+          warningId: `metadata-warning:${metadataFingerprint(job.configEpoch)}`,
+          at,
+        })
+      : Effect.void;
     const retained = attempts.find((a) => a.state === "result-ready");
     if (retained) {
       yield* host.commitResult(job, retained, context);
       return;
     }
     if (attempts.some((a) => metadataAttemptBlocksReplay(a.state))) {
+      // An uncertain call is never replayed, so the job stays here without a result.
+      if (attempts.some((a) => a.stage === "thread-model" && a.state === "uncertain"))
+        yield* warnAboutPrimary;
       return;
     }
     // Terminal settlement atomically persists any eligible final warning in the repository.
@@ -129,6 +138,13 @@ export function makeMetadataCoordinator(dependencies: MetadataCoordinatorDepende
       case "terminal":
         for (const attempt of attempts.filter((a) => a.state === "prepared"))
           yield* r.settleAttempt({ attempt, state: "cancelled", at });
+        // Enqueue before settling the job, because terminal jobs are never scanned again.
+        if (
+          action.state === "exhausted" ||
+          action.state === "unavailable" ||
+          (action.state === "cancelled" && attempts.some((a) => a.stage === "thread-model"))
+        )
+          yield* warnAboutPrimary;
         yield* transition(job, action.state, at);
         return;
       case "wait-model":

@@ -14,7 +14,8 @@ export function getModelSelectionSubProviderID(
 ): string | null {
   return (selection?.provider === "opencode" ||
     selection?.provider === "kilocode" ||
-    selection?.provider === "pi") &&
+    selection?.provider === "pi" ||
+    selection?.provider === "ohMyPi") &&
     typeof selection.subProviderID === "string"
     ? selection.subProviderID
     : null;

@@ -2,6 +2,9 @@
 //! loopback (or an owner-only Unix socket): exposure happens only through
 //! Tailscale Serve, never by binding a public interface.
 
+use bigbud_mobile_protocol::{
+    DEFAULT_CLIENT_RECEIVE_BYTES, DEFAULT_CLIENT_SEND_BYTES, https_authority,
+};
 use std::net::SocketAddr;
 #[cfg(unix)]
 use std::path::PathBuf;
@@ -50,8 +53,8 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            max_inbound_ws_message_bytes: 1024 * 1024,
-            max_outbound_ws_message_bytes: 4 * 1024 * 1024,
+            max_inbound_ws_message_bytes: DEFAULT_CLIENT_SEND_BYTES,
+            max_outbound_ws_message_bytes: DEFAULT_CLIENT_RECEIVE_BYTES,
             max_in_flight_bytes: 32 * 1024 * 1024,
             ws_write_buffer_bytes: 256 * 1024,
             ws_idle_timeout: Duration::from_secs(120),
@@ -87,25 +90,9 @@ pub struct ExternalOrigin {
 
 impl ExternalOrigin {
     pub fn parse(value: &str) -> Result<Self, ConfigError> {
-        let invalid = || ConfigError::InvalidExternalOrigin(value.to_owned());
-        let host = value.strip_prefix("https://").ok_or_else(invalid)?;
-        let host = host.strip_suffix('/').unwrap_or(host);
-        let (name, port) = match host.rsplit_once(':') {
-            Some((name, port)) => (name, Some(port)),
-            None => (host, None),
-        };
-        let name_ok = !name.is_empty()
-            && name.len() <= 253
-            && name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.');
-        let port_ok = port.is_none_or(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
-        if !name_ok || !port_ok {
-            return Err(invalid());
-        }
-        Ok(Self {
-            host: host.to_ascii_lowercase(),
-        })
+        https_authority(value)
+            .map(|host| Self { host })
+            .ok_or_else(|| ConfigError::InvalidExternalOrigin(value.to_owned()))
     }
 
     /// `host[:port]` for the forwarded Host header.

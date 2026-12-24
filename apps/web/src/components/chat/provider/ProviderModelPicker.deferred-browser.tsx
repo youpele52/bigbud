@@ -327,7 +327,7 @@ describe("ProviderModelPicker", () => {
       await vi.waitFor(() => {
         const message = "Provider cannot run on this computer for a remote workspace";
         expect(codex).toHaveAttribute("title", message);
-        expect(codex).toHaveTextContent(message);
+        expect(codex).toMatchTextContent(message);
       });
     } finally {
       await mounted.cleanup();

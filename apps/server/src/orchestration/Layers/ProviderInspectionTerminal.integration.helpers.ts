@@ -11,7 +11,7 @@ import {
   type ProviderSession,
 } from "@bigbud/contracts";
 import { Effect, Exit, Layer, ManagedRuntime, Option, Scope } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { vi } from "vitest";
 import { createHarness } from "./CheckpointReactor.test.helpers.ts";
 import { ProviderRuntimeIngestionLive } from "./ProviderRuntimeIngestion.ts";
@@ -43,9 +43,9 @@ import type { CodexAppServerManager } from "../../codex/codexAppServerManager.ts
 import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
 import { makeInspectionAdmission } from "./ProviderInspectionTerminal.integration.admission.ts";
 
-export const inspectionThreadId = ThreadId.makeUnsafe("thread-1");
-export const inspectionTurnId = TurnId.makeUnsafe("native-inspected-turn");
-export const inspectionMessageId = MessageId.makeUnsafe("accepted-user-prompt");
+export const inspectionThreadId = ThreadId.make("thread-1");
+export const inspectionTurnId = TurnId.make("native-inspected-turn");
+export const inspectionMessageId = MessageId.make("accepted-user-prompt");
 
 function journalRuntime(dbPath: string) {
   const repositories = Layer.mergeAll(
@@ -109,7 +109,7 @@ export async function createInspectionTerminalHarness(
   const sendNative = () =>
     Effect.sync(() => {
       nativeWork();
-      return { threadId: inspectionThreadId, turnId: TurnId.makeUnsafe("next-native-turn") };
+      return { threadId: inspectionThreadId, turnId: TurnId.make("next-native-turn") };
     });
   const startNative = () =>
     Effect.sync(() => {
@@ -191,7 +191,7 @@ export async function createInspectionTerminalHarness(
   await Effect.runPromise(
     h.engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe("seed-running-inspection"),
+      commandId: CommandId.make("seed-running-inspection"),
       threadId: inspectionThreadId,
       session: {
         threadId: inspectionThreadId,
@@ -307,7 +307,7 @@ export async function createInspectionTerminalHarness(
       Effect.runPromise(
         ingestion.reconcileInspection!([
           {
-            eventId: EventId.makeUnsafe("partial-native-plan"),
+            eventId: EventId.make("partial-native-plan"),
             provider: "codex",
             type: "turn.proposed.delta",
             threadId: inspectionThreadId,

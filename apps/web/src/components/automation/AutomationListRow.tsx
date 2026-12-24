@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { type AutomationId } from "@bigbud/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { SquarePenIcon, Trash2Icon } from "lucide-react";
@@ -27,6 +28,7 @@ export function AutomationListRow({
   selected,
   viewingAutomationId,
 }: AutomationListRowProps) {
+  const timestampFormat = useTimestampFormat();
   const api = readNativeApi();
   const navigate = useNavigate();
 
@@ -83,7 +85,7 @@ export function AutomationListRow({
 
       <div className="relative flex min-w-[7.5rem] shrink-0 items-center justify-end">
         <span className="truncate text-xs text-muted-foreground transition-opacity duration-150 group-hover/automation-row:opacity-0 group-focus-within/automation-row:opacity-0">
-          {formatAutomationListTimeLabel(automation)}
+          {formatAutomationListTimeLabel(automation, timestampFormat)}
         </span>
         <div className="absolute inset-y-0 right-0 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/automation-row:opacity-100 group-focus-within/automation-row:opacity-100">
           <Tooltip>

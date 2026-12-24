@@ -29,6 +29,8 @@ export const failUnhandledTurnStart = Effect.fn("failUnhandledTurnStart")(functi
     detail: formatProviderServiceCauseDetail(input.cause),
     failureClass: "unknown",
     createdAt: new Date().toISOString(),
+    expectedStartSequence:
+      thread.pendingTurnStart.requestedSequence !== undefined ? event.sequence : undefined,
     messageId: event.payload.messageId,
   });
 });

@@ -20,7 +20,7 @@ describe("CopilotAdapter session lookup before dispatch", () => {
     return Effect.gen(function* () {
       const adapter = yield* CopilotAdapter;
       const error = yield* Effect.flip(
-        adapter.sendTurn({ threadId: ThreadId.makeUnsafe("thread-missing"), input: "hi" }),
+        adapter.sendTurn({ threadId: ThreadId.make("thread-missing"), input: "hi" }),
       );
       assert.equal(error._tag, "ProviderAdapterSessionNotFoundError");
       expect(error).toMatchObject({ failureClass: "session-dead" });

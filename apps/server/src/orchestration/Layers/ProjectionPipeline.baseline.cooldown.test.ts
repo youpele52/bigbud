@@ -2,7 +2,7 @@ import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Fiber, Option } from "effect";
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -10,7 +10,10 @@ import {
   makeProjectionBaselineCoordinator,
   PROJECTION_BASELINE_FAILURE_COOLDOWN_MS,
 } from "./ProjectionPipeline.baseline.coordination.ts";
-import { emptyBaselinePayloadSource } from "../../persistence/ProjectionBaselineRows.ts";
+import {
+  emptyBaselinePayloadSource,
+  PROJECTION_REPLAY_VERSION,
+} from "../../persistence/ProjectionBaselineRows.ts";
 import type {
   ProjectionBaseline,
   ProjectionBaselineRepositoryShape,
@@ -20,14 +23,14 @@ import { BaseTestLayer } from "./ProjectionPipeline.test.helpers.ts";
 const appendProject = Effect.fn("appendCooldownProject")(function* (name: string) {
   const eventStore = yield* OrchestrationEventStore;
   const now = "2026-08-03T00:00:00.000Z";
-  const projectId = ProjectId.makeUnsafe(`cooldown-project-${name}`);
+  const projectId = ProjectId.make(`cooldown-project-${name}`);
   yield* eventStore.append({
     type: "project.created",
-    eventId: EventId.makeUnsafe(`cooldown-event-${name}`),
+    eventId: EventId.make(`cooldown-event-${name}`),
     aggregateKind: "project",
     aggregateId: projectId,
     occurredAt: now,
-    commandId: CommandId.makeUnsafe(`cooldown-command-${name}`),
+    commandId: CommandId.make(`cooldown-command-${name}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},
@@ -68,7 +71,10 @@ it.layer(BaseTestLayer)("projection baseline cooldown", (it) => {
     Effect.gen(function* () {
       const pipeline = yield* OrchestrationProjectionPipeline;
       const sql = yield* SqlClient.SqlClient;
+      // The first baseline is sealed from live data; only a later one replays events.
       yield* appendProject("failure");
+      yield* pipeline.bootstrap;
+      yield* pipeline.ensureVerifiedBaselineThrough(1);
       yield* appendProject("failure-second");
       yield* pipeline.bootstrap;
       yield* sql`
@@ -105,6 +111,7 @@ const baselineAt = (sequence: number): ProjectionBaseline => ({
   baselineId: sequence,
   sequence,
   formatVersion: 2,
+  replayVersion: PROJECTION_REPLAY_VERSION,
   payloadHash: `hash-${sequence}`,
   verificationStatus: "verified",
   verificationDetail: null,

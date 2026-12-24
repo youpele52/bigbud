@@ -17,9 +17,9 @@ export const inspectedTerminalRecord: InspectionTerminal = {
   nativeThreadId: "native",
   items: [],
   terminal: {
-    eventId: EventId.makeUnsafe("codex-terminal"),
-    threadId: ThreadId.makeUnsafe("journal-owner"),
-    turnId: TurnId.makeUnsafe("native-turn"),
+    eventId: EventId.make("codex-terminal"),
+    threadId: ThreadId.make("journal-owner"),
+    turnId: TurnId.make("native-turn"),
     provider: "codex",
     sessionEpoch: 2,
     createdAt: "2026-10-30T00:00:00.000Z",

@@ -48,8 +48,8 @@ vi.mock("./useThreadTerminalDrawer", async () => {
 
 import { TerminalPanelContent } from "./TerminalPanel";
 
-const THREAD_A = ThreadId.makeUnsafe("thread-a");
-const THREAD_B = ThreadId.makeUnsafe("thread-b");
+const THREAD_A = ThreadId.make("thread-a");
+const THREAD_B = ThreadId.make("thread-b");
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 beforeEach(() => {
@@ -75,7 +75,7 @@ it("switching threads with the right panel open creates no terminal", async () =
     await page.getByRole("button", { name: "New terminal" }).click();
     await expect
       .element(page.getByTestId("thread-terminal-drawer"))
-      .toHaveTextContent(/^thread-a:/);
+      .toMatchTextContent(/^thread-a:/);
     await screen.rerender(<TerminalPanelContent activeThreadId={THREAD_B} />);
     await expect.element(page.getByText("No terminal in this thread.")).toBeVisible();
     await nextFrame();
@@ -94,7 +94,7 @@ it("an explicit open starts a terminal once, and a later thread switch still cre
   try {
     await expect
       .element(page.getByTestId("thread-terminal-drawer"))
-      .toHaveTextContent(/^thread-a:/);
+      .toMatchTextContent(/^thread-a:/);
     expect(page.getByText("No terminal in this thread.").query()).toBeNull();
     expect(useTerminalPanelStore.getState().terminalRequested).toBe(false);
 
@@ -116,7 +116,7 @@ it("an explicit open on a thread that already has a terminal adds none", async (
   try {
     await expect
       .element(page.getByTestId("thread-terminal-drawer"))
-      .toHaveTextContent("thread-a:existing");
+      .toMatchTextContent("thread-a:existing");
     await nextFrame();
     expect(
       useTerminalStateStore.getState().panelTerminalStateByThreadId[THREAD_A]?.terminalIds,

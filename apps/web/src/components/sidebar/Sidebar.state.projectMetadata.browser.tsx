@@ -62,8 +62,8 @@ it("hides dependency-only projects without losing Recent/pinned git and activati
     },
   });
   const screen = await render(<MetadataHarness />);
-  await expect.element(screen.getByTestId("catalog")).not.toHaveTextContent(otherProjectId);
-  await expect.element(screen.getByTestId("cwd")).toHaveTextContent("/srv/dependency");
+  await expect.element(screen.getByTestId("catalog")).not.toMatchTextContent(otherProjectId);
+  await expect.element(screen.getByTestId("cwd")).toMatchTextContent("/srv/dependency");
   expect(mocks.gitTargets).toHaveBeenLastCalledWith(
     expect.arrayContaining([
       expect.objectContaining({
@@ -82,7 +82,7 @@ it("hides dependency-only projects without losing Recent/pinned git and activati
           : project,
       ),
   });
-  await expect.element(screen.getByTestId("cwd")).toHaveTextContent("/srv/reconnected");
+  await expect.element(screen.getByTestId("cwd")).toMatchTextContent("/srv/reconnected");
   const legacyThread = { ...useStore.getState().sidebarThreadsById[otherId]! };
   delete legacyThread.workspaceExecutionTargetId;
   delete legacyThread.executionTargetId;

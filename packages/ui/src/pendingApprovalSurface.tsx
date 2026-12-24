@@ -1,4 +1,4 @@
-import { CircleAlertIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 export const pendingApprovalSurfaceStyles = {
   frame:
@@ -9,12 +9,19 @@ export const pendingApprovalSurfaceStyles = {
     "max-h-28 overflow-auto rounded-lg border border-border/70 bg-muted/35 p-2 text-xs whitespace-pre-wrap break-words text-foreground",
 } as const;
 
-export function PendingApprovalHeader({ summary }: { readonly summary: string }) {
+/** `icon` lets each app pass the pending-request icon it shares with questions. */
+export function PendingApprovalHeader({
+  summary,
+  icon,
+}: {
+  readonly summary: string;
+  readonly icon: ReactNode;
+}) {
   return (
     <header className="flex items-start gap-2 border-b border-warning/20 px-3 py-2.5">
-      <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+      {icon}
       <div className="min-w-0">
-        <p className="font-medium text-sm text-foreground">Approval required</p>
+        <p className="font-medium text-sm text-foreground">Permission needed</p>
         <p className="mt-0.5 text-muted-foreground text-xs">{summary}</p>
       </div>
     </header>

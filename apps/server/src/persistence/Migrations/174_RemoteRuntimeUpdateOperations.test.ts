@@ -1,9 +1,10 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
+import { assertCheckConstraintViolation } from "../SqlConstraint.test.helpers.ts";
 import { RemoteRuntimeUpdateOperationsLive } from "../Layers/RemoteRuntimeUpdateOperations.ts";
 import {
   RemoteRuntimeUpdateOperations,
@@ -77,7 +78,7 @@ it.effect("174 creates the single-flight runtime update operation table on upgra
       sql`UPDATE remote_runtime_update_operations SET live = NULL
         WHERE operation_id = ${record(2).operationId}`,
     );
-    assert.match(String(invalid), /CHECK|constraint/i);
+    assertCheckConstraintViolation(invalid);
     assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 174 }), []);
   }).pipe(
     Effect.provide(

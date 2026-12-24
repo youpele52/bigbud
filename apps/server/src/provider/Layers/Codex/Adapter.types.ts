@@ -6,13 +6,13 @@
 import type { CodexAppServerManager } from "../../../codex/codexAppServerManager.ts";
 import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-bridge/remoteWorkspaceReadiness.ts";
 import type { EventNdjsonLogger } from "../EventNdjsonLogger.ts";
-import type { ServiceMap } from "effect";
+import type { Context } from "effect";
 
 export const PROVIDER = "codex" as const;
 
 export interface CodexAdapterLiveOptions {
   readonly manager?: CodexAppServerManager;
-  readonly makeManager?: (services?: ServiceMap.ServiceMap<never>) => CodexAppServerManager;
+  readonly makeManager?: (services?: Context.Context<never>) => CodexAppServerManager;
   readonly nativeEventLogPath?: string;
   readonly nativeEventLogger?: EventNdjsonLogger;
   readonly remoteWorkspaceReadinessProbe?: RemoteWorkspaceReadinessProbe;

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Expiry revokes tool access, never the reservation for potentially dispatched work. */
 export default Effect.gen(function* () {

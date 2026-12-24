@@ -20,6 +20,25 @@ const forkOf = async (model: Parameters<typeof decide>[0], command = forkCommand
 };
 
 describe("thread.fork decider", () => {
+  it("keeps oh-my-pi model and native access while copying history into an independent fork", async () => {
+    const source = {
+      ...sourceThread({ pairs: 2 }),
+      modelSelection: { provider: "ohMyPi" as const, model: "shared", subProviderID: "fixture" },
+      providerModeSelection: { mode: { option: "chat" }, permissions: { option: "native" } },
+    };
+    const { fork, next } = await forkOf(readModel(source));
+    expect(fork?.modelSelection).toEqual(source.modelSelection);
+    expect(fork?.providerModeSelection).toEqual(source.providerModeSelection);
+    expect(fork?.session).toBeNull();
+    expect(fork?.messages.map((entry) => entry.text)).toEqual(
+      source.messages.map((entry) => entry.text),
+    );
+    expect(fork?.messages.every((entry) => entry.turnId === null)).toBe(true);
+    expect(next.threads.find((thread) => thread.id === source.id)?.messages).toEqual(
+      source.messages,
+    );
+  });
+
   it("copies provider subagent display fields with stale activity", async () => {
     const source = sourceThread({ pairs: 2, tasks: 1 });
     const agent = {
@@ -78,7 +97,7 @@ describe("thread.fork decider", () => {
     });
     expect(fork?.forkOrigin).toMatchObject({
       reason: "manual",
-      forkPointMessageId: MessageId.makeUnsafe("assistant-129"),
+      forkPointMessageId: MessageId.make("assistant-129"),
       failureEventId: null,
     });
     expect(fork?.modelSelection).toEqual(source.modelSelection);
@@ -114,7 +133,7 @@ describe("thread.fork decider", () => {
     const source = sourceThread({
       pairs: 2,
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-uncertain"),
+        turnId: TurnId.make("turn-uncertain"),
         state: "error",
         requestedAt: "2026-10-15T09:59:00.000Z",
         startedAt: "2026-10-15T09:59:00.000Z",
@@ -124,7 +143,7 @@ describe("thread.fork decider", () => {
       extraMessages: [
         message("user-uncertain", "user", 100),
         message("assistant-uncertain", "assistant", 101, {
-          turnId: TurnId.makeUnsafe("turn-uncertain"),
+          turnId: TurnId.make("turn-uncertain"),
         }),
         message("assistant-streaming", "assistant", 102, { streaming: true }),
       ],
@@ -134,7 +153,7 @@ describe("thread.fork decider", () => {
     expect(texts).toHaveLength(4);
     expect(texts.join("\n")).not.toContain("uncertain");
     expect(texts.join("\n")).not.toContain("streaming");
-    expect(fork?.forkOrigin?.forkPointMessageId).toBe(MessageId.makeUnsafe("assistant-1"));
+    expect(fork?.forkOrigin?.forkPointMessageId).toBe(MessageId.make("assistant-1"));
   });
 
   it("is idempotent per fork thread id, per failure and per pending message", async () => {
@@ -234,7 +253,7 @@ describe("thread.fork decider", () => {
       pairs: 2,
       provider: "opencodeV2",
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-uncertain"),
+        turnId: TurnId.make("turn-uncertain"),
         state: "error",
         requestedAt: "2026-10-15T09:59:00.000Z",
         startedAt: "2026-10-15T09:59:00.000Z",
@@ -243,7 +262,7 @@ describe("thread.fork decider", () => {
       } as never,
       extraMessages: [
         message("assistant-uncertain", "assistant", 40, {
-          turnId: TurnId.makeUnsafe("turn-uncertain"),
+          turnId: TurnId.make("turn-uncertain"),
         }),
         pending,
       ],

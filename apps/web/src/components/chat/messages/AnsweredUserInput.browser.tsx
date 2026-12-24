@@ -14,7 +14,7 @@ it("starts collapsed and expands with every question, option description and ans
       answeredAt="2026-10-24T10:05:00.000Z"
       timestampFormat="24-hour"
       input={{
-        requestId: ApprovalRequestId.makeUnsafe("request-1"),
+        requestId: ApprovalRequestId.make("request-1"),
         createdAt: "2026-10-24T10:00:00.000Z",
         questions: [
           {
@@ -76,7 +76,7 @@ it("omits the duplicate generic heading and copies the complete exchange from th
         answeredAt="2026-10-24T10:05:00.000Z"
         timestampFormat="24-hour"
         input={{
-          requestId: ApprovalRequestId.makeUnsafe("request-copy"),
+          requestId: ApprovalRequestId.make("request-copy"),
           createdAt: "2026-10-24T10:00:00.000Z",
           questions: [
             {

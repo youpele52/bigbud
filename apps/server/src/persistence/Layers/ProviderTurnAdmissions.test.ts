@@ -1,7 +1,7 @@
 import { MessageId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Exit } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderTurnAdmissions } from "../Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "./ProviderTurnAdmissions.ts";
@@ -9,11 +9,11 @@ import { SqlitePersistenceMemory } from "./Sqlite.ts";
 
 export const admissionFixture = (request = "request-1") => ({
   namespace: "foreground" as const,
-  ownerThreadId: ThreadId.makeUnsafe("owner-1"),
-  requestMessageId: MessageId.makeUnsafe(request),
+  ownerThreadId: ThreadId.make("owner-1"),
+  requestMessageId: MessageId.make(request),
   binding: {
     provider: "opencodeV2",
-    threadId: ThreadId.makeUnsafe("owner-1"),
+    threadId: ThreadId.make("owner-1"),
     nativeSessionId: "ses_fixture",
     location: "/synthetic",
     runtimeTargetId: "local",
@@ -22,7 +22,7 @@ export const admissionFixture = (request = "request-1") => ({
   },
   fingerprint: "immutable-input-digest",
   nativeAdmissionId: `msg_${request}`,
-  turnId: TurnId.makeUnsafe(`turn-${request}`),
+  turnId: TurnId.make(`turn-${request}`),
   createdAt: "2026-09-30T00:00:00.000Z",
 });
 

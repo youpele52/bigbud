@@ -8,7 +8,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -33,7 +33,7 @@ const createSchedule = (automationId: AutomationId, threadId: ThreadId) =>
     const repository = yield* AutomationScheduleRepository;
     yield* repository.create({
       automationId,
-      projectId: ProjectId.makeUnsafe("project-runs"),
+      projectId: ProjectId.make("project-runs"),
       targetThreadId: threadId,
       title: "Runs",
       prompt: "Test",
@@ -51,54 +51,54 @@ runsTestLayer("AutomationScheduleRepository runs", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-started-runs");
-      const threadId = ThreadId.makeUnsafe("thread-started-runs");
+      const automationId = AutomationId.make("auto-started-runs");
+      const threadId = ThreadId.make("thread-started-runs");
 
       yield* createSchedule(automationId, threadId);
 
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-started"),
+        runId: AutomationRunId.make("run-started"),
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-started"),
-        commandId: CommandId.makeUnsafe("cmd-started"),
+        messageId: MessageId.make("msg-started"),
+        commandId: CommandId.make("cmd-started"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
       });
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-finished"),
+        runId: AutomationRunId.make("run-finished"),
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-finished"),
-        commandId: CommandId.makeUnsafe("cmd-finished"),
+        messageId: MessageId.make("msg-finished"),
+        commandId: CommandId.make("cmd-finished"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T11:00:00.000Z",
         startedAt: "2026-06-16T11:00:00.000Z",
       });
       yield* repository.recordRunFinished({
-        runId: AutomationRunId.makeUnsafe("run-finished"),
+        runId: AutomationRunId.make("run-finished"),
         finishedAt: "2026-06-16T11:05:00.000Z",
       });
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-failed"),
+        runId: AutomationRunId.make("run-failed"),
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-failed"),
-        commandId: CommandId.makeUnsafe("cmd-failed"),
+        messageId: MessageId.make("msg-failed"),
+        commandId: CommandId.make("cmd-failed"),
         triggerKind: "manual",
         scheduledFor: null,
         startedAt: "2026-06-16T12:00:00.000Z",
       });
       yield* repository.recordRunFailed({
-        runId: AutomationRunId.makeUnsafe("run-failed"),
+        runId: AutomationRunId.make("run-failed"),
         finishedAt: "2026-06-16T12:01:00.000Z",
         errorMessage: "Dispatch failed",
       });
 
       const startedRuns = yield* repository.listStartedRuns({ limit: 10 });
       assert.strictEqual(startedRuns.length, 1);
-      assert.strictEqual(startedRuns[0]?.runId, AutomationRunId.makeUnsafe("run-started"));
+      assert.strictEqual(startedRuns[0]?.runId, AutomationRunId.make("run-started"));
     }),
   );
 
@@ -106,17 +106,17 @@ runsTestLayer("AutomationScheduleRepository runs", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-by-message");
-      const threadId = ThreadId.makeUnsafe("thread-by-message");
-      const messageId = MessageId.makeUnsafe("msg-by-message");
+      const automationId = AutomationId.make("auto-by-message");
+      const threadId = ThreadId.make("thread-by-message");
+      const messageId = MessageId.make("msg-by-message");
 
       yield* createSchedule(automationId, threadId);
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-by-message"),
+        runId: AutomationRunId.make("run-by-message"),
         automationId,
         threadId,
         messageId,
-        commandId: CommandId.makeUnsafe("cmd-by-message"),
+        commandId: CommandId.make("cmd-by-message"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
@@ -127,7 +127,7 @@ runsTestLayer("AutomationScheduleRepository runs", (it) => {
       assert.strictEqual(found.value.messageId, messageId);
 
       yield* repository.recordRunFinished({
-        runId: AutomationRunId.makeUnsafe("run-by-message"),
+        runId: AutomationRunId.make("run-by-message"),
         finishedAt: "2026-06-16T10:05:00.000Z",
       });
 
@@ -140,17 +140,17 @@ runsTestLayer("AutomationScheduleRepository runs", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-failed-run");
-      const threadId = ThreadId.makeUnsafe("thread-failed-run");
-      const runId = AutomationRunId.makeUnsafe("run-failed-run");
+      const automationId = AutomationId.make("auto-failed-run");
+      const threadId = ThreadId.make("thread-failed-run");
+      const runId = AutomationRunId.make("run-failed-run");
 
       yield* createSchedule(automationId, threadId);
       yield* repository.recordRunStarted({
         runId,
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-failed-run"),
-        commandId: CommandId.makeUnsafe("cmd-failed-run"),
+        messageId: MessageId.make("msg-failed-run"),
+        commandId: CommandId.make("cmd-failed-run"),
         triggerKind: "manual",
         scheduledFor: null,
         startedAt: "2026-06-16T10:00:00.000Z",

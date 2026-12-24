@@ -21,13 +21,22 @@ message TerminalAgentHooks {
   repeated TerminalAgentHookFile files = 1;
 }
 
+// Capability "terminal.shell-integration" 1.0 (terminal command suggestions plan, Phase 6b).
+//
+// The same generated integration files as `TerminalAgentHooks`, for a PTY that wants bigbud
+// shell markers without agent hooks. The agent installs them and sets only the marker
+// environment: no hook owner, launch broker or launch credentials. Unix remote agents only.
+message TerminalShellIntegration {
+  repeated TerminalAgentHookFile files = 1;
+}
+
 // Agent to client, unsolicited, for a PTY created with agent hooks.
 message TerminalAgentStatus {
   string pty_id = 1;
   // Opaque per-PTY launch identity; a new launch restarts revisions.
   uint64 launch = 2;
   uint64 revision = 3;
-  // "unknown" | "idle" | "working" | "needs-approval" | "finished" | "error"
+  // "unknown" | "idle" | "working" | "needs-approval" | "needs-input" | "finished" | "error"
   string state = 4;
   // Non-zero only on the live edge that completed this turn.
   uint64 completed_turn = 5;

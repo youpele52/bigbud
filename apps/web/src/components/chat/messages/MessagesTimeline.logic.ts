@@ -1,4 +1,6 @@
+import { matchesMaintenanceSummary } from "@bigbud/shared/maintenance.result";
 import { type OrchestrationTask } from "@bigbud/contracts";
+import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { type TimelineEntry, type PendingUserInput } from "../../../logic/session";
 import { type WorkLogEntry } from "../../../logic/session";
 import { type ChatMessage, type ProposedPlan } from "../../../models/types";
@@ -59,7 +61,28 @@ export type MessagesTimelineRow =
       answers?: Readonly<Record<string, unknown>>;
       answeredAt?: string;
     }
+  | {
+      kind: "maintenance-result";
+      id: string;
+      createdAt: string;
+      outcome: "verified-resolved" | "waiting-for-activation" | "blocked" | "unresolved";
+      summary: string;
+    }
   | { kind: "working"; id: string; createdAt: string | null };
+
+type MaintenanceResultOutcome = Extract<
+  MessagesTimelineRow,
+  { kind: "maintenance-result" }
+>["outcome"];
+
+function isMaintenanceResultOutcome(value: unknown): value is MaintenanceResultOutcome {
+  return (
+    value === "verified-resolved" ||
+    value === "waiting-for-activation" ||
+    value === "blocked" ||
+    value === "unresolved"
+  );
+}
 
 export function computeMessageDurationStart(
   messages: ReadonlyArray<TimelineDurationMessage>,
@@ -99,6 +122,7 @@ function isLiveTurnEntry(
 
 export function deriveMessagesTimelineRows(input: {
   timelineEntries: ReadonlyArray<TimelineEntry>;
+  maintenanceActivities?: ReadonlyArray<OrchestrationThreadActivity>;
   completionDividerBeforeEntryId: string | null;
   isWorking: boolean;
   activeTurnStartedAt: string | null;
@@ -209,6 +233,34 @@ export function deriveMessagesTimelineRows(input: {
           : finalAssistantMessageIdByTurnId.get(timelineEntry.message.turnId) ===
             timelineEntry.message.id),
     });
+  }
+
+  const maintenanceRows = (input.maintenanceActivities ?? []).flatMap((activity) => {
+    if (activity.kind !== "maintenance.result") return [];
+    const payload = activity.payload;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+    const outcome = (payload as { outcome?: unknown }).outcome;
+    const summary = activity.summary;
+    if (!isMaintenanceResultOutcome(outcome)) return [];
+    if (
+      !matchesMaintenanceSummary(outcome, (payload as { actionCode?: unknown }).actionCode, summary)
+    )
+      return [];
+    return [
+      {
+        kind: "maintenance-result" as const,
+        id: activity.id,
+        createdAt: activity.createdAt,
+        outcome,
+        summary,
+      },
+    ];
+  });
+  for (const maintenanceRow of maintenanceRows) {
+    const insertionIndex = nextRows.findIndex(
+      (row) => typeof row.createdAt === "string" && row.createdAt > maintenanceRow.createdAt,
+    );
+    nextRows.splice(insertionIndex < 0 ? nextRows.length : insertionIndex, 0, maintenanceRow);
   }
 
   insertHistoricalSubagentRows(nextRows, input.historicalAgents ?? []);

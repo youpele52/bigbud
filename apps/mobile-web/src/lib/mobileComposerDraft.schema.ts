@@ -9,6 +9,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "@bigbud/contracts";
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import * as Schema from "effect/Schema";
 import { OrchestrationCommandRejectionReason } from "@bigbud/contracts/orchestration/orchestration.rpc.ts";
 import { MobileCommandReceiptSource } from "./mobileCommandReceiptSource";
@@ -20,6 +21,8 @@ const MobileDraftThreadSchema = Schema.Struct({
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  modeSelections: Schema.optional(Schema.Record(Schema.String, ProviderModeSelection)),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   modelSelection: Schema.NullOr(ModelSelection),
 });
 

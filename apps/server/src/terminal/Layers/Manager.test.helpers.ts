@@ -6,17 +6,7 @@ import {
   type TerminalOpenInput,
   type TerminalRestartInput,
 } from "@bigbud/contracts";
-import {
-  Duration,
-  Effect,
-  Encoding,
-  FileSystem,
-  Option,
-  PlatformError,
-  Ref,
-  Schedule,
-  Scope,
-} from "effect";
+import { Duration, Effect, FileSystem, Option, PlatformError, Ref, Schedule, Scope } from "effect";
 
 import type { TerminalManagerShape } from "../Services/Manager";
 import {
@@ -31,6 +21,7 @@ import type { RemoteTerminalProcessInspector } from "./Manager.remote-inspection
 import type { TerminalSubprocessChecker } from "./Manager.shell.ts";
 import type { TerminalAgentDetector } from "./Manager.agentDetection";
 import type { TerminalManagerOptions } from "./Manager.types";
+import * as Base64Url from "effect/encoding/Base64Url";
 
 export class FakePtyProcess implements PtyProcess {
   readonly writes: string[] = [];
@@ -193,15 +184,15 @@ export function restartInput(overrides: Partial<TerminalRestartInput> = {}): Ter
 }
 
 export function historyLogName(threadId: string): string {
-  return `terminal_${Encoding.encodeBase64Url(threadId)}.log`;
+  return `terminal_${Base64Url.encode(threadId)}.log`;
 }
 
 export function multiTerminalHistoryLogName(threadId: string, terminalId: string): string {
-  const threadPart = `terminal_${Encoding.encodeBase64Url(threadId)}`;
+  const threadPart = `terminal_${Base64Url.encode(threadId)}`;
   if (terminalId === DEFAULT_TERMINAL_ID) {
     return `${threadPart}.log`;
   }
-  return `${threadPart}_${Encoding.encodeBase64Url(terminalId)}.log`;
+  return `${threadPart}_${Base64Url.encode(terminalId)}.log`;
 }
 
 export function historyLogPath(logsDir: string, threadId = "thread-1"): string {
@@ -253,6 +244,7 @@ export interface CreateManagerOptions {
   ptyAdapter?: FakePtyAdapter;
   releaseWorktreeLease?: (input: { threadId: string; terminalId: string }) => Effect.Effect<void>;
   workSink?: TerminalManagerOptions["workSink"];
+  commandHistorySink?: TerminalManagerOptions["commandHistorySink"];
   terminalHookLifecycle?: TerminalManagerOptions["terminalHookLifecycle"];
   shellIntegrationEnv?: TerminalManagerOptions["shellIntegrationEnv"];
 }
@@ -307,6 +299,7 @@ export const createManager = (
           ? { processKillGraceMs: options.processKillGraceMs }
           : {}),
         ...(options.workSink ? { workSink: options.workSink } : {}),
+        ...(options.commandHistorySink ? { commandHistorySink: options.commandHistorySink } : {}),
         ...(options.terminalHookLifecycle
           ? { terminalHookLifecycle: options.terminalHookLifecycle }
           : {}),

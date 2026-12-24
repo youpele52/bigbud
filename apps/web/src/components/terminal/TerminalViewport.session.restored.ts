@@ -37,8 +37,6 @@ export async function terminalPaneOpen(threadId: string, terminalId: string) {
       terminalSnapshotHostClosed(snapshot) ||
       (options.attachOnly === true && restoredPaneEnded(snapshot)),
     drop: () =>
-      useTerminalStateStore
-        .getState()
-        .removeEndedTerminal(ThreadId.makeUnsafe(threadId), terminalId),
+      useTerminalStateStore.getState().removeEndedTerminal(ThreadId.make(threadId), terminalId),
   };
 }

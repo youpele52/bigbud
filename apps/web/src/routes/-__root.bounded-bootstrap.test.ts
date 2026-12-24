@@ -25,9 +25,9 @@ import {
   runBoundedBootstrap,
 } from "./-__root.bounded-bootstrap";
 
-const project1 = ProjectId.makeUnsafe("project-1");
-const project2 = ProjectId.makeUnsafe("project-2");
-const selectedThread = ThreadId.makeUnsafe("thread-selected");
+const project1 = ProjectId.make("project-1");
+const project2 = ProjectId.make("project-2");
+const selectedThread = ThreadId.make("thread-selected");
 /** Project pages follow the displayed sidebar order (the default client setting). */
 const DISPLAY_ORDER = { sortOrder: "updated_at" } as const;
 
@@ -53,7 +53,7 @@ function makeCatalog(): GetStartupProjectCatalogResult {
 }
 
 function makeThreadPage(projectId: typeof project1): GetProjectThreadSummariesResult {
-  const threadId = projectId === project2 ? selectedThread : ThreadId.makeUnsafe("thread-other");
+  const threadId = projectId === project2 ? selectedThread : ThreadId.make("thread-other");
   return {
     projectionSequence: 11,
     projectId,
@@ -223,7 +223,7 @@ describe("bounded orchestration bootstrap", () => {
       status: "loaded",
       nextCursor: {
         createdAt: "2026-07-29T00:00:00.000Z",
-        messageId: MessageId.makeUnsafe("message-1"),
+        messageId: MessageId.make("message-1"),
       },
     });
     orchestration.getSelectedThreadDetail.mockResolvedValueOnce(makeDetail());
@@ -242,9 +242,9 @@ describe("bounded orchestration bootstrap", () => {
     await runBoundedBootstrap({ api, selectedThreadId: selectedThread, disposed: () => false });
     const cursor = {
       updatedAt: "2026-07-29T00:00:00.000Z",
-      threadId: ThreadId.makeUnsafe("thread-cursor"),
+      threadId: ThreadId.make("thread-cursor"),
     };
-    const nextThread = ThreadId.makeUnsafe("thread-next");
+    const nextThread = ThreadId.make("thread-next");
     useStore.setState({
       threadSummaryCursorByProjectId: { [project2]: cursor },
     });

@@ -93,8 +93,8 @@ describe("event application acknowledgement", () => {
     });
     const command = {
       type: "thread.archive" as const,
-      commandId: CommandId.makeUnsafe("canonical-event-command"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("canonical-event-command"),
+      threadId: ThreadId.make("thread-1"),
     };
     const api = makeApi().api;
     api.orchestration.dispatchCommand = vi.fn(async () => ({ sequence: 11 }));
@@ -160,7 +160,7 @@ describe("event application acknowledgement", () => {
       makeEvent(
         "thread.pinned",
         {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           pinnedAt: "2026-08-26T12:00:00.000Z",
           updatedAt: "2026-08-26T12:00:00.000Z",
         },
@@ -174,7 +174,7 @@ describe("event application acknowledgement", () => {
       makeEvent(
         "thread.pinned",
         {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           pinnedAt: "2026-08-26T12:00:01.000Z",
           updatedAt: "2026-08-26T12:00:01.000Z",
         },
@@ -215,7 +215,7 @@ describe("event application acknowledgement", () => {
         makeEvent(
           "thread.pinned",
           {
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             pinnedAt: "2026-08-26T12:00:00.000Z",
             updatedAt: "2026-08-26T12:00:00.000Z",
           },

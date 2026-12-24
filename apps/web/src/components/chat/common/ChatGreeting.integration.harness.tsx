@@ -10,7 +10,7 @@ import { MessagesTimeline } from "../messages/MessagesTimeline";
 export function ChatGreetingIntegrationHarness() {
   const threadId = useParams({
     strict: false,
-    select: (params) => ThreadId.makeUnsafe(params.threadId!),
+    select: (params) => ThreadId.make(params.threadId!),
   });
   const base = useChatViewBaseState({ threadId });
   const thread = useChatViewThreadDerivedState(base);

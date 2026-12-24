@@ -6,8 +6,8 @@ import { TestClock } from "effect/testing";
 import type { PendingThreadSnooze } from "../../persistence/Services/ProjectionThreads.ts";
 import { startThreadSnoozeDelivery } from "./ThreadOrganizationReactor.snooze.fixture.ts";
 
-const threadA = ThreadId.makeUnsafe("thread-a");
-const threadB = ThreadId.makeUnsafe("thread-b");
+const threadA = ThreadId.make("thread-a");
+const threadB = ThreadId.make("thread-b");
 const at = (ms: number) => new Date(ms).toISOString();
 const snoozed = (threadId: ThreadId, snoozeId: string, untilMs: number) =>
   ({
@@ -160,7 +160,7 @@ it.effect("pages past a full batch and retries failed delivery on the next sweep
     Effect.gen(function* () {
       yield* TestClock.setTime(1_000_000);
       const rows = Array.from({ length: 101 }, (_, index) => ({
-        threadId: ThreadId.makeUnsafe(`thread-${String(index).padStart(3, "0")}`),
+        threadId: ThreadId.make(`thread-${String(index).padStart(3, "0")}`),
         snoozeId: `s-${index}`,
         until: at(500_000),
       }));

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Each run records why the selector skipped threads older than its cutoff, so a run that
 // deletes nothing can say why. NULL means the run predates this column or was never selected.

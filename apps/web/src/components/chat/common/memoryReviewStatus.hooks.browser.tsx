@@ -90,7 +90,7 @@ describe("useMemoryReviewStatus", () => {
 
     expect(page.getByTestId("memory-state").element().textContent).toBe("visible");
     await vi.advanceTimersByTimeAsync(60_000);
-    await expect.element(screen.getByTestId("memory-state")).toHaveTextContent("hidden");
+    await expect.element(screen.getByTestId("memory-state")).toMatchTextContent("hidden");
     expect(page.getByTestId("memory-state").element().dataset.foregroundNowTick).toBe(STARTED_AT);
     expect(page.getByTestId("memory-state").element().dataset.isWorking).toBe("false");
   });
@@ -98,7 +98,7 @@ describe("useMemoryReviewStatus", () => {
   it("requires a connected socket that is not actively reconnecting", async () => {
     const activities = [startedActivity("job-connection", "2026-09-13T12:01:00.000Z")];
     const screen = await render(<MemoryReviewHarness activities={activities} />);
-    await expect.element(screen.getByTestId("memory-state")).toHaveTextContent("visible");
+    await expect.element(screen.getByTestId("memory-state")).toMatchTextContent("visible");
 
     mocks.status = {
       ...mocks.status!,
@@ -106,11 +106,11 @@ describe("useMemoryReviewStatus", () => {
       reconnectPhase: "waiting",
     };
     await screen.rerender(<MemoryReviewHarness activities={activities} />);
-    await expect.element(screen.getByTestId("memory-state")).toHaveTextContent("hidden");
+    await expect.element(screen.getByTestId("memory-state")).toMatchTextContent("hidden");
 
     mocks.status = connectedStatus();
     await screen.rerender(<MemoryReviewHarness activities={activities} />);
-    await expect.element(screen.getByTestId("memory-state")).toHaveTextContent("visible");
+    await expect.element(screen.getByTestId("memory-state")).toMatchTextContent("visible");
   });
 
   it("clears the expiry timeout when the attempt changes and when it unmounts", async () => {

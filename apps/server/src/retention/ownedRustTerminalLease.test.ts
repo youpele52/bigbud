@@ -1,7 +1,7 @@
 import { it, expect } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as Statement from "effect/unstable/sql/Statement";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite.ts";
 import {
   resetRetentionTestRows,

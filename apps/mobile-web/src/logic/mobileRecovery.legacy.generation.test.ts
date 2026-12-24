@@ -43,7 +43,7 @@ describe("legacy recovery generation fencing", () => {
 
     controller.start();
     await settle();
-    const selected = controller.selectThread(ThreadId.makeUnsafe("thread-1"));
+    const selected = controller.selectThread(ThreadId.make("thread-1"));
     await settle();
     const summary = controller.refresh(null);
     await summary;

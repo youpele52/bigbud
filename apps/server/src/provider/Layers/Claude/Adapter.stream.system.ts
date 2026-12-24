@@ -20,6 +20,7 @@ import { PROVIDER } from "./Adapter.types.ts";
 import type { TurnHandlers } from "./Adapter.stream.turn.ts";
 import { isClaudeTaskSystemMessage, makeTaskSystemHandler } from "./Adapter.stream.system.tasks.ts";
 import { normalizeMcpServerStatuses, redactedMcpRuntimePayload } from "../../providerMcp.ts";
+import { decodeClaudeRetryLimit } from "./Adapter.stream.rateLimits.ts";
 import { makeSdkTelemetryHandler } from "./Adapter.stream.system.telemetry.ts";
 import type { SubagentHandlers } from "./Adapter.stream.subagents.ts";
 import { countClaudeSdkMessage, makeMiscSystemHandlers } from "./Adapter.stream.system.misc.ts";
@@ -78,6 +79,23 @@ export const makeSystemHandlers = (deps: SystemHandlerDeps) => {
 
     if (isClaudeTaskSystemMessage(message)) {
       return yield* handleTaskSystemMessage(context, message, base);
+    }
+    if (
+      (message.subtype === "init" || message.subtype === "status") &&
+      "permissionMode" in message &&
+      typeof message.permissionMode === "string" &&
+      message.permissionMode !== context.effectivePermissionMode
+    ) {
+      // The SDK moved independently. A declined request must force the next
+      // turn to reassert the last approved permission mode.
+      context.effectivePermissionMode = undefined;
+      const modeStamp = yield* makeEventStamp();
+      yield* offerRuntimeEvent(context, {
+        ...base,
+        ...modeStamp,
+        type: "session.configured",
+        payload: { config: { providerModeId: message.permissionMode } },
+      });
     }
     switch (message.subtype) {
       case "init": {
@@ -168,6 +186,13 @@ export const makeSystemHandlers = (deps: SystemHandlerDeps) => {
       case "api_retry": {
         const retry = decodeClaudeApiRetryMessage(message);
         if (!retry) return yield* invalid(context, message);
+        const rateLimits = decodeClaudeRetryLimit(message);
+        if (rateLimits)
+          yield* offerRuntimeEvent(context, {
+            ...base,
+            type: "account.rate-limits.updated",
+            payload: { rateLimits },
+          });
         yield* turn.emitRuntimeWarning(context, "Claude API request retry scheduled.", {
           attempt: retry.attempt,
           maxRetries: retry.maxRetries,

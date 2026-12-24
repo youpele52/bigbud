@@ -2,12 +2,13 @@
  * Host-wide lifecycle controls of a remote-agent host, reached through one PTY's current
  * connection (plan §7.2, §8.7, §14). Remote hosts have no generation registry like the local
  * host, so the server drives each remote host over the connection its terminals already use:
- * the policy push, quit close-all and host-wide notices. Every request is feature-detected, so an
+ * the policy push, targeted quit and host-wide notices. Every request is feature-detected, so an
  * agent before protocol 1.9 never sees an unknown frame.
  *
  * @module remoteAgentPtyClient.hostWide
  */
-import type { PtyHostWideControl } from "../terminal/Services/PTY.ts";
+import { closeOwnedRemotePtys } from "./remoteAgentPtyClient.quit.ts";
+import type { PtyHostWideControl, PtyQuitTarget } from "../terminal/Services/PTY.ts";
 import type { RemoteAgentConnection } from "./remoteAgentConnection.ts";
 import {
   makeRemoteAgentHostControls,
@@ -29,12 +30,16 @@ export function remoteAgentConnectionKey(connection: object): string {
   return `remote-connection-${id}`;
 }
 
-export function remoteAgentPtyHostWide(connection: () => Connection): PtyHostWideControl {
+export function remoteAgentPtyHostWide(
+  connection: () => Connection,
+  quitTargets: ReadonlyArray<PtyQuitTarget> = [],
+): PtyHostWideControl {
   const controls = makeRemoteAgentHostControls(async () => connection());
   return {
     connectionKey: () => remoteAgentConnectionKey(connection()),
     updatePolicy: controls.updatePolicy,
-    closeAll: controls.closeAll,
+    quitTargets,
+    closeOwned: async (targets, signal) => closeOwnedRemotePtys(connection(), targets, signal),
     subscribe: async (listener) => subscribeRemoteAgentLifecycleEvents(connection(), listener),
   };
 }

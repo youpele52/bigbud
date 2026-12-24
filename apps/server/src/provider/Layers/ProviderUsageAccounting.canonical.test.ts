@@ -6,7 +6,6 @@ import {
 } from "./ProviderUsageAccounting.canonical.ts";
 import { makeTokenUsageAccounting } from "./ProviderUsageAccounting.ts";
 import { claudeCanonicalUsage } from "./Claude/Adapter.usage.ts";
-import { normalizeOpencodeUsage } from "./Opencode/Adapter.usage.ts";
 
 describe("canonical usage counters", () => {
   it("rejects fractional, negative, nonfinite and unsafe counters", () => {
@@ -56,21 +55,5 @@ describe("canonical usage counters", () => {
         true,
       ),
     ).toMatchObject({ outputTokens: null, subtotal: 10, completeness: "partial" });
-  });
-  it("keeps OpenCode cache write and unresolved reasoning without blind addition", () => {
-    expect(
-      normalizeOpencodeUsage({
-        input: 10,
-        output: 5,
-        reasoning: 30,
-        cache: { read: 20, write: 40 },
-      })?.canonical,
-    ).toMatchObject({
-      subtotal: 75,
-      cacheWriteTokens: 40,
-      outputTokens: null,
-      reasoningTokens: null,
-      raw: { reasoning: 30 },
-    });
   });
 });

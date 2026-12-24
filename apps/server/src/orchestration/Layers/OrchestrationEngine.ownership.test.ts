@@ -6,8 +6,8 @@ import { expect, vi } from "vitest";
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import { makeThreadOwnershipResolver } from "./OrchestrationEngine.ownership.ts";
 
-const projectId = ProjectId.makeUnsafe("project-canonical-owner");
-const threadId = ThreadId.makeUnsafe("thread-canonical-owner");
+const projectId = ProjectId.make("project-canonical-owner");
+const threadId = ThreadId.make("thread-canonical-owner");
 
 it.effect("never reports absent when canonical identity outlives its projection", () =>
   Effect.gen(function* () {

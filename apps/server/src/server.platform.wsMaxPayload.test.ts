@@ -7,19 +7,19 @@ import { join } from "node:path";
 
 import { WS_MAX_INBOUND_MESSAGE_BYTES } from "@bigbud/contracts/constants/websocket.constant.ts";
 import { Effect, Exit, Layer, Scope } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { remoteUnixHttpServerLive } from "./server.platform.ts";
 import { serveIsolatedRemoteRoutes } from "./server.remote.listener.ts";
 
 /**
- * E4c second review, finding 13: the WebSocket message limit reaches both runtimes, so a lost
- * dependency patch (`patches/@effect%2Fplatform-{node,bun}@…`) fails here. Node: the
- * production listener refuses a frame declaring one byte over 128 MiB at once (close 1009) and
- * keeps one declaring exactly 128 MiB open (it waits for the payload). Bun can't run under
- * Vitest, so its check is that the installed `BunHttpServer` passes the option through and
- * that the platform layer sets it.
+ * E4c second review, finding 13: the WebSocket message limit reaches both runtimes through
+ * Effect's built-in `websocket` server options (`maxPayload` for Node's `ws`,
+ * `maxPayloadLength` for Bun). Node: the production listener refuses a frame declaring one byte
+ * over 128 MiB at once (close 1009) and keeps one declaring exactly 128 MiB open (it waits for
+ * the payload). Bun can't run under Vitest, so its check is that the installed `BunHttpServer`
+ * forwards `websocket` options to `Bun.serve` and that the platform layer sets the limit.
  */
 const EchoRoute = HttpRouter.add(
   "GET",
@@ -27,7 +27,10 @@ const EchoRoute = HttpRouter.add(
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const socket = yield* request.upgrade;
-    yield* socket.runRaw(() => {});
+    // Drain until the peer goes away; the limit is enforced before frames reach the reader.
+    yield* Effect.scoped(
+      Effect.flatMap(socket.reader, (reader) => Effect.forever(reader.pull)),
+    ).pipe(Effect.ignore);
     return HttpServerResponse.empty();
   }).pipe(Effect.orDie),
 );
@@ -110,9 +113,14 @@ describe("WebSocket message limit (E4c second review)", () => {
   it("Bun's server receives the same limit", () => {
     const require = createRequire(import.meta.url);
     const bun = readFileSync(require.resolve("@effect/platform-bun/BunHttpServer"), "utf8");
-    expect(bun).toContain("maxPayloadLength: webSocketMaxPayload");
+    expect(bun).toMatch(/websocket: \{\s*\.\.\.websocket,/);
     const platform = readFileSync(new URL("./server.platform.ts", import.meta.url), "utf8");
-    expect(platform.match(/webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES/g)?.length).toBe(4);
+    expect(
+      platform.match(/websocket: \{ maxPayloadLength: WS_MAX_INBOUND_MESSAGE_BYTES \}/g)?.length,
+    ).toBe(2);
+    expect(
+      platform.match(/websocket: \{ maxPayload: WS_MAX_INBOUND_MESSAGE_BYTES \}/g)?.length,
+    ).toBe(2);
     expect(WS_MAX_INBOUND_MESSAGE_BYTES).toBe(128 * 1024 * 1024);
   });
 });

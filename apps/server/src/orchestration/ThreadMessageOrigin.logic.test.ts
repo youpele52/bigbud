@@ -7,13 +7,13 @@ import {
 } from "./ThreadMessageOrigin.logic.ts";
 
 const source = {
-  id: ThreadId.makeUnsafe("source"),
-  projectId: ProjectId.makeUnsafe("project"),
+  id: ThreadId.make("source"),
+  projectId: ProjectId.make("project"),
   title: "Trusted source",
   deletedAt: null,
 };
 const message: OrchestrationMessage = {
-  id: MessageId.makeUnsafe("seed"),
+  id: MessageId.make("seed"),
   role: "user",
   text: "Continue",
   originSegments: [
@@ -48,7 +48,7 @@ describe("verifiedOrchestraAssignmentSegments", () => {
   it("verifies a first-turn child assignment from persisted parent lineage", () => {
     const child = {
       ...source,
-      id: ThreadId.makeUnsafe("child"),
+      id: ThreadId.make("child"),
       parentThread: { threadId: source.id, title: source.title },
       latestTurn: null,
     };
@@ -72,8 +72,8 @@ describe("verifiedOrchestraAssignmentSegments", () => {
   it("rejects a spoofed parent and a non-first turn", () => {
     const child = {
       ...source,
-      id: ThreadId.makeUnsafe("child"),
-      parentThread: { threadId: ThreadId.makeUnsafe("other"), title: "Other" },
+      id: ThreadId.make("child"),
+      parentThread: { threadId: ThreadId.make("other"), title: "Other" },
       latestTurn: null,
     };
     expect(
@@ -118,7 +118,7 @@ describe("verifiedSeedOriginSegments", () => {
   });
 
   it("verifies a sibling handoff through server-known parent lineage", () => {
-    const parent = { ...source, id: ThreadId.makeUnsafe("parent") };
+    const parent = { ...source, id: ThreadId.make("parent") };
     const sibling = { ...source, parentThread: { threadId: parent.id, title: parent.title } };
     expect(
       verifiedSeedOriginSegments({
@@ -136,7 +136,7 @@ describe("verifiedSeedOriginSegments", () => {
   });
 
   it("drops a source whose asserted parent is not backed by server lineage", () => {
-    const parent = { ...source, id: ThreadId.makeUnsafe("other"), title: "Other" };
+    const parent = { ...source, id: ThreadId.make("other"), title: "Other" };
     expect(
       verifiedSeedOriginSegments({
         message,

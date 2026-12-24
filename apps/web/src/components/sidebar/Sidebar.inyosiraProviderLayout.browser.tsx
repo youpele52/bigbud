@@ -50,7 +50,7 @@ vi.mock("./SidebarProjectTerminals", () => ({ SidebarProjectTerminals: () => nul
 vi.mock("./Sidebar.inyosiraStatus", () => ({ InyosiraStatus: () => null }));
 
 const shared = {
-  routeThreadId: ThreadId.makeUnsafe("first"),
+  routeThreadId: ThreadId.make("first"),
   selectedThreadIds: new Set<ThreadId>(),
   favoriteThreadIds: new Set<ThreadId>(),
   threadJumpLabelById: new Map(),
@@ -60,8 +60,8 @@ const shared = {
 
 function makeThread(id: string): SidebarThreadSummary {
   return {
-    id: ThreadId.makeUnsafe(id),
-    projectId: ProjectId.makeUnsafe("project"),
+    id: ThreadId.make(id),
+    projectId: ProjectId.make("project"),
     title: `Thread ${id}`,
     interactionMode: "default",
     session: {

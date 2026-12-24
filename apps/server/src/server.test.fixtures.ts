@@ -4,8 +4,8 @@ import { Layer } from "effect";
 import { ProjectFaviconResolverLive } from "./project/Layers/ProjectFaviconResolver.ts";
 import { WorkspaceRuntimeLayerLive } from "./workspace-runtime/Layers/WorkspaceRuntime.ts";
 
-export const defaultProjectId = ProjectId.makeUnsafe("project-default");
-export const defaultThreadId = ThreadId.makeUnsafe("thread-default");
+export const defaultProjectId = ProjectId.make("project-default");
+export const defaultThreadId = ThreadId.make("thread-default");
 export const defaultModelSelection = {
   provider: "codex",
   model: "gpt-5-codex",

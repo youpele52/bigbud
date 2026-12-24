@@ -20,7 +20,7 @@ describe("ReadModelResidencySweeper", () => {
       }) =>
         Effect.gen(function* () {
           for (const id of ["live", "terminal", "idle"]) {
-            held[id] = yield* isHeld(ThreadId.makeUnsafe(id));
+            held[id] = yield* isHeld(ThreadId.make(id));
           }
           return { evicted: 1, resident: 2 };
         }),

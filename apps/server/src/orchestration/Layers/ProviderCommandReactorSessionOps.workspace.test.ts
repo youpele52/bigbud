@@ -39,9 +39,9 @@ async function fixture() {
     ),
     isInsideWorkTree: vi.fn(() => Effect.succeed(true)),
   } as unknown as GitCoreShape;
-  const projectId = ProjectId.makeUnsafe("workspace-project");
+  const projectId = ProjectId.make("workspace-project");
   const thread = {
-    id: ThreadId.makeUnsafe("workspace-thread"),
+    id: ThreadId.make("workspace-thread"),
     projectId,
     workspaceExecutionTargetId: "local",
     worktreePath: null,

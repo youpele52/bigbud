@@ -1,5 +1,5 @@
 import { ProviderKind, ThreadId, TrimmedNonEmptyString, TurnId } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -43,7 +43,7 @@ export interface SkillChangeProposalRepositoryShape {
   }) => Effect.Effect<void, PersistenceSqlError>;
 }
 
-export class SkillChangeProposalRepository extends ServiceMap.Service<
+export class SkillChangeProposalRepository extends Context.Service<
   SkillChangeProposalRepository,
   SkillChangeProposalRepositoryShape
 >()("t3/persistence/Services/SkillChangeProposals/SkillChangeProposalRepository") {}

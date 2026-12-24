@@ -152,3 +152,35 @@ describe("joinWorkspaceEntryPath", () => {
     expect(result).toBe("/Users/alice/G Drive/Apply/Resumes/index.html");
   });
 });
+
+describe("workspace item identity", () => {
+  const entry = { name: "Plan.md", path: "/state/notes/plan.md", entryKind: "file" };
+
+  it("round-trips note identity and leaves plain entries without it", () => {
+    const workspaceItem = { kind: "note", id: "note-1", projectId: null };
+    expect(parseFilesPanelDragEntry(JSON.stringify({ ...entry, workspaceItem }))).toEqual({
+      ...entry,
+      workspaceItem,
+    });
+    expect(parseFilesPanelDragEntry(JSON.stringify(entry))).toEqual(entry);
+  });
+
+  it("drops malformed workspace item identity but keeps the path drop", () => {
+    for (const workspaceItem of [
+      { kind: "folder", id: "x", projectId: null },
+      { kind: "note", id: "", projectId: null },
+      { kind: "note", id: "   ", projectId: null },
+      { kind: "note", id: "note-1" },
+      { kind: "note", id: "x".repeat(256), projectId: null },
+    ]) {
+      expect(parseFilesPanelDragEntry(JSON.stringify({ ...entry, workspaceItem }))).toEqual(entry);
+    }
+  });
+
+  it("decodes identity with the server contract (trimmed ids)", () => {
+    const workspaceItem = { kind: "kanban-card", id: " card-1 ", projectId: " project-1 " };
+    expect(
+      parseFilesPanelDragEntry(JSON.stringify({ ...entry, workspaceItem }))?.workspaceItem,
+    ).toEqual({ kind: "kanban-card", id: "card-1", projectId: "project-1" });
+  });
+});

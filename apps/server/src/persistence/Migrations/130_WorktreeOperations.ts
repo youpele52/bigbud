@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { installWorktreeOperationGuards } from "./WorktreeOperationGuards.ts";
 
 /** Durable reservations survive process loss; runtime leases already own spawn admission. */

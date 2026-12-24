@@ -1,11 +1,11 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import type { PeerPairing } from "@bigbud/contracts/server/remotePeer.pairing.ts";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
 
 /** The change would silently invalidate an active grant (different ceiling or key). */
-export class PeerPairingConflict extends Schema.TaggedErrorClass<PeerPairingConflict>()(
+export class PeerPairingConflict extends Schema.TaggedError<PeerPairingConflict>()(
   "PeerPairingConflict",
   { detail: Schema.String },
 ) {}
@@ -47,7 +47,7 @@ export interface PeerPairingRepositoryShape {
   readonly remove: (pairingId: string) => Effect.Effect<boolean, PeerPairingRepositoryError>;
 }
 
-export class PeerPairingRepository extends ServiceMap.Service<
+export class PeerPairingRepository extends Context.Service<
   PeerPairingRepository,
   PeerPairingRepositoryShape
 >()("bigbud/persistence/PeerPairingRepository") {}

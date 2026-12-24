@@ -15,13 +15,15 @@ then replays from the verified cursor. An unavailable replay suffix or
 exhausted recovery budget is surfaced as a fenced fallback; it does not permit
 an unsafe supervisor switchback.
 
-Runtime modes are deliberate:
+The [server configuration](../../apps/server/src/desktop-supervisor/desktopSupervisorConfig.ts) selects the runtime mode:
 
-- packaged desktop with a valid configured binary: `supervisor`;
-- standalone server: `direct-unmanaged`, unless explicitly enabled;
-- unsupported or invalid packaged setup: `fallback-fenced`.
+- `BIGBUD_DESKTOP_SUPERVISOR_ENABLED=0` selects `direct-unmanaged`, even when packaged.
+- Packaged desktop enables supervision by default. A standalone server uses `direct-unmanaged` unless `BIGBUD_DESKTOP_SUPERVISOR_ENABLED=1`.
+- With supervision enabled, an existing `BIGBUD_DESKTOP_SUPERVISOR_BINARY` path selects `supervisor`. A missing or nonexistent path selects `fallback-fenced`.
 
-The framed stdin/stdout protocol in `protocol/desktop-supervisor/v1.proto`
+The [server](../../apps/server/src/desktop-supervisor/desktopSupervisorProtocol.ts) advertises protocol 1.5 and requires at least minor 3 within major 1. Version 1.5 adds link state and milliseconds since the last owner frame to metrics snapshots. Treat unspecified state from older supervisors as unknown.
+
+The [framed stdin/stdout protocol](../../protocol/desktop-supervisor/v1.proto)
 defines the handshake, consumer generations, replay cursor, acknowledgements,
 timeouts, duplicate handling, and bounded queues. Since protocol 1.4 the
 supervisor fills `Heartbeat.suspended_millis` when it echoes a heartbeat: the

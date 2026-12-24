@@ -52,6 +52,21 @@ describe("provider capability context", () => {
       expect(result).toContain("do not send unsolicited game suggestions");
     },
   );
+  it("names the non-colliding OMP browser and desktop tools", () => {
+    const result = buildCapabilityAwareProviderInput({
+      provider: "ohMyPi",
+      providerInputText: "User prompt",
+      catalog: BIGBUD_CAPABILITY_CATALOG,
+      thread,
+      memoryContext: "",
+      agentBrowserPreference: "bigbud",
+      contextRole: "main",
+      state: createProviderCapabilityContextState(),
+    });
+    expect(result).toContain("`bigbud_browser`");
+    expect(result).toContain("`bigbud_computer_use`");
+    expect(result).not.toContain("Use the `browser` tool for the bigbud browser.");
+  });
   it("injects bigbud browser default and explicit override semantics", () => {
     const result = buildInput(createProviderCapabilityContextState());
 

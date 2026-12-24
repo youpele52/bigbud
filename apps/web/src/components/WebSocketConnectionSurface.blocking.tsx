@@ -1,3 +1,6 @@
+import type { TimestampFormat } from "@bigbud/contracts/settings";
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { ConnectIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertTriangle, CloudOff, LoaderCircle, RotateCw } from "lucide-react";
@@ -12,20 +15,15 @@ import { socketDiagnosticUrl } from "../rpc/wsConnectionDiagnostics";
 import { reconnectConfigurationFromUi } from "./WebSocketConnectionSurface.configRecovery";
 import type { DesktopBackendStartupState } from "@bigbud/contracts/server/ipc.desktop.ts";
 
-const connectionTimeFormatter = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  month: "short",
-  second: "2-digit",
-});
-
-export function formatConnectionMoment(isoDate: string | null): string | null {
+export function formatConnectionMoment(
+  isoDate: string | null,
+  timestampFormat: TimestampFormat,
+): string | null {
   if (!isoDate) {
     return null;
   }
 
-  return connectionTimeFormatter.format(new Date(isoDate));
+  return formatClock(isoDate, timestampFormat, "date-time");
 }
 
 function buildBlockingCopy(
@@ -207,6 +205,7 @@ export function WebSocketBlockingState({
   readonly desktopStartup: DesktopBackendStartupState | null;
   readonly configReadiness?: ServerConfigReadiness;
 }) {
+  const timestampFormat = useTimestampFormat();
   const technicalDetails = desktopStartup ? buildStartupTechnicalDetails(desktopStartup) : null;
   const ownershipFailure =
     desktopStartup?.ownershipRecovery?.phase === "yielded" ||
@@ -244,7 +243,10 @@ export function WebSocketBlockingState({
                 title: "Starting bigbud",
               }
             : buildBlockingCopy(uiState, status, configReadiness);
-  const disconnectedAt = formatConnectionMoment(status.disconnectedAt ?? status.lastErrorAt);
+  const disconnectedAt = formatConnectionMoment(
+    status.disconnectedAt ?? status.lastErrorAt,
+    timestampFormat,
+  );
   const Icon =
     desktopStartup?.status === "failed" || desktopStartup?.status === "timedOut"
       ? AlertTriangle

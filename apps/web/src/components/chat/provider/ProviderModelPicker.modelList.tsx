@@ -1,5 +1,6 @@
 import { type ProviderKind } from "@bigbud/contracts";
-import { useMemo, useRef, useState, type ComponentProps } from "react";
+import { useContext, useMemo, useState, type ComponentProps } from "react";
+import { CompactDropdownContext, revealDropdownSelection } from "../../ui/compactDropdown";
 import { useIncrementalList } from "~/hooks/useIncrementalList";
 import { SearchableMenuList } from "../../ui/SearchableMenuList";
 import { MenuGroup, MenuGroupLabel, MenuRadioGroup, MenuRadioItem } from "../../ui/menu";
@@ -50,7 +51,7 @@ export function ModelList({
   itemLabelClassName?: string | undefined;
 }) {
   const [query, setQuery] = useState("");
-  const listBodyRef = useRef<HTMLDivElement>(null);
+  const compact = useContext(CompactDropdownContext);
   const hasSearchQuery = query.trim().length > 0;
   const setupLabel =
     provider === "opencodeV2" ? "Native availability unverified" : "Provider not connected";
@@ -69,8 +70,20 @@ export function ModelList({
         option.group?.toLowerCase().includes(normalizedQuery),
     );
   }, [hasSearchQuery, query, visibleOptions]);
+  const revealSelection = compact && !hasSearchQuery && selectedValue !== "";
+  // Keep the first page bounded even when the saved choice is deep in the catalog.
+  const pageOptions = useMemo(() => {
+    if (
+      !revealSelection ||
+      recentOptions?.some((option) => modelOptionValue(option) === selectedValue)
+    )
+      return filtered;
+    const index = filtered.findIndex((option) => modelOptionValue(option) === selectedValue);
+    if (index < INITIAL_VISIBLE_MODEL_COUNT) return filtered;
+    return [filtered[index]!, ...filtered.slice(0, index), ...filtered.slice(index + 1)];
+  }, [filtered, recentOptions, revealSelection, selectedValue]);
   const modelList = useIncrementalList({
-    items: filtered,
+    items: pageOptions,
     resetKey: JSON.stringify([provider, query]),
     initialCount: INITIAL_VISIBLE_MODEL_COUNT,
     increment: VISIBLE_MODEL_COUNT_INCREMENT,
@@ -94,7 +107,7 @@ export function ModelList({
       onBack={onBack}
       bodyProps={
         {
-          ref: listBodyRef,
+          ref: revealSelection ? revealDropdownSelection : undefined,
           "data-testid": "provider-model-list-scroll",
           onScroll: (event) => modelList.onScroll(event.currentTarget),
           onWheel: (event) => modelList.onWheel(event.currentTarget, event.deltaY),

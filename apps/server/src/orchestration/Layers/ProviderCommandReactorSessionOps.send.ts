@@ -1,20 +1,26 @@
+import { hostname } from "node:os";
+import { selectProviderAttachments } from "./ProviderCommandReactorHandlers.attachments.ts";
+import { adapterProviderModeSelection } from "../providerModeCommand.ts";
+import { WorkspaceTurn } from "../../workspace-access/WorkspaceTurn.ts";
+import { prepareWorkspaceTurn } from "../../workspace-access/WorkspaceTurnRuntime.ts";
+import { captureVoiceDispatch } from "../../voice/summaryDispatch.ts";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts";
-import {
-  deriveDelegatedModelChoiceRecord,
-  modelSelectionKey,
-} from "@bigbud/shared/delegatedModelChoice";
 import { Effect } from "effect";
 
 import { BIGBUD_CAPABILITY_CATALOG } from "../../capabilities/BigbudCapabilityTracks.ts";
 import { providerSupportsDelegatedModelChoice } from "../../orchestration-tools/threadOrchestrationBridge.shared.ts";
 import { OrchestrationCommandInvariantError } from "../Errors.ts";
-import { buildResumedTurnInput, toNonEmptyProviderInput } from "./ProviderCommandReactorHelpers.ts";
+import { buildResumedTurnInput } from "./ProviderCommandReactorHelpers.ts";
 import {
-  appendReferencedThreadsToProviderInput,
   prependThreadContextToProviderInput,
   resolveAndExportThreadContextPath,
 } from "./ProviderCommandReactorSessionOps.threadContext.ts";
-import { shouldRebuildProviderContextFromTranscript } from "./ProviderCommandReactorSessionOps.context.ts";
+import { appendReferencedContextToProviderInput } from "./ProviderCommandReactorSessionOps.projectContext.ts";
+import {
+  invalidMcpCommand,
+  providerTurnText,
+  shouldRebuildProviderContextFromTranscript,
+} from "./ProviderCommandReactorSessionOps.context.ts";
 import {
   prependCapabilityContextToProviderInput,
   createProviderCapabilityContextState,
@@ -23,8 +29,8 @@ import { prepareResourceContext } from "./ProviderCommandReactorSessionOps.resou
 import { getSystemResources } from "../../orchestration-tools/ThreadSystemResourcesTool.ts";
 import { rolloverProviderSessionAtHighWater } from "./ProviderCommandReactorSessionOps.recovery.ts";
 import type { ensureSessionForThread } from "./ProviderCommandReactorSessionOps.ts";
+import { checkTurnAdmission } from "./ProviderCommandReactorSessionOps.admission.ts";
 import {
-  ongoingProviderWorkError,
   capturedModelSelectionError,
   type ResolvedTurnExecutionSettings,
 } from "./ProviderCommandReactorSessionOps.settings.ts";
@@ -33,12 +39,16 @@ import type {
   SessionOpServices,
 } from "./ProviderCommandReactorSessionOps.types.ts";
 import { shouldStampRunningSessionAfterSend } from "./ProviderCommandReactorSessionOps.send.stamp.ts";
+import { resolveExactDelegatedAcpEffort } from "./ProviderCommandReactorSessionOps.send.acpEffort.ts";
 import { ExactDelegatedAcpEffort } from "../../provider/acp/acpSessionEffort.ts";
 import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdle.ts";
 import { buildThreadReconciliationCommand } from "./ProviderRuntimeIngestion.reconcile.ts";
 import type { TurnStartRecoveryAttempt } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import type { TurnStartDispatchPhase } from "./ProviderCommandReactorSessionOps.recovery.dispatch.phase.ts";
-import { recordSubmittedUserTurn } from "./ProviderCommandReactorSessionOps.userTurn.ts";
+import {
+  publishPeerObservation,
+  recordSubmittedUserTurn,
+} from "./ProviderCommandReactorSessionOps.userTurn.ts";
 import {
   prepareTurnWorkspaceDispatch,
   verifyTurnWorkspaceBeforeDispatch,
@@ -54,13 +64,13 @@ export const sendTurnAttempt = (
         readonly recovery?: TurnStartRecoveryAttempt;
         /** Marked immediately before the provider send: later failures may have been accepted. */
         readonly dispatch?: TurnStartDispatchPhase;
+        /** Cross-workspace isolated turn: attached projects are never directly readable. */
+        readonly isolated?: boolean;
       },
   ) {
     const { providerService, setThreadSession, threadModelSelections, resolveThread } = services;
-    const thread = yield* resolveThread(input.threadId);
-    if (!thread) {
-      return;
-    }
+    const requestedThread = yield* resolveThread(input.threadId);
+    if (!requestedThread) return;
     const bootstrapThread =
       input.bootstrapSourceThreadId !== undefined
         ? ((yield* resolveThread(input.bootstrapSourceThreadId)) ?? null)
@@ -72,10 +82,10 @@ export const sendTurnAttempt = (
           detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' does not exist.`,
         });
       }
-      if (bootstrapThread.projectId !== thread.projectId) {
+      if (bootstrapThread.projectId !== requestedThread.projectId) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: "thread.turn.start",
-          detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' must belong to project '${thread.projectId}'.`,
+          detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' must belong to project '${requestedThread.projectId}'.`,
         });
       }
     }
@@ -85,8 +95,10 @@ export const sendTurnAttempt = (
       .pipe(
         Effect.map((sessions) => sessions.find((session) => session.threadId === input.threadId)),
       );
-    const ongoingWorkError = ongoingProviderWorkError(thread, activeSession);
-    if (ongoingWorkError) return yield* ongoingWorkError;
+    const admission = yield* checkTurnAdmission(services, requestedThread, activeSession);
+    if (!admission) return;
+    const thread = admission.thread;
+    activeSession = admission.activeSession;
 
     const { dispatchWorkspace, workspaceChanged, workspaceNotice } =
       yield* prepareTurnWorkspaceDispatch({
@@ -105,7 +117,7 @@ export const sendTurnAttempt = (
       activities: thread.activities,
     });
     // A revive resumes the provider's own history, so it must not replay the transcript.
-    const reviving = input.recovery?.mode === "revive";
+    const reviving = input.recovery?.mode === "revive" && !workspaceChanged;
     const shouldBootstrapFromTranscript =
       !reviving &&
       shouldRebuildProviderContextFromTranscript({
@@ -118,26 +130,11 @@ export const sendTurnAttempt = (
         ...(dispatchWorkspace ? { workspaceCwd: dispatchWorkspace.cwd } : {}),
       });
 
-    const selection = input.modelSelection;
-    const exactAcpEffort =
-      thread.parentThread &&
-      (selection.provider === "cursor" || selection.provider === "devin") &&
-      selection.options?.reasoning &&
-      thread.messages
-        .find(({ id }) => id === input.requestMessageId)
-        ?.originSegments?.some(
-          (segment) => segment.kind === "initialDelegation" && segment.verified,
-        )
-        ? deriveDelegatedModelChoiceRecord(thread.activities)
-        : null;
-    const delegatedEffort =
-      exactAcpEffort?.status === "resolved" &&
-      !exactAcpEffort.cancelled &&
-      (selection.provider === "cursor" || selection.provider === "devin") &&
-      exactAcpEffort.effort?.configured === selection.options?.reasoning &&
-      modelSelectionKey(exactAcpEffort.used) === modelSelectionKey(selection)
-        ? exactAcpEffort.effort?.configured
-        : undefined;
+    const delegatedEffort = resolveExactDelegatedAcpEffort({
+      thread,
+      selection: input.modelSelection,
+      requestMessageId: input.requestMessageId,
+    });
 
     yield* ensureSession(input.threadId, input.createdAt, {
       ...(input.modelSelectionWasCaptured ? { modelSelection: input.modelSelection } : {}),
@@ -219,11 +216,16 @@ export const sendTurnAttempt = (
           serverMode: services.serverConfig.mode,
           supportsDelegatedModelChoice: providerSupportsDelegatedModelChoice(modelForTurn.provider),
         });
-    const providerInputWithReferencedThreads = yield* appendReferencedThreadsToProviderInput({
+    const providerInputWithReferencedThreads = yield* appendReferencedContextToProviderInput({
       providerInputText: providerInputWithCurrentThread ?? "",
-      currentThreadId: thread.id,
+      thread,
+      activeSession,
       attachments: normalizedAttachments,
       resolveThread,
+      engine: services.orchestrationEngine,
+      isolated: input.isolated === true,
+      serverMode: services.serverConfig.mode,
+      hostname: hostname(),
     });
     const resources = yield* getSystemResources({}, true);
     const sessionBeforeTurn = (yield* resolveThread(input.threadId))?.session ?? null;
@@ -239,22 +241,19 @@ export const sendTurnAttempt = (
           null,
       ]),
     );
-    const normalizedInput = toNonEmptyProviderInput(
-      [
-        "Always use full absolute filesystem paths on the file's host for Markdown file-link targets, inline file references, and HTML file-link hrefs (including render_html); never use relative paths.",
-        workspaceNotice,
-        resourceContext.block,
-        providerInputWithReferencedThreads,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
+    const normalizedInput = providerTurnText(
+      modelForTurn.provider,
+      input.messageText,
+      normalizedAttachments.length === 0 && !input.isolated && !workspaceNotice && !bootstrapThread,
+      workspaceNotice,
+      resourceContext.block,
+      providerInputWithReferencedThreads,
     );
 
-    const providerAttachments = normalizedAttachments.filter(
-      (attachment) =>
-        attachment.type === "file" ||
-        attachment.type === "image" ||
-        (modelForTurn.provider === "opencodeV2" && attachment.type === "path"),
+    if (normalizedInput === null) return yield* invalidMcpCommand();
+    const providerAttachments = selectProviderAttachments(
+      normalizedAttachments,
+      modelForTurn.provider,
     );
     if (dispatchWorkspace) {
       activeSession = yield* verifyTurnWorkspaceBeforeDispatch({
@@ -264,6 +263,21 @@ export const sendTurnAttempt = (
         expected: dispatchWorkspace,
       });
     }
+    const scoped = yield* prepareWorkspaceTurn(
+      services.workspaceCoordinator,
+      thread,
+      activeSession,
+      sessionBeforeTurn?.sessionEpoch ?? 0,
+      input.requestMessageId,
+    );
+    if (scoped && "peerObservation" in scoped && scoped.peerObservation)
+      return void (yield* publishPeerObservation(services, input, scoped.notice));
+    const pinSummary = captureVoiceDispatch(
+      services.serverSettingsService,
+      activeSession,
+      modelForTurn,
+      sessionBeforeTurn?.sessionEpoch ?? 0,
+    );
     if (input.dispatch) input.dispatch.dispatched = true;
     const turn = yield* providerService
       .sendTurn({
@@ -271,14 +285,28 @@ export const sendTurnAttempt = (
         ...(input.requestMessageId !== undefined
           ? { requestMessageId: input.requestMessageId }
           : {}),
-        ...(normalizedInput ? { input: normalizedInput } : {}),
+        ...(scoped
+          ? { input: `${scoped.notice}\n\n${normalizedInput ?? ""}` }
+          : normalizedInput
+            ? { input: normalizedInput }
+            : {}),
         ...(providerAttachments.length > 0 ? { attachments: providerAttachments } : {}),
         modelSelection: modelForTurn,
         interactionMode: input.interactionMode,
+        ...(input.providerModeSelection
+          ? { providerModeSelection: input.providerModeSelection }
+          : adapterProviderModeSelection(thread, {
+              runtimeMode: activeSession?.runtimeMode,
+              interactionMode: input.interactionMode,
+            })),
         sessionEpoch: sessionBeforeTurn?.sessionEpoch ?? 0,
       })
-      .pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
+      .pipe(
+        Effect.provideService(WorkspaceTurn, scoped?.turn ?? null),
+        Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort),
+      );
 
+    pinSummary?.(turn.turnId);
     if (dispatchWorkspace && input.requestMessageId && services.lastDispatchedWorkspace) {
       yield* services.lastDispatchedWorkspace
         .record({

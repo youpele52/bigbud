@@ -13,8 +13,8 @@ import {
 import { NonNegativeInt } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect, Option, Schema } from "effect";
 import { clamp } from "effect/Number";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError, type ProjectionRepositoryError } from "../../persistence/Errors.ts";
 import { ThreadDetailActivityDbRow } from "./ProjectionCatalogQuery.schemas.ts";
@@ -117,7 +117,9 @@ export function makeDetailPagingQueries(sql: SqlClient.SqlClient): ProjectionDet
       return readTextChunk({ ...input, limit }).pipe(
         Effect.map(
           Option.map((row) => {
-            const end = input.offset + row.text.length;
+            // SQLite substr and length count code points, not JS UTF-16 units.
+            // Every nonterminal page contains exactly the clamped limit.
+            const end = input.offset + limit;
             return {
               threadId: input.threadId,
               messageId: input.messageId,

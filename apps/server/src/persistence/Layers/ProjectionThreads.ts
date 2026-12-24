@@ -1,12 +1,15 @@
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { ThreadId } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { toPersistenceSqlError } from "../Errors.ts";
-import { resolveProjectionWorktreeIdentity } from "./ProjectionThreads.identity.ts";
+import {
+  resolveProjectionWorktreeIdentity,
+  WorktreeIdentityReader,
+} from "./ProjectionThreads.identity.ts";
 import { makeProjectDeletionSql } from "../../deletion/Layers/ProjectDeletion.sql.ts";
 import { makeListRecentModelSelections } from "./ProjectionThreads.modelChoice.ts";
 import { makeSetThreadRecovery } from "./ProjectionThreads.recovery.ts";
@@ -32,6 +35,7 @@ import {
 const makeProjectionThreadRepository = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const projectDeletionSql = makeProjectDeletionSql(sql);
+  const readWorktreeIdentity = yield* WorktreeIdentityReader;
 
   const upsertProjectionThreadRow = SqlSchema.void({
     Request: ProjectionThreadWriteRow,
@@ -50,6 +54,9 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           model_selection_json,
           runtime_mode,
            interaction_mode,
+           provider_mode_selection_json,
+           pending_mode_selection_json,
+           access_follows_parent,
            branch,
            worktree_path,
            worktree_canonical_path,
@@ -88,6 +95,9 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           ${JSON.stringify(row.modelSelection)},
           ${row.runtimeMode},
            ${row.interactionMode},
+           ${row.providerModeSelection == null ? null : JSON.stringify(row.providerModeSelection)},
+           ${row.pendingSelection == null ? null : JSON.stringify(row.pendingSelection)},
+           ${row.accessFollowsParent === false ? 0 : 1},
            ${row.branch},
            ${row.worktreePath},
            ${row.worktreeIdentity?.canonicalPath ?? null},
@@ -126,6 +136,12 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
+          provider_mode_selection_json = excluded.provider_mode_selection_json,
+          pending_mode_selection_json = excluded.pending_mode_selection_json,
+          access_follows_parent = COALESCE(
+            ${row.accessFollowsParent === undefined ? null : row.accessFollowsParent ? 1 : 0},
+            projection_threads.access_follows_parent
+          ),
            branch = excluded.branch,
            worktree_path = excluded.worktree_path,
            worktree_canonical_path = excluded.worktree_canonical_path,
@@ -171,6 +187,9 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           model_selection_json AS "modelSelection",
           runtime_mode AS "runtimeMode",
           interaction_mode AS "interactionMode",
+          provider_mode_selection_json AS "providerModeSelection",
+          pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           CASE
@@ -217,6 +236,9 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           model_selection_json AS "modelSelection",
           runtime_mode AS "runtimeMode",
           interaction_mode AS "interactionMode",
+          provider_mode_selection_json AS "providerModeSelection",
+          pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           CASE
@@ -253,7 +275,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
         Effect.gen(function* () {
           if (origin === "project-cascade") {
             yield* projectDeletionSql.assertThreadDeletionSafeForThreads({
-              threadIds: (threadIds ?? [threadId]).map((id) => ThreadId.makeUnsafe(id)),
+              threadIds: (threadIds ?? [threadId]).map((id) => ThreadId.make(id)),
             });
           }
           yield* sql`
@@ -291,6 +313,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
         sql,
         row.threadId,
         row.worktreePath,
+        readWorktreeIdentity,
       );
       yield* upsertProjectionThreadRow({ ...row, worktreeIdentity });
     }).pipe(Effect.mapError(toPersistenceSqlError("ProjectionThreadRepository.upsert:query")));

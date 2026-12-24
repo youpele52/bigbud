@@ -93,7 +93,7 @@ export function makeProviderControls(
       );
     if (snapshot.servers)
       yield* publish({
-        eventId: EventId.makeUnsafe(randomUUID()),
+        eventId: EventId.make(randomUUID()),
         type: "mcp.status.updated",
         provider: "codex",
         threadId: input.threadId,

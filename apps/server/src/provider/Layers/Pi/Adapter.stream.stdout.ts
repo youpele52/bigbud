@@ -30,6 +30,10 @@ import { trackPiPromptQueue } from "./Adapter.stream.promptQueue.ts";
 import { recoverMissingPiAgentEnd } from "./Adapter.stream.missingAgentEnd.ts";
 import { handleRuntimeStatusEvent } from "./Adapter.stream.stdout.runtimeEvents.ts";
 import { piUsageEvent } from "./Adapter.usage.ts";
+import {
+  acceptPiSteeredTurn,
+  openPiProviderInitiatedTurn,
+} from "./Adapter.stream.providerInitiatedTurn.ts";
 
 export function makeHandleStdoutEvent(deps: {
   readonly emit: PiEmitEvents;
@@ -78,6 +82,7 @@ export function makeHandleStdoutEvent(deps: {
       ...(normalizeString(message.type) ? { messageType: message.type } : {}),
       payload: message,
     } satisfies NonNullable<ProviderRuntimeEvent["raw"]>;
+    yield* openPiProviderInitiatedTurn({ emit: deps.emit, session, message, createdAt });
 
     switch (message.type) {
       case "agent_start": {
@@ -116,6 +121,7 @@ export function makeHandleStdoutEvent(deps: {
         ]);
       }
       case "message_start": {
+        acceptPiSteeredTurn(session, message);
         session.currentAssistantMessageId = `assistant-${randomUUID()}`;
         return;
       }

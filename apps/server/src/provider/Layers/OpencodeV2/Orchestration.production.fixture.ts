@@ -131,7 +131,7 @@ export async function withV2ProductionThreadTools(
     };
     http.autoComplete = false;
     http.models.push({ ...http.models[0]!, providerID: "bigbud-v2-fixture" });
-    const threadId = ThreadId.makeUnsafe("production-source");
+    const threadId = ThreadId.make("production-source");
     let runtime: OpencodeV2Runtime | undefined;
     try {
       await Effect.runPromise(
@@ -189,7 +189,7 @@ export async function withV2ProductionThreadTools(
               runtime!.send({
                 threadId,
                 input: "Use canonical thread tools",
-                requestMessageId: MessageId.makeUnsafe("production-input"),
+                requestMessageId: MessageId.make("production-input"),
               }),
             );
             const source = runtime.get(threadId);

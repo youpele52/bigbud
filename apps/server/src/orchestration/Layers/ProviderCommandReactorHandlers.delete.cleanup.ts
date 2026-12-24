@@ -113,7 +113,7 @@ export function appendDeletionFailureActivity(
     commandId: serverCommandId("thread-delete-failed-activity"),
     threadId: input.threadId,
     activity: {
-      id: EventId.makeUnsafe(crypto.randomUUID()),
+      id: EventId.make(crypto.randomUUID()),
       tone: "error",
       kind: "thread.delete.failed",
       summary: "Thread deletion failed",
@@ -132,7 +132,7 @@ import {
   type ProviderSession,
   type ThreadId,
 } from "@bigbud/contracts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { Duration, Effect } from "effect";
 import { describeDeletionFailure } from "../../deletion/Layers/DeletionFailure.detail.ts";
 import type { ServerConfigShape } from "../../startup/config.ts";

@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite.ts";
 import { insertProjectionThreadParent } from "../persistence/Layers/ProjectionThread.test.helpers.ts";
@@ -44,7 +44,7 @@ it.layer(SqlitePersistenceMemory)("worktree runtime lease startup reconciliation
         ] as const) {
           yield* insertProjectionThreadParent({
             sql,
-            threadId: ThreadId.makeUnsafe(leaseId),
+            threadId: ThreadId.make(leaseId),
           });
           yield* sql`
           INSERT INTO worktree_runtime_leases (

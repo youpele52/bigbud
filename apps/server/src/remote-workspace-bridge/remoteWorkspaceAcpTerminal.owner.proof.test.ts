@@ -18,8 +18,8 @@ const approved = {
   cwd,
   operation: "print-working-directory",
   approval: {
-    requestId: ApprovalRequestId.makeUnsafe("proof-request"),
-    threadId: ThreadId.makeUnsafe("proof-thread"),
+    requestId: ApprovalRequestId.make("proof-request"),
+    threadId: ThreadId.make("proof-thread"),
     sessionEpoch: 2,
     acpSessionId: "proof-session",
     toolCallId: "proof-call",
@@ -57,7 +57,7 @@ it("uses only the typed cwd observation and returns independent finite output pe
     {
       ...approved,
       cwd: workspaceRoot,
-      approval: { ...approved.approval, requestId: ApprovalRequestId.makeUnsafe("another") },
+      approval: { ...approved.approval, requestId: ApprovalRequestId.make("another") },
     },
     signal,
   );

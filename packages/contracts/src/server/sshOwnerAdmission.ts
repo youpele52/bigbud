@@ -38,7 +38,7 @@ export const SshOwnerAdmissionSnapshot = Schema.Union([
 ]);
 export type SshOwnerAdmissionSnapshot = typeof SshOwnerAdmissionSnapshot.Type;
 
-export class SshOwnerDrainError extends Schema.TaggedErrorClass<SshOwnerDrainError>()(
+export class SshOwnerDrainError extends Schema.TaggedError<SshOwnerDrainError>()(
   "SshOwnerDrainError",
   {
     code: Schema.Literals([

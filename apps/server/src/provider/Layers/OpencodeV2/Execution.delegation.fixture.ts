@@ -1,5 +1,5 @@
-import { Effect, Layer, Schema, ServiceMap } from "effect";
-import { HttpRouter, HttpServer } from "effect/unstable/http";
+import { Effect, Layer, Schema, Context } from "effect";
+import { HttpRouter, HttpServer } from "effect/http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { CommandId, ProjectId, ThreadId, MessageId, ModelSelection } from "@bigbud/contracts";
 import type { OpencodeV2AdapterShape } from "../../Services/OpencodeV2/Adapter.ts";
@@ -13,6 +13,7 @@ import { threadOrchestrationToolsRouteLayer } from "../../../ws/http.threadTools
 import { isThreadCoordinationRefusal } from "../../../orchestration-tools/ThreadCoordinationConfirmation.result.ts";
 import { ServerConfig } from "../../../startup/config.ts";
 import { OrchestrationEngineService } from "../../../orchestration/Services/OrchestrationEngine.ts";
+import * as NetAddress from "effect/net/NetAddress";
 
 const selection = {
   provider: "opencodeV2",
@@ -30,7 +31,7 @@ export const makeV2NativeDelegationFixture = Effect.fn("makeV2NativeDelegationFi
     queuedProvider?: boolean;
   }) {
     let adapter: OpencodeV2AdapterShape | undefined;
-    const run = Effect.runPromiseWith(yield* Effect.services());
+    const run = Effect.runPromiseWith(yield* Effect.context());
     const reactor = input.queuedProvider
       ? yield* Effect.promise(() =>
           createHarness({
@@ -58,14 +59,14 @@ export const makeV2NativeDelegationFixture = Effect.fn("makeV2NativeDelegationFi
       ? { engine: reactor.engine, run, dispose: reactor.cleanup }
       : yield* Effect.promise(() => createOrchestrationSystem({ catalog: true }));
     yield* Effect.addFinalizer(() => Effect.promise(() => system.dispose()));
-    const projectId = ProjectId.makeUnsafe(reactor ? "project-1" : "native-delegation-project"),
+    const projectId = ProjectId.make(reactor ? "project-1" : "native-delegation-project"),
       createdAt = new Date().toISOString();
     if (!reactor) {
       yield* Effect.promise(() =>
         system.run(
           system.engine.dispatch({
             type: "project.create",
-            commandId: CommandId.makeUnsafe("delegation-project"),
+            commandId: CommandId.make("delegation-project"),
             projectId,
             title: "Disposable",
             workspaceRoot: input.workspace,
@@ -79,7 +80,7 @@ export const makeV2NativeDelegationFixture = Effect.fn("makeV2NativeDelegationFi
       system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("delegation-parent"),
+          commandId: CommandId.make("delegation-parent"),
           threadId: input.parent,
           projectId,
           title: "Parent",
@@ -130,7 +131,7 @@ export const makeV2NativeDelegationFixture = Effect.fn("makeV2NativeDelegationFi
               threadId: child.id,
               modelSelection: childModelSelection,
               input: userMessage.text,
-              requestMessageId: MessageId.makeUnsafe(userMessage.id),
+              requestMessageId: MessageId.make(userMessage.id),
             });
           }
           return result;
@@ -142,16 +143,16 @@ export const makeV2NativeDelegationFixture = Effect.fn("makeV2NativeDelegationFi
       disableListenLog: true,
       disableLogger: true,
     }).pipe(
-      Layer.provide(Layer.succeedServices(server)),
+      Layer.provide(Layer.succeedContext(server)),
       Layer.provide(Layer.succeed(OrchestrationEngineService, system.engine)),
       Layer.provide(
         Layer.succeed(ServerConfig, { stateDir: input.profile } as typeof ServerConfig.Service),
       ),
     );
     yield* Layer.build(serving);
-    const bound = ServiceMap.get(server, HttpServer.HttpServer);
+    const bound = Context.get(server, HttpServer.HttpServer);
     const address = bound.address;
-    if (address._tag !== "TcpAddress") throw new Error("expected real loopback port");
+    if (!NetAddress.isInetAddress(address)) throw new Error("expected real loopback port");
     return {
       port: address.port,
       selection,

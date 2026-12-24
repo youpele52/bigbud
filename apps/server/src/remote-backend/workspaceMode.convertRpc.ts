@@ -7,7 +7,7 @@
  * @module workspaceMode.convertRpc
  */
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import {
   WorkspaceModeConvertError,
   type WorkspaceModeConvertInput,

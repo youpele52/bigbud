@@ -24,7 +24,7 @@ export default {
     let tail = Promise.resolve();
     let expired = false;
     let activeChild;
-    // One helper at a time keeps busy/idle order; a flood drops facts, never blocks OpenCode.
+    // One helper at a time keeps busy/idle order; saturation coalesces state, never blocks OpenCode.
     const send = (fact) => {
       if (pending >= MAX_PENDING) return false;
       pending += 1;
@@ -47,17 +47,74 @@ export default {
         }).finally(() => {
           activeChild = undefined;
           pending -= 1;
+          if (!expired) reconcile();
         }),
       );
       return true;
     };
-    const sendStatus = (sessionID, statusType) => {
-      if (statusType === "busy" || statusType === "idle") {
-        if (lastWorkStatus === statusType) return;
-        if (send({ type: "session.status", sessionID, statusType })) lastWorkStatus = statusType;
-        return;
+    // V1 questions and V2 forms use different request keys. Keep identifiers local;
+    // expose only the oldest outstanding kind to the single-request terminal state.
+    const waits = new Map();
+    // Retain at most one completed turn and the current busy state beyond the FIFO.
+    let terminal;
+    let needsStart = false;
+    let queuedWait;
+    let rejected = false;
+    const start = () => send({ type: "session.status", sessionID: root, statusType: "busy" });
+    const reconcile = () => {
+      if (needsStart) {
+        if (!start()) return;
+        needsStart = false;
       }
-      send({ type: "session.status", sessionID, statusType });
+      if (terminal) {
+        if (!send(terminal)) return;
+        terminal = undefined;
+        queuedWait = undefined;
+        needsStart = lastWorkStatus === "busy";
+        if (needsStart && !start()) return;
+        needsStart = false;
+      }
+      const next = waits.values().next().value;
+      if (queuedWait === next) return;
+      if (queuedWait) {
+        const type = rejected ? "question.rejected" : `${queuedWait}.replied`;
+        if (!send({ type, sessionID: root })) return;
+        queuedWait = undefined;
+        rejected = false;
+      }
+      if (next && send({ type: `${next}.asked`, sessionID: root })) queuedWait = next;
+    };
+    const finish = (fact) => {
+      waits.clear();
+      rejected = false;
+      lastWorkStatus = fact.statusType;
+      terminal = fact;
+      reconcile();
+    };
+    const interaction = (type, props) => {
+      if (lastWorkStatus !== "busy") return;
+      const [family, action] = type.split(".");
+      const opening = action === "asked" || action === "created";
+      const id = opening || family === "form" ? props.id : props.requestID;
+      if (typeof id !== "string" || !id.trim() || id.length > 128) return;
+      const key = `${family}:${id}`;
+      const previous = waits.values().next().value;
+      if (opening) {
+        if (waits.size >= MAX_PENDING || waits.has(key)) return;
+        waits.set(key, family === "permission" ? "permission" : "question");
+      } else if (!waits.delete(key)) return;
+      if (previous !== waits.values().next().value && previous === queuedWait)
+        rejected = action === "rejected" || action === "cancelled";
+      reconcile();
+    };
+    const sendStatus = (sessionID, statusType) => {
+      if (lastWorkStatus === statusType) return;
+      if (statusType === "busy") {
+        lastWorkStatus = statusType;
+        if (!terminal) needsStart = true;
+        reconcile();
+      } else if (statusType === "idle") finish({ type: "session.status", sessionID, statusType });
+      else send({ type: "session.status", sessionID, statusType });
     };
     const handle = async (event) => {
       const type = event?.type;
@@ -71,11 +128,18 @@ export default {
           "session.error",
           "permission.asked",
           "permission.replied",
+          "question.asked",
+          "question.replied",
+          "question.rejected",
+          "form.created",
+          "form.replied",
+          "form.cancelled",
         ].includes(type)
       )
         return;
-      const props = event?.properties ?? event?.data ?? {};
-      const sessionID = props.sessionID;
+      const data = event?.properties ?? event?.data;
+      const props = type === "form.created" ? data?.form : data;
+      const sessionID = props?.sessionID;
       if (sessionID !== root) return;
       if (!bound) {
         const info = await ctx.session.get(
@@ -90,16 +154,12 @@ export default {
       else if (type === "session.execution.started") sendStatus(sessionID, "busy");
       else if (type === "session.execution.succeeded") sendStatus(sessionID, "idle");
       else if (type === "session.execution.failed") {
-        lastWorkStatus = undefined;
-        send({ type: "session.error", sessionID });
+        finish({ type: "session.error", sessionID });
       } else if (type === "session.execution.interrupted") {
-        lastWorkStatus = undefined;
-        send({ type: "session.error", sessionID, errorName: "MessageAbortedError" });
+        finish({ type: "session.error", sessionID, errorName: "MessageAbortedError" });
       } else if (type === "session.error") {
-        lastWorkStatus = undefined;
-        send({ type, sessionID, errorName: props.error?.name });
-      } else if (type === "permission.asked" || type === "permission.replied")
-        send({ type, sessionID });
+        finish({ type, sessionID, errorName: props.error?.name });
+      } else interaction(type, props);
     };
     const controller = new AbortController();
     (async () => {
@@ -114,7 +174,14 @@ export default {
       let timer;
       try {
         await Promise.race([
-          tail,
+          (async () => {
+            // A helper exit may append reconciliation work to the old tail.
+            let observed;
+            do {
+              observed = tail;
+              await observed;
+            } while (observed !== tail);
+          })(),
           new Promise((resolve) => {
             timer = setTimeout(() => {
               expired = true;

@@ -80,7 +80,7 @@ it.skipIf(!binary || !version)(
             });
           };
           const input = {
-            threadId: ThreadId.makeUnsafe("copied-logical-native"),
+            threadId: ThreadId.make("copied-logical-native"),
             cwd: fixture.workspace,
             runtimeMode: "approval-required" as const,
             modelSelection: {
@@ -91,7 +91,7 @@ it.skipIf(!binary || !version)(
           };
           const turn = {
             threadId: input.threadId,
-            requestMessageId: MessageId.makeUnsafe("copy-replay"),
+            requestMessageId: MessageId.make("copy-replay"),
             input: "Synthetic logical copy",
           };
           const first = yield* Effect.promise(() => makeRuntime(sharedBindings));

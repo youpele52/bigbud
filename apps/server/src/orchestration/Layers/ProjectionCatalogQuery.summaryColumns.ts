@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { notificationSafetySql } from "./ProjectionCatalogQuery.notificationSafety.ts";
 import { threadOrganizationJsonSqlText } from "../../persistence/Layers/ProjectionThreads.organization.ts";
@@ -43,6 +43,11 @@ const THREAD_SUMMARY_COLUMNS_SQL = `
   ${notificationSafetySql} AS "notificationSafety",
   t.recovery_json AS "recovery",
   t.pending_turn_control_operation_json AS "pendingTurnControlOperation",
+  CASE WHEN t.parent_thread_id IS NULL OR t.parent_thread_title IS NULL THEN NULL ELSE json_object(
+    'threadId', t.parent_thread_id, 'title', t.parent_thread_title,
+    'projectId', COALESCE(t.parent_thread_project_id, t.project_id)
+  ) END AS "parentThread",
+  t.access_follows_parent AS "accessFollowsParent",
   turn.state AS "latestTurnState",
   CASE WHEN turn.turn_id IS NOT NULL THEN json_patch(json_object(
     'turnId', turn.turn_id, 'state', CASE WHEN turn.state = 'pending' THEN 'running' ELSE turn.state END,

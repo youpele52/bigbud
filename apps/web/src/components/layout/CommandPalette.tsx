@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 
 import { isTerminalFocused } from "../../lib/terminalFocus";
-import { resolveShortcutCommand } from "../../models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "../keybindings/shortcutDispatchCoordinator";
 import { useServerKeybindings } from "../../rpc/serverState";
 import { selectThreadTerminalState, useTerminalStateStore } from "../../stores/terminal";
 import { useCommandPaletteStore } from "../../stores/ui";
@@ -29,7 +32,7 @@ export function CommandPalette({ children }: CommandPaletteProps) {
         return;
       }
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: {
           terminalFocus: isTerminalFocused(),
           terminalOpen,
@@ -45,10 +48,7 @@ export function CommandPalette({ children }: CommandPaletteProps) {
       toggleOpen();
     };
 
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, { capture: true });
-    };
+    return registerWindowShortcutHandler(onKeyDown);
   }, [keybindings, terminalOpen, toggleOpen]);
 
   return (

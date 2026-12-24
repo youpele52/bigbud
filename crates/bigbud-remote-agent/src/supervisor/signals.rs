@@ -10,7 +10,7 @@ use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,8 @@ const TERMINATION_SIGNALS: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc
 
 static WRITE_FD: AtomicI32 = AtomicI32::new(-1);
 static OWNER_PID: AtomicI32 = AtomicI32::new(0);
+/// Set before the wakeup is written, for [`Handover`].
+static RECEIVED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn deliver(signal: libc::c_int) {
     let errno = errno_location();
@@ -33,6 +35,7 @@ extern "C" fn deliver(signal: libc::c_int) {
     // A forked PTY child before exec still runs this handler: never let it
     // write the supervisor's pipe.
     if fd >= 0 && unsafe { libc::getpid() } == OWNER_PID.load(Ordering::Acquire) {
+        RECEIVED.store(true, Ordering::Release);
         let byte = signal as u8;
         // SAFETY: async-signal-safe write of one stack byte to the
         // process-lifetime, nonblocking pipe. A full pipe already holds a
@@ -142,6 +145,11 @@ pub(super) fn install() -> io::Result<SignalReceiver> {
         .compare_exchange(-1, write.as_raw_fd(), Ordering::AcqRel, Ordering::Acquire)
         .map_err(|_| io::Error::new(io::ErrorKind::AlreadyExists, "signal pipe installed"))?;
     let _process_lifetime = write.into_raw_fd();
+    install_handlers()?;
+    Ok(SignalReceiver { read })
+}
+
+fn install_handlers() -> io::Result<()> {
     let handler = deliver as extern "C" fn(libc::c_int) as libc::sighandler_t;
     for signal in TERMINATION_SIGNALS {
         if let Err(error) = set_disposition(signal, handler) {
@@ -149,7 +157,28 @@ pub(super) fn install() -> io::Result<SignalReceiver> {
             return Err(error);
         }
     }
-    Ok(SignalReceiver { read })
+    Ok(())
+}
+
+/// Default signal behaviour just before `exec`, so no termination request can be accepted here
+/// and then lost with this program. Dropping it (the `exec` failed) installs the handlers again.
+pub(super) struct Handover(());
+
+impl Handover {
+    /// `None` when a termination request already arrived: it wins over the upgrade.
+    pub(super) fn begin() -> Option<Self> {
+        let handover = Self(());
+        restore_defaults();
+        (!RECEIVED.load(Ordering::Acquire)).then_some(handover)
+    }
+}
+
+impl Drop for Handover {
+    fn drop(&mut self) {
+        if let Err(error) = install_handlers() {
+            eprintln!("remote agent signal handlers not restored: {error}");
+        }
+    }
 }
 
 impl SignalReceiver {

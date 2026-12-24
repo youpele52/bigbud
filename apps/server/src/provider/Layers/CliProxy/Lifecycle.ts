@@ -8,10 +8,12 @@ import {
   type CliProxyActivationResult,
   type CliProxyCommandResult,
   type CliProxyLaunchStrategy,
+  type CliProxyLifecycleShape,
 } from "../../Services/CliProxy/Lifecycle.ts";
 
 const COMMAND_TIMEOUT_MS = 5_000;
 const COMMAND_OUTPUT_LIMIT_BYTES = 4_000;
+const RESTART_TIMEOUT_MS = 10_000;
 
 export type CliProxyCommandRunner = (
   command: string,
@@ -65,7 +67,7 @@ export function makeCliProxyLifecycle(
     readonly platform?: NodeJS.Platform;
     readonly spawnDirect?: typeof spawn;
   } = {},
-) {
+): CliProxyLifecycleShape & { readonly close: () => void } {
   const commandRunner = options.commandRunner ?? makeCliProxyCommandRunner();
   const platform = options.platform ?? process.platform;
   const spawnDirect = options.spawnDirect ?? spawn;
@@ -160,29 +162,47 @@ export function makeCliProxyLifecycle(
     return promise;
   };
 
+  const stopChild = (child: ChildProcess) => {
+    if (platform === "win32" && child.pid) {
+      spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    } else if (child.pid) {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        // The process may have exited before shutdown reached it.
+      }
+    }
+    child.kill();
+  };
+
   return {
     isClaudeRunnable: (input: { readonly binaryPath: string }) =>
       commandRunner(input.binaryPath, ["--version"]),
     activate,
+    async restart() {
+      const child = ownedChild;
+      const configPath = ownedConfigPath;
+      if (closed || !child || !configPath || child.exitCode !== null) return "not_owned";
+      const exited = new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), RESTART_TIMEOUT_MS);
+        child.once("exit", () => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      });
+      stopChild(child);
+      if (!(await exited)) return "failed";
+      return (await activate({ configPath }))._tag === "started" ? "restarted" : "failed";
+    },
     close() {
       closed = true;
       const child = ownedChild;
       ownedChild = undefined;
       ownedConfigPath = undefined;
-      if (!child || child.exitCode !== null) return;
-      if (platform === "win32" && child.pid) {
-        spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
-          stdio: "ignore",
-          windowsHide: true,
-        });
-      } else if (child.pid) {
-        try {
-          process.kill(-child.pid, "SIGTERM");
-        } catch {
-          // The process may have exited before shutdown reached it.
-        }
-      }
-      child.kill();
+      if (child && child.exitCode === null) stopChild(child);
     },
   };
 }

@@ -3,7 +3,7 @@ import type {
   SystemSearchTierUpdate,
 } from "@bigbud/contracts/search/systemSearch.ts";
 import { Effect, Layer, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import type { RemoteAgentConnection } from "../../remote-agent/remoteAgentConnection.ts";

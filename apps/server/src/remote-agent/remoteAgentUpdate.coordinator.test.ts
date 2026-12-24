@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -84,38 +84,76 @@ function dependencies(
 }
 
 describe("remote agent update coordinator", () => {
-  it("prepares once after a source change without selecting the candidate", async () => {
+  it("does not run legacy preparation from startup, source changes, or authentication", async () => {
     const fixture = installManagerFixture();
     fixture.control.run = vi.fn(async (command: string) =>
       command.includes("launch-reserved") ? "launch-reserved" : "ready",
     );
     const refresh = vi.fn(async () => source);
     const load = Object.assign(async () => source, { refresh });
+    const openControl = vi.fn(async () => fixture.control);
     const coordinator = makeRemoteAgentUpdateCoordinator({
       ...dependencies(fixture),
       loadInstallSource: load,
+      openControl,
       knownTargets: async () => ["ssh:known"],
     });
 
     await coordinator.sourceChanged();
+    coordinator.enqueue({ target: "ssh:known", trigger: "authenticated", authenticated: true });
     await coordinator.drain();
 
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(fixture.installArtifact).toHaveBeenCalledOnce();
-    const state = await fixture.control.registry.read();
-    expect(state.current).toBeNull();
-    expect(state.pending).toBe(state.builds[0]?.id);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
+    expect(openControl).not.toHaveBeenCalled();
   });
 
-  it("coalesces duplicate authenticated update triggers into one install", async () => {
+  it("admits only a signed staged candidate during an authorized reconnect without reinstalling", async () => {
+    const fixture = installManagerFixture();
+    fixture.control.run = vi.fn(async (command: string) =>
+      command.includes("launch-reserved") ? "launch-reserved" : "ready",
+    );
+    const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
+    await coordinator.getStatus("ssh:known");
+    coordinator.setMaintenancePolicy(async () => ({ allowed: true, policyRevision: "1" }));
+    await coordinator.prepareScheduledCandidate({
+      executionTargetId: "ssh:known",
+      root: fixture.control.root,
+    });
+    const { pending } = await fixture.control.registry.read();
+    expect(pending).toBeTruthy();
+    // The fixture stages explicitly untrusted development bytes. Trust must be
+    // established independently before the same pending identity is admissible.
+    expect(
+      (await coordinator.prepareForAdmission("ssh:known", "untrusted")).candidateAuthorization,
+    ).toBeUndefined();
+    await fixture.control.registry.update((state) => ({
+      ...state,
+      revision: state.revision + 1,
+      builds: state.builds.map((build) =>
+        build.id === pending ? Object.assign({}, build, { authenticated: true }) : build,
+      ),
+    }));
+    const selected = await coordinator.prepareForAdmission("ssh:known", "fresh-authorized");
+    expect(selected.candidateAuthorization?.buildId).toBe(pending);
+    expect(fixture.installArtifact).toHaveBeenCalledOnce();
+    coordinator.setMaintenancePolicy(undefined);
+    expect(
+      await selected.candidateAuthorization?.authorize(
+        selected.candidateAuthorization.registryRevision,
+      ),
+    ).toBe(false);
+    expect(await coordinator.prepareForAdmission("ssh:known", "fresh-after-disable")).toEqual({});
+  });
+
+  it("preserves explicit retry preparation", async () => {
     const fixture = installManagerFixture();
     fixture.control.run = vi.fn(async (command: string) =>
       command.includes("launch-reserved") ? "launch-reserved" : "ready",
     );
     const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
 
-    coordinator.enqueue({ target: "ssh:known", trigger: "authenticated", authenticated: true });
-    coordinator.enqueue({ target: "ssh:known", trigger: "authenticated", authenticated: true });
+    coordinator.retry("ssh:known");
     await coordinator.drain();
 
     expect(fixture.installArtifact).toHaveBeenCalledOnce();
@@ -144,20 +182,20 @@ describe("remote agent update coordinator", () => {
 
   it("starts its scheduler through an Effect scope and exposes durable status", async () => {
     const fixture = installManagerFixture();
-    const coordinator = makeRemoteAgentUpdateCoordinator({
-      ...dependencies(fixture),
-      scheduler: {
-        start: vi.fn(),
-        stop: vi.fn(),
-        enqueue: vi.fn(),
-        refreshNow: async () => undefined,
-        tick: async () => undefined,
-        drain: async () => undefined,
-      },
-    });
+    const scheduler = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      enqueue: vi.fn(),
+      refreshNow: async () => undefined,
+      tick: async () => undefined,
+      drain: async () => undefined,
+    };
+    const coordinator = makeRemoteAgentUpdateCoordinator({ ...dependencies(fixture), scheduler });
 
     await Effect.runPromise(Effect.scoped(coordinator.start));
     expect(coordinator.getStatus).toBeTypeOf("function");
+    expect(scheduler.start).not.toHaveBeenCalled();
+    expect(scheduler.stop).toHaveBeenCalledOnce();
   });
 
   it("retains the reserved candidate when health verification is uncertain", async () => {
@@ -178,7 +216,7 @@ describe("remote agent update coordinator", () => {
       connect: () => uncertainConnection,
     });
 
-    coordinator.enqueue({ target: "ssh:known", trigger: "authenticated" });
+    coordinator.retry("ssh:known");
     await coordinator.drain();
 
     const state = await fixture.control.registry.read();
@@ -209,7 +247,7 @@ describe("remote agent update coordinator", () => {
     expect(fixture.installArtifact).not.toHaveBeenCalled();
   });
 
-  it("prepares once after a coalesced source change without selecting or prompting", async () => {
+  it("coalesces source changes without triggering legacy preparation", async () => {
     const fixture = installManagerFixture();
     fixture.control.run = vi.fn(async (command: string) =>
       command.includes("launch-reserved") ? "launch-reserved" : "ready",
@@ -225,14 +263,102 @@ describe("remote agent update coordinator", () => {
     await Promise.all([coordinator.sourceChanged(), coordinator.sourceChanged()]);
     await coordinator.drain();
 
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(fixture.installArtifact).toHaveBeenCalledOnce();
-    const state = await fixture.control.registry.read();
-    expect(state.current).toBeNull();
-    expect(state.pending).toBe(state.builds[0]?.id);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
   });
 
-  it("does not prompt or open SSH for a source change without reusable credentials", async () => {
+  it("lists cached verified targets even when their policy is off", async () => {
+    const fixture = installManagerFixture();
+    const coordinator = makeRemoteAgentUpdateCoordinator({
+      ...dependencies(fixture),
+      knownTargets: async () => ["ssh:known", "ssh:known", "ssh:uncached"],
+    });
+    await coordinator.getStatus("ssh:known");
+    const policy = vi.fn(async () => ({ allowed: false as const }));
+    coordinator.setMaintenancePolicy(policy);
+
+    await expect(coordinator.listEligibleTargets()).resolves.toEqual([
+      { executionTargetId: "ssh:known", root: fixture.control.root },
+    ]);
+    expect(policy).not.toHaveBeenCalled();
+  });
+
+  it("checks release metadata for a known agent without preparing an installation", async () => {
+    const fixture = installManagerFixture();
+    const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
+    const target = { executionTargetId: "ssh:known", root: fixture.control.root };
+    await coordinator.getStatus(target.executionTargetId);
+    await expect(coordinator.checkRelease?.({ ...target, root: "changed" })).rejects.toThrow();
+    await expect(coordinator.checkRelease?.(target)).resolves.toBe(artifact.version);
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
+    expect((await fixture.control.registry.read()).updates).toHaveLength(0);
+  });
+
+  it("does not contact a cached target when its maintenance preflight is denied", async () => {
+    const fixture = installManagerFixture();
+    const openControl = vi.fn(async () => fixture.control);
+    const coordinator = makeRemoteAgentUpdateCoordinator({
+      ...dependencies(fixture),
+      openControl,
+    });
+    await coordinator.getStatus("ssh:known");
+    openControl.mockClear();
+    coordinator.setMaintenancePolicy(async () => ({ allowed: false }));
+
+    await coordinator.prepareScheduledCandidate({
+      executionTargetId: "ssh:known",
+      root: fixture.control.root,
+    });
+    expect(openControl).not.toHaveBeenCalled();
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
+  });
+
+  it("rechecks scheduled policy immediately before candidate effects", async () => {
+    const fixture = installManagerFixture();
+    fixture.control.run = vi.fn(async (command: string) =>
+      command.includes("launch-reserved") ? "launch-reserved" : "ready",
+    );
+    const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
+    await coordinator.getStatus("ssh:known");
+    let candidateChecks = 0;
+    coordinator.setMaintenancePolicy(async (request) => {
+      if (request.action === "preflight") return { allowed: true, policyRevision: "policy-1" };
+      if (request.action === "scheduled-candidate" && candidateChecks++ === 0)
+        return { allowed: true, policyRevision: "policy-1" };
+      return { allowed: false };
+    });
+
+    await coordinator.prepareScheduledCandidate({
+      executionTargetId: "ssh:known",
+      root: fixture.control.root,
+    });
+    expect(candidateChecks).toBeGreaterThan(1);
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
+  });
+
+  it("stops before candidate launch when policy is revoked after installation", async () => {
+    const fixture = installManagerFixture();
+    const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
+    await coordinator.getStatus("ssh:known");
+    let candidateChecks = 0;
+    coordinator.setMaintenancePolicy(async (request) => {
+      if (request.action === "preflight") return { allowed: true, policyRevision: "p1" };
+      if (request.action === "scheduled-candidate" && candidateChecks++ < 3)
+        return { allowed: true, policyRevision: "p1" };
+      return { allowed: false };
+    });
+
+    await coordinator.prepareScheduledCandidate({
+      executionTargetId: "ssh:known",
+      root: fixture.control.root,
+    });
+
+    expect(fixture.installArtifact).toHaveBeenCalledOnce();
+    expect(fixture.control.run).not.toHaveBeenCalled();
+    expect(candidateChecks).toBe(4);
+  });
+
+  it("does not prompt or open SSH for disabled legacy sources", async () => {
     const fixture = installManagerFixture();
     const openControl = vi.fn(async () => fixture.control);
     const refresh = vi.fn(async () => source);
@@ -248,7 +374,7 @@ describe("remote agent update coordinator", () => {
     await coordinator.sourceChanged();
     await coordinator.drain();
 
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
     expect(openControl).not.toHaveBeenCalled();
     expect(fixture.installArtifact).not.toHaveBeenCalled();
   });

@@ -20,7 +20,7 @@ import {
 } from "./cli.remoteAgent.shared.ts";
 
 import { Option } from "effect";
-import { Argument, Command, Flag } from "effect/unstable/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import {
   RemoteAgentBackendUnavailableError,
@@ -57,17 +57,17 @@ const readOnlyCommand = (method: "status" | "doctor", description: string) =>
 
 const installCommand = Command.make("install", {
   target: targetArgument,
-  replace: Flag.boolean("replace").pipe(
+  replace: Flag.Boolean("replace").pipe(
     Flag.withDescription(
       "Retire older builds after the new build is active, without asking (the default).",
     ),
     Flag.optional,
   ),
-  keepPrevious: Flag.boolean("keep-previous").pipe(
+  keepPrevious: Flag.Boolean("keep-previous").pipe(
     Flag.withDescription("Keep older builds instead of retiring them, without asking."),
     Flag.optional,
   ),
-  yes: Flag.boolean("yes").pipe(
+  yes: Flag.Boolean("yes").pipe(
     Flag.withDescription("Consent to installing on a host not yet approved in bigbud."),
     Flag.optional,
   ),
@@ -156,7 +156,7 @@ export const remoteAgentCommand = Command.make("remote-agent").pipe(
     readOnlyCommand("doctor", "Read-only platform and prerequisite report for a remote target."),
     installCommand,
     removeCommand,
-    Command.make("follow", { operationId: Argument.string("operationId"), ...sharedFlags }).pipe(
+    Command.make("follow", { operationId: Argument.String("operationId"), ...sharedFlags }).pipe(
       Command.withDescription(
         "Read an existing install operation without starting another install.",
       ),

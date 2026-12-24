@@ -9,7 +9,7 @@ import {
 } from "@bigbud/contracts";
 import { afterEach, expect, it } from "vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { asProjectId, createOrchestrationSystem, now } from "./OrchestrationEngine.test.helpers.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
 import { reserveProjectWorkspaceTransition } from "../ProjectWorkspace.nativeReservation.ts";
@@ -31,7 +31,7 @@ it.each(["success", "rollback", "missing-consent"] as const)(
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("create"),
+        commandId: CommandId.make("create"),
         projectId,
         title: "Native project",
         workspaceRoot: null,
@@ -49,9 +49,9 @@ it.each(["success", "rollback", "missing-consent"] as const)(
       await system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe(`create-${name}`),
+          commandId: CommandId.make(`create-${name}`),
           projectId,
-          threadId: ThreadId.makeUnsafe(name),
+          threadId: ThreadId.make(name),
           title: name,
           modelSelection: { provider, model },
           runtimeMode: "approval-required",
@@ -65,7 +65,7 @@ it.each(["success", "rollback", "missing-consent"] as const)(
     const original = await system.run(system.engine.getReadModel());
     const command: OrchestrationCommand = {
       type: "project.reconfigure",
-      commandId: CommandId.makeUnsafe("native-transfer"),
+      commandId: CommandId.make("native-transfer"),
       projectId,
       title: project.title,
       executionTargetId: "local",

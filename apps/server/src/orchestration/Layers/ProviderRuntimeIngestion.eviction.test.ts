@@ -37,7 +37,7 @@ describe("ProviderRuntimeIngestion after read-model eviction", () => {
     await Effect.runPromise(
       engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-stopped"),
+        commandId: CommandId.make("cmd-session-stopped"),
         threadId,
         session: {
           threadId,
@@ -63,7 +63,7 @@ describe("ProviderRuntimeIngestion after read-model eviction", () => {
       provider: "codex",
       createdAt,
       threadId,
-      requestId: ApprovalRequestId.makeUnsafe("req-late"),
+      requestId: ApprovalRequestId.make("req-late"),
       payload: { requestType: "command_execution_approval", detail: "pwd" },
     });
     await harness.drain();

@@ -26,17 +26,15 @@ for (const namespace of ["foreground", "learning"] as const) {
       await withV2RuntimeFixture(async ({ runtime, http, directory: workspace }) => {
         const directory = await realpath(workspace);
         const learning = namespace === "learning" ? frozen.learning : undefined;
-        const threadId = ThreadId.makeUnsafe(learning?.threadId ?? frozen.threadId);
+        const threadId = ThreadId.make(learning?.threadId ?? frozen.threadId);
         const identity = {
           namespace,
-          ownerThreadId: ThreadId.makeUnsafe(learning?.ownerThreadId ?? frozen.threadId),
-          requestMessageId: MessageId.makeUnsafe(
-            learning?.requestMessageId ?? frozen.requestMessageId,
-          ),
+          ownerThreadId: ThreadId.make(learning?.ownerThreadId ?? frozen.threadId),
+          requestMessageId: MessageId.make(learning?.requestMessageId ?? frozen.requestMessageId),
         };
         const correlation = {
           nativeAdmissionId: learning?.nativeAdmissionId ?? frozen.nativeAdmissionId,
-          turnId: TurnId.makeUnsafe(learning?.turnId ?? frozen.turnId),
+          turnId: TurnId.make(learning?.turnId ?? frozen.turnId),
         };
         // Only Location binds to the disposable workspace; opaque legacy IDs and hashed prompt/policy stay frozen.
         const binding = {

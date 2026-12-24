@@ -24,6 +24,10 @@ export function makeClaudeControlOperations(input: {
       const context = yield* input.requireSession(threadId);
       const activeTurnId = context.turnState?.turnId;
       if (turnId !== undefined && activeTurnId !== turnId) return;
+      if (context.preparingTurn && !activeTurnId) {
+        context.preparingTurn.cancelled = true;
+        if (!context.pendingApprovals.size && !context.pendingUserInputs.size) return;
+      }
       const receipt = yield* Effect.tryPromise({
         try: () => context.query.interrupt(),
         catch: (cause) => toRequestError(threadId, "turn/interrupt", cause),

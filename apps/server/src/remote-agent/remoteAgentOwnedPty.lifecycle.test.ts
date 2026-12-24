@@ -191,6 +191,14 @@ describe("owned PTY protocol 1.9 create", () => {
     f.owner = undefined;
     const remote = await spawn({ ...managed, remoteHostControls: true })(spawnInput());
     expect(remote.lifecycle?.hostWide?.connectionKey()).toMatch(/^remote-connection-/);
+    expect(remote.lifecycle?.hostWide?.quitTargets).toEqual([
+      {
+        resourceId: f.owner!.resourceId,
+        epoch: f.owner!.epoch,
+        digest: f.owner!.digest,
+        pid: remote.pid,
+      },
+    ]);
   });
 
   it("flag off on a 1.9 agent: the PTY reports no screen or lifecycle, exactly as before", async () => {

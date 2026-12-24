@@ -1,5 +1,7 @@
 import type { OrchestrationThread, ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
+
+import { hasActiveTurnControlOperation } from "../QueuedPromptPolicy.logic.ts";
 
 /**
  * Read-model residency bounds (F-B4). The engine read model starts with the operational window
@@ -37,7 +39,7 @@ export const DEFAULT_READ_MODEL_RESIDENCY_BOUNDS: ReadModelResidencyBounds = {
 };
 
 /** Residency bounds and clock for the engine; tests tighten the bounds and drive the clock. */
-export const ReadModelResidencyConfig = ServiceMap.Reference<{
+export const ReadModelResidencyConfig = Context.Reference<{
   readonly bounds: ReadModelResidencyBounds;
   readonly nowMs: () => number;
 }>("bigbud/orchestration/ReadModelResidencyConfig", {
@@ -48,8 +50,8 @@ const ACTIVE_TASK_STATUSES = new Set(["pending", "inProgress"]);
 
 /**
  * True when the in-memory thread carries no work that a restart would resume: no live or
- * starting session, running turn, pending turn start, queued prompt, turn-control operation,
- * interrupt flush, recovery notice, active task, watch, pin, or deletion in progress.
+ * starting session, running turn, pending turn start, queued prompt, unfinished turn-control
+ * operation, interrupt flush, recovery notice, active task, watch, pin, or deletion in progress.
  */
 export function isThreadResidentWorkIdle(thread: OrchestrationThread): boolean {
   if (thread.session && thread.session.status !== "stopped") return false;
@@ -57,7 +59,7 @@ export function isThreadResidentWorkIdle(thread: OrchestrationThread): boolean {
   if (thread.latestTurn?.state === "running") return false;
   if (thread.pendingTurnStart != null) return false;
   if ((thread.queuedPrompts ?? []).length > 0) return false;
-  if (thread.pendingTurnControlOperation != null) return false;
+  if (hasActiveTurnControlOperation(thread)) return false;
   if (thread.pendingInterruptFlushIntent != null) return false;
   if (thread.recovery != null) return false;
   if ((thread.pinnedAt ?? null) !== null) return false;

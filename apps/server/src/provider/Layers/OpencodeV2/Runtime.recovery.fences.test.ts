@@ -10,7 +10,7 @@ for (const race of ["epoch", "dirty-generation"] as const) {
       const repair = vi.spyOn(runtime, "scheduleRepair").mockImplementation(() => {});
       http.loseAck = true;
       http.autoComplete = false;
-      const threadId = ThreadId.makeUnsafe(`admission-read-${race}`);
+      const threadId = ThreadId.make(`admission-read-${race}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -24,7 +24,7 @@ for (const race of ["epoch", "dirty-generation"] as const) {
       await expect(
         runtime.send({
           threadId,
-          requestMessageId: MessageId.makeUnsafe("lost-admission-ack"),
+          requestMessageId: MessageId.make("lost-admission-ack"),
           input: "fixture only",
         }),
       ).rejects.toThrow();

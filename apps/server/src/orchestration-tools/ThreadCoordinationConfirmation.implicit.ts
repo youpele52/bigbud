@@ -1,8 +1,9 @@
 /**
  * Implicit approval (Settled decision 3a): a clear request from the user is the approval. A
  * cross-project write needs no question when the caller thread's latest user-role message is the
- * user's own, references the target, and nothing from another source came after it. It covers the
- * current request only and never records a grant.
+ * user's own, references the target (an attached thread, or for `create_thread` and
+ * `send_thread_message` a dropped project), and nothing from another source came after it. It
+ * covers the current request only and never records a grant.
  *
  * @module ThreadCoordinationConfirmation.implicit
  */
@@ -17,8 +18,16 @@ import {
 /** Recent user-turn events read per check; a turn adds at most a few, a queue at most five. */
 export const IMPLICIT_APPROVAL_EVENT_WINDOW = 64;
 
-/** Whether an attached thread ID names the write's target (or, for `create_thread`, its project). */
-export type ThreadCoordinationTargetReference = (threadId: string) => boolean;
+/**
+ * Which attachments of the user's request name the write's target: an attached thread through
+ * `thread` (for `create_thread`, any thread in the target project), a dropped project through
+ * `project` (only `create_thread` and `send_thread_message` set it). An absent member matches
+ * nothing.
+ */
+export interface ThreadCoordinationTargetReference {
+  readonly thread?: ((threadId: string) => boolean) | undefined;
+  readonly project?: ((projectId: string) => boolean) | undefined;
+}
 
 type EventOf<T extends OrchestrationEvent["type"]> = Extract<OrchestrationEvent, { type: T }>;
 
@@ -71,12 +80,24 @@ function userRequestAttachments(
   return attachments;
 }
 
-/** Decides implicit approval from the caller thread's recent user-turn events. */
-export function matchImplicitThreadCoordinationApproval(input: {
+const attachmentNamesTarget = (
+  attachment: ChatAttachment,
+  target: ThreadCoordinationTargetReference,
+): boolean => {
+  if (attachment.type === "thread") return target.thread?.(attachment.threadId) === true;
+  if (attachment.type === "project") return target.project?.(attachment.projectId) === true;
+  return false;
+};
+
+/**
+ * The attachments of the caller thread's latest user-role message when it is the user's own
+ * request that started a turn and nothing from another source came after it; otherwise null.
+ * The single provenance check behind implicit approval and the assignment gate's exemption.
+ */
+export function latestUserRequestAttachments(input: {
   readonly callerThreadId: ThreadId;
   readonly events: ReadonlyArray<OrchestrationEvent>;
-  readonly referencesTarget: ThreadCoordinationTargetReference;
-}): boolean {
+}): ReadonlyArray<ChatAttachment> | null {
   const events = input.events
     .filter(
       (event) =>
@@ -87,8 +108,8 @@ export function matchImplicitThreadCoordinationApproval(input: {
     .toSorted((left, right) => left.sequence - right.sequence);
   const latestIndex = events.findLastIndex(isUserMessage);
   const message = events[latestIndex];
-  if (message === undefined || !isUserMessage(message)) return false;
-  if (isUntrustedCommandId(message.commandId)) return false;
+  if (message === undefined || !isUserMessage(message)) return null;
+  if (isUntrustedCommandId(message.commandId)) return null;
 
   // Another source queued (or steered) something after the user's request: ask instead.
   const later = events.slice(latestIndex + 1);
@@ -99,7 +120,7 @@ export function matchImplicitThreadCoordinationApproval(input: {
         !isUserQueuedPrompt(event, { allowAlreadySent: true }),
     )
   ) {
-    return false;
+    return null;
   }
 
   // Only a message that started the user's turn counts; fork and branch copies of history
@@ -110,12 +131,20 @@ export function matchImplicitThreadCoordinationApproval(input: {
       event.commandId === message.commandId &&
       event.payload.messageId === message.payload.messageId,
   );
-  if (!startedTurn) return false;
+  if (!startedTurn) return null;
 
-  const attachments = userRequestAttachments(message, events.slice(0, latestIndex));
+  return userRequestAttachments(message, events.slice(0, latestIndex));
+}
+
+/** Decides implicit approval from the caller thread's recent user-turn events. */
+export function matchImplicitThreadCoordinationApproval(input: {
+  readonly callerThreadId: ThreadId;
+  readonly events: ReadonlyArray<OrchestrationEvent>;
+  readonly referencesTarget: ThreadCoordinationTargetReference;
+}): boolean {
   return (
-    attachments?.some(
-      (attachment) => attachment.type === "thread" && input.referencesTarget(attachment.threadId),
+    latestUserRequestAttachments(input)?.some((attachment) =>
+      attachmentNamesTarget(attachment, input.referencesTarget),
     ) === true
   );
 }

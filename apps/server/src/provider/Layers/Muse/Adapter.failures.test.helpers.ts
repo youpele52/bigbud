@@ -11,7 +11,7 @@ import type {
 } from "./Client.ts";
 import type { MuseSessionState } from "./Adapter.types.ts";
 
-export const threadId = ThreadId.makeUnsafe("muse-hardening");
+export const threadId = ThreadId.make("muse-hardening");
 export const startInput = {
   threadId,
   cwd: process.cwd(),

@@ -20,6 +20,7 @@ export const FULL_TEXT_GENERATION_PROVIDERS: ReadonlyArray<ProviderKind> = [
   "claudeAgent",
   "cursor",
   "opencodeV2",
+  "ohMyPi",
 ];
 
 export function supportsInternalTextGeneration(

@@ -10,7 +10,7 @@ const lost = async () => {
   throw new Error("response lost");
 };
 
-const threadId = ThreadId.makeUnsafe("thread-refresh");
+const threadId = ThreadId.make("thread-refresh");
 
 function makeThread(): OrchestrationThread {
   return {
@@ -34,6 +34,7 @@ function commandsWith(
   delivery = createMobileCommandDeliveryController({ deadlineMs: 1_000 }),
   isDraft = false,
   sessionScope: StoredMobileSession["scope"] = "thread-control",
+  thread = makeThread(),
 ) {
   const refresh = vi.fn();
   const recovery = { getState: () => ({ freshness }), refresh } as never;
@@ -77,7 +78,7 @@ function commandsWith(
     setPendingModelSelection: () => undefined,
     setUserInputAnswersByRequestId: () => undefined,
     setUserInputQuestionIndexByRequestId: () => undefined,
-    thread: makeThread(),
+    thread,
     threadId,
   });
   return { commands, refresh };
@@ -130,3 +131,40 @@ for (const scope of ["read-only", "approve-only"] as const) {
     });
   }
 }
+
+describe("mobile provider mode changes", () => {
+  const selection = { mode: { option: "auto" } };
+  it("sends the native selection for server-side validation", async () => {
+    const dispatch = vi.fn(async () => ({ sequence: 1 }));
+    await commandsWith("current", dispatch).commands.setProviderModes(selection);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "thread.provider-modes.set",
+      threadId,
+      selection,
+      commandId: expect.any(String),
+      createdAt: expect.any(String),
+    });
+  });
+  it.each(["read-only", "approve-only"] as const)("blocks %s mode edits", async (scope) => {
+    const dispatch = vi.fn(async () => ({ sequence: 1 }));
+    await commandsWith("current", dispatch, undefined, false, scope).commands.setProviderModes(
+      selection,
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+it("submits confirmed settings after reconnect so the server can recover pending native access", async () => {
+  const dispatch = vi.fn(async () => ({ sequence: 1 }));
+  const { commands } = commandsWith("current", dispatch, undefined, false, "thread-control", {
+    ...makeThread(),
+    runtimeMode: "approval-required",
+    pendingSelection: { mode: { option: "bypassPermissions" } },
+  });
+  await commands.setProviderModes({ mode: { option: "auto" } });
+  expect(dispatch).not.toHaveBeenCalled();
+  await commands.sendPrompt();
+  expect(dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({ type: "thread.message.submit", runtimeMode: "approval-required" }),
+  );
+});

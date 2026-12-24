@@ -24,12 +24,12 @@ describe("ChatTimestamp calendar refresh", () => {
     const view = await render(<ChatBody />);
     await expect
       .element(page.getByTestId("timestamp"))
-      .toHaveTextContent(formatTimestamp(createdAt, "24-hour", beforeMidnight));
+      .toMatchTextContent(formatTimestamp(createdAt, "24-hour", beforeMidnight));
     const initialRenders = bodyRender.mock.calls.length;
     await vi.advanceTimersByTimeAsync(1_000);
     await expect
       .element(page.getByTestId("timestamp"))
-      .toHaveTextContent(formatTimestamp(createdAt, "24-hour", new Date(2026, 6, 6)));
+      .toMatchTextContent(formatTimestamp(createdAt, "24-hour", new Date(2026, 6, 6)));
     expect(bodyRender).toHaveBeenCalledTimes(initialRenders);
     await view.unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -48,7 +48,7 @@ describe("ChatTimestamp calendar refresh", () => {
     window.dispatchEvent(new Event("focus"));
     await expect
       .element(page.getByTestId("timestamp"))
-      .toHaveTextContent(formatTimestamp(createdAt, "12-hour", new Date(2027, 0, 2)));
+      .toMatchTextContent(formatTimestamp(createdAt, "12-hour", new Date(2027, 0, 2)));
     await view.unmount();
   });
 });

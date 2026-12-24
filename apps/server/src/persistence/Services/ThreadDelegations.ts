@@ -7,7 +7,7 @@ import {
   TrimmedNonEmptyString,
   TurnId,
 } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -121,7 +121,7 @@ export interface ThreadDelegationRepositoryShape {
   ) => Effect.Effect<Option.Option<ThreadDelegation>, PersistenceSqlError | PersistenceDecodeError>;
 }
 
-export class ThreadDelegationRepository extends ServiceMap.Service<
+export class ThreadDelegationRepository extends Context.Service<
   ThreadDelegationRepository,
   ThreadDelegationRepositoryShape
 >()("bigbud/persistence/Services/ThreadDelegations/ThreadDelegationRepository") {}

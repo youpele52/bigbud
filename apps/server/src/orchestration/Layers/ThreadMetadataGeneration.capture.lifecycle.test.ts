@@ -28,9 +28,9 @@ describe("durable metadata capture lifecycle", () => {
         if (change === "source-rewrite")
           yield* f.engine.dispatch({
             type: "thread.message.assistant.replace",
-            commandId: CommandId.makeUnsafe("rewrite-source"),
+            commandId: CommandId.make("rewrite-source"),
             threadId: captureThreadId,
-            messageId: MessageId.makeUnsafe("assistant-0"),
+            messageId: MessageId.make("assistant-0"),
             text: "Corrected source, same first user ID and frontier",
             createdAt: f.now(),
           });

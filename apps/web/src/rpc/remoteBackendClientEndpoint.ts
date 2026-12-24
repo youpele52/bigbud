@@ -57,7 +57,8 @@ export async function resolvePinnedRemoteEndpoint(
   signal.throwIfAborted();
   const endpoint = await Effect.runPromise(
     Effect.tryPromise({
-      try: resolve,
+      // Explicit arity: Effect 4.2 only creates the abort signal for callbacks that declare it.
+      try: (abortSignal) => resolve(abortSignal),
       catch: () => new RemoteBackendEndpointUnavailable(),
     }).pipe(Effect.timeout("15 seconds")),
     { signal },

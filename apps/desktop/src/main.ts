@@ -1,4 +1,6 @@
+import { installDownloadedUpdateOnQuit } from "./updater/autoUpdater.quietInstall";
 import * as Crypto from "node:crypto";
+import { registerVoice } from "./voice/desktop";
 import { SystemMonitorBridge } from "./system-monitor/bridge";
 import { getDesktopMonitorRoots } from "./system-monitor/ownership";
 import { stopDesktopResourceAwareness } from "./main.systemMonitor";
@@ -30,6 +32,7 @@ import {
   makeResolveIconPath,
 } from "./window/menuManager";
 import { createWindow } from "./window/windowManager";
+import { installAppIcon } from "./main.appIcon";
 import { configureAppIdentity, resolveUserDataPath } from "./main.appIdentity";
 import { createAppQuitActions } from "./main.appQuitActions";
 import { registerDesktopProtocol, registerDesktopSchemeAsPrivileged } from "./main.protocol";
@@ -55,7 +58,6 @@ import {
 } from "./main.quitTeardown";
 
 const channels = desktopIpcChannels;
-
 const mainConfig = resolveDesktopMainConfig(app, __dirname);
 const {
   appDisplayName: APP_DISPLAY_NAME,
@@ -81,11 +83,14 @@ const APP_RUN_ID = Crypto.randomBytes(6).toString("hex");
 
 let mainWindow: BrowserWindow | null = null;
 let isQuitting = false;
+let voice: ReturnType<typeof registerVoice> | undefined;
 let desktopProtocolRegistered = false;
 let desktopLogSink: QueuedLogSink | null = null;
 let backendLogSink: QueuedLogSink | null = null;
 let restoreStdIoCapture: (() => void) | null = null;
-const windowRegistry = new DesktopWindowRegistry();
+const windowRegistry = new DesktopWindowRegistry(() => {
+  if (!isQuitting) appQuitActions.quit("last-window-closed");
+});
 const systemMonitor = new SystemMonitorBridge(app.isPackaged, getDesktopMonitorRoots);
 let desktopPreferences: DesktopPreferencesStore;
 let floatingAssistantWindows: FloatingAssistantWindows;
@@ -115,9 +120,11 @@ desktopPreferences = new DesktopPreferencesStore(app.getPath("userData"), logHea
 // Quit teardown stops the backend and every main-process service, once (see main.quitTeardown).
 const quitTeardown = createDesktopQuitTeardown({
   appInstance: app,
+  tryQuietUpdateOnQuit: installDownloadedUpdateOnQuit,
   log: logHeader,
   markQuitting: () => (isQuitting = true),
   stopRuntime: () => {
+    voice?.close();
     systemMonitor.stop();
     stopDesktopConnectivitySignals();
     stopDesktopResourceAwareness();
@@ -154,8 +161,6 @@ floatingAssistantWindows = new FloatingAssistantWindows({
   spellcheckEnabled: desktopLinuxRuntimeConfig.spellcheckEnabled,
 });
 const LOG_DIR = resolveDesktopLogDir(app.getPath("userData"));
-
-// Logging convenience wrapper
 
 function logHeader(message: string): void {
   writeDesktopLogHeader(message, desktopLogSink, APP_RUN_ID);
@@ -277,14 +282,15 @@ function openMainWindow(threadId?: string): BrowserWindow {
   return window;
 }
 
-// App event handlers
-
+// Stop listening before the asynchronous update and backend quit handshake.
+app.once("before-quit", () => voice?.close());
 registerQuitTeardownAppHandlers(app, quitTeardown);
 
 app
   .whenReady()
   .then(() => {
     logHeader("app ready");
+    voice = registerVoice(windowRegistry, ROOT_DIR, openMainWindow, () => resolveIconPath("png"));
     registerQuitTeardownPowerMonitor(powerMonitor, quitTeardown);
     registerDesktopRuntimeMonitoring({
       appInstance: app,
@@ -311,6 +317,7 @@ app
     configureBackendStartupState(channels.backendStartupState, isDevelopmentDiagnostics);
 
     configureAppIdentity(desktopAppIdentity);
+    installAppIcon(isDevelopment, desktopPreferences);
     desktopProtocolRegistered = registerDesktopProtocol({
       desktopScheme: DESKTOP_SCHEME,
       isDevelopment,
@@ -350,6 +357,7 @@ app
       logHeader,
       makeWindow,
       prepareForAppQuit,
+      resumeNormalQuit: quitTeardown.resumeNormalQuit,
       runQuitHandshake: quitTeardown.runHandshake,
       systemMonitor,
       registerFloatingAssistantIpc: () =>
@@ -382,15 +390,7 @@ app
     handleFatalStartupError("whenReady", error);
   });
 
-app.on("window-all-closed", () => {
-  if (
-    process.platform !== "darwin" &&
-    !isQuitting &&
-    !desktopPreferences.get().floatingAssistantEnabled
-  ) {
-    app.quit();
-  }
-});
+app.on("window-all-closed", () => windowRegistry.checkForExit());
 
 // A signal to Electron main (dev launcher, service manager, OS) quits without a quit hint.
 registerDesktopShutdownSignals(prepareForAppQuit, () => app.quit());

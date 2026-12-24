@@ -8,8 +8,8 @@ import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBindin
 import { normalizePersistedDraftThreads } from "./normalizers.store";
 import { useComposerDraftStore } from "./composer.store";
 
-const threadId = ThreadId.makeUnsafe("verified-draft"),
-  projectId = ProjectId.makeUnsafe("project");
+const threadId = ThreadId.make("verified-draft"),
+  projectId = ProjectId.make("project");
 const binding: WorktreeBinding = {
   path: "/trees/physical",
   identity: "1:2",

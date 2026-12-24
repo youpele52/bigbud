@@ -22,6 +22,26 @@ export function usageLimitsStatus(
   };
 }
 
+/**
+ * After a failed read: the last good values marked `stale` when there are some, else `error`.
+ * Shared by every reader so a passing failure never blanks a known allowance.
+ */
+export function failedUsageLimits(
+  source: UsageLimitsSource,
+  checkedAt: string,
+  lastGood: UsageLimits | undefined,
+): UsageLimits {
+  const error = usageLimitsStatus(source, checkedAt, "error");
+  return lastGood
+    ? {
+        ...lastGood,
+        status: "stale",
+        checkedAt,
+        ...(error.message ? { message: error.message } : {}),
+      }
+    : error;
+}
+
 /** Validates normalized provider data at the shared contract boundary. */
 export function availableUsageLimits(
   source: UsageLimitsSource,

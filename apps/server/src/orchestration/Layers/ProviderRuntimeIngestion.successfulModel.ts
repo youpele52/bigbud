@@ -85,7 +85,7 @@ export function makeSuccessfulModelRecorder(engine: Pick<OrchestrationEngineShap
         commandId: providerCommandId(event, "successful-text-generation-model"),
         threadId: thread.id,
         activity: {
-          id: EventId.makeUnsafe(`text-generation-model:${event.eventId}`),
+          id: EventId.make(`text-generation-model:${event.eventId}`),
           kind: SUCCESSFUL_GENERATION_MODEL_ACTIVITY,
           tone: "info",
           summary: "Successful thread model",

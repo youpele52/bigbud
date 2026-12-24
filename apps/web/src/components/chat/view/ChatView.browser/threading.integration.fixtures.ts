@@ -7,7 +7,7 @@ export function makeThreadDeletedEvent(
 ): Extract<OrchestrationEvent, { type: "thread.deleted" }> {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-thread-deleted-${sequence}`),
+    eventId: EventId.make(`event-thread-deleted-${sequence}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: `2026-03-04T12:00:0${sequence}.000Z`,

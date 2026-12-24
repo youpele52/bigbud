@@ -4,7 +4,7 @@ import {
   applyTerminalAgentStatus,
   resetTerminalAgentStatuses,
   threadHasAgentWorking,
-  threadNeedsAgentApproval,
+  threadAgentPrompt,
   useTerminalAgentStatusStore,
 } from "./terminalAgentStatus.store";
 
@@ -45,9 +45,18 @@ describe("terminal agent status store", () => {
       item({ runtimeGeneration: "g1", revision: "1", state: "needs-approval" }),
     );
     const { statuses } = useTerminalAgentStatusStore.getState();
-    expect(threadNeedsAgentApproval(statuses, "t")).toBe(true);
-    expect(threadNeedsAgentApproval(statuses, "t2")).toBe(false);
-    expect(threadNeedsAgentApproval(statuses, "")).toBe(false);
+    expect(threadAgentPrompt(statuses, "t")).toBe("needs-approval");
+    expect(threadAgentPrompt(statuses, "t2")).toBeNull();
+    expect(threadAgentPrompt(statuses, "")).toBeNull();
+  });
+
+  it("shows a question only in its owning thread", () => {
+    applyTerminalAgentStatus(
+      item({ runtimeGeneration: "g1", revision: "1", state: "needs-input" }),
+    );
+    const { statuses } = useTerminalAgentStatusStore.getState();
+    expect(threadAgentPrompt(statuses, "t")).toBe("needs-input");
+    expect(threadAgentPrompt(statuses, "t2")).toBeNull();
   });
 
   it("surfaces working when any pane in the thread is working", () => {

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Migrator from "effect/unstable/sql/Migrator";
+import * as Migrator from "effect/sql/Migrator";
 import {
   OrganizationMigrationContext,
   classifyOrganizationInstallation,
@@ -108,6 +108,32 @@ import Migration0190 from "./Migrations/190_DirectSshUploadClaimPhase.ts";
 import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 import Migration0192 from "./Migrations/192_TerminalAgentApproval.ts";
 import Migration0193 from "./Migrations/193_TransferHistoryHidden.ts";
+import Migration0215 from "./Migrations/215_ThreadAccessFollowsParent.ts";
+import Migration0216 from "./Migrations/216_ProjectionBaselineReplayVersion.ts";
+import Migration0217 from "./Migrations/217_MaintenanceOperations.ts";
+import Migration0218 from "./Migrations/218_MaintenanceRepairThreads.ts";
+import Migration0219 from "./Migrations/219_MaintenanceCommands.ts";
+import Migration0220 from "./Migrations/220_TerminalCommandHistory.ts";
+import Migration0214 from "./Migrations/214_ProviderModeConfirmation.ts";
+import Migration0213 from "./Migrations/213_ProjectionThreadsProviderModeSelection.ts";
+import Migration0212 from "./Migrations/212_WorkspaceIsolationPiFences.ts";
+import Migration0211 from "./Migrations/211_PeerReviewProfiles.ts";
+import Migration0210 from "./Migrations/210_WorkspaceReferencePins.ts";
+import Migration0209 from "./Migrations/209_PeerReviewPurpose.ts";
+import Migration0208 from "./Migrations/208_PeerScopedInspections.ts";
+import Migration0207 from "./Migrations/207_WorkspaceIsolationFences.ts";
+import Migration0206 from "./Migrations/206_WorkspacePublicationTickets.ts";
+import Migration0205 from "./Migrations/205_WorkspacePublicationRecovery.ts";
+import Migration0204 from "./Migrations/204_WorkspaceChoiceBindings.ts";
+import Migration0203 from "./Migrations/203_ThreadAssignmentDelivery.ts";
+import Migration0202 from "./Migrations/202_WorkspaceTransfers.ts";
+import Migration0201 from "./Migrations/201_ThreadAssignmentSlots.ts";
+import Migration0200 from "./Migrations/200_WorkspaceTaskAccess.ts";
+import Migration0199 from "./Migrations/199_FailedTurnStarts.ts";
+import Migration0198 from "./Migrations/198_DeliveryStreams.ts";
+import Migration0197 from "./Migrations/197_MaintenanceSourceRetries.ts";
+import Migration0196 from "./Migrations/196_Repair.ts";
+import Migration0195 from "./Migrations/195_MaintenanceDelivery.ts";
 import Migration0194 from "./Migrations/194_NextTurnWorkspace.ts";
 
 export const migrationEntries = [
@@ -206,6 +232,32 @@ export const migrationEntries = [
   [192, "TerminalAgentApproval", Migration0192],
   [193, "TransferHistoryHidden", Migration0193],
   [194, "NextTurnWorkspace", Migration0194],
+  [195, "MaintenanceDelivery", Migration0195],
+  [196, "Repair", Migration0196],
+  [197, "MaintenanceSourceRetries", Migration0197],
+  [198, "DeliveryStreams", Migration0198],
+  [199, "FailedTurnStarts", Migration0199],
+  [200, "WorkspaceTaskAccess", Migration0200],
+  [201, "ThreadAssignmentSlots", Migration0201],
+  [202, "WorkspaceTransfers", Migration0202],
+  [203, "ThreadAssignmentDelivery", Migration0203],
+  [204, "WorkspaceChoiceBindings", Migration0204],
+  [205, "WorkspacePublicationRecovery", Migration0205],
+  [206, "WorkspacePublicationTickets", Migration0206],
+  [207, "WorkspaceIsolationFences", Migration0207],
+  [208, "PeerScopedInspections", Migration0208],
+  [209, "PeerReviewPurpose", Migration0209],
+  [210, "WorkspaceReferencePins", Migration0210],
+  [211, "PeerReviewProfiles", Migration0211],
+  [212, "WorkspaceIsolationPiFences", Migration0212],
+  [213, "ProjectionThreadsProviderModeSelection", Migration0213],
+  [214, "ProviderModeConfirmation", Migration0214],
+  [215, "ThreadAccessFollowsParent", Migration0215],
+  [216, "ProjectionBaselineReplayVersion", Migration0216],
+  [217, "MaintenanceOperations", Migration0217],
+  [218, "MaintenanceRepairThreads", Migration0218],
+  [219, "MaintenanceCommands", Migration0219],
+  [220, "TerminalCommandHistory", Migration0220],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

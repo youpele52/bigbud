@@ -84,7 +84,7 @@ export const ownedToolCatalogs = {
     ...plan,
   ],
   native: registeredToolNames("provider/Layers/OpencodeV2/Orchestration.plugin.specs.ts"),
-  coding: declaredStrings("provider/Layers/OpencodeV2/Coding.plugin.ts", "V2_CODING_TOOLS"),
+  coding: declaredStrings("provider/Layers/OpencodeV2/Coding.tools.ts", "V2_CODING_TOOLS"),
   remote: declaredStrings(
     "remote-workspace-bridge/remoteWorkspaceTools.ts",
     "REMOTE_WORKSPACE_TOOL_NAMES",

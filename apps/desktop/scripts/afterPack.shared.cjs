@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 const REQUIRED_BUNDLED_SKILL_NAMES = ["automation", "git-commit", "handoff", "teach"];
 
@@ -30,6 +31,37 @@ function assertPackagedBundledSkills(serverDir) {
     throw new Error(
       `[afterPack] Missing bundled native skills in ${bundledSkillsDir}: ${missingSkillFiles.join(", ")}`,
     );
+  }
+}
+
+function assertPackagedNativeSidecars(serverDir, platformName) {
+  const extension = platformName === "win32" ? ".exe" : "";
+  const artifacts = [
+    ["maintenance", `bigbud-maintenance${extension}`],
+    ["delivery", `bigbud-delivery${extension}`],
+  ];
+  for (const [directory, binaryName] of artifacts) {
+    const artifactDir = path.join(serverDir, directory, "bin");
+    const binaryPath = path.join(artifactDir, binaryName);
+    const manifestPath = path.join(artifactDir, "artifact-manifest.json");
+    if (!fs.existsSync(binaryPath) || !fs.existsSync(manifestPath)) {
+      throw new Error(`[afterPack] Missing staged native binary or evidence: ${binaryPath}`);
+    }
+    const stat = fs.statSync(binaryPath);
+    if (!stat.isFile() || (platformName !== "win32" && (stat.mode & 0o111) === 0)) {
+      throw new Error(`[afterPack] Native binary is not an executable file: ${binaryPath}`);
+    }
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const digest = crypto.createHash("sha256").update(fs.readFileSync(binaryPath)).digest("hex");
+    if (
+      manifest.schemaVersion !== 1 ||
+      manifest.binary !== binaryName ||
+      typeof manifest.targetTriple !== "string" ||
+      manifest.sizeBytes !== stat.size ||
+      manifest.sha256 !== digest
+    ) {
+      throw new Error(`[afterPack] Native binary integrity evidence mismatch: ${binaryPath}`);
+    }
   }
 }
 
@@ -112,6 +144,7 @@ module.exports = {
   resolvePackagedServerDir,
   assertPackagedBundledSkills,
   assertPackagedDesktopSupervisor,
+  assertPackagedNativeSidecars,
   ensurePosixBackendModulesSymlink,
   shouldEnsurePosixBackendModulesSymlink,
 };

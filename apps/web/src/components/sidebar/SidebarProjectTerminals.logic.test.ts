@@ -14,8 +14,8 @@ import {
 import { runningTerminalStateLabel } from "../terminal/RunningTerminalList.logic";
 
 const NOW = Date.parse("2026-11-24T12:00:00.000Z");
-const a = ThreadId.makeUnsafe("thread-a");
-const b = ThreadId.makeUnsafe("thread-b");
+const a = ThreadId.make("thread-a");
+const b = ThreadId.make("thread-b");
 
 const threads: ProjectTerminalThread[] = [
   {
@@ -37,7 +37,7 @@ const threads: ProjectTerminalThread[] = [
     panes: [],
   },
   {
-    threadId: ThreadId.makeUnsafe("thread-c"),
+    threadId: ThreadId.make("thread-c"),
     title: "Empty",
     group: "Done",
     liveness: undefined,

@@ -34,7 +34,7 @@ describe("ProviderCommandReactor direct cleanup failures", () => {
 
   it("defers a committed Delete Now cleanup after an executor pipe failure and processes another command", async () => {
     const harness = await createHarness();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const providerLogDirectory = `${harness.stateDir}/logs/provider`;
     fs.mkdirSync(providerLogDirectory, { recursive: true });
     fs.writeFileSync(`${providerLogDirectory}/${threadId}.log`, "delete me");
@@ -42,7 +42,7 @@ describe("ProviderCommandReactor direct cleanup failures", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("delete-with-pipe-failure"),
+        commandId: CommandId.make("delete-with-pipe-failure"),
         threadId,
       }),
     );
@@ -74,11 +74,11 @@ describe("ProviderCommandReactor direct cleanup failures", () => {
     const afterFailure = await Effect.runPromise(harness.engine.getReadModel());
     expect(afterFailure.threads.find((thread) => thread.id === threadId)).toBeUndefined();
 
-    const nextThreadId = ThreadId.makeUnsafe("thread-after-pipe-failure");
+    const nextThreadId = ThreadId.make("thread-after-pipe-failure");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("create-after-pipe-failure"),
+        commandId: CommandId.make("create-after-pipe-failure"),
         threadId: nextThreadId,
         projectId: afterFailure.projects[0]!.id,
         title: "Still responsive",
@@ -93,7 +93,7 @@ describe("ProviderCommandReactor direct cleanup failures", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("delete-after-pipe-failure"),
+        commandId: CommandId.make("delete-after-pipe-failure"),
         threadId: nextThreadId,
       }),
     );

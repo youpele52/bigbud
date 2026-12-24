@@ -38,6 +38,6 @@ describe("Settings search filtering", () => {
   it("shows an accessible empty state when no settings match", async () => {
     await render(<SearchableSettings query="unrelated" />);
 
-    await expect.element(page.getByRole("status")).toHaveTextContent("No settings found.");
+    await expect.element(page.getByRole("status")).toMatchTextContent("No settings found.");
   });
 });

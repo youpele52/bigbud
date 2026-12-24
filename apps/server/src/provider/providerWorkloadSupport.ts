@@ -68,6 +68,12 @@ const PROVIDER_WORKLOAD_SUPPORT = {
     learning: false,
     usageAccounting: false,
   },
+  ohMyPi: {
+    interactive: true,
+    unattendedTextGeneration: true,
+    learning: true,
+    usageAccounting: true,
+  },
   pi: {
     interactive: true,
     unattendedTextGeneration: true,
@@ -87,6 +93,12 @@ const PROVIDER_WORKLOAD_SUPPORT = {
     usageAccounting: false,
   },
   muse: {
+    interactive: true,
+    unattendedTextGeneration: false,
+    learning: false,
+    usageAccounting: false,
+  },
+  antigravity: {
     interactive: true,
     unattendedTextGeneration: false,
     learning: false,

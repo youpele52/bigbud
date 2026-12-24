@@ -1,4 +1,4 @@
-import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 
 import {
   WsGitRefreshStatusRpc,

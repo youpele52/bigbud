@@ -17,6 +17,8 @@ import { decodeSessionResume, decodeSessionRead, museSnapshotQueue } from "./Cli
 export interface MuseResumeResult {
   /** The native session's standing model, when the host reports one. */
   readonly nativeModelId: string | null;
+  /** Items served by `session/resume`, used to restore the subagent index. */
+  readonly historyItems: ReadonlyArray<unknown>;
   readonly recoveryEvents: ReadonlyArray<ProviderRuntimeEvent>;
   readonly recoveryScanRows: ReadonlyArray<ProviderTurnAdmission>;
   readonly activeTurnId: string | null;
@@ -117,6 +119,7 @@ export const resumeMuseSession = Effect.fn("Muse.resumeSession")(function* (inpu
   }
   return {
     nativeModelId: resumed.value.session.modelId,
+    historyItems: resumed.value.history.items ?? resumed.value.history.snapshot?.state.items ?? [],
     recoveryEvents,
     recoveryScanRows,
     activeTurnId,

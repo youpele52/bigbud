@@ -1,7 +1,7 @@
 import { MessageId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 const decodeWorkspace = Schema.decodeUnknownEffect(NextTurnWorkspace);
 

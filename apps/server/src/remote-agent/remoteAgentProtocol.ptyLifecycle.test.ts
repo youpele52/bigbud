@@ -40,7 +40,7 @@ const maxChunk = (index: number, last: boolean): RemoteAgentFrame => ({
 
 describe("remote-agent protocol 1.9 terminal lifecycle", () => {
   it("advertises the current protocol minor", () => {
-    expect(REMOTE_AGENT_PROTOCOL_MINOR).toBe(11);
+    expect(REMOTE_AGENT_PROTOCOL_MINOR).toBe(12);
   });
 
   it.each(lifecycleGoldenFrames)("matches the shared Rust golden %s", (name, frame) => {

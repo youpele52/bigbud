@@ -4,15 +4,17 @@ import { mergeInstalledExternalProviders } from "./UsageExternalData.providers.l
 
 const PROVIDER_NAMES: Record<DesktopExternalUsageSummary["providers"][number]["provider"], string> =
   {
+    antigravity: "Antigravity",
     claude: "Claude Code",
     cliProxy: "CLIProxyAPI",
     codex: "Codex",
     copilot: "Copilot",
-    cursor: "Cursor",
+    cursor: "Grok Build",
     devin: "Devin",
     muse: "Muse",
     opencode: "OpenCode",
     pi: "Pi",
+    ohMyPi: "oh-my-pi",
   };
 
 export function UsageExternalDataStatus({

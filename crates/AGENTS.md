@@ -85,6 +85,14 @@ This Rust workspace is mainly for core, close-to-the-metal services, consistent 
 
 - Every thread, task, watcher, subprocess, PTY, and IPC connection must have a
   clear owner, explicit cancellation path, and bounded shutdown or join path.
+- Exception: a journaled installer step in `bigbud-maintenance` (`refresh`,
+  `install`, `restart_service` and `restore`, started only by
+  `src/operation/launch.rs` or `restore.rs`) has no cancellation path. Stopping
+  an installer midway can leave a tool half replaced, so its on-disk journal
+  owns it and the worker's lifetime does not. No timeout, shutdown or error path
+  may signal it. The start is recorded before launch, and it is never started a
+  second time in one operation, except `restart_service`, which first checks what
+  is running. Read-only previews and version checks keep a deadline.
 - Use bounded queues and retained state. Define capacity, overflow behavior,
   slow-consumer handling, and recovery semantics; never hide overload with
   unbounded buffering.

@@ -32,16 +32,16 @@ describe("remote profile unavailable facilities", () => {
         );
         expect(
           (yield* computer
-            .execute(ThreadId.makeUnsafe("fixture"), { action: "doctor" })
+            .execute(ThreadId.make("fixture"), { action: "doctor" })
             .pipe(Effect.flip))._tag,
         ).toBe("ComputerUseError");
-        expect((yield* browser.launch(ThreadId.makeUnsafe("fixture")).pipe(Effect.flip))._tag).toBe(
+        expect((yield* browser.launch(ThreadId.make("fixture")).pipe(Effect.flip))._tag).toBe(
           "BrowserManagerError",
         );
         expect((yield* driver.callTool("anything", {}).pipe(Effect.flip))._tag).toBe(
           "CuaDriverError",
         );
-        expect(yield* computer.isActive!(ThreadId.makeUnsafe("fixture"))).toBe(false);
+        expect(yield* computer.isActive!(ThreadId.make("fixture"))).toBe(false);
         expect(yield* driver.stopAllActivity!("fixture")).toBe("idle");
       }).pipe(Effect.provide(Layer.mergeAll(RemoteComputerUseLive, RemoteOpenLive))),
     );
@@ -54,11 +54,11 @@ describe("remote profile unavailable facilities", () => {
           const control = yield* VisibleBrowserControl;
           expect(getVisibleBrowserControl()).toBe(control);
           expect(yield* control.isAvailable).toBe(false);
-          expect(yield* control.resolveThreadLease(ThreadId.makeUnsafe("fixture"))).toBeUndefined();
+          expect(yield* control.resolveThreadLease(ThreadId.make("fixture"))).toBeUndefined();
           const error = yield* control
             .execute({
-              threadId: ThreadId.makeUnsafe("fixture"),
-              turnId: TurnId.makeUnsafe("fixture"),
+              threadId: ThreadId.make("fixture"),
+              turnId: TurnId.make("fixture"),
               action: { action: "get_page_info" },
             })
             .pipe(Effect.flip);

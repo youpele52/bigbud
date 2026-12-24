@@ -1,6 +1,6 @@
 import type { OrchestrationCommand, OrchestrationEvent } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeThreadOrganizationOperations } from "../persistence/Layers/ThreadOrganizationOperations.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
 import { makeOrganizationOwnerFacts } from "./organizationFacts.owners.ts";

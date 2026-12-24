@@ -7,6 +7,7 @@ fn scope(kind: ProviderLeaseKind, cwd: &str, thread: &str) -> ProviderLeaseScope
         thread_id: thread.into(),
         session_epoch: 3,
         cwd: cwd.into(),
+        omp_approval: None,
         default_mode_user_input: false,
         session_file: None,
         codex_home: None,
@@ -48,6 +49,23 @@ fn admits_only_a_known_kind_an_exact_cwd_and_a_bounded_thread() {
 }
 
 #[test]
+fn omp_admits_its_own_launch_and_resume() {
+    let mut omp = scope(ProviderLeaseKind::OhMyPi, "/srv/work", "t");
+    assert_eq!(admits(&omp, true), Ok(Kind::OhMyPi));
+    assert_eq!(Kind::OhMyPi.name(), "omp");
+    assert_eq!(admits(&omp, false), Ok(Kind::OhMyPi));
+    omp.session_file = Some("/srv/work/session".into());
+    omp.omp_approval = Some("write".into());
+    assert_eq!(admits(&omp, false), Ok(Kind::OhMyPi));
+    omp.omp_approval = Some("--bad".into());
+    assert_eq!(admits(&omp, true), Err(ErrorCode::InvalidOperands));
+    omp.omp_approval = None;
+    omp.session_file = None;
+    omp.codex_home = Some("/home/user/.codex".into());
+    assert_eq!(admits(&omp, true), Err(ErrorCode::InvalidOperands));
+}
+
+#[test]
 fn the_question_feature_is_codex_start_only() {
     let mut codex = scope(ProviderLeaseKind::Codex, "/srv/work", "t");
     codex.default_mode_user_input = true;
@@ -68,18 +86,18 @@ fn remote_command_quotes_operands_and_selects_only_compiled_verbs() {
     assert!(command.contains("USER=\"$USER\""));
     assert!(command.contains("PATH=/usr/bin:/bin"));
     assert!(
-        command.ends_with(" codex '/srv/it'\\''s' 'ab12' 536870912 start 1 '' '/home/u/.codex'")
+        command.contains(" codex '/srv/it'\\''s' 'ab12' 536870912 start 1 '' '/home/u/.codex'")
     );
     assert!(command.contains("args+=(-c features.default_mode_request_user_input=true)"));
     assert!(command.contains("/bin/sh -lc"));
     assert!(command.contains("session_guard 0"));
     // A probe never carries the question feature.
     let probe = remote_command(Kind::Codex, &codex, "ab12", false);
-    assert!(probe.ends_with(" probe 0 '' '/home/u/.codex'"));
+    assert!(probe.contains(" probe 0 '' '/home/u/.codex'"));
     let mut pi = scope(ProviderLeaseKind::Pi, "/srv/work", "t");
     pi.session_file = Some("/home/u/.pi/agent/sessions/x/s.jsonl".into());
     let resume = remote_command(Kind::Pi, &pi, "ab12", true);
-    assert!(resume.ends_with(" start 0 '/home/u/.pi/agent/sessions/x/s.jsonl' ''"));
+    assert!(resume.contains(" start 0 '/home/u/.pi/agent/sessions/x/s.jsonl' ''"));
 }
 
 #[test]
@@ -189,4 +207,44 @@ fn the_launch_script_discovers_a_guarded_executable_and_reports_a_missing_one() 
     // A different provider name is never satisfied by another's executable.
     std::fs::set_permissions(bin.join("pi"), std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(run(Kind::Codex).status.code(), Some(125));
+    assert_eq!(run(Kind::OhMyPi).status.code(), Some(125));
+    std::fs::copy(bin.join("pi"), bin.join("omp")).unwrap();
+    let found = run(Kind::OhMyPi);
+    assert_eq!(found.status.code(), Some(0), "{found:?}");
+    assert!(String::from_utf8_lossy(&found.stdout).contains("coreutils"));
+
+    // echo is a guarded ELF: its output shows the actual argv through session_guard.
+    std::fs::copy("/usr/bin/echo", bin.join("omp")).unwrap();
+    let launch = |resume: Option<String>| {
+        let mut omp = scope(ProviderLeaseKind::OhMyPi, &work, "t");
+        omp.omp_approval = Some("always-ask".into());
+        omp.session_file = resume;
+        Command::new("/bin/sh")
+            .arg("-c")
+            .arg(remote_command(Kind::OhMyPi, &omp, "ab12", true))
+            .env_clear()
+            .env("HOME", home.path())
+            .env("SHELL", "/bin/false")
+            .output()
+            .unwrap()
+    };
+    let directory = String::from_utf8(found.stdout)
+        .unwrap()
+        .lines()
+        .last()
+        .unwrap()
+        .to_owned();
+    let started = launch(None);
+    assert!(started.status.success(), "{started:?}");
+    assert_eq!(
+        String::from_utf8(started.stdout).unwrap(),
+        format!("--mode rpc-ui --session-dir {directory} --approval-mode always-ask\n")
+    );
+    let file = format!("{directory}/s.jsonl");
+    std::fs::write(&file, "history").unwrap();
+    assert!(launch(Some(file.clone())).status.success());
+    let link = format!("{directory}/link");
+    std::os::unix::fs::symlink(&file, &link).unwrap();
+    assert_eq!(launch(Some(link)).status.code(), Some(126));
+    assert_eq!(launch(Some("/etc/passwd".into())).status.code(), Some(126));
 }

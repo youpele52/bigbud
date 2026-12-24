@@ -6,7 +6,7 @@ import {
 } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { ProjectionPendingUserInputRepositoryLive } from "./ProjectionPendingUserInputs.ts";
@@ -21,8 +21,8 @@ layer("ProjectionPendingUserInputRepository", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectionPendingUserInputRepository;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("input-project");
-      const threadId = ThreadId.makeUnsafe("input-thread");
+      const projectId = ProjectId.make("input-project");
+      const threadId = ThreadId.make("input-thread");
       yield* sql`
         INSERT INTO projection_threads (
           thread_id, project_id, title, purpose, model_selection_json, runtime_mode,
@@ -33,11 +33,11 @@ layer("ProjectionPendingUserInputRepository", (it) => {
           '2026-01-01', '2026-01-01'
         )
       `;
-      const requestId = ApprovalRequestId.makeUnsafe("input-request");
+      const requestId = ApprovalRequestId.make("input-request");
       yield* repository.upsert({
         requestId,
         threadId,
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         status: "pending",
         questions: [
           {

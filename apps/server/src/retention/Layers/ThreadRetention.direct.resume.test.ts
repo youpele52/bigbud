@@ -12,7 +12,7 @@ import { retentionRun } from "./ThreadRetention.direct.test.helpers.ts";
 
 describe("runDirectThreadRetention resume", () => {
   it("combines persisted progress with current outcomes and reuses the persisted command", async () => {
-    const threadId = ThreadId.makeUnsafe("retention-resumed-pending");
+    const threadId = ThreadId.make("retention-resumed-pending");
     const deletionCommandId = "stable:retention:delete:from-before-restart";
     let progress: ThreadRetentionRun = {
       ...retentionRun,

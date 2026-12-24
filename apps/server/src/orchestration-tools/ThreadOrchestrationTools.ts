@@ -11,7 +11,7 @@ import { resolveThreadToolParticipants } from "./ThreadOrchestrationTools.partic
 import { currentThreadOrganization } from "../orchestration/threadOrganization.logic.ts";
 
 export const agentThreadCommandId = (tag: string): CommandId =>
-  CommandId.makeUnsafe(`agent:${tag}:${crypto.randomUUID()}`);
+  CommandId.make(`agent:${tag}:${crypto.randomUUID()}`);
 
 export const archiveThreadViaOrchestration = Effect.fn("archiveThreadViaOrchestration")(
   function* (input: {

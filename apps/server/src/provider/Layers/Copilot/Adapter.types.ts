@@ -14,7 +14,7 @@ import {
   type ProviderSession,
   type ThreadTokenUsageSnapshot,
 } from "@bigbud/contracts";
-import type { CopilotClientOptions, CopilotSession, SessionEvent } from "@github/copilot-sdk";
+import type { CopilotClientOptions, CopilotSession, SessionEvent } from "@microsoft/copilot-sdk";
 
 import { ProviderAdapterRequestError } from "../../Errors.ts";
 import { type EventNdjsonLogger } from "../EventNdjsonLogger.ts";
@@ -30,7 +30,7 @@ export const DEFAULT_BINARY_PATH = "copilot";
 export const USER_INPUT_QUESTION_ID = "answer";
 
 export interface PendingApprovalRequest {
-  readonly request: import("@github/copilot-sdk").PermissionRequest;
+  readonly request: import("@microsoft/copilot-sdk").PermissionRequest;
   readonly requestType:
     | "command_execution_approval"
     | "file_change_approval"
@@ -39,7 +39,7 @@ export interface PendingApprovalRequest {
     | "dynamic_tool_call"
     | "unknown";
   readonly turnId: TurnId | undefined;
-  readonly resolve: (result: import("@github/copilot-sdk").PermissionRequestResult) => void;
+  readonly resolve: (result: import("@microsoft/copilot-sdk").PermissionRequestResult) => void;
 }
 
 export interface PendingUserInputRequest {
@@ -65,7 +65,7 @@ export interface MutableTurnSnapshot {
 }
 
 export interface ActiveCopilotSession {
-  readonly client: import("@github/copilot-sdk").CopilotClient;
+  readonly client: import("@microsoft/copilot-sdk").CopilotClient;
   session: CopilotSession;
   readonly threadId: ThreadId;
   readonly sessionEpoch: number;
@@ -94,12 +94,14 @@ export interface ActiveCopilotSession {
    */
   stopped: boolean;
   lastPlanFingerprint: string | undefined;
+  /** The session mode last applied with `mode.set`; unset until the first turn. */
+  appliedMode?: import("./Provider.modes.ts").CopilotSessionMode | undefined;
 }
 
 export interface CopilotAdapterLiveOptions {
   readonly clientFactory?: (
     options: CopilotClientOptions,
-  ) => import("@github/copilot-sdk").CopilotClient;
+  ) => import("@microsoft/copilot-sdk").CopilotClient;
   readonly nativeEventLogPath?: string;
   readonly nativeEventLogger?: EventNdjsonLogger;
   readonly remoteWorkspaceReadinessProbe?: RemoteWorkspaceReadinessProbe;
@@ -128,6 +130,10 @@ export async function sendOnCopilotSession(
   } catch (firstError) {
     if (!isSessionNotFoundError(firstError)) throw firstError;
     record.session = await record.renewSession();
+    // A renewed session starts interactive; keep the mode this turn was meant to run in.
+    if (record.appliedMode && record.appliedMode !== "interactive") {
+      await record.session.rpc.mode.set({ mode: record.appliedMode });
+    }
     await record.session.send(payload);
   }
 }
@@ -148,15 +154,15 @@ export function normalizeString(value: unknown): string | undefined {
 }
 
 export function toRuntimeItemId(value: string | undefined): RuntimeItemId | undefined {
-  return value ? RuntimeItemId.makeUnsafe(value) : undefined;
+  return value ? RuntimeItemId.make(value) : undefined;
 }
 
 export function toRuntimeRequestId(value: string | undefined): RuntimeRequestId | undefined {
-  return value ? RuntimeRequestId.makeUnsafe(value) : undefined;
+  return value ? RuntimeRequestId.make(value) : undefined;
 }
 
 export function toProviderItemId(value: string | undefined): ProviderItemId | undefined {
-  return value ? ProviderItemId.makeUnsafe(value) : undefined;
+  return value ? ProviderItemId.make(value) : undefined;
 }
 
 export function normalizeUsage(
@@ -238,6 +244,7 @@ export {
 } from "./Adapter.types.cli.ts";
 export {
   approvalDecisionToPermissionResult,
+  copilotHostMayAutoApprove,
   getCopilotSessionApprovalMetadata,
   requestDetailFromPermissionRequest,
   requestTypeFromPermissionRequest,

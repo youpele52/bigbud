@@ -14,7 +14,7 @@ function SettingsArchivedRouteView() {
 export const Route = createFileRoute("/settings/archived")({
   validateSearch: (search): { threadId?: ThreadId } =>
     typeof search.threadId === "string" && search.threadId.length > 0
-      ? { threadId: ThreadId.makeUnsafe(search.threadId) }
+      ? { threadId: ThreadId.make(search.threadId) }
       : {},
   component: SettingsArchivedRouteView,
 });

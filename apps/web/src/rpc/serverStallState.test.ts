@@ -39,6 +39,7 @@ describe("server stall state", () => {
         getConfig: () => null,
         setSnapshot: vi.fn(),
         applyEvent: vi.fn(),
+        applyKeybindingsRefetch: vi.fn(),
         emitWelcome,
         emitStalled,
       },

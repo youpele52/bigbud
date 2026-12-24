@@ -27,13 +27,13 @@ it("desktop image paths normalize into native image snapshots and browser bytes 
           const config = yield* ServerConfig;
           const command = {
             type: "thread.message.submit",
-            commandId: CommandId.makeUnsafe("attachments"),
-            threadId: ThreadId.makeUnsafe("attachments"),
+            commandId: CommandId.make("attachments"),
+            threadId: ThreadId.make("attachments"),
             delivery: "auto",
             createdAt: "2026-10-09T00:00:00.000Z",
             modelSelection: { provider: "opencodeV2", model: "synthetic" },
             message: {
-              messageId: MessageId.makeUnsafe("message"),
+              messageId: MessageId.make("message"),
               text: "read",
               attachments: [
                 {

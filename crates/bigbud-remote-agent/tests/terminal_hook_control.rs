@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use bigbud_terminal_hooks::{Fact, frame::Frame};
+use bigbud_terminal::hooks::{Fact, frame::Frame};
 use serde_json::{Value, json};
 use std::fs::{self, DirBuilder};
 use std::io::{self, BufRead, BufReader, Write};
@@ -118,7 +118,7 @@ fn submit(socket: &Path, token: &str) -> io::Result<()> {
         fact: Fact::Completed { turn: 1 },
     };
     require(
-        bigbud_terminal_hooks::ingress::send(socket, token, frame)?,
+        bigbud_terminal::hooks::ingress::send(socket, token, frame)?,
         "fixture event rejected",
     )
 }

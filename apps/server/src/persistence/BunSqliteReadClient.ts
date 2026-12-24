@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 
 import * as Layer from "effect/Layer";
-import * as Reactivity from "effect/unstable/reactivity/Reactivity";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeWorkerConnection } from "./NodeSqliteClient.worker.ts";
 import { exitProcessOnSqliteWorkerFailure } from "./NodeSqliteClient.worker.exit.ts";

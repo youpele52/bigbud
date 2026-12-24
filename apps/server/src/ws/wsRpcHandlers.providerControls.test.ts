@@ -7,7 +7,7 @@ import { makeWsRpcProviderControlsHandlers } from "./wsRpcHandlers.providerContr
 import { unavailableProviderControls } from "../provider/providerControls.ts";
 
 const input = {
-  threadId: ThreadId.makeUnsafe("chat"),
+  threadId: ThreadId.make("chat"),
   sessionEpoch: 2,
   action: "compact" as const,
 };

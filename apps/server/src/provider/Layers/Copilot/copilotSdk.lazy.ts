@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import type * as CopilotSdk from "@github/copilot-sdk";
+import type * as CopilotSdk from "@microsoft/copilot-sdk";
 
 import { makeOptionalSdk } from "../../optionalSdk.ts";
 
@@ -15,8 +15,8 @@ import { makeOptionalSdk } from "../../optionalSdk.ts";
  * would pull in the SDK's ESM runtime-artifact resolver and koffi's ESM loader instead, two
  * unreviewed dynamic loader sites.
  */
-const copilot = makeOptionalSdk<typeof CopilotSdk>("@github/copilot-sdk", async () =>
-  createRequire(import.meta.url)("@github/copilot-sdk"),
+const copilot = makeOptionalSdk<typeof CopilotSdk>("@microsoft/copilot-sdk", async () =>
+  createRequire(import.meta.url)("@microsoft/copilot-sdk"),
 );
 
 export const loadCopilotSdk = copilot.load;

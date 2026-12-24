@@ -1,3 +1,4 @@
+import { buildServerProvider } from "./provider/providerSnapshot.ts";
 import { ORCHESTRATION_WS_METHODS } from "@bigbud/contracts";
 import type { MobileRemoteControlScope } from "@bigbud/contracts/server/mobile";
 import { assert, it } from "@effect/vitest";
@@ -19,6 +20,9 @@ it.layer(serverTestLayer)("mobile command scope", (it) => {
     ["approve-only", "thread.turn.interrupt", false],
     ["approve-only", "thread.approval.respond", true],
     ["thread-control", "thread.turn.interrupt", true],
+    ["read-only", "thread.provider-modes.set", false],
+    ["approve-only", "thread.provider-modes.set", false],
+    ["thread-control", "thread.provider-modes.set", true],
     ["read-only", "thread.archive", false],
     ["approve-only", "thread.archive", false],
     ["thread-control", "thread.archive", true],
@@ -31,6 +35,22 @@ it.layer(serverTestLayer)("mobile command scope", (it) => {
         let dispatched = 0;
         yield* buildAppUnderTest({
           layers: {
+            providerRegistry: {
+              getProviders: Effect.succeed([
+                buildServerProvider({
+                  provider: "codex",
+                  enabled: true,
+                  checkedAt: new Date().toISOString(),
+                  models: [],
+                  probe: {
+                    installed: true,
+                    version: "1",
+                    status: "ready",
+                    auth: { status: "unknown" },
+                  },
+                }),
+              ]),
+            },
             mobileRemoteControl: {
               validateSessionToken: () =>
                 Effect.succeed({
@@ -61,6 +81,9 @@ it.layer(serverTestLayer)("mobile command scope", (it) => {
               commandId: `scope-${scope}-${type}`,
               threadId: "thread-default",
               createdAt: "2026-11-14T00:00:00.000Z",
+              ...(type === "thread.provider-modes.set"
+                ? { selection: { mode: { option: "plan" }, permissions: { option: ":workspace" } } }
+                : {}),
               ...(type === "thread.approval.respond"
                 ? { requestId: "approval-1", decision: "accept" }
                 : {}),

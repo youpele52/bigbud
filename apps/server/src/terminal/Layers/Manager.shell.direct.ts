@@ -106,7 +106,7 @@ export const spawnDirectShellProfile = Effect.fn("terminal.spawnDirectShellProfi
   launch: ResolvedShellProfileLaunch,
   env: NodeJS.ProcessEnv,
 ): Effect.fn.Return<PtyProcess, PtySpawnError> {
-  const run = Effect.runPromiseWith(yield* Effect.services<never>());
+  const run = Effect.runPromiseWith(yield* Effect.context<never>());
   return yield* Effect.tryPromise({
     try: async () => {
       assertDirectShellProfileEnabled();

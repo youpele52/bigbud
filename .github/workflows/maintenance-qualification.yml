@@ -1,0 +1,62 @@
+name: Maintenance qualification (no publish)
+
+on:
+  push:
+    branches: [ci/maintenance-qualification]
+  workflow_dispatch:
+    inputs:
+      installer:
+        description: Qualification scenario on disposable hosted runners
+        type: choice
+        options: [fixtures, windows-handoff]
+        default: fixtures
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-qualification-${{ github.ref }}-${{ inputs.installer == 'windows-handoff' && 'windows' || 'standard' }}
+  cancel-in-progress: false
+
+jobs:
+  windows-handoff:
+    if: github.event_name == 'workflow_dispatch' && inputs.installer == 'windows-handoff'
+    uses: ./.github/workflows/maintenance-windows-handoff.yml
+
+  fixtures:
+    if: github.event_name != 'workflow_dispatch' || inputs.installer != 'windows-handoff'
+    name: Maintenance fixtures (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require ephemeral hosted runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted && test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+      - uses: ./.github/actions/setup-bigbud
+        with:
+          install: ignore-scripts
+      - name: Build and test scoped native workers
+        run: |
+          set -euo pipefail
+          bun run build:maintenance
+          cargo test --locked -p bigbud-delivery -p bigbud-maintenance -p bigbud-protocol -p bigbud-system
+      - name: Check delivery, repair, desktop receipts and activation gates
+        env:
+          BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
+        run: |
+          set -euo pipefail
+          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/delivery/dispatcher.polling.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/external.test.ts src/maintenance/update/Operation.test.ts src/maintenance/repairThread/RepairThread.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
+          bun run --cwd apps/desktop vitest run src/backend/maintenance.authority.test.ts src/backend/maintenance.evidence.test.ts src/backend/maintenance.outbox.test.ts src/updater/autoUpdater.quietInstall.test.ts src/updater/updateLaunchReceipt.test.ts

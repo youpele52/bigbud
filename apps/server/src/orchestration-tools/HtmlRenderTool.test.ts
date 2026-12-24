@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import { publishHtmlRender } from "./HtmlRenderTool.ts";
 
-const threadId = ThreadId.makeUnsafe("render-thread");
+const threadId = ThreadId.make("render-thread");
 const content = { title: "Comparison", html: "<table><tr><td>Hello</td></tr></table>" };
 function harness() {
   const events: unknown[] = [];
@@ -13,7 +13,7 @@ function harness() {
     deletedAt: null,
     deletingAt: null,
     latestTurn: {
-      turnId: TurnId.makeUnsafe("turn-1"),
+      turnId: TurnId.make("turn-1"),
       requestedAt: "2026-11-04T10:00:00.000Z",
       startedAt: null,
       completedAt: null as string | null,
@@ -51,7 +51,7 @@ it("publishes once with authenticated thread and durable turn ownership; retry s
     threadId,
     activity: { turnId: "turn-1", payload: content },
   });
-  thread.latestTurn.turnId = TurnId.makeUnsafe("turn-2");
+  thread.latestTurn.turnId = TurnId.make("turn-2");
   thread.latestTurn.completedAt = "2026-11-04T11:00:00.000Z";
   expect(await publish()).toEqual(first);
   expect(dispatch).toHaveBeenCalledTimes(1);

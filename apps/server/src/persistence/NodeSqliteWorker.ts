@@ -18,6 +18,8 @@ import {
   type NodeSqliteWorkerOpenOptions,
   type NodeSqliteWorkerRequest,
   type NodeSqliteWorkerResponse,
+  isUnpreparedMode,
+  isValuesMode,
   serializeWorkerError,
 } from "./NodeSqliteWorker.protocol.ts";
 
@@ -78,7 +80,7 @@ function startWorker(): void {
       const result = statement.run(...params);
       return request.mode === "raw" ? (result as unknown as unknown[]) : [];
     }
-    if (request.mode !== "values") return statement.all(...params);
+    if (!isValuesMode(request.mode)) return statement.all(...params);
     statement.setReturnArrays(true);
     try {
       return statement.all(...params);
@@ -100,8 +102,9 @@ function startWorker(): void {
     }
     let phase: "prepare" | "execute" = "prepare";
     try {
-      const statement =
-        request.mode === "unprepared" ? db.prepare(request.sql) : prepareCached(request.sql);
+      const statement = isUnpreparedMode(request.mode)
+        ? db.prepare(request.sql)
+        : prepareCached(request.sql);
       phase = "execute";
       post({ kind: "result", id: request.id, ok: true, rows: execute(statement, request) });
     } catch (cause) {

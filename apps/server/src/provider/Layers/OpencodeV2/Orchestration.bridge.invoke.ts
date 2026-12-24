@@ -6,7 +6,15 @@ import {
   callV2PreparedOrchestration,
   prepareV2OrchestrationRequest,
 } from "./Execution.orchestration.ts";
-import { V2_SCOPED_BOOTSTRAP_ABI, V2_SUMMARY_BOOTSTRAP_ABI } from "./Orchestration.registration.ts";
+import {
+  v2OwnerRegistration,
+  V2_SCOPED_BOOTSTRAP_ABI,
+  V2_SUMMARY_BOOTSTRAP_ABI,
+} from "./Orchestration.registration.ts";
+import { assertV2NativeRuntimePolicy } from "./NativeCompatibility.policy.ts";
+import { V2NativeCompatibilityError } from "./NativeCompatibility.types.ts";
+import { V2DiagnosticError } from "./PluginSetup.diagnostics.ts";
+import { readV2ApprovalPolicy } from "./Coding.approval.ts";
 import type { V2ThreadImplementationRegistry } from "./Orchestration.implementation.ts";
 import type { V2ThreadReceipts } from "./Orchestration.receipts.ts";
 import type { V2PureJson } from "./Orchestration.implementation.types.ts";
@@ -16,6 +24,13 @@ import {
   validateV2PreparedBody,
   encodeV2FinalResult,
 } from "./Orchestration.implementation.boundary.ts";
+
+const V2_POLICY_UNCONFIRMED =
+  "V2 OpenCode tool policy could not be confirmed after approval; nothing was run. Retry the action.";
+
+/** Classified policy denials/unsupported controls block; anything else is an unknown read. */
+const isV2PolicyViolation = (error: unknown) =>
+  error instanceof V2NativeCompatibilityError || error instanceof V2DiagnosticError;
 
 /** Capture one immutable handler before awaits; durable replay is inspected before either pure method executes. */
 export async function invokeV2ThreadOwner(
@@ -100,7 +115,27 @@ export async function invokeV2ThreadOwner(
               identity,
             ),
             { action: _action, ...argumentsForApproval } = body;
-          await owner.approvals.require(
+          const readPolicy = () =>
+            readV2ApprovalPolicy(
+              signal,
+              async () => {
+                if (!owner.nativeProof) return true;
+                const registration = v2OwnerRegistration(enrollment.options.owner);
+                return (
+                  (await assertV2NativeRuntimePolicy(
+                    session.lease.process.client,
+                    owner.nativeProof,
+                    signal,
+                    registration,
+                    registration.tool(request.action),
+                  )) !== false
+                );
+              },
+              isV2PolicyViolation,
+            );
+          // Unknown policy (transient read failure) prompts instead of failing the action.
+          const requiresPolicyApproval = async () => (await readPolicy()) ?? true;
+          const approval = await owner.approvals.require(
             key,
             {
               action: body.action,
@@ -109,7 +144,13 @@ export async function invokeV2ThreadOwner(
             },
             initial,
             signal,
+            requiresPolicyApproval,
           );
+          // Automatic approval already read fresh policy once. A shown prompt can stay open while
+          // native policy changes, so re-assert it: a hard deny landing meanwhile throws here, and
+          // a policy that still cannot be read fails closed rather than dispatching unconfirmed.
+          if (approval !== "automatic" && (await readPolicy()) === undefined)
+            throw new Error(V2_POLICY_UNCONFIRMED);
           const validate = await guard();
           validate();
           runtime.mutations.assertSafe();

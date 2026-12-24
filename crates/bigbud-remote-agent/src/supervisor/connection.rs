@@ -3,27 +3,34 @@
 
 use super::*;
 
+#[cfg(unix)]
+#[path = "connection.service.rs"]
+mod service;
+
+#[cfg(unix)]
 #[path = "connection.transfer.rs"]
 mod transfer_dispatch;
 
 pub(super) fn serve_connection_loop(
-    stream: UnixStream,
+    stream: Stream,
     sessions: Arc<Mutex<AgentSession>>,
     subscribers: Subscribers,
     watch_subscribers: &Subscribers,
     watchers: &WorkspaceWatchRegistry,
     watch_ids: &mut HashSet<String>,
-    connection: (
-        Writer,
-        frame_reader::HandshakePermit,
-        &mut crate::search::SearchWorkers,
-        &mut crate::transfer::TransferWorkers,
-        Option<&Arc<host_runtime::HostRuntime>>,
-    ),
+    connection: Connection<'_>,
 ) -> io::Result<()> {
     // Ordinary connections remain available if managed-only peer evidence cannot be obtained.
+    #[cfg(unix)]
     let service_peer = crate::service_lease::Peer::read(&stream).ok();
-    let (writer, handshake, searches, transfers, runtime) = connection;
+    let Connection {
+        writer,
+        handshake,
+        searches,
+        #[cfg(unix)]
+        transfers,
+        runtime,
+    } = connection;
     let control_only = handshake.control_only;
     let mut reader = if control_only {
         frame_reader::FrameReader::with_timeout(stream, std::time::Duration::from_secs(1))
@@ -37,6 +44,18 @@ pub(super) fn serve_connection_loop(
             Ok(None) => return Ok(()),
             Err(error) => return Err(io::Error::new(io::ErrorKind::InvalidData, error)),
         };
+        #[cfg(windows)]
+        if !crate::session::HostLifecycle::windows_allows(&frame, handshake.is_some()) {
+            write_protocol_error(&writer, &crate::SessionError::UnexpectedMessage)?;
+            continue;
+        }
+        if let Some(runtime) = runtime
+            && runtime.host.terminal_helper()
+            && !crate::session::HostLifecycle::helper_allows(&frame, handshake.is_some())
+        {
+            write_protocol_error(&writer, &crate::SessionError::UnexpectedMessage)?;
+            continue;
+        }
         if control_only
             && handshake.is_none()
             && !matches!(
@@ -64,27 +83,13 @@ pub(super) fn serve_connection_loop(
                     .ok_or_else(|| io::Error::other("supervisor publication fenced"))?,
             )
         };
+        #[cfg(unix)]
         if frame
             .payload
             .as_ref()
             .is_some_and(crate::service_lease::is_request)
         {
-            let prepared = match service_peer.clone() {
-                Some(peer) => sessions
-                    .lock()
-                    .map_err(|_| io::Error::other("agent session poisoned"))?
-                    .prepare_service_lease(
-                        frame
-                            .payload
-                            .ok_or_else(|| io::Error::other("missing payload"))?,
-                        peer,
-                    ),
-                None => Err(crate::SessionError::ServiceLeaseUnavailable),
-            };
-            match prepared {
-                Ok(work) => write_responses(&writer, vec![work.execute()])?,
-                Err(error) => write_protocol_error(&writer, &error)?,
-            }
+            service::dispatch(&sessions, &writer, service_peer.clone(), frame)?;
             continue;
         }
         if let Some(runtime) = runtime
@@ -127,7 +132,7 @@ pub(super) fn serve_connection_loop(
             continue;
         }
         match frame.payload {
-            Some(bigbud_protocol::v1::frame::Payload::WorkspaceWatchStartRequest(request)) => {
+            Some(v1::frame::Payload::WorkspaceWatchStartRequest(request)) => {
                 let prepared = {
                     let session = sessions
                         .lock()
@@ -141,7 +146,7 @@ pub(super) fn serve_connection_loop(
                         let response = prepared.register(watchers);
                         let accepted = matches!(
                             &response.payload,
-                            Some(bigbud_protocol::v1::frame::Payload::WorkspaceWatchStartResponse(
+                            Some(v1::frame::Payload::WorkspaceWatchStartResponse(
                                 value
                             )) if value.accepted
                         );
@@ -155,7 +160,7 @@ pub(super) fn serve_connection_loop(
                     Err(error) => write_protocol_error(&writer, &error)?,
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::WorkspaceWatchStopRequest(request)) => {
+            Some(v1::frame::Payload::WorkspaceWatchStopRequest(request)) => {
                 let subscription_id = request.subscription_id.clone();
                 let stopped = watchers.unsubscribe(&subscription_id);
                 watch_ids.remove(&subscription_id);
@@ -169,7 +174,8 @@ pub(super) fn serve_connection_loop(
                     Err(error) => write_protocol_error(&writer, &error)?,
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferCredit(request)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferCredit(request)) => {
                 let result = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
@@ -178,7 +184,8 @@ pub(super) fn serve_connection_loop(
                     write_protocol_error(&writer, &error)?;
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferManifest(message)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferManifest(message)) => {
                 let result = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
@@ -188,7 +195,8 @@ pub(super) fn serve_connection_loop(
                     Err(error) => write_protocol_error(&writer, &error)?,
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferDelta(message)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferDelta(message)) => {
                 let result = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
@@ -198,21 +206,24 @@ pub(super) fn serve_connection_loop(
                     Err(error) => write_protocol_error(&writer, &error)?,
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferSignature(request)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferSignature(request)) => {
                 let prepared = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
                     .handle_transfer_signature(*request);
                 transfer_dispatch::dispatch_transfer_preparation(prepared, &writer, transfers)?;
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferFileRequest(request)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferFileRequest(request)) => {
                 let prepared = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
                     .prepare_transfer_file(*request);
                 transfer_dispatch::dispatch_transfer_preparation(prepared, &writer, transfers)?;
             }
-            Some(bigbud_protocol::v1::frame::Payload::TransferOpenRequest(request)) => {
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferOpenRequest(request)) => {
                 let preparation = sessions
                     .lock()
                     .map_err(|_| io::Error::other("agent session lock was poisoned"))?
@@ -244,7 +255,7 @@ pub(super) fn serve_connection_loop(
                     }
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::ProcessRequest(request)) => {
+            Some(v1::frame::Payload::ProcessRequest(request)) => {
                 let prepared = {
                     let mut session = sessions
                         .lock()
@@ -268,15 +279,15 @@ pub(super) fn serve_connection_loop(
                     Err(error) => write_protocol_error(&writer, &error)?,
                 }
             }
-            Some(bigbud_protocol::v1::frame::Payload::ProcessAttachRequest(request)) => {
+            Some(v1::frame::Payload::ProcessAttachRequest(request)) => {
                 attach::attach(
                     &sessions,
                     &subscribers,
                     &writer,
-                    bigbud_protocol::v1::frame::Payload::ProcessAttachRequest(request),
+                    v1::frame::Payload::ProcessAttachRequest(request),
                 )?;
             }
-            Some(bigbud_protocol::v1::frame::Payload::PtyCreateRequest(request)) => {
+            Some(v1::frame::Payload::PtyCreateRequest(request)) => {
                 let prepared = {
                     let mut session = sessions
                         .lock()
@@ -286,7 +297,7 @@ pub(super) fn serve_connection_loop(
                 match prepared {
                     Ok((response, job)) => {
                         let pty_id = match &response.payload {
-                            Some(bigbud_protocol::v1::frame::Payload::PtyCreateResponse(value)) => {
+                            Some(v1::frame::Payload::PtyCreateResponse(value)) => {
                                 value.pty_id.clone()
                             }
                             _ => String::new(),
@@ -311,15 +322,15 @@ pub(super) fn serve_connection_loop(
             Some(v1::frame::Payload::WorkspaceSearchRequest(request)) => {
                 search::start(&sessions, &writer, searches, request)?;
             }
-            Some(bigbud_protocol::v1::frame::Payload::PtyAttachRequest(request)) => {
+            Some(v1::frame::Payload::PtyAttachRequest(request)) => {
                 attach::attach(
                     &sessions,
                     &subscribers,
                     &writer,
-                    bigbud_protocol::v1::frame::Payload::PtyAttachRequest(request),
+                    v1::frame::Payload::PtyAttachRequest(request),
                 )?;
             }
-            Some(bigbud_protocol::v1::frame::Payload::SupervisorShutdownRequest(request)) => {
+            Some(v1::frame::Payload::SupervisorShutdownRequest(request)) => {
                 let active_watchers = !watch_ids.is_empty() || watchers.has_active_subscriptions();
                 let active_subscribers = subscribers
                     .lock()

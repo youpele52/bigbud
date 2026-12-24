@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { UsageAttribution } from "./providerRuntime.usage";
 import {
   ApprovalRequestId,
@@ -14,11 +14,13 @@ import {
   TrimmedNonEmptyString,
   TurnId,
 } from "../core/baseSchemas";
+import { ThreadAccessSource } from "./orchestration.access";
 import { ChatAttachment } from "./orchestration.attachments";
 import { TurnStartFailureClass } from "./orchestration.turnFailure";
 import { ThreadForkOrigin } from "./orchestration.fork";
 import { MessageOriginSegment } from "./orchestration.messageOrigin";
 import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
@@ -57,10 +59,13 @@ export const ThreadCreatedPayload = Schema.Struct({
   workspaceExecutionTargetId: Schema.optional(ExecutionTargetId),
   executionTargetId: Schema.optional(ExecutionTargetId),
   modelSelection: HistoricalModelSelection,
-  runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(() => DEFAULT_RUNTIME_MODE)),
-  interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+  runtimeMode: RuntimeMode.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_RUNTIME_MODE)),
   ),
+  interactionMode: ProviderInteractionMode.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
+  ),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   parentThread: Schema.optional(ParentThreadReference),
@@ -157,13 +162,15 @@ export const ThreadMetaUpdatedPayload = Schema.Struct({
 export const ThreadRuntimeModeSetPayload = Schema.Struct({
   threadId: ThreadId,
   runtimeMode: RuntimeMode,
+  /** Absent on older events and on threads without a parent. */
+  accessSource: Schema.optional(ThreadAccessSource),
   updatedAt: IsoDateTime,
 });
 
 export const ThreadInteractionModeSetPayload = Schema.Struct({
   threadId: ThreadId,
   interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
   updatedAt: IsoDateTime,
 });
@@ -184,6 +191,8 @@ export const ThreadMessageSentPayload = Schema.Struct({
 });
 
 export const ThreadTurnStartRequestedPayload = Schema.Struct({
+  providerModeSelection: Schema.optional(ProviderModeSelection),
+
   releaseEmptyQueueHold: Schema.optional(Schema.Literal(true)),
   usageAttribution: Schema.optional(UsageAttribution),
   threadId: ThreadId,
@@ -191,9 +200,11 @@ export const ThreadTurnStartRequestedPayload = Schema.Struct({
   replyTo: Schema.optional(OrchestrationMessageReply),
   modelSelection: Schema.optional(HistoricalModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
-  runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(() => DEFAULT_RUNTIME_MODE)),
+  runtimeMode: RuntimeMode.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_RUNTIME_MODE)),
+  ),
   interactionMode: ProviderInteractionMode.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_PROVIDER_INTERACTION_MODE),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
@@ -209,6 +220,8 @@ export const ThreadTurnStartFailedPayload = Schema.Struct({
   detail: TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)),
   /** Absent on events written before classification existed. */
   failureClass: Schema.optional(TurnStartFailureClass),
+  /** Original request time when failure preceded binding; the previous concrete turn is unrelated. */
+  unboundRequestAt: Schema.optional(IsoDateTime),
   /** The user message whose start failed. Absent on events written before it was recorded. */
   messageId: Schema.optional(MessageId),
   createdAt: IsoDateTime,

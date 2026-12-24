@@ -1,3 +1,5 @@
+import { newThreadProviderModes } from "@bigbud/shared/providerModes";
+import { withinProviderModeCeiling } from "../orchestration/providerModeCommand.ts";
 import { Effect, Option } from "effect";
 import {
   AutomationId,
@@ -42,7 +44,7 @@ function createSchedule(
       now: new Date(),
     });
     return yield* context.automationScheduleRepository.create({
-      automationId: AutomationId.makeUnsafe(crypto.randomUUID()),
+      automationId: AutomationId.make(crypto.randomUUID()),
       ...input,
       timezone,
       runAt: input.runAt ?? null,
@@ -70,6 +72,13 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
             });
           }
 
+          if (
+            thread.value.providerModeSelection &&
+            !withinProviderModeCeiling(thread.value, thread.value.runtimeMode)
+          )
+            return yield* new ServerAutomationError({
+              message: "The selected provider mode exceeds the automation access ceiling.",
+            });
           const automation = yield* createSchedule(context, {
             ...input,
             ownsTargetThread: false,
@@ -79,9 +88,7 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
             .dispatchNormalizedCommand(
               {
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe(
-                  `server:automation-thread-title:${crypto.randomUUID()}`,
-                ),
+                commandId: CommandId.make(`server:automation-thread-title:${crypto.randomUUID()}`),
                 threadId: input.targetThreadId,
                 title: input.title,
               },
@@ -101,20 +108,35 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
       observeRpcEffect(
         WS_METHODS.serverCreateOwnedAutomation,
         Effect.gen(function* () {
-          const threadId = ThreadId.makeUnsafe(crypto.randomUUID());
+          const modes =
+            input.runtimeMode === undefined
+              ? newThreadProviderModes(input.modelSelection.provider, {
+                  providers: yield* context.providerRegistry.getProviders,
+                  settings: yield* context.serverSettings.getSettings,
+                })
+              : { runtimeMode: input.runtimeMode, interactionMode: input.interactionMode };
+          if (
+            "providerModeSelection" in modes &&
+            modes.providerModeSelection &&
+            !withinProviderModeCeiling(
+              { ...modes, modelSelection: input.modelSelection },
+              modes.runtimeMode,
+            )
+          )
+            return yield* new ServerAutomationError({
+              message: "The default provider mode exceeds the automation access ceiling.",
+            });
+          const threadId = ThreadId.make(crypto.randomUUID());
           const createdAt = new Date().toISOString();
           yield* context.dispatchNormalizedCommand(
             {
               type: "thread.create",
-              commandId: CommandId.makeUnsafe(
-                `server:automation-thread-create:${crypto.randomUUID()}`,
-              ),
+              commandId: CommandId.make(`server:automation-thread-create:${crypto.randomUUID()}`),
               threadId,
               projectId: input.projectId,
               title: input.title,
               modelSelection: input.modelSelection,
-              runtimeMode: input.runtimeMode,
-              interactionMode: input.interactionMode,
+              ...modes,
               branch: input.branch,
               worktreePath: input.worktreePath,
               createdAt,
@@ -138,7 +160,7 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
                 .dispatchNormalizedCommand(
                   {
                     type: "thread.delete",
-                    commandId: CommandId.makeUnsafe(
+                    commandId: CommandId.make(
                       `server:automation-thread-create-compensation:${crypto.randomUUID()}`,
                     ),
                     threadId,

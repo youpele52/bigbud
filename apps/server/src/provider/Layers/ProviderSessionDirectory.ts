@@ -80,6 +80,7 @@ const toRuntimeBinding = (
     executionTargetId: executionTargets.executionTargetId,
     adapterKey: value.adapterKey,
     runtimeMode: value.runtimeMode,
+    ...(value.providerModeSelection ? { providerModeSelection: value.providerModeSelection } : {}),
     status: value.status,
     lastSeenAt: value.lastSeenAt,
     resumeCursor: value.resumeCursor,
@@ -142,6 +143,10 @@ const makeProviderSessionDirectory = Effect.gen(function* () {
         providerRuntimeExecutionTargetId: executionTargets.providerRuntimeExecutionTargetId,
         workspaceExecutionTargetId: executionTargets.workspaceExecutionTargetId,
         executionTargetId: executionTargets.executionTargetId,
+        providerModeSelection:
+          binding.providerModeSelection === undefined
+            ? existingRuntime?.providerModeSelection
+            : binding.providerModeSelection,
         runtimeMode: binding.runtimeMode ?? existingRuntime?.runtimeMode ?? "full-access",
         status: binding.status ?? existingRuntime?.status ?? "running",
         lastSeenAt: now,

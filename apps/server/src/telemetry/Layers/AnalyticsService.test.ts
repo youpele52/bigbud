@@ -1,9 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
-import * as HttpServer from "effect/unstable/http/HttpServer";
-import * as HttpServerRequest from "effect/unstable/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/unstable/http/HttpServerResponse";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { serverHttpTestLayer } from "../../server.test.http.ts";
@@ -70,7 +70,11 @@ it.layer(NodeServices.layer)("AnalyticsService test", (it) => {
         });
         const runtimeLayer = AnalyticsServiceLayerLive.pipe(
           Layer.provideMerge(serverConfigLayer),
-          Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromUnknown(config, { preserveEmptyStrings: true }),
+            ),
+          ),
           Layer.provideMerge(serverHttpTestLayer),
         );
         yield* Effect.gen(function* () {
@@ -105,15 +109,19 @@ it.layer(NodeServices.layer)("AnalyticsService test", (it) => {
 
       const telemetryLayer = AnalyticsServiceLayerLive.pipe(Layer.provideMerge(serverConfigLayer));
       const configLayer = ConfigProvider.layer(
-        ConfigProvider.fromUnknown({
-          BIGBUD_TELEMETRY_ENABLED: true,
-          BIGBUD_POSTHOG_KEY: "phc_test_key",
-          BIGBUD_POSTHOG_HOST: "",
-          BIGBUD_TELEMETRY_FLUSH_BATCH_SIZE: 20,
-          T3CODE_POSTHOG_HOST: "https://example.invalid",
-          T3CODE_TELEMETRY_FLUSH_BATCH_SIZE: 1,
-          T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS: 1,
-        }),
+        ConfigProvider.fromUnknown(
+          {
+            BIGBUD_TELEMETRY_ENABLED: true,
+            BIGBUD_POSTHOG_KEY: "phc_test_key",
+            BIGBUD_POSTHOG_HOST: "",
+            BIGBUD_TELEMETRY_FLUSH_BATCH_SIZE: 20,
+            T3CODE_POSTHOG_HOST: "https://example.invalid",
+            T3CODE_TELEMETRY_FLUSH_BATCH_SIZE: 1,
+            T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS: 1,
+          },
+          // Mirror the server's env provider: an explicit empty host stays empty (relative URL).
+          { preserveEmptyStrings: true },
+        ),
       );
       const batchServerLayer = HttpServer.serve(
         Effect.gen(function* () {

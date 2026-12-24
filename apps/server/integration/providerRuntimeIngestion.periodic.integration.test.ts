@@ -39,7 +39,7 @@ const seedRunningThread = (harness: OrchestrationIntegrationHarness, turnId: Tur
     });
     yield* harness.engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe(`seed-running-${turnId}`),
+      commandId: CommandId.make(`seed-running-${turnId}`),
       threadId: THREAD_ID,
       session: {
         threadId: THREAD_ID,
@@ -58,9 +58,9 @@ const seedRunningThread = (harness: OrchestrationIntegrationHarness, turnId: Tur
 const queuePrompt = (harness: OrchestrationIntegrationHarness, id: string, text: string) =>
   harness.engine.dispatch({
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`queue-${id}`),
+    commandId: CommandId.make(`queue-${id}`),
     threadId: THREAD_ID,
-    message: { messageId: MessageId.makeUnsafe(id), text },
+    message: { messageId: MessageId.make(id), text },
     delivery: "queue",
     createdAt: nowIso(),
   });
@@ -68,7 +68,7 @@ const queuePrompt = (harness: OrchestrationIntegrationHarness, id: string, text:
 it.live("repairs a lost terminal state without user action", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      yield* seedRunningThread(harness, TurnId.makeUnsafe("lost-terminal"));
+      yield* seedRunningThread(harness, TurnId.make("lost-terminal"));
       const readyAt = nowIso();
       yield* harness.adapterHarness!.setSession({
         provider: "codex",
@@ -92,7 +92,7 @@ it.live("repairs a lost terminal state without user action", () =>
 it.live("waits one pass before settling a missing session", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      yield* seedRunningThread(harness, TurnId.makeUnsafe("missing-grace"));
+      yield* seedRunningThread(harness, TurnId.make("missing-grace"));
       yield* harness.adapterHarness!.removeSession(THREAD_ID);
 
       yield* harness.advanceClock("5 seconds");
@@ -114,16 +114,16 @@ it.live("waits one pass before settling a missing session", () =>
 it.live("preserves an interrupt flush intent when a newer turn reappears during grace", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      const oldTurnId = TurnId.makeUnsafe("old-turn");
-      const newTurnId = TurnId.makeUnsafe("new-turn");
+      const oldTurnId = TurnId.make("old-turn");
+      const newTurnId = TurnId.make("new-turn");
       yield* seedRunningThread(harness, oldTurnId);
       yield* queuePrompt(harness, "queued-a", "A");
       yield* harness.engine.dispatch({
         type: "thread.turn.interrupt",
-        commandId: CommandId.makeUnsafe("interrupt-a"),
+        commandId: CommandId.make("interrupt-a"),
         threadId: THREAD_ID,
         turnId: oldTurnId,
-        queuedPromptIdsAfterSettlement: [MessageId.makeUnsafe("queued-a")],
+        queuedPromptIdsAfterSettlement: [MessageId.make("queued-a")],
         createdAt: nowIso(),
       });
       // The session must disappear after the provider acknowledged the
@@ -169,7 +169,7 @@ it.live("preserves an interrupt flush intent when a newer turn reappears during 
 it.live("leaves state unchanged after one listSessions failure and repairs on the next pass", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      yield* seedRunningThread(harness, TurnId.makeUnsafe("list-failure"));
+      yield* seedRunningThread(harness, TurnId.make("list-failure"));
       const readyAt = nowIso();
       yield* harness.adapterHarness!.setSession({
         provider: "codex",
@@ -200,7 +200,7 @@ it.live("leaves state unchanged after one listSessions failure and repairs on th
 it.live("leaves state unchanged when provider session listing times out", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      yield* seedRunningThread(harness, TurnId.makeUnsafe("list-timeout"));
+      yield* seedRunningThread(harness, TurnId.make("list-timeout"));
       const readyAt = nowIso();
       yield* harness.adapterHarness!.setSession({
         provider: "codex",
@@ -225,19 +225,16 @@ it.live("leaves state unchanged when provider session listing times out", () =>
 it.live("flushes only the prompts captured before interruption after periodic repair", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      const turnId = TurnId.makeUnsafe("flush-captured");
+      const turnId = TurnId.make("flush-captured");
       yield* seedRunningThread(harness, turnId);
       yield* queuePrompt(harness, "queued-a", "A");
       yield* queuePrompt(harness, "queued-b", "B");
       yield* harness.engine.dispatch({
         type: "thread.turn.interrupt",
-        commandId: CommandId.makeUnsafe("interrupt-ab"),
+        commandId: CommandId.make("interrupt-ab"),
         threadId: THREAD_ID,
         turnId,
-        queuedPromptIdsAfterSettlement: [
-          MessageId.makeUnsafe("queued-a"),
-          MessageId.makeUnsafe("queued-b"),
-        ],
+        queuedPromptIdsAfterSettlement: [MessageId.make("queued-a"), MessageId.make("queued-b")],
         createdAt: nowIso(),
       });
       yield* queuePrompt(harness, "queued-c", "C");
@@ -286,19 +283,16 @@ it.live("flushes only the prompts captured before interruption after periodic re
 it.live("keeps queued-c held while the continuation session start outlasts a periodic pass", () =>
   withPeriodicHarness((harness) =>
     Effect.gen(function* () {
-      const turnId = TurnId.makeUnsafe("held-start");
+      const turnId = TurnId.make("held-start");
       yield* seedRunningThread(harness, turnId);
       yield* queuePrompt(harness, "queued-a", "A");
       yield* queuePrompt(harness, "queued-b", "B");
       yield* harness.engine.dispatch({
         type: "thread.turn.interrupt",
-        commandId: CommandId.makeUnsafe("interrupt-held"),
+        commandId: CommandId.make("interrupt-held"),
         threadId: THREAD_ID,
         turnId,
-        queuedPromptIdsAfterSettlement: [
-          MessageId.makeUnsafe("queued-a"),
-          MessageId.makeUnsafe("queued-b"),
-        ],
+        queuedPromptIdsAfterSettlement: [MessageId.make("queued-a"), MessageId.make("queued-b")],
         createdAt: nowIso(),
       });
       yield* queuePrompt(harness, "queued-c", "C");

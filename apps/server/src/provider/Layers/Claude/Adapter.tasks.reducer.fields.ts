@@ -129,7 +129,7 @@ export function subagentTaskFields(
 }
 
 /**
- * SDK 0.3.310 SDKTaskUpdatedMessage.run_id guarantees plain-string ordering
+ * SDK 0.3.352 SDKTaskUpdatedMessage.run_id guarantees plain-string ordering
  * within a task, including progress, membership and saved notification frames.
  * No UUID structure is assumed. This also recovers when a start frame is missing.
  */

@@ -18,7 +18,7 @@ function recordingEngine() {
   return { engine, commands };
 }
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 const outcome = {
   type: "failed",
   threadIds: [threadId],

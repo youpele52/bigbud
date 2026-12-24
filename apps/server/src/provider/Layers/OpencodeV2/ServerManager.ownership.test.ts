@@ -3,7 +3,7 @@ import { OpencodeV2ServerManager } from "./ServerManager.ts";
 import type { OwnedV2Process } from "./ServerManager.child.ts";
 import { V2UnconfirmedProcessStartup } from "./ServerManager.lifecycle.ts";
 import { makeOwnedClient } from "./Client.ts";
-import { FixtureEvents } from "./Test.fixtures.ts";
+import { FixtureEvents, fixtureEventSubscription } from "./Test.fixtures.ts";
 
 const bounds = {
   maxProcesses: 4,
@@ -27,7 +27,7 @@ function uncertainProcess() {
     client: {
       ...makeOwnedClient({ endpoint: "http://127.0.0.1:4000", password: "synthetic" }),
       event: {
-        subscribe: (options) => source.subscribe(options?.signal ?? new AbortController().signal),
+        subscribe: fixtureEventSubscription(source),
       },
     },
     isRunning: () => available && !exited,

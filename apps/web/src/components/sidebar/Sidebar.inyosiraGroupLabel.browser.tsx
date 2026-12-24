@@ -86,7 +86,7 @@ it.each([
       />,
     );
     const button = screen.getByRole("button", { name: new RegExp(`^${label} `) });
-    await expect.element(button).toHaveTextContent(`${label}(${total})`);
+    await expect.element(button).toMatchTextContent(`${label}(${total})`);
     expect(api.request).toHaveBeenCalledExactlyOnceWith({
       state,
       limit: 1,
@@ -113,12 +113,12 @@ it.each(["present", "later", "done"] as const)(
     const elsewhere = screen.getByRole("button", { name: "Elsewhere", exact: true });
     await elsewhere.click();
     const emptyCount = screen.getByLabelText("0 threads");
-    await expect.element(emptyCount).toHaveTextContent("(0)");
+    await expect.element(emptyCount).toMatchTextContent("(0)");
     await expect.poll(() => getComputedStyle(emptyCount.element()).opacity).toBe("1");
     api.request.mockResolvedValue({ totalCount: 75, threads: [] });
     emit("thread.organization-updated");
     const count = screen.getByLabelText("75 threads");
-    await expect.element(count).toHaveTextContent("(75)");
+    await expect.element(count).toMatchTextContent("(75)");
     await expect.poll(() => getComputedStyle(count.element()).opacity).toBe("1");
   },
 );
@@ -145,7 +145,7 @@ it.each([true, false])(
     expect(onExpandedChange).toHaveBeenCalledWith(!isExpanded);
     api.request.mockResolvedValue({ totalCount: 1, threads: [] });
     emit("thread.organization-updated");
-    await expect.element(screen.getByLabelText("1 thread")).toHaveTextContent("(1)");
+    await expect.element(screen.getByLabelText("1 thread")).toMatchTextContent("(1)");
     await expect
       .poll(() => heading.element().parentElement?.classList.contains("text-muted-foreground"))
       .toBe(false);

@@ -187,7 +187,13 @@ it.effect("execution timeout frees a slot but cannot release durable paid-work u
       });
       yield* scheduler.poll();
       yield* settle;
-      yield* TestClock.adjust("190 seconds");
+      // The slot stays taken for the whole retry window, provider start and generation.
+      yield* TestClock.adjust("239 seconds");
+      yield* settle;
+      yield* scheduler.poll();
+      yield* settle;
+      assert.equal(steps, 1);
+      yield* TestClock.adjust("1 second");
       yield* settle;
       // Advance beyond all captured deadlines. Time alone is never evidence of no dispatch.
       f.advance(3_600_000);

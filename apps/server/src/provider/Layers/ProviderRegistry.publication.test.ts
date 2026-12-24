@@ -10,11 +10,7 @@ import { makeTestSettings } from "../../ws/serverSettings.testing.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { ServerConfig } from "../../startup/config.ts";
 import { V2ConsentAuthority } from "./OpencodeV2/Application.consent.ts";
-import {
-  fakePiProviderLayer,
-  failingSpawnerLayer,
-  mockOpencodeServerManagerLayer,
-} from "./ProviderRegistry.test.helpers.ts";
+import { fakePiProviderLayer, failingSpawnerLayer } from "./ProviderRegistry.test.helpers.ts";
 
 function snapshot(provider: ServerProvider["provider"], ready = false): ServerProvider {
   return buildServerProvider({
@@ -91,7 +87,6 @@ for (const race of ["cached-and-buffered", "collection-await"] as const) {
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), { prefix: "registry-publication-" }),
             ),
-            Layer.provideMerge(mockOpencodeServerManagerLayer),
             Layer.provideMerge(failingSpawnerLayer("fixture-only missing CLI")),
             Layer.provideMerge(NodeServices.layer),
           );

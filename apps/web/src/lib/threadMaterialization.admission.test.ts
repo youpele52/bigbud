@@ -8,7 +8,7 @@ import {
 
 describe("first-send and terminal creation admission", () => {
   it("retains ordinary first-send bootstrap creation when no terminal save was requested", async () => {
-    const id = ThreadId.makeUnsafe("send-alone");
+    const id = ThreadId.make("send-alone");
     const admission = await admitThreadCreationForSend(id, true);
     expect(admission.requiresCreate).toBe(true);
     const owner = pendingThreadCreations.get(id)!;
@@ -18,7 +18,7 @@ describe("first-send and terminal creation admission", () => {
   });
 
   it("waits for a terminal save and removes createThread from the simultaneous first-send bootstrap", async () => {
-    const id = ThreadId.makeUnsafe("terminal-first");
+    const id = ThreadId.make("terminal-first");
     let saved!: () => void;
     const terminalOwner = new Promise<void>((resolve) => {
       saved = resolve;
@@ -31,13 +31,13 @@ describe("first-send and terminal creation admission", () => {
   });
 
   it("does not re-create an owner when React's draft flags lag a completed terminal save", async () => {
-    const id = ThreadId.makeUnsafe("terminal-completed");
+    const id = ThreadId.make("terminal-completed");
     markTerminalOwnerConfirmed(id);
     expect((await admitThreadCreationForSend(id, true)).requiresCreate).toBe(false);
   });
 
   it("releases failed creation without exposing a nonexistent durable owner to a terminal", async () => {
-    const id = ThreadId.makeUnsafe("failed-send");
+    const id = ThreadId.make("failed-send");
     const admission = await admitThreadCreationForSend(id, true);
     const terminalOwner = pendingThreadCreations.get(id)!;
     admission.settle(false);

@@ -67,7 +67,7 @@ describe("Muse authoritative inspection", () => {
         const adapter = yield* host.adapter();
         yield* adapter.startSession(startInput);
         host.transport.request = async () => read;
-        const inspection = yield* adapter.inspectActiveTurn(threadId, TurnId.makeUnsafe("target"));
+        const inspection = yield* adapter.inspectActiveTurn(threadId, TurnId.make("target"));
         expect(inspection.status).toBe(expected);
         if (expected === "failed")
           expect(inspection.errorEvidence?.source).toBe("muse.session/read.lastTurn");
@@ -84,9 +84,9 @@ describe("Muse authoritative inspection", () => {
         host.transport.request = async () => {
           throw { detail: "lost" };
         };
-        expect(
-          (yield* adapter.inspectActiveTurn(threadId, TurnId.makeUnsafe("target"))).status,
-        ).toBe("unavailable");
+        expect((yield* adapter.inspectActiveTurn(threadId, TurnId.make("target"))).status).toBe(
+          "unavailable",
+        );
       }),
     );
   });

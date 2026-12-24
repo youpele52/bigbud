@@ -12,14 +12,14 @@ import {
 
 const thread = (id: string, parentThreadId?: string, projectId = "project-1") =>
   ({
-    id: ThreadId.makeUnsafe(id),
+    id: ThreadId.make(id),
     projectId,
     deletedAt: null,
     ...(parentThreadId === undefined
       ? {}
       : {
           parentThread: {
-            threadId: ThreadId.makeUnsafe(parentThreadId),
+            threadId: ThreadId.make(parentThreadId),
             projectId: "project-1",
             title: parentThreadId,
           },
@@ -35,9 +35,11 @@ describe("ThreadDeletion", () => {
       thread("other"),
     ];
 
-    expect(
-      resolveThreadSubtree(ThreadId.makeUnsafe("root"), threads).map((entry) => entry.id),
-    ).toEqual(["root", "child", "grandchild"]);
+    expect(resolveThreadSubtree(ThreadId.make("root"), threads).map((entry) => entry.id)).toEqual([
+      "root",
+      "child",
+      "grandchild",
+    ]);
   });
 
   it("keeps cross-project descendants outside a subtree", () => {
@@ -47,18 +49,19 @@ describe("ThreadDeletion", () => {
       thread("other-project-child", "root", "project-2"),
     ];
 
-    expect(
-      resolveThreadSubtree(ThreadId.makeUnsafe("root"), threads).map((entry) => entry.id),
-    ).toEqual(["root", "same-project-child"]);
+    expect(resolveThreadSubtree(ThreadId.make("root"), threads).map((entry) => entry.id)).toEqual([
+      "root",
+      "same-project-child",
+    ]);
   });
 
   it("does not fence descendants that belong to another project", async () => {
     const deletion = await Effect.runPromise(
       Effect.service(ThreadDeletion).pipe(Effect.provide(ThreadDeletionLive)),
     );
-    const rootThreadId = ThreadId.makeUnsafe("root");
-    const sameProjectChildId = ThreadId.makeUnsafe("same-project-child");
-    const otherProjectChildId = ThreadId.makeUnsafe("other-project-child");
+    const rootThreadId = ThreadId.make("root");
+    const sameProjectChildId = ThreadId.make("same-project-child");
+    const otherProjectChildId = ThreadId.make("other-project-child");
     const readModel = {
       ...createEmptyReadModel(new Date().toISOString()),
       threads: [
@@ -87,7 +90,7 @@ describe("ThreadDeletion", () => {
 
     const result = await Effect.runPromise(
       deletion.deleteNow({
-        rootThreadId: ThreadId.makeUnsafe("root"),
+        rootThreadId: ThreadId.make("root"),
         mode: "single",
         resolveThreads: () => Effect.succeed(threads),
         preflight: () => Effect.void,
@@ -107,15 +110,15 @@ describe("ThreadDeletion", () => {
     const threads = [thread("root"), thread("child", "root")];
     const readModel = { ...createEmptyReadModel(new Date().toISOString()), threads };
 
-    await Effect.runPromise(deletion.acquireFence(ThreadId.makeUnsafe("root")));
+    await Effect.runPromise(deletion.acquireFence(ThreadId.make("root")));
     await expect(
-      Effect.runPromise(deletion.isFenced({ threadId: ThreadId.makeUnsafe("child"), readModel })),
+      Effect.runPromise(deletion.isFenced({ threadId: ThreadId.make("child"), readModel })),
     ).resolves.toBe(true);
-    await Effect.runPromise(deletion.releaseFence(ThreadId.makeUnsafe("root")));
+    await Effect.runPromise(deletion.releaseFence(ThreadId.make("root")));
 
     const result = await Effect.runPromise(
       deletion.deleteNow({
-        rootThreadId: ThreadId.makeUnsafe("root"),
+        rootThreadId: ThreadId.make("root"),
         resolveThreads: () => Effect.succeed(threads),
         preflight: () => Effect.succeed("pinned"),
         teardown: () => Effect.void,
@@ -125,7 +128,7 @@ describe("ThreadDeletion", () => {
 
     expect(result).toEqual({ type: "skipped_pinned", threadIds: ["root", "child"] });
     await expect(
-      Effect.runPromise(deletion.isFenced({ threadId: ThreadId.makeUnsafe("child"), readModel })),
+      Effect.runPromise(deletion.isFenced({ threadId: ThreadId.make("child"), readModel })),
     ).resolves.toBe(false);
   });
 
@@ -133,8 +136,8 @@ describe("ThreadDeletion", () => {
     const deletion = await Effect.runPromise(
       Effect.service(ThreadDeletion).pipe(Effect.provide(ThreadDeletionLive)),
     );
-    const rootThreadId = ThreadId.makeUnsafe("root");
-    const childThreadId = ThreadId.makeUnsafe("child");
+    const rootThreadId = ThreadId.make("root");
+    const childThreadId = ThreadId.make("child");
     const readModel = {
       ...createEmptyReadModel(new Date().toISOString()),
       threads: [thread("root"), thread("child", "root")],
@@ -169,7 +172,7 @@ describe("ThreadDeletion", () => {
 
     const result = await Effect.runPromise(
       deletion.deleteNow({
-        rootThreadId: ThreadId.makeUnsafe("root"),
+        rootThreadId: ThreadId.make("root"),
         resolveThreads: () => Effect.sync(() => threads),
         preflight: () => {
           threads = [...threads, thread("late-child", "root")];
@@ -193,7 +196,7 @@ describe("ThreadDeletion", () => {
 
     const result = await Effect.runPromise(
       deletion.deleteNow({
-        rootThreadId: ThreadId.makeUnsafe("root"),
+        rootThreadId: ThreadId.make("root"),
         resolveThreads: () => Effect.succeed(threads),
         preflight: () => Effect.void,
         teardown: () =>

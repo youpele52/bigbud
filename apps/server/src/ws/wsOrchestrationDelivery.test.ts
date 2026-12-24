@@ -12,12 +12,12 @@ import { makeOrchestrationDeliveryHub } from "../orchestration/Layers/Orchestrat
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import { makeOrchestrationDeliveryStream } from "./wsOrchestrationDelivery.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-delivery-handoff");
+const THREAD_ID = ThreadId.make("thread-delivery-handoff");
 
 function event(sequence: number): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-delivery-${sequence}`),
+    eventId: EventId.make(`event-delivery-${sequence}`),
     aggregateKind: "thread",
     aggregateId: THREAD_ID,
     occurredAt: "2026-08-27T00:00:00.000Z",

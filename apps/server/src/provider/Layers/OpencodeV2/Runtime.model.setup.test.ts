@@ -14,7 +14,7 @@ const modelSelection = {
 it("rejects a public-only model before creating native history or acquiring mutation quarantine", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     http.modelUnavailable = true;
-    const threadId = ThreadId.makeUnsafe("setup-new-session");
+    const threadId = ThreadId.make("setup-new-session");
     await expect(
       runtime.start({
         threadId,
@@ -50,7 +50,7 @@ for (const change of ["settings", "cancel", "process"] as const)
       const attempt = new V2StartAttempt();
       const starting = runtime.start(
         {
-          threadId: ThreadId.makeUnsafe(`setup-start-${change}`),
+          threadId: ThreadId.make(`setup-start-${change}`),
           cwd: directory,
           runtimeMode: "approval-required",
           modelSelection,
@@ -72,7 +72,7 @@ for (const change of ["settings", "cancel", "process"] as const)
 
 it("rechecks switch settings after awaited catalog preflight and leaves the current owner intact", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("setup-switch-settings");
+    const threadId = ThreadId.make("setup-switch-settings");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -96,7 +96,7 @@ it("rechecks switch settings after awaited catalog preflight and leaves the curr
     const before = http.calls.length;
     const switching = runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("setup-settings-switch"),
+      requestMessageId: MessageId.make("setup-settings-switch"),
       input: "no mutation",
       modelSelection: { ...modelSelection, model: "second-model" },
     });
@@ -113,7 +113,7 @@ it("rechecks switch settings after awaited catalog preflight and leaves the curr
 
 it("rebinds terminal history and replays its accepted identity without a new availability check", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("setup-replay-history");
+    const threadId = ThreadId.make("setup-replay-history");
     const started = await runtime.start({
       threadId,
       cwd: directory,
@@ -122,7 +122,7 @@ it("rebinds terminal history and replays its accepted identity without a new ava
     });
     const input = {
       threadId,
-      requestMessageId: MessageId.makeUnsafe("setup-original-accepted"),
+      requestMessageId: MessageId.make("setup-original-accepted"),
       input: "original",
       modelSelection,
     };
@@ -156,7 +156,7 @@ it("rebinds terminal history and replays its accepted identity without a new ava
 
 it("rejects a public-only idle switch before native mutation and leaves the original owner usable", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("setup-idle-switch");
+    const threadId = ThreadId.make("setup-idle-switch");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -169,7 +169,7 @@ it("rejects a public-only idle switch before native mutation and leaves the orig
     const switching = vi
       .spyOn(http.client.session, "switchModel")
       .mockRejectedValue(new Error("native unavailable model"));
-    const requestMessageId = MessageId.makeUnsafe("setup-switch-not-admitted");
+    const requestMessageId = MessageId.make("setup-switch-not-admitted");
     await expect
       .soft(
         runtime.send({
@@ -198,7 +198,7 @@ it("rejects a public-only idle switch before native mutation and leaves the orig
     switching.mockRestore();
     await runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("original-still-usable"),
+      requestMessageId: MessageId.make("original-still-usable"),
       input: "safe original model",
       modelSelection,
     });

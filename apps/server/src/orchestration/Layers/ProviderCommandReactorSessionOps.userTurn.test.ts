@@ -8,7 +8,7 @@ describe("user turn success threshold binding", () => {
   it.each(["user", "assistant", "missing"])(
     "binds only submitted persisted user messages (%s)",
     async (role) => {
-      const id = MessageId.makeUnsafe("submitted");
+      const id = MessageId.make("submitted");
       const dispatch = vi.fn(() => Effect.succeed({ sequence: 1 }));
       const services = {
         orchestrationEngine: { dispatch },
@@ -16,9 +16,9 @@ describe("user turn success threshold binding", () => {
       } as unknown as SessionOpServices;
       await Effect.runPromise(
         recordSubmittedUserTurn(services, {
-          threadId: ThreadId.makeUnsafe("thread"),
+          threadId: ThreadId.make("thread"),
           requestMessageId: id,
-          turnId: TurnId.makeUnsafe("actual-turn"),
+          turnId: TurnId.make("actual-turn"),
           sessionEpoch: 7,
           createdAt: "2026-10-17T00:00:00.000Z",
           providerIdle: false,

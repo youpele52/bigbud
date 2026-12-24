@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeDatabaseCompaction } from "./DatabaseCompaction.ts";
 import { STEADY_STATE } from "./DatabaseCompaction.policy.ts";

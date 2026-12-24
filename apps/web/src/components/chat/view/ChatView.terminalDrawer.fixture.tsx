@@ -20,7 +20,7 @@ export function TerminalDrawerSwitchFixture({
         {["a", "b"].map((id) => (
           <PersistentThreadTerminalDrawer
             key={id}
-            threadId={ThreadId.makeUnsafe(id)}
+            threadId={ThreadId.make(id)}
             visible={active === id}
             presentation={active === id ? presentation : "hidden"}
             launchContext={null}

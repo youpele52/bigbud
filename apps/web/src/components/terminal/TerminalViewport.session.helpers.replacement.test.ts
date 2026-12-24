@@ -20,7 +20,7 @@ vi.mock("../../stores/remoteAccess/remoteAccess.store", () => ({
   REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE: "disconnected",
 }));
 
-const threadId = ThreadId.makeUnsafe("replacement-open");
+const threadId = ThreadId.make("replacement-open");
 const originalTerminalId = "terminal-old";
 const replacementId = "terminal-ssh-recovery-0123456789abcdef0123456789abcdef";
 const replacement: TerminalSessionSnapshot = {

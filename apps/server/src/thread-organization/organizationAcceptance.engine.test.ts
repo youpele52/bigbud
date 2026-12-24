@@ -1,7 +1,7 @@
 import { CommandId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { expect, it } from "vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -23,8 +23,8 @@ it(
       const runtime = createRuntime(path);
       try {
         const engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe("native-acceptance-thread");
-        for (const command of createCommands(ProjectId.makeUnsafe("native-acceptance-project"), [
+        const threadId = ThreadId.make("native-acceptance-thread");
+        for (const command of createCommands(ProjectId.make("native-acceptance-project"), [
           threadId,
         ]))
           await runtime.runPromise(engine.dispatch(command));
@@ -91,7 +91,7 @@ it(
         );
         const command = {
           type: "thread.organization.react" as const,
-          commandId: CommandId.makeUnsafe(operation.operationId),
+          commandId: CommandId.make(operation.operationId),
           threadId,
           state: "needs-you" as const,
           createdAt: new Date(operation.createdAtMs).toISOString(),
@@ -128,7 +128,7 @@ it(
         expect(persisted.rows).toEqual([{ state: "needs-you", revision: 1 }]);
         const undo = {
           type: "thread.organization.move" as const,
-          commandId: CommandId.makeUnsafe("undo-while-pending"),
+          commandId: CommandId.make("undo-while-pending"),
           threadId,
           state: "present" as const,
           expectedRevision: 1,
@@ -156,7 +156,7 @@ it(
           );
         expect(await state()).toEqual([{ state: "needs-you", revision: 1 }]);
         const restored = await runtime.runPromise(
-          engine.dispatch({ ...undo, commandId: CommandId.makeUnsafe("undo-after-resolution") }),
+          engine.dispatch({ ...undo, commandId: CommandId.make("undo-after-resolution") }),
         );
         expect(await state()).toEqual([{ state: "present", revision: 2 }]);
         const protections = await runtime.runPromise(
@@ -177,13 +177,13 @@ it(
             await runtime.runPromise(
               engine.dispatch({
                 ...undo,
-                commandId: CommandId.makeUnsafe("undo-after-resolution"),
+                commandId: CommandId.make("undo-after-resolution"),
               }),
             )
           ).sequence,
         ).toBe(restored.sequence);
         await runtime.runPromise(
-          engine.dispatch({ ...undo, commandId: CommandId.makeUnsafe("stale-undo") }),
+          engine.dispatch({ ...undo, commandId: CommandId.make("stale-undo") }),
         );
         expect(await state()).toEqual([{ state: "present", revision: 2 }]);
       } finally {

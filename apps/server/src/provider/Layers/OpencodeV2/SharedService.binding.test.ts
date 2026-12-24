@@ -34,7 +34,7 @@ it("keeps tagged isolated and unproved legacy admissions read-only with immutabl
     const upload = resolveAttachmentPath({ attachmentsDir, attachment })!;
     await writeFile(upload, "context");
     const input = {
-      threadId: ThreadId.makeUnsafe("legacy-private"),
+      threadId: ThreadId.make("legacy-private"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection,
@@ -42,7 +42,7 @@ it("keeps tagged isolated and unproved legacy admissions read-only with immutabl
     const saved = await runtime.start(input);
     const send = {
       ...input,
-      requestMessageId: MessageId.makeUnsafe("original"),
+      requestMessageId: MessageId.make("original"),
       input: "preserve original history",
       attachments: [attachment],
     };
@@ -79,7 +79,7 @@ it("a creation intent with no cursor/journal survives lost acknowledgement and m
   await withV2RuntimeFixture(async ({ runtime, directory, http }) => {
     const shared = new OpencodeV2Runtime(sharedOptions(runtime, http));
     const input = {
-      threadId: ThreadId.makeUnsafe("lost-create"),
+      threadId: ThreadId.make("lost-create"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection,
@@ -114,7 +114,7 @@ it("an API-aware restart verifies surviving no-cursor create intent without disp
   await withV2RuntimeFixture(async ({ runtime, directory, http }) => {
     const first = new OpencodeV2Runtime(sharedOptions(runtime, http));
     const input = {
-      threadId: ThreadId.makeUnsafe("surviving-create"),
+      threadId: ThreadId.make("surviving-create"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection,
@@ -153,7 +153,7 @@ it("an API-aware restart verifies surviving no-cursor create intent without disp
 it("unproved cursor-only legacy history remains read-only across restart without binding migration", async () => {
   await withV2RuntimeFixture(async ({ runtime, directory, http }) => {
     const input = {
-      threadId: ThreadId.makeUnsafe("cursor-only-legacy"),
+      threadId: ThreadId.make("cursor-only-legacy"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection,

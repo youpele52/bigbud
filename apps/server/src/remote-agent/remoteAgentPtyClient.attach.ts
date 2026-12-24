@@ -11,7 +11,12 @@ export async function attachRemotePty(
   resumeAt: (sequence: number) => void,
   report: (error: Error) => void,
   parentSignal?: AbortSignal,
+  identity?: number | { strictPid: number },
 ): Promise<void> {
+  const strict = typeof identity === "object";
+  const expectedPid = strict ? identity.strictPid : identity;
+  if (strict && (!Number.isSafeInteger(identity.strictPid) || identity.strictPid <= 0))
+    throw new RemoteAgentPtyError("PTY_ATTACH_UNCONFIRMED", "Missing positive terminal PID.");
   const signal = AbortSignal.any([
     AbortSignal.timeout(15_000),
     ...(parentSignal ? [parentSignal] : []),
@@ -35,6 +40,15 @@ export async function attachRemotePty(
         "PTY_ATTACH_UNKNOWN",
         "Remote attachment identity is unconfirmed.",
       );
+    const { state, pid, replayGap, firstRetainedSequence, nextSequence } = response.value;
+    if (expectedPid !== undefined && (state !== "running" || pid !== expectedPid))
+      throw new RemoteAgentPtyError(
+        "PTY_ATTACH_UNCONFIRMED",
+        "Remote terminal is not confirmed running with its original process identity.",
+      );
+    // Strict attaches cannot skip even one eviction between inventory and subscription.
+    if (strict && (replayGap || firstRetainedSequence > cursor + 1 || nextSequence <= cursor))
+      throw new RemoteAgentPtyError("PTY_REPLAY_GAP", "Continuous terminal replay is unavailable.");
     observed(response.value);
     if (!response.value.replayGap) return;
     report(

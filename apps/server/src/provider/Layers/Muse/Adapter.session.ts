@@ -6,11 +6,10 @@ import type { MuseTransport } from "./Client.ts";
 import { decodeAccount } from "./Client.schema.ts";
 
 import { describeMuseError, museRequestError, museValidationError } from "./Client.errors.ts";
+import { selectedNativeOption } from "../../providerModeGroups.native.ts";
+import { MUSE_PERMISSIONS_GROUP_ID, resolveMuseSessionPermissions } from "./Provider.modes.ts";
 import type { MusePermissionSelection } from "./Provider.permissions.ts";
-import {
-  museInteractionModeSupported,
-  resolveMusePermissionSelection,
-} from "./Provider.permissions.ts";
+import { museInteractionModeSupported } from "./Provider.permissions.ts";
 
 export function selectionFingerprint(input: {
   readonly model: string;
@@ -33,7 +32,10 @@ export interface ValidatedMuseStart {
 
 /** Validate a session start before any native prompt/tool side effects. */
 export function validateMuseStart(input: ProviderSessionStartInput): ValidatedMuseStart {
-  const mode = resolveMusePermissionSelection(input.runtimeMode);
+  const mode = resolveMuseSessionPermissions({
+    selectedProfile: selectedNativeOption(input.providerModeSelection, MUSE_PERMISSIONS_GROUP_ID),
+    runtimeMode: input.runtimeMode,
+  });
   if (!mode.supported) {
     throw museValidationError("startSession", mode.reason, "invalid-request");
   }

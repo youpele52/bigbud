@@ -25,6 +25,7 @@ vi.mock("./cuaDriver.runtime", () => ({
     binaryPath: "/managed/cua-driver",
     policyPath: null,
     version: null,
+    verifiedVersion: null,
   })),
 }));
 vi.mock("./cuaDriver.daemon", () => ({

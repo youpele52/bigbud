@@ -16,6 +16,13 @@ describe("settings last location", () => {
     expect(readLastSettingsPath()).toBe("/settings/terminal");
   });
 
+  it("remembers Appearance and its scroll position", () => {
+    rememberSettingsPath("/settings/appearance");
+    rememberSettingsScroll("/settings/appearance", 72);
+    expect(readLastSettingsPath()).toBe("/settings/appearance");
+    expect(readSettingsScroll(readLastSettingsPath())).toBe(72);
+  });
+
   it("ignores paths that are not Settings pages", () => {
     rememberSettingsPath("/settings/remote");
     rememberSettingsPath("/settings");

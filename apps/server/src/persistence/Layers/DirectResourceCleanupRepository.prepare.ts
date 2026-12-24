@@ -1,9 +1,10 @@
 import { Data, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { DirectResourceCleanupRepositoryShape } from "../Services/DirectResourceCleanupRepository.ts";
 import { paginateDirectCleanupResources } from "../../deletion/Layers/DirectResourceCleanup.request.ts";
 import { serializeManagedWorktreeResource } from "./DirectResourceCleanupRepository.worktrees.ts";
+import { toErrorWithSqlCause } from "../Errors.ts";
 
 const UINT64_MAX = 18_446_744_073_709_551_615n;
 
@@ -97,7 +98,7 @@ export function makeDirectResourceCleanupPreparation(
             return mapped;
           }),
         };
-      }).pipe(Effect.mapError((error) => new Error(String(error)))),
+      }).pipe(Effect.mapError(toErrorWithSqlCause)),
     prepare: (input) =>
       sql
         .withTransaction(
@@ -269,6 +270,6 @@ export function makeDirectResourceCleanupPreparation(
             );
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
   };
 }

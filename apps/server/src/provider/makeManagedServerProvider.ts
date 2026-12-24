@@ -1,3 +1,4 @@
+import { withModeCache } from "./providerModeCache.ts";
 import type { ServerProvider } from "@bigbud/contracts";
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
 import {
@@ -60,7 +61,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       ? input.initialSnapshot(initialSettings)
       : input.initialSnapshot;
   const snapshotRef = yield* Ref.make<ServerProvider>({
-    ...initialSnapshot,
+    ...(yield* withModeCache(initialSettings, initialSnapshot)),
     ...(input.recoverModelDiscovery && initialSnapshot.enabled ? { models: [] } : {}),
     initialProbeComplete: !initialSnapshot.enabled,
   });
@@ -177,7 +178,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
           modelDiscovery: { status: "unavailable", source: "fallback", durationMs: 0 },
         };
       }
-      return snapshot;
+      return yield* withModeCache(nextSettings, snapshot);
     });
     const probedSnapshot = input.recoverModelDiscovery
       ? yield* recoverModels({

@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import {
   RemoteBackendAuthority,
   RemoteBackendInstallationFingerprint,
@@ -48,7 +48,7 @@ export function mobileAdmissionStampEqual(
 }
 
 /** Supplied only for one admitted remote operation; absent for legacy desktop operations. */
-export class MobileRemoteControlAdmission extends ServiceMap.Service<
+export class MobileRemoteControlAdmission extends Context.Service<
   MobileRemoteControlAdmission,
   RemoteMobileAdmissionStamp
 >()("bigbud/mobile/Services/MobileRemoteControlAdmission") {}

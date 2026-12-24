@@ -23,14 +23,14 @@ function memoryStorage(): LedgerStorage & { readonly values: Map<string, string>
 }
 
 function attemptInput(index: number) {
-  const threadId = ThreadId.makeUnsafe(`thread-${index}`);
+  const threadId = ThreadId.make(`thread-${index}`);
   return {
     threadId,
-    projectId: ProjectId.makeUnsafe("project-1"),
+    projectId: ProjectId.make("project-1"),
     aggregateKind: "thread" as const,
     aggregateId: threadId,
-    commandId: CommandId.makeUnsafe(`command-${index}`),
-    messageId: MessageId.makeUnsafe(`message-${index}`),
+    commandId: CommandId.make(`command-${index}`),
+    messageId: MessageId.make(`message-${index}`),
     kind: "turn" as const,
     createdAt: `2026-08-26T12:00:${String(index).padStart(2, "0")}.000Z`,
     requestDigest: `sha256:${index}`,

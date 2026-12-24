@@ -1,12 +1,23 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
-import { RpcClientError } from "effect/unstable/rpc";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
+import * as RpcMessage from "effect/rpc/RpcMessage";
 
 import * as AcpSchema from "../_generated/schema.gen.ts";
 import * as AcpError from "../errors.ts";
 
 const formatSchemaIssue = SchemaIssue.makeFormatterDefault();
+
+/**
+ * Request ids for the typed RPC client. They start at 2^32 so they never collide with the
+ * raw `request` path's small counter. Effect 4.2 writes ids to JSON as given, so they must be
+ * numbers (a bigint cannot be serialised).
+ */
+export const makeTypedRpcRequestIds = (): (() => RpcMessage.RequestId) => {
+  let next = 2 ** 32;
+  return () => RpcMessage.RequestId(next++);
+};
 
 export const callRpc = <A>(
   effect: Effect.Effect<A, RpcClientError.RpcClientError | AcpSchema.Error>,

@@ -101,6 +101,44 @@ describe("create fields", () => {
   });
 });
 
+describe("integration files", () => {
+  const file = { relativePath: "zsh/.zshenv", content: new Uint8Array([35]), executable: false };
+  const hook = { ...file, relativePath: "zsh/hooks.zsh" };
+  const both = { agentHookFiles: [hook], shellIntegrationFiles: [file] };
+
+  it("sends hooks to a host that runs them, and never the marker scripts beside them", () => {
+    const host = new FakeLifecycleConnection([
+      "terminal.agent-status",
+      "terminal.shell-integration",
+    ]);
+    expect(remoteAgentPtyCreateLifecycleFields(host, both)).toEqual({
+      agentHooks: { files: [hook] },
+    });
+  });
+
+  it("falls back to marker scripts when hooks are off or the host lacks agent status", () => {
+    const host = new FakeLifecycleConnection([
+      "terminal.agent-status",
+      "terminal.shell-integration",
+    ]);
+    expect(remoteAgentPtyCreateLifecycleFields(host, { shellIntegrationFiles: [file] })).toEqual({
+      shellIntegration: { files: [file] },
+    });
+    const markersOnly = new FakeLifecycleConnection(["terminal.shell-integration"]);
+    expect(remoteAgentPtyCreateLifecycleFields(markersOnly, both)).toEqual({
+      shellIntegration: { files: [file] },
+    });
+  });
+
+  it("sends nothing to an older agent or for an empty list", () => {
+    expect(remoteAgentPtyCreateLifecycleFields(new FakeLifecycleConnection(), both)).toEqual(
+      remoteAgentPtyCreateLifecycleFields(new FakeLifecycleConnection(), {}),
+    );
+    const host = new FakeLifecycleConnection(["terminal.shell-integration"]);
+    expect(remoteAgentPtyCreateLifecycleFields(host, { shellIntegrationFiles: [] })).toEqual({});
+  });
+});
+
 describe("host controls", () => {
   it("rejects UNSUPPORTED without sending anything to an older agent", async () => {
     const connection = new FakeLifecycleConnection(["terminal.pty"]);

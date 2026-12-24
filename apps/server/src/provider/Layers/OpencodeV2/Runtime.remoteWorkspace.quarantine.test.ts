@@ -18,7 +18,7 @@ const modelSelection = {
 for (const mutation of ["add", "update", "verification"] as const)
   it(`remote ${mutation} ignoring abort cannot leak bridge invocation or admit conflicting work`, async () => {
     await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-      const threadId = ThreadId.makeUnsafe(`remote-${mutation}`);
+      const threadId = ThreadId.make(`remote-${mutation}`);
       await runtime.start({
         threadId,
         modelSelection,
@@ -108,13 +108,13 @@ for (const mutation of ["add", "update", "verification"] as const)
         runtime.send({
           threadId,
           modelSelection,
-          requestMessageId: MessageId.makeUnsafe("blocked"),
+          requestMessageId: MessageId.make("blocked"),
           input: "blocked",
         }),
       ).rejects.toThrow("quarantined");
       await expect(
         runtime.start({
-          threadId: ThreadId.makeUnsafe("rebind"),
+          threadId: ThreadId.make("rebind"),
           modelSelection,
           cwd: directory,
           runtimeMode: "approval-required",
@@ -145,7 +145,7 @@ for (const mutation of ["add", "update", "verification"] as const)
         runtime.send({
           threadId,
           modelSelection,
-          requestMessageId: MessageId.makeUnsafe("still-blocked"),
+          requestMessageId: MessageId.make("still-blocked"),
           input: "blocked",
         }),
       ).rejects.toThrow("cleanup must be verified");

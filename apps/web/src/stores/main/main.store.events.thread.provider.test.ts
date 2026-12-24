@@ -89,6 +89,31 @@ describe("provider orchestration updates", () => {
     expect(next.threads[0]?.error).toBe("Provider turn start failed.");
   });
 
+  it("preserves a previous answer when the next prompt never bound a turn", () => {
+    const thread = makeThread({
+      latestTurn: {
+        turnId: "previous" as never,
+        state: "completed",
+        requestedAt: "2026-02-27T00:00:00.000Z",
+        startedAt: "2026-02-27T00:00:00.000Z",
+        completedAt: "2026-02-27T00:00:01.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const next = applyOrchestrationEvent(
+      makeState(thread),
+      makeEvent("thread.turn-start-failed", {
+        threadId: thread.id,
+        context: "provider-turn-start",
+        detail: "Use PNG instead.",
+        unboundRequestAt: "2026-02-27T00:00:02.000Z",
+        createdAt: "2026-02-27T00:00:03.000Z",
+      }),
+    );
+    expect(next.threads[0]?.latestTurn).toEqual(thread.latestTurn);
+    expect(next.threads[0]?.error).toBe("Use PNG instead.");
+  });
+
   it("surfaces provider turn start failures as thread errors", () => {
     const thread = makeThread();
     const state = makeState(thread);
@@ -98,7 +123,7 @@ describe("provider orchestration updates", () => {
       makeEvent("thread.activity-appended", {
         threadId: thread.id,
         activity: {
-          id: EventId.makeUnsafe("activity-provider-failure"),
+          id: EventId.make("activity-provider-failure"),
           tone: "error",
           kind: "provider.turn.start.failed",
           summary: "Provider turn start failed",

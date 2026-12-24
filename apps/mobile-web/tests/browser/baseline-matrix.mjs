@@ -45,7 +45,8 @@ const approvalThread = {
     },
   ],
 };
-const pairing = "/mobile/pair/pairing-fixture?backend=https://desk.tail1.ts.net#secret=fixture";
+// The app only pairs with, or connects to, the host that served it.
+const pairing = `/mobile/pair/pairing-fixture?backend=http://127.0.0.1:${PORT}#secret=fixture`;
 const states = [
   ...presentationStates,
   {
@@ -190,9 +191,7 @@ try {
         await page.route("**/*", (route) => {
           const url = new URL(route.request().url());
           if (url.origin === `http://127.0.0.1:${PORT}`) return route.continue();
-          // Match the prior deterministic reference: no external font dependency.
-          if (!["fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname))
-            errors.push(`unexpected HTTP origin: ${url.origin}`);
+          errors.push(`unexpected HTTP origin: ${url.origin}`);
           return route.abort();
         });
         page.on("pageerror", (error) => errors.push(error.message));
@@ -209,7 +208,7 @@ try {
             onRequest: (tag) => rpcTags.push(tag),
           });
         if (state.blockBackend) {
-          await page.route("https://desk.tail1.ts.net/**", (route) => route.abort("failed"));
+          await page.route("**/api/mobile/**", (route) => route.abort("failed"));
         }
         await page.addInitScript(
           ({ value, theme: chosen, withoutSession }) => {
@@ -219,10 +218,8 @@ try {
             }
           },
           {
-            // Offline states point at a closed loopback port: a real refused connection.
-            value: state.desktopUnreachable
-              ? { ...session, backendBaseUrl: "http://127.0.0.1:15799" }
-              : session,
+            // The fixture server has no `/mobile-ws`, so without the stub the socket really fails.
+            value: { ...session, backendBaseUrl: `http://127.0.0.1:${PORT}` },
             theme,
             withoutSession: state.withoutSession === true,
           },

@@ -13,7 +13,7 @@
  */
 import type { ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { verifyCanonicalPurgeProof } from "./EntityPurge.proof.ts";
 import { makeEntityPurgeSql } from "./EntityPurge.sql.ts";

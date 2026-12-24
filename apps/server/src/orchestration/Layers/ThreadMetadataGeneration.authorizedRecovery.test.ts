@@ -1,6 +1,6 @@
 import { EventId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { readTextGenerationRequest } from "../../git/Layers/InternalTextGeneration.requests.ts";
@@ -31,7 +31,7 @@ const queue = (
     {
       threadId: captureThreadId,
       operation,
-      newRequestId: EventId.makeUnsafe(identity),
+      newRequestId: EventId.make(identity),
       acknowledgeHistoricalUncertainty: acknowledgement,
     },
     f.settings,

@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
 import { OrchestrationEventStoreLive } from "./OrchestrationEventStore.ts";
@@ -17,24 +17,24 @@ layer("OrchestrationEventStore command events", (it) => {
       const eventStore = yield* OrchestrationEventStore;
       const sql = yield* SqlClient.SqlClient;
       const now = new Date().toISOString();
-      const commandId = CommandId.makeUnsafe("cmd-keyed-read");
+      const commandId = CommandId.make("cmd-keyed-read");
       for (const [index, eventCommandId] of [
-        CommandId.makeUnsafe("cmd-unrelated"),
+        CommandId.make("cmd-unrelated"),
         commandId,
         commandId,
       ].entries()) {
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe(`evt-keyed-read-${index}`),
+          eventId: EventId.make(`evt-keyed-read-${index}`),
           aggregateKind: "project",
-          aggregateId: ProjectId.makeUnsafe(`project-keyed-read-${index}`),
+          aggregateId: ProjectId.make(`project-keyed-read-${index}`),
           occurredAt: now,
           commandId: eventCommandId,
           causationEventId: null,
           correlationId: null,
           metadata: {},
           payload: {
-            projectId: ProjectId.makeUnsafe(`project-keyed-read-${index}`),
+            projectId: ProjectId.make(`project-keyed-read-${index}`),
             title: `Project ${index}`,
             workspaceRoot: null,
             defaultModelSelection: null,

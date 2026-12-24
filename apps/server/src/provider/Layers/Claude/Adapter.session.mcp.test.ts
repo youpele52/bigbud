@@ -44,7 +44,7 @@ describe("ClaudeAdapter MCP lifecycle", () => {
         requestId: "elicitation-1",
       });
       yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 0)));
-      yield* adapter.respondToUserInput(THREAD_ID, ApprovalRequestId.makeUnsafe("elicitation-1"), {
+      yield* adapter.respondToUserInput(THREAD_ID, ApprovalRequestId.make("elicitation-1"), {
         token: "secret-value",
       });
       const [firstResult, secondResult] = yield* Effect.promise(() =>

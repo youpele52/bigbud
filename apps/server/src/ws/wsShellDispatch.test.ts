@@ -45,7 +45,7 @@ async function waitFor(
 
 const makeReadModel = (threadId: ThreadId | null, projectWorkspaceRoot: string | null) => {
   const createdAt = new Date().toISOString();
-  const projectId = ProjectId.makeUnsafe("project-shell-dispatch");
+  const projectId = ProjectId.make("project-shell-dispatch");
   return {
     snapshotSequence: 0,
     updatedAt: createdAt,
@@ -108,7 +108,7 @@ describe("makeDispatchShellCommand", () => {
   it("waits for a bootstrapped thread to appear before running the shell command", async () => {
     const defaultChatCwd = fs.mkdtempSync(path.join(os.tmpdir(), "bigbud-shell-bootstrap-"));
     tempDirs.add(defaultChatCwd);
-    const threadId = ThreadId.makeUnsafe("thread-shell-bootstrap");
+    const threadId = ThreadId.make("thread-shell-bootstrap");
     const readModels = [makeReadModel(null, null), makeReadModel(threadId, null)];
     let readModelIndex = 0;
     const dispatchedCommands: OrchestrationCommand[] = [];
@@ -147,7 +147,7 @@ describe("makeDispatchShellCommand", () => {
           }),
         closeThread: () => Effect.void,
       },
-      serverCommandId: (tag) => CommandId.makeUnsafe(`server:${tag}`),
+      serverCommandId: (tag) => CommandId.make(`server:${tag}`),
       toDispatchCommandError: (cause, fallbackMessage) =>
         new OrchestrationDispatchCommandError({
           message: fallbackMessage,
@@ -158,10 +158,10 @@ describe("makeDispatchShellCommand", () => {
     await Effect.runPromise(
       dispatchShellCommand({
         type: "thread.shell.run",
-        commandId: CommandId.makeUnsafe("cmd-shell-bootstrap"),
+        commandId: CommandId.make("cmd-shell-bootstrap"),
         threadId,
         message: {
-          messageId: MessageId.makeUnsafe("msg-shell-bootstrap"),
+          messageId: MessageId.make("msg-shell-bootstrap"),
           role: "user",
           text: "!pwd",
           attachments: [],
@@ -169,7 +169,7 @@ describe("makeDispatchShellCommand", () => {
         shellCommand: "pwd",
         bootstrap: {
           createThread: {
-            projectId: ProjectId.makeUnsafe("project-shell-dispatch"),
+            projectId: ProjectId.make("project-shell-dispatch"),
             title: "Bootstrap Shell Thread",
             modelSelection,
             runtimeMode: "full-access",
@@ -210,7 +210,7 @@ describe("makeDispatchShellCommand", () => {
   it("promotes high-volume shell output into bounded live-tail replacement updates", async () => {
     const defaultChatCwd = fs.mkdtempSync(path.join(os.tmpdir(), "bigbud-shell-tail-"));
     tempDirs.add(defaultChatCwd);
-    const threadId = ThreadId.makeUnsafe("thread-shell-tail");
+    const threadId = ThreadId.make("thread-shell-tail");
     const dispatchedCommands: OrchestrationCommand[] = [];
     const logBurst = Array.from({ length: 360 }, (_, index) => `line-${index + 1}`).join("\n");
 
@@ -242,7 +242,7 @@ describe("makeDispatchShellCommand", () => {
           }),
         closeThread: () => Effect.void,
       },
-      serverCommandId: (tag) => CommandId.makeUnsafe(`server:${tag}`),
+      serverCommandId: (tag) => CommandId.make(`server:${tag}`),
       toDispatchCommandError: (cause, fallbackMessage) =>
         new OrchestrationDispatchCommandError({
           message: fallbackMessage,
@@ -253,10 +253,10 @@ describe("makeDispatchShellCommand", () => {
     await Effect.runPromise(
       dispatchShellCommand({
         type: "thread.shell.run",
-        commandId: CommandId.makeUnsafe("cmd-shell-tail"),
+        commandId: CommandId.make("cmd-shell-tail"),
         threadId,
         message: {
-          messageId: MessageId.makeUnsafe("msg-shell-tail"),
+          messageId: MessageId.make("msg-shell-tail"),
           role: "user",
           text: "!logs",
           attachments: [],
@@ -283,7 +283,7 @@ describe("makeDispatchShellCommand", () => {
   });
 
   it("rejects remote execution targets before running a local shell command", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-shell-remote");
+    const threadId = ThreadId.make("thread-shell-remote");
     let shellRunCalled = false;
 
     const dispatchShellCommand = makeDispatchShellCommand({
@@ -326,7 +326,7 @@ describe("makeDispatchShellCommand", () => {
           }),
         closeThread: () => Effect.void,
       },
-      serverCommandId: (tag) => CommandId.makeUnsafe(`server:${tag}`),
+      serverCommandId: (tag) => CommandId.make(`server:${tag}`),
       toDispatchCommandError: (cause, fallbackMessage) =>
         new OrchestrationDispatchCommandError({
           message: fallbackMessage,
@@ -338,10 +338,10 @@ describe("makeDispatchShellCommand", () => {
       Effect.runPromise(
         dispatchShellCommand({
           type: "thread.shell.run",
-          commandId: CommandId.makeUnsafe("cmd-shell-remote"),
+          commandId: CommandId.make("cmd-shell-remote"),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("msg-shell-remote"),
+            messageId: MessageId.make("msg-shell-remote"),
             role: "user",
             text: "!pwd",
             attachments: [],

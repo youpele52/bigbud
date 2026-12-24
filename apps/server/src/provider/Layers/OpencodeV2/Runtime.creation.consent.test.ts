@@ -47,7 +47,7 @@ for (const stage of ["find", "reserve", "dispatch-intent"] as const) {
         },
       });
       const input = {
-        threadId: ThreadId.makeUnsafe(`sql-${stage}`),
+        threadId: ThreadId.make(`sql-${stage}`),
         cwd: directory,
         runtimeMode: "approval-required" as const,
         modelSelection: {

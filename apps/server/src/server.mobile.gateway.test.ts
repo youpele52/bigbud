@@ -12,6 +12,8 @@ import {
   EXTERNAL_HOST,
   GATEWAY_BIN,
   fetchEffect,
+  desktopRoutesWithLock,
+  mobileSettings,
   realMobileRemoteControl,
   startGateway,
   withGatewayCredential,
@@ -33,7 +35,9 @@ it.layer(serverTestLayer)("server router seam > mobile gateway end to end", (it)
         const credential = yield* withGatewayCredential;
         const mobile = yield* realMobileRemoteControl;
         yield* buildAppUnderTest({
+          routes: desktopRoutesWithLock,
           layers: {
+            serverSettings: { getSettings: Effect.succeed(mobileSettings(true)) },
             mobileRemoteControl: mobile,
             projectionSnapshotQuery: {
               getMobileRecoveryBaseline: () =>
@@ -48,6 +52,31 @@ it.layer(serverTestLayer)("server router seam > mobile gateway end to end", (it)
         const backendUrl = new URL(yield* getWsServerUrl("/"));
         const gateway = yield* startGateway(Number(backendUrl.port), credential);
         const viaGateway = `http://127.0.0.1:${gateway.port}`;
+        const handshake = `http://127.0.0.1:${backendUrl.port}/api/mobile/handshake`;
+        assert.equal((yield* fetchEffect(handshake)).status, 403);
+        assert.equal(
+          (yield* fetchEffect(handshake, { headers: { "x-bigbud-mobile-gateway": "wrong" } }))
+            .status,
+          403,
+        );
+        const unready = yield* fetchEffect(handshake, {
+          headers: { "x-bigbud-mobile-gateway": credential },
+        });
+        const admission = yield* fetchEffect(`${viaGateway}/api/mobile/handshake`);
+        if (process.platform === "win32") {
+          assert.equal(unready.status, 404);
+          assert.equal(admission.status, 404);
+        } else {
+          assert.equal(unready.status, 200);
+          assert.equal(JSON.parse(unready.body).mobileCapable, false);
+          assert.equal(admission.status, 200);
+          assert.equal(JSON.parse(admission.body).mobileCapable, true);
+          assert.deepEqual(
+            JSON.parse(admission.body).authority,
+            JSON.parse(unready.body).authority,
+          );
+          assert.notInclude(admission.body, credential);
+        }
         const pairing = yield* mobile.createPairing({
           scope: "thread-control",
           baseUrl: `https://${EXTERNAL_HOST}/mobile`,
@@ -101,10 +130,13 @@ it.layer(serverTestLayer)("server router seam > mobile gateway end to end", (it)
         );
         assert.equal(openSocketAfterRevoke._tag, "Failure");
         // An explicit authorization close, passed through the gateway unchanged.
-        assert.include(
-          String(openSocketAfterRevoke._tag === "Failure" && openSocketAfterRevoke.failure),
-          '"code":4401',
-        );
+        const failure =
+          openSocketAfterRevoke._tag === "Failure" ? openSocketAfterRevoke.failure : null;
+        assert.equal(failure?._tag, "RpcClientError");
+        const reason = failure?._tag === "RpcClientError" ? failure.reason : null;
+        assert.equal(reason?._tag, "SocketCloseError");
+        assert.propertyVal(reason, "code", 4401);
+        assert.propertyVal(reason, "closeReason", "unauthorized: mobile session revoked");
 
         // A reused pairing secret is refused, and revocation blocks new sessions.
         const reused = yield* fetchEffect(

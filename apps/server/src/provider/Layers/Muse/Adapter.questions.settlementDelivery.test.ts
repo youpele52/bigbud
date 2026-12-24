@@ -13,7 +13,7 @@ import {
 import { connectMuseCanonicalHarness } from "./Adapter.canonical.test.helpers.ts";
 import { deferred, makeMuseTestHost, startInput } from "./Adapter.failures.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 const questions = [
   {
     id: "single",
@@ -82,7 +82,7 @@ describe("Muse recorded user-input settlement before command acknowledgement", (
             const seeded = (yield* harness.engine.getReadModel()).threads[0]!;
             yield* harness.engine.dispatch({
               type: "thread.session.set",
-              commandId: CommandId.makeUnsafe("set-epoch"),
+              commandId: CommandId.make("set-epoch"),
               threadId,
               session: { ...seeded.session!, sessionEpoch: 1 },
               advanceSessionEpoch: true,

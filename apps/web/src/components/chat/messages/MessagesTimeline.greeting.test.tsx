@@ -59,7 +59,7 @@ describe("empty timeline greeting", () => {
             kind: "message",
             createdAt: props.nowIso,
             message: {
-              id: MessageId.makeUnsafe("existing-message"),
+              id: MessageId.make("existing-message"),
               role: "user",
               text: "A saved conversation",
               createdAt: props.nowIso,

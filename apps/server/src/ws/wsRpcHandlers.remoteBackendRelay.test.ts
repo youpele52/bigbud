@@ -37,7 +37,7 @@ function handlersFor(platform: NodeJS.Platform) {
     local: true,
     platform,
   });
-  const options = { clientId: 1 };
+  const options = { client: { id: 1 } };
   const all = [
     handlers[WS_METHODS.serverListRemoteBackendRelayProfiles](undefined, options),
     handlers[WS_METHODS.serverOpenRemoteBackendRelay]({ profileId, requestId }, options),

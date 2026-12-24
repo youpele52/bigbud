@@ -18,8 +18,8 @@ import { decideOrchestrationCommand } from "./decider.ts";
 import { projectEvent } from "./projector.ts";
 
 export const NOW = "2026-10-15T10:00:00.000Z";
-export const SOURCE = ThreadId.makeUnsafe("source-thread");
-export const PROJECT = ProjectId.makeUnsafe("fork-project");
+export const SOURCE = ThreadId.make("source-thread");
+export const PROJECT = ProjectId.make("fork-project");
 export const IMAGE = {
   type: "image" as const,
   id: "thread-attachment-00000000-0000-4000-8000-000000000077",
@@ -37,7 +37,7 @@ export function message(
   extra: Partial<OrchestrationMessage> = {},
 ): OrchestrationMessage {
   return {
-    id: MessageId.makeUnsafe(id),
+    id: MessageId.make(id),
     role,
     text: `${role} ${id}`,
     turnId: null,
@@ -50,7 +50,7 @@ export function message(
 
 export function activity(id: string, kind: string, index: number, payload: unknown = {}) {
   return {
-    id: EventId.makeUnsafe(id),
+    id: EventId.make(id),
     tone: kind === "provider.turn.start.failed" ? "error" : "info",
     kind,
     summary: kind,
@@ -76,7 +76,7 @@ export function sourceThread(input: {
     messages.push(message(`user-${index}`, "user", index * 2));
     messages.push(
       message(`assistant-${index}`, "assistant", index * 2 + 1, {
-        turnId: TurnId.makeUnsafe(`turn-${index}`),
+        turnId: TurnId.make(`turn-${index}`),
       }),
     );
   }
@@ -155,14 +155,12 @@ export function forkCommand(input: {
 }) {
   return {
     type: "thread.fork" as const,
-    commandId: CommandId.makeUnsafe(input.commandId ?? "cmd-fork"),
+    commandId: CommandId.make(input.commandId ?? "cmd-fork"),
     sourceThreadId: SOURCE,
-    threadId: ThreadId.makeUnsafe(input.threadId ?? "fork-thread"),
+    threadId: ThreadId.make(input.threadId ?? "fork-thread"),
     reason: input.reason ?? "manual",
-    ...(input.failureEventId ? { failureEventId: EventId.makeUnsafe(input.failureEventId) } : {}),
-    ...(input.pendingMessageId
-      ? { pendingMessageId: MessageId.makeUnsafe(input.pendingMessageId) }
-      : {}),
+    ...(input.failureEventId ? { failureEventId: EventId.make(input.failureEventId) } : {}),
+    ...(input.pendingMessageId ? { pendingMessageId: MessageId.make(input.pendingMessageId) } : {}),
     ...(input.modelSelection ? { modelSelection: input.modelSelection } : {}),
     createdAt: NOW,
   };

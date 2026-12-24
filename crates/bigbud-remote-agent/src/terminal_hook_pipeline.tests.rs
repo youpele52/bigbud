@@ -1,6 +1,6 @@
 use super::{input, terminal_hook_claude::normalize, terminal_hook_correlation::Correlation};
 use bigbud_remote_agent::terminal_hook_owner::HookOwner;
-use bigbud_terminal_hooks::{Status, frame::Frame, ingress::send};
+use bigbud_terminal::hooks::{Status, frame::Frame, ingress::send};
 use std::fs::{self, DirBuilder};
 use std::io::{self, Write};
 use std::net::Shutdown;
@@ -73,7 +73,7 @@ fn exercise() -> io::Result<()> {
 fn decode_callback(
     payload: &[u8],
     correlation: &mut Correlation,
-) -> io::Result<Option<bigbud_terminal_hooks::Fact>> {
+) -> io::Result<Option<bigbud_terminal::hooks::Fact>> {
     let (reader, mut writer) = UnixStream::pair()?;
     writer.write_all(payload)?;
     writer.shutdown(Shutdown::Write)?;

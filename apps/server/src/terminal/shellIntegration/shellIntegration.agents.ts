@@ -19,9 +19,10 @@ const CODEX_SKIP =
 /** GitHub Copilot CLI subcommands and flags that never run an interactive session. */
 const COPILOT_SKIP = "help|version|login|logout|mcp|update|-p|--prompt|-h|--help|-v|--version";
 
-/** OpenCode subcommands that do not run the local TUI with its own server. */
-const OPENCODE_SKIP =
-  "run|serve|web|attach|auth|models|upgrade|uninstall|stats|export|import|github|mcp|agent|acp|plugin|debug|-h|--help|-v|--version";
+/** Positive argv gate matching private_opencode_root, not a subcommand denylist. */
+const OPENCODE_SKIP = "opencode-private-run";
+
+const OMP_SKIP = "-p|--print|--mode|--no-extensions|--no-tools|--no-ui|-h|--help|-v|--version";
 
 /** zsh and bash share POSIX function syntax; `exists` tests for a user function or alias. */
 export function posixAgentWrappers(exists: (name: string) => string): string {
@@ -29,6 +30,13 @@ export function posixAgentWrappers(exists: (name: string) => string): string {
 __bigbud_agent_args_skip() {
   local skip="$1"; shift
   local arg
+  if [[ "$skip" == "${OPENCODE_SKIP}" ]]; then
+    [[ $# -ge 4 && "$1" == run && "$2" == --standalone && ( "$3" == --session || "$3" == -s ) \
+      && "$4" =~ ^ses_[A-Za-z0-9_-]+$ && \${#4} -le 128 ]] || return 0
+    shift 4
+    for arg in "$@"; do [[ "$arg" == -* ]] && return 0; done
+    return 1
+  fi
   for arg in "$@"; do
     case "|$skip|" in *"|$arg|"*) return 0 ;; esac
     case "$arg" in -*) ;; *) return 1 ;; esac
@@ -110,7 +118,7 @@ codex() {
   command codex "$@"
 }
 fi
-${posixNativeLaunchWrapper("copilot", COPILOT_SKIP, exists)}${posixNativeLaunchWrapper("opencode", OPENCODE_SKIP, exists)}`;
+${posixNativeLaunchWrapper("copilot", COPILOT_SKIP, exists)}${posixNativeLaunchWrapper("omp", OMP_SKIP, exists)}${posixNativeLaunchWrapper("pi", OMP_SKIP, exists)}${posixNativeLaunchWrapper("opencode", OPENCODE_SKIP, exists)}`;
 }
 
 export function fishAgentWrappers(): string {
@@ -122,6 +130,13 @@ function __bigbud_has_settings_arg
   return 1
 end
 function __bigbud_agent_args_skip
+  if test "$argv[1]" = '${OPENCODE_SKIP}'
+    test "$argv[2]" = run; and test "$argv[3]" = --standalone; and contains -- "$argv[4]" --session -s; and string match -rq -- '^ses_[A-Za-z0-9_-]{1,124}\\z' "$argv[5]"; or return 0
+    for arg in $argv[6..-1]
+      if string match -q -- '-*' "$arg"; return 0; end
+    end
+    return 1
+  end
   set -l skip (string split '|' -- $argv[1])
   for arg in $argv[2..-1]
     if contains -- $arg $skip; return 0; end
@@ -164,7 +179,7 @@ if not functions -q codex
     command codex $argv
   end
 end
-${fishNativeLaunchWrapper("copilot", COPILOT_SKIP)}${fishNativeLaunchWrapper("opencode", OPENCODE_SKIP)}`;
+${fishNativeLaunchWrapper("copilot", COPILOT_SKIP)}${fishNativeLaunchWrapper("omp", OMP_SKIP)}${fishNativeLaunchWrapper("pi", OMP_SKIP)}${fishNativeLaunchWrapper("opencode", OPENCODE_SKIP)}`;
 }
 
 export const AGENT_SKIP_LISTS = {
@@ -172,4 +187,6 @@ export const AGENT_SKIP_LISTS = {
   codex: CODEX_SKIP,
   copilot: COPILOT_SKIP,
   opencode: OPENCODE_SKIP,
+  omp: OMP_SKIP,
+  pi: OMP_SKIP,
 } as const;

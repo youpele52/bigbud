@@ -106,6 +106,7 @@ export interface DesktopBridge
     DesktopRemoteBackendBridge,
     DesktopShellPathBridge,
     DesktopSystemMonitorBridge {
+  voice?: import("../voice.ts").VoiceBridge;
   externalUsage?: DesktopExternalUsageBridge;
   getWindowRole?: () => DesktopWindowRole | null;
   /** One id per desktop app process: the same across reloads and windows, new on restart. */
@@ -199,6 +200,9 @@ export interface DesktopBridge
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;
+  getAppIcon?: () => unknown;
+  setAppIcon?: (preference: { icon: string; seasonal: boolean }) => Promise<boolean>;
+  onAppIcon?: (listener: (value: unknown) => void) => () => void;
   setTheme: (theme: DesktopTheme) => Promise<void>;
   setWindowMaterial: (windowMaterial: DesktopWindowMaterial, requestId?: string) => Promise<void>;
   getWindowMaterialState?: () => Promise<DesktopWindowMaterialState | null>;
@@ -210,6 +214,9 @@ export interface DesktopBridge
   openExternal: (url: string) => Promise<boolean>;
   onMenuAction: (listener: (action: DesktopMenuAction) => void) => () => void;
   sendMenuAction?: (action: DesktopMenuAction) => void;
+  maintenance?: (
+    input: import("./maintenance.ts").MaintenanceInput,
+  ) => Promise<import("./maintenance.ts").MaintenanceSnapshot | null>;
   getUpdateState: () => Promise<DesktopUpdateState>;
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;

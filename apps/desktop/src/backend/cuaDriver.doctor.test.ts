@@ -60,6 +60,7 @@ describe("runComputerUseDoctor", () => {
     FS.writeFileSync(
       managedPaths.activePath,
       JSON.stringify({
+        versionPath: runtimeDir,
         binaryPath,
         policyPath,
         policyVersion: CUA_DRIVER_POLICY_VERSION,

@@ -35,7 +35,7 @@ export const ServerRestartRemoteAgentResult = Schema.Struct({
 });
 export type ServerRestartRemoteAgentResult = typeof ServerRestartRemoteAgentResult.Type;
 
-export class ServerRestartRemoteAgentError extends Schema.TaggedErrorClass<ServerRestartRemoteAgentError>()(
+export class ServerRestartRemoteAgentError extends Schema.TaggedError<ServerRestartRemoteAgentError>()(
   "ServerRestartRemoteAgentError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}

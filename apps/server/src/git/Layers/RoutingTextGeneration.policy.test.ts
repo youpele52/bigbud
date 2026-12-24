@@ -8,7 +8,6 @@ import {
 import { makeInternalTextGenerationRouter } from "./RoutingTextGeneration.ts";
 import type { TextGenerationShape } from "../Services/TextGeneration.ts";
 import type { ServerSettingsService } from "../../ws/serverSettings.ts";
-import type { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
 
 const operations = [
   "generateCommitMessage",
@@ -70,7 +69,6 @@ function fixture(selection: ModelSelection | null = preference) {
         textGenerationModelSelection: selection,
       }),
     } as unknown as typeof ServerSettingsService.Service,
-    opencodeServerManager: {} as typeof OpencodeServerManager.Service,
   });
   const input = {
     cwd: "/fixture",

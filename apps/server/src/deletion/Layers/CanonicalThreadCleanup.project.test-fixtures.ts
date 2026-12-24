@@ -1,6 +1,6 @@
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { DirectResourceCleanupRepository } from "../../persistence/Services/DirectResourceCleanupRepository.ts";
 
@@ -10,7 +10,7 @@ export const prepareProjectCanonicalRows = Effect.fn("prepareProjectCanonicalRow
 ) {
   const sql = yield* SqlClient.SqlClient;
   const repository = yield* DirectResourceCleanupRepository;
-  const projectId = ProjectId.makeUnsafe(`canonical-project-${suffix}`);
+  const projectId = ProjectId.make(`canonical-project-${suffix}`);
   const now = "2026-08-30T00:00:00.000Z";
   const operationId = `project-operation-${suffix}`;
   const eventId = `project-event-${suffix}`;

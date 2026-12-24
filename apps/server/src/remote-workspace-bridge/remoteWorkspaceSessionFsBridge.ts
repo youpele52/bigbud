@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import type { SessionFsConfig, SessionFsProvider } from "@github/copilot-sdk";
+import type { SessionFsConfig, SessionFsProvider } from "@microsoft/copilot-sdk";
 
 import { runToolCommand, resolveToolTransportTarget } from "../tool-transport/toolTransport.ts";
 import type { WorkspaceTarget } from "../workspace-target/workspaceTarget.ts";

@@ -1,12 +1,12 @@
 import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { isWindowsPlatform } from "../../lib/utils";
-import { useServerTerminalHostEnabled } from "../../rpc/serverState";
+import { useWindowsTerminalPreview, useServerTerminalHostEnabled } from "../../rpc/serverState";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
 
 export const KEEP_TERMINALS_RUNNING_TITLE = "Keep terminals running after quitting";
 const KEEP_TERMINALS_RUNNING_DESCRIPTION =
-  "Terminals keep running in the background when you quit bigbud and reconnect the next time you open it. Idle terminals still close after 10 minutes. When the native SSH owner is enabled, direct SSH terminals close on quit, restart, or update. Use tmux or screen on the remote host to keep work running.";
+  "Terminals keep running in the background when you quit bigbud and reconnect the next time you open it. Idle terminals still close after 10 minutes. By default, direct SSH terminals close on quit, restart, or update. The optional remote terminal helper runs independently of this setting. Use tmux or screen on the remote host to keep work running.";
 const WINDOWS_UNAVAILABLE_DESCRIPTION = "Not available on Windows yet.";
 const TERMINAL_HOST_OFF_DESCRIPTION = "Available when the background terminal host is enabled.";
 
@@ -20,11 +20,13 @@ export function TerminalLifecycleSettings({
   const { updateSettings } = useUpdateSettings();
   // The setting only acts on terminals in the background host; without it quitting always closes.
   const hostEnabled = useServerTerminalHostEnabled();
-  const unavailableReason = isWindowsPlatform(platform)
-    ? WINDOWS_UNAVAILABLE_DESCRIPTION
-    : hostEnabled
-      ? null
-      : TERMINAL_HOST_OFF_DESCRIPTION;
+  const preview = useWindowsTerminalPreview();
+  const unavailableReason =
+    isWindowsPlatform(platform) && !preview
+      ? WINDOWS_UNAVAILABLE_DESCRIPTION
+      : hostEnabled
+        ? null
+        : TERMINAL_HOST_OFF_DESCRIPTION;
   const unavailable = unavailableReason !== null;
   return (
     <SettingsRow

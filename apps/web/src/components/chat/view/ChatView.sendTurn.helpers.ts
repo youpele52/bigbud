@@ -22,6 +22,7 @@ import {
 } from "./ChatView.logic";
 import { DEFAULT_THREAD_TITLE, draftTitleFromMessage } from "./ChatView.threadTitle.logic";
 import { desktopAttachmentPath, isRealAttachmentPath } from "./ChatView.attachments.logic";
+import { readValidProviderModeDraft } from "~/stores/composer/providerModeDraft.store";
 
 export function resolveSendContext(input: {
   readonly thread: Thread;
@@ -58,6 +59,21 @@ export function getWorktreeValidationError(input: {
     return "New worktree mode is unavailable for chats without a project folder.";
   }
   return null;
+}
+
+/** A first turn's native selection, when the composer holds one for this provider. */
+function draftProviderModeSelection(input: {
+  readonly thread: Thread;
+  readonly modelSelection: ModelSelection;
+  readonly runtimeMode: RuntimeMode;
+  readonly interactionMode: ProviderInteractionMode;
+}) {
+  const draft = readValidProviderModeDraft(input.thread.id, {
+    provider: input.modelSelection.provider,
+    runtimeMode: input.runtimeMode,
+    interactionMode: input.interactionMode,
+  });
+  return draft ? { providerModeSelection: draft.selection } : {};
 }
 
 export function buildThreadBootstrap(input: {
@@ -98,6 +114,7 @@ export function buildThreadBootstrap(input: {
             modelSelection: input.modelSelection,
             runtimeMode: input.runtimeMode,
             interactionMode: input.interactionMode,
+            ...draftProviderModeSelection(input),
             branch: input.thread.branch,
             worktreePath: input.thread.worktreePath,
             ...(input.thread.worktreeBinding
@@ -117,6 +134,18 @@ export function buildThreadBootstrap(input: {
           runSetupScript: true,
         }
       : {}),
+  };
+}
+
+/** A dropped project is sent by identity; the server resolves everything descriptive. */
+function toProjectReferenceAttachment(file: ComposerFileAttachment) {
+  return {
+    type: "project" as const,
+    name: file.name,
+    mimeType: "application/x-bigbud-project-reference" as const,
+    sizeBytes: 0 as const,
+    projectId: file.projectId!,
+    title: file.name,
   };
 }
 
@@ -145,24 +174,28 @@ export function buildOptimisticAttachments(
             title: file.threadTitle ?? file.name,
             ...(file.watchForCompletion ? { watchForCompletion: true } : {}),
           }
-        : file.attachmentMode === "path-reference"
-          ? {
-              type: "path" as const,
-              id: file.id,
-              name: file.name,
-              mimeType: file.mimeType,
-              sizeBytes: 0 as const,
-              path: file.filePath,
-              entryKind: file.entryKind ?? "file",
-            }
-          : {
-              type: "file" as const,
-              id: file.id,
-              name: file.name,
-              mimeType: file.mimeType,
-              sizeBytes: file.sizeBytes,
-              ...(file.filePath ? { sourcePath: file.filePath } : {}),
-            },
+        : file.attachmentMode === "project-reference"
+          ? { id: file.id, ...toProjectReferenceAttachment(file) }
+          : file.attachmentMode === "path-reference"
+            ? {
+                type: "path" as const,
+                id: file.id,
+                name: file.name,
+                mimeType: file.mimeType,
+                sizeBytes: 0 as const,
+                path: file.filePath,
+                ...(file.workspace ? { workspace: file.workspace } : {}),
+                ...(file.workspaceItem ? { workspaceItem: file.workspaceItem } : {}),
+                entryKind: file.entryKind ?? "file",
+              }
+            : {
+                type: "file" as const,
+                id: file.id,
+                name: file.name,
+                mimeType: file.mimeType,
+                sizeBytes: file.sizeBytes,
+                ...(file.filePath ? { sourcePath: file.filePath } : {}),
+              },
     ),
   ];
 }
@@ -203,6 +236,9 @@ export function buildTurnAttachments(
           ...(file.watchForCompletion ? { watchForCompletion: true } : {}),
         };
       }
+      if (file.attachmentMode === "project-reference") {
+        return toProjectReferenceAttachment(file);
+      }
       if (file.attachmentMode === "path-reference") {
         return {
           type: "path" as const,
@@ -210,6 +246,8 @@ export function buildTurnAttachments(
           mimeType: file.mimeType,
           sizeBytes: 0 as const,
           path: file.filePath,
+          ...(file.workspace ? { workspace: file.workspace } : {}),
+          ...(file.workspaceItem ? { workspaceItem: file.workspaceItem } : {}),
           entryKind: file.entryKind ?? "file",
         };
       }

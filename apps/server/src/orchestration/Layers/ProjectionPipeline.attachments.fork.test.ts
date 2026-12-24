@@ -20,9 +20,9 @@ import {
   makeProjectionPipelinePrefixedTestLayer,
 } from "./ProjectionPipeline.test.helpers.ts";
 
-const PROJECT = ProjectId.makeUnsafe("project-fork-files");
-const SOURCE = ThreadId.makeUnsafe("source-files");
-const FORK = ThreadId.makeUnsafe("fork-files");
+const PROJECT = ProjectId.make("project-fork-files");
+const SOURCE = ThreadId.make("source-files");
+const FORK = ThreadId.make("fork-files");
 const NOW = "2026-10-15T10:00:00.000Z";
 const ids = {
   kept: "source-files-00000000-0000-4000-8000-000000000001",
@@ -43,13 +43,13 @@ const event = (type: OrchestrationEvent["type"], aggregateId: string, payload: u
   sequence += 1;
   return {
     type,
-    eventId: EventId.makeUnsafe(`evt-fork-files-${sequence}`),
+    eventId: EventId.make(`evt-fork-files-${sequence}`),
     aggregateKind: type.startsWith("project.") ? "project" : "thread",
     aggregateId,
     occurredAt: NOW,
-    commandId: CommandId.makeUnsafe(`cmd-fork-files-${sequence}`),
+    commandId: CommandId.make(`cmd-fork-files-${sequence}`),
     causationEventId: null,
-    correlationId: CorrelationId.makeUnsafe(`cmd-fork-files-${sequence}`),
+    correlationId: CorrelationId.make(`cmd-fork-files-${sequence}`),
     metadata: {},
     payload,
   } as never;
@@ -72,21 +72,21 @@ const thread = (threadId: ThreadId, extra: object = {}) =>
 const turn = (count: number, messageId: string, attachmentIds: string[]) => [
   event("thread.turn-diff-completed", SOURCE, {
     threadId: SOURCE,
-    turnId: TurnId.makeUnsafe(`turn-${count}`),
+    turnId: TurnId.make(`turn-${count}`),
     checkpointTurnCount: count,
-    checkpointRef: CheckpointRef.makeUnsafe(`refs/t3/checkpoints/source-files/turn/${count}`),
+    checkpointRef: CheckpointRef.make(`refs/t3/checkpoints/source-files/turn/${count}`),
     status: "ready",
     files: [],
-    assistantMessageId: MessageId.makeUnsafe(messageId),
+    assistantMessageId: MessageId.make(messageId),
     completedAt: NOW,
   }),
   event("thread.message-sent", SOURCE, {
     threadId: SOURCE,
-    messageId: MessageId.makeUnsafe(messageId),
+    messageId: MessageId.make(messageId),
     role: "assistant",
     text: messageId,
     attachments: attachmentIds.map(image),
-    turnId: TurnId.makeUnsafe(`turn-${count}`),
+    turnId: TurnId.make(`turn-${count}`),
     streaming: false,
     createdAt: NOW,
     updatedAt: NOW,
@@ -138,7 +138,7 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-projection-
         yield* project(
           event("thread.message-sent", FORK, {
             threadId: FORK,
-            messageId: MessageId.makeUnsafe("fork-message"),
+            messageId: MessageId.make("fork-message"),
             role: "assistant",
             text: "copied",
             attachments: [image(ids.forkMessage)],

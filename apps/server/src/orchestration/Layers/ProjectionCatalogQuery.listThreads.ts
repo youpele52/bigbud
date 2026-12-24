@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import type {

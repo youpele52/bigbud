@@ -57,6 +57,28 @@ export function toolingRuntimeEventToActivities(
           summary: event.payload.title ?? "Tool",
           payload: {
             itemType: event.payload.itemType,
+            ...(event.payload.itemType === "command_execution" && event.payload.testSummary
+              ? {
+                  testSummary: {
+                    passed: event.payload.testSummary.passed,
+                    failed: event.payload.testSummary.failed,
+                    skipped: event.payload.testSummary.skipped,
+                    ...(event.payload.status === "failed" &&
+                    event.payload.testSummary.failureLocation
+                      ? {
+                          failureLocation: {
+                            line: event.payload.testSummary.failureLocation.line,
+                            binding: event.payload.testSummary.failureLocation.binding,
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
+            // Completion alone is not proof that the command succeeded.
+            ...(event.payload.itemType === "command_execution" && event.payload.status === "failed"
+              ? { status: "failed" }
+              : {}),
             // Pairs tool.started with tool.completed, so recovery can tell a tool was in flight.
             ...(event.itemId ? { itemId: event.itemId } : {}),
             ...(event.payload.detail
@@ -91,7 +113,7 @@ export function toolingRuntimeEventToActivities(
     case "hook.started":
       return [
         {
-          id: EventId.makeUnsafe(`hook:${event.payload.hookId}`),
+          id: EventId.make(`hook:${event.payload.hookId}`),
           createdAt: event.createdAt,
           tone: "info",
           kind: "hook.updated",
@@ -106,7 +128,7 @@ export function toolingRuntimeEventToActivities(
       const output = event.payload.output ?? event.payload.stdout ?? event.payload.stderr;
       return [
         {
-          id: EventId.makeUnsafe(`hook:${event.payload.hookId}`),
+          id: EventId.make(`hook:${event.payload.hookId}`),
           createdAt: event.createdAt,
           tone:
             event.type === "hook.completed" && event.payload.outcome === "error" ? "error" : "info",
@@ -126,7 +148,7 @@ export function toolingRuntimeEventToActivities(
       const stableId = event.payload.toolUseId ?? event.eventId;
       return [
         {
-          id: EventId.makeUnsafe(`tool-progress:${stableId}`),
+          id: EventId.make(`tool-progress:${stableId}`),
           createdAt: event.createdAt,
           tone: "tool",
           kind: "tool.progress",
@@ -149,7 +171,7 @@ export function toolingRuntimeEventToActivities(
     case "tool.summary":
       return [
         {
-          id: EventId.makeUnsafe(
+          id: EventId.make(
             event.payload.precedingToolUseIds?.at(-1)
               ? `tool-summary:${event.payload.precedingToolUseIds.at(-1)}`
               : String(event.eventId),

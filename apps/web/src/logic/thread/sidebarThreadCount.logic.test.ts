@@ -6,7 +6,7 @@ import {
   indexActiveSidebarThreadIdsByProject,
 } from "./sidebarThreadCount.logic";
 
-const projectId = ProjectId.makeUnsafe("project-counts");
+const projectId = ProjectId.make("project-counts");
 
 function thread(
   id: string,
@@ -17,7 +17,7 @@ function thread(
   }> = {},
 ) {
   return {
-    id: ThreadId.makeUnsafe(id),
+    id: ThreadId.make(id),
     projectId,
     purpose: "standard" as const,
     archivedAt: null,

@@ -1,9 +1,9 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 
 /** Application-owned cancellation, rather than process exit or an external PID signal. */
-export class OwnershipShutdown extends ServiceMap.Service<
+export class OwnershipShutdown extends Context.Service<
   OwnershipShutdown,
   { readonly request: () => void }
 >()("bigbud/OwnershipShutdown") {}

@@ -10,7 +10,7 @@ import {
 import { expect, it, vi } from "vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -27,7 +27,7 @@ const binary = resolve(
   "../../../../target/debug/bigbud-desktop-supervisor" +
     (process.platform === "win32" ? ".exe" : ""),
 );
-const threads = ["load-a", "load-b", "load-c"].map((id) => ThreadId.makeUnsafe(id));
+const threads = ["load-a", "load-b", "load-c"].map((id) => ThreadId.make(id));
 
 it.skipIf(!existsSync(binary))(
   "streaming deltas and canonical commits racing observation never restart the native owner",
@@ -37,7 +37,7 @@ it.skipIf(!existsSync(binary))(
       const runtime = createRuntime(path);
       try {
         const engine = await engineFor(runtime);
-        for (const command of createCommands(ProjectId.makeUnsafe("load-project"), threads))
+        for (const command of createCommands(ProjectId.make("load-project"), threads))
           await runtime.runPromise(engine.dispatch(command));
         const backend: typeof BackendInstance.Service = {
           nonce: "bridge-load",
@@ -72,9 +72,9 @@ it.skipIf(!existsSync(binary))(
             await runtime.runPromise(
               engine.dispatch({
                 type: "thread.message.assistant.delta",
-                commandId: CommandId.makeUnsafe(`delta-${index}`),
+                commandId: CommandId.make(`delta-${index}`),
                 threadId,
-                messageId: MessageId.makeUnsafe(`message-${threadId}`),
+                messageId: MessageId.make(`message-${threadId}`),
                 delta: "x",
                 createdAt: at,
               }),
@@ -85,10 +85,10 @@ it.skipIf(!existsSync(binary))(
               await runtime.runPromise(
                 engine.dispatch({
                   type: "thread.activity.append",
-                  commandId: CommandId.makeUnsafe(`activity-${index}`),
+                  commandId: CommandId.make(`activity-${index}`),
                   threadId,
                   activity: {
-                    id: EventId.makeUnsafe(`activity-${index}`),
+                    id: EventId.make(`activity-${index}`),
                     kind,
                     turnId: null,
                     tone: "info",

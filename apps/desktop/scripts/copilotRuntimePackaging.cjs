@@ -21,7 +21,12 @@ function copilotPackagingTargets(platform, arch) {
   return (arch === "universal" ? ["arm64", "x64"] : [arch]).map((cpu) => `${os}-${cpu}`);
 }
 
-function excluded(name, mode, targets = []) {
+/** Scopes that hold Copilot packages: the standalone CLI (`@github`) and the SDK (`@microsoft`). */
+const COPILOT_SCOPES = new Set(["@github", "@microsoft"]);
+
+function excluded(scope, name, mode, targets = []) {
+  // The SDK's native runtime (`@microsoft/copilot-sdk-<target>`) never ships, in any mode.
+  if (scope === "@microsoft") return name.startsWith("copilot-sdk-");
   return (
     name.startsWith("copilot-sdk-") ||
     (mode === "slim" &&
@@ -49,7 +54,8 @@ function visitScopes(directory, action, binAction) {
   if (!fs.existsSync(directory)) return;
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const child = path.join(directory, entry.name);
-    if (path.basename(directory) === "@github") action(entry.name, child);
+    const scope = path.basename(directory);
+    if (COPILOT_SCOPES.has(scope)) action(scope, entry.name, child);
     if (path.basename(directory) === ".bin") binAction?.(entry.name, child);
     if (entry.isDirectory() && fs.existsSync(child)) visitScopes(child, action, binAction);
   }
@@ -60,8 +66,8 @@ function pruneCopilotRuntimePackages(modulesDirectory, mode, targets = []) {
   const removed = [];
   visitScopes(
     modulesDirectory,
-    (name, child) => {
-      if (excluded(name, mode, targets)) {
+    (scope, name, child) => {
+      if (excluded(scope, name, mode, targets)) {
         fs.rmSync(child, { recursive: true, force: true });
         removed.push(child);
       }
@@ -107,16 +113,19 @@ function assertCopilotRuntimePackaging(serverDirectory) {
     : path.join(serverDirectory, "node_modules");
   visitScopes(
     modules,
-    (name, child) => {
-      if (excluded(name, manifest.mode, manifest.targets))
+    (scope, name, child) => {
+      if (excluded(scope, name, manifest.mode, manifest.targets))
         throw new Error(`Forbidden bundled Copilot runtime: ${child}`);
+      // SDK v1 is deprecated; a leftover copy means a stale scope assumption somewhere.
+      if (scope === "@github" && name === "copilot-sdk")
+        throw new Error(`Deprecated @github/copilot-sdk must not be packaged: ${child}`);
     },
     (name, child) => {
       if (excludedBin(name, manifest.mode, manifest.targets))
         throw new Error(`Forbidden bundled Copilot executable: ${child}`);
     },
   );
-  if (!fs.existsSync(path.join(modules, "@github", "copilot-sdk", "package.json")))
+  if (!fs.existsSync(path.join(modules, "@microsoft", "copilot-sdk", "package.json")))
     throw new Error("Packaged lightweight Copilot SDK is missing.");
   if (manifest.mode === "bridge") {
     if (!fs.existsSync(path.join(modules, "@github", "copilot", "package.json")))

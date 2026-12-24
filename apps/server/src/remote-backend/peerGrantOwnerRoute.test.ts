@@ -1,8 +1,9 @@
 import { PEER_GRANT_OWNER_PATH } from "@bigbud/contracts/constants/remotePeer.constant.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as SqlClient from "effect/sql/SqlClient";
 import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
-import { afterEach, describe, expect, it } from "vitest";
+import { HttpRouter } from "effect/http";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WORKER_AUTHORITY } from "../peer-orchestration/peerFixtures.test.helpers.ts";
 import { ServerConfig } from "../startup/config.ts";
@@ -102,5 +103,90 @@ describe("owner peer grant administration", () => {
         grantId: "00000009-0000-4000-8000-000000000009",
       }),
     ).toBe("unknown-grant");
+  });
+});
+
+const review = (overrides: Record<string, unknown> = {}) =>
+  issue({
+    action: "issue-review",
+    reviewProjectId: "peer-project",
+    actions: ["delegate", "status", "cancel"],
+    ...overrides,
+  });
+
+describe("owner-only fresh read-only review grants", () => {
+  it("supersedes a metadata grant with a distinct ID and does not upgrade the old enrollment", async () => {
+    const { fixture, post } = await ownerRoute();
+    const sql = await fixture.system.runSql(SqlClient.SqlClient);
+    const old = (await post(PEER_GRANT_OWNER_PATH, issue())).json.grants[0];
+    await Effect.runPromise(
+      sql`INSERT INTO peer_inspection_enrollments(grant_id,project_id) VALUES(${old.grantId},'peer-project')`,
+    );
+    const result = await post(PEER_GRANT_OWNER_PATH, review());
+    expect(result.status).toBe(200);
+    const grant = result.json.grants[0];
+    expect(grant.grantId).not.toBe(old.grantId);
+    expect(grant.actions).toEqual(["delegate", "status", "cancel"]);
+    expect(
+      await Effect.runPromise(
+        sql`SELECT grant_id,project_id,purpose FROM peer_inspection_enrollments ORDER BY purpose`,
+      ),
+    ).toEqual([
+      { grant_id: old.grantId, project_id: "peer-project", purpose: "metadata" },
+      { grant_id: grant.grantId, project_id: "peer-project", purpose: "review" },
+    ]);
+    expect(
+      (await Effect.runPromise(fixture.repositories.grants.get(old.grantId)))?.revokedAt,
+    ).not.toBeNull();
+    expect((await post(PEER_GRANT_OWNER_PATH, review({ grantId: old.grantId }))).status).toBe(400);
+    expect(
+      (await post(PEER_GRANT_OWNER_PATH, issue({ reviewProjectId: "peer-project" }))).status,
+    ).toBe(400);
+    expect((await post(PEER_GRANT_OWNER_PATH, review({ reviewProjectId: "foreign" }))).status).toBe(
+      403,
+    );
+    expect(
+      (await post(PEER_GRANT_OWNER_PATH, review({ coordinatorAuthorityId: WORKER_AUTHORITY })))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await post(
+          PEER_GRANT_OWNER_PATH,
+          review({ actions: ["delegate", "status", "follow", "cancel"] }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(await Effect.runPromise(fixture.repositories.grants.list(10))).toHaveLength(2);
+  });
+  it("fails closed on rollback, stale project configuration and a failed enrollment insert", async () => {
+    const { fixture, post } = await ownerRoute();
+    const sql = await fixture.system.runSql(SqlClient.SqlClient);
+    const old = (await post(PEER_GRANT_OWNER_PATH, issue())).json.grants[0];
+    vi.stubEnv("BIGBUD_DISABLE_WORKSPACE_ACCESS", "1");
+    try {
+      expect((await post(PEER_GRANT_OWNER_PATH, review())).status).toBe(503);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    await Effect.runPromise(
+      sql`CREATE TRIGGER reject_review BEFORE INSERT ON peer_inspection_enrollments BEGIN SELECT RAISE(FAIL,'no enrollment'); END`,
+    );
+    expect((await post(PEER_GRANT_OWNER_PATH, review())).status).toBe(503);
+    await Effect.runPromise(sql`DROP TRIGGER reject_review`);
+    await Effect.runPromise(
+      sql`UPDATE projection_projects SET workspace_execution_target_id='ssh:host=fixture' WHERE project_id='peer-project'`,
+    );
+    expect((await post(PEER_GRANT_OWNER_PATH, review())).status).toBe(403);
+    await Effect.runPromise(
+      sql`UPDATE projection_projects SET workspace_execution_target_id='local',default_model_selection_json='{"provider":"codex","model":"changed"}' WHERE project_id='peer-project'`,
+    );
+    expect((await post(PEER_GRANT_OWNER_PATH, review())).status).toBe(403);
+    await Effect.runPromise(
+      sql`UPDATE projection_projects SET default_model_selection_json='{"provider":"claudeAgent","model":"wrong"}' WHERE project_id='peer-project'`,
+    );
+    expect((await post(PEER_GRANT_OWNER_PATH, review())).status).toBe(403);
+    expect(await Effect.runPromise(fixture.repositories.grants.list(10))).toEqual([old]);
+    expect(await Effect.runPromise(sql`SELECT 1 FROM peer_inspection_enrollments`)).toHaveLength(0);
   });
 });

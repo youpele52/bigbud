@@ -1,4 +1,5 @@
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { StatusBanner } from "../common/StatusBanner";
 import { BigbudLoader } from "../layout/BigbudLoader";
 import {
@@ -8,7 +9,7 @@ import {
 } from "./UsageSubscriptionLimits.logic";
 import { UsageSubscriptionLimitProgress } from "./UsageSubscriptionLimits.progress";
 import { UsageSubscriptionManualResets } from "./UsageSubscriptionLimits.resets";
-import { formatSubscriptionTimestamp } from "./UsageSubscriptionLimits.timestamp";
+import { createSubscriptionTimestampFormatter } from "./UsageSubscriptionLimits.timestamp";
 
 export function UsageSubscriptionProviderLimits({
   limits,
@@ -17,6 +18,7 @@ export function UsageSubscriptionProviderLimits({
   readonly limits: ServerProviderUsageLimits;
   readonly compact?: boolean;
 }) {
+  const formatTimestamp = createSubscriptionTimestampFormatter(useTimestampFormat());
   const hasRetainedLimits = limits.status === "available" || limits.status === "stale";
   const title = `${SUBSCRIPTION_PROVIDER_LABELS[limits.source]} subscription limits`;
   const extraUtilization = limits.extraUsage ? extraUsageUtilization(limits.extraUsage) : undefined;
@@ -43,10 +45,7 @@ export function UsageSubscriptionProviderLimits({
           description={
             <>
               Showing the last successful values
-              {limits.lastSuccessfulAt
-                ? ` from ${formatSubscriptionTimestamp(limits.lastSuccessfulAt)}`
-                : ""}
-              .
+              {limits.lastSuccessfulAt ? ` from ${formatTimestamp(limits.lastSuccessfulAt)}` : ""}.
             </>
           }
         />
@@ -72,7 +71,7 @@ export function UsageSubscriptionProviderLimits({
               key={window.id}
               label={window.label}
               utilization={window.utilization}
-              resetAt={window.resetAt}
+              resetLabel={window.resetAt ? formatTimestamp(window.resetAt) : undefined}
             />
           ))}
           {limits.extraUsage ? (
@@ -94,14 +93,15 @@ export function UsageSubscriptionProviderLimits({
         </div>
       ) : null}
       {hasRetainedLimits && limits.manualResets ? (
-        <UsageSubscriptionManualResets resets={limits.manualResets} />
+        <UsageSubscriptionManualResets
+          resets={limits.manualResets}
+          formatTimestamp={formatTimestamp}
+        />
       ) : null}
       {showCursorNote || lastUpdated ? (
         <div className="space-y-1 pt-1 text-xs text-muted-foreground">
           {showCursorNote ? <p>Uses the account signed in to Cursor desktop.</p> : null}
-          {lastUpdated ? (
-            <p>Last successful update: {formatSubscriptionTimestamp(lastUpdated)}</p>
-          ) : null}
+          {lastUpdated ? <p>Last successful update: {formatTimestamp(lastUpdated)}</p> : null}
         </div>
       ) : null}
     </section>

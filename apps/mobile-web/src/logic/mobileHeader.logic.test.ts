@@ -16,13 +16,13 @@ describe("mobileHeader.logic", () => {
   });
 
   it("extracts thread ids from thread routes", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     expect(extractMobileThreadId(`/mobile/thread/${threadId}`)).toBe(threadId);
     expect(extractMobileThreadId(`/mobile/thread/${threadId}/diff`)).toBe(threadId);
   });
 
   it("shows chats breadcrumb for built-in chat threads", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const header = resolveMobileHeaderState(
       `/mobile/thread/${threadId}`,
       {
@@ -64,8 +64,8 @@ describe("mobileHeader.logic", () => {
   });
 
   it("shows project breadcrumb for project threads", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
-    const threadId = ThreadId.makeUnsafe("thread-2");
+    const projectId = ProjectId.make("project-1");
+    const threadId = ThreadId.make("thread-2");
     const header = resolveMobileHeaderState(
       `/mobile/thread/${threadId}`,
       {
@@ -115,7 +115,7 @@ describe("mobileHeader.logic", () => {
   });
 
   it("keeps an explicit return to the thread on diff routes", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const header = resolveMobileHeaderState(`/mobile/thread/${threadId}/diff`, undefined, null);
 
     expect(header.showBack).toBe(true);

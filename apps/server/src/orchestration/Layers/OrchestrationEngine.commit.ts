@@ -1,7 +1,7 @@
 import type { OrchestrationEvent, OrchestrationReadModel } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { persistWorktreeRuntimeCwd } from "../../git/Layers/WorktreeRuntimeCwd.ts";
 import { makeThreadOrganizationOperations } from "../../persistence/Layers/ThreadOrganizationOperations.ts";

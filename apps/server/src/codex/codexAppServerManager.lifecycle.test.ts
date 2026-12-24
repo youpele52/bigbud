@@ -5,6 +5,7 @@ import { asThreadId } from "./codexAppServerManager.test.helpers";
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("startSession", () => {
@@ -57,8 +58,8 @@ describe("startSession", () => {
   });
 
   it("fails fast with an upgrade message when codex is below the minimum supported version", async () => {
-    const { assertSupportedCodexCliVersion } = await import("./codexVersionCheck");
-    const versionCheck = vi.mocked(assertSupportedCodexCliVersion);
+    const { assertSupportedCodexCliVersionAsync } = await import("./codexVersionCheck");
+    const versionCheck = vi.mocked(assertSupportedCodexCliVersionAsync);
 
     const manager = new CodexAppServerManager();
     const events: Array<{ method: string; kind: string; message?: string }> = [];

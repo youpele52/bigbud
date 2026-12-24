@@ -215,7 +215,7 @@ describe("AiSettingsPanel defaults", () => {
     await renderAiSettingsPanel(true);
 
     const trigger = page.getByLabelText("Default agent browser", { exact: true });
-    await expect.element(trigger).toHaveTextContent("bigbud browser — Recommended");
+    await expect.element(trigger).toMatchTextContent("bigbud browser — Recommended");
     await expect
       .element(
         page.getByText(
@@ -228,11 +228,11 @@ describe("AiSettingsPanel defaults", () => {
     await page.getByText("System default browser", { exact: true }).click();
 
     expect(updateSettings).toHaveBeenCalledWith({ agentBrowserPreference: "system" });
-    await expect.element(trigger).toHaveTextContent("System default browser");
+    await expect.element(trigger).toMatchTextContent("System default browser");
 
     await page.getByLabelText("Reset default agent browser to default").click();
     expect(updateSettings).toHaveBeenLastCalledWith({ agentBrowserPreference: "bigbud" });
-    await expect.element(trigger).toHaveTextContent("bigbud browser — Recommended");
+    await expect.element(trigger).toMatchTextContent("bigbud browser — Recommended");
   });
 
   it("keeps browser settings out of AI settings", async () => {
@@ -273,7 +273,7 @@ describe("ProvidersSettingsPanel route expansion", () => {
     await render(
       <QueryClientProvider client={queryClient}>
         <AppAtomRegistryProvider>
-          <ProvidersSettingsPanel expandedProviders={["pi", "copilot"]} />
+          <ProvidersSettingsPanel expandedProviders={["pi", "ohMyPi", "copilot"]} />
         </AppAtomRegistryProvider>
       </QueryClientProvider>,
     );
@@ -296,6 +296,7 @@ describe("ProvidersSettingsPanel route expansion", () => {
 
     await vi.waitFor(() => {
       expect(document.getElementById("provider-install-pi-binary-path")).not.toBeNull();
+      expect(document.getElementById("provider-install-ohMyPi-binary-path")).not.toBeNull();
       expect(document.getElementById("provider-install-copilot-binary-path")).not.toBeNull();
       expect(document.getElementById("provider-install-codex-binary-path")).toBeNull();
     });

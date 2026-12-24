@@ -2,7 +2,7 @@ import type { DesktopExternalUsageProviderSummary } from "@bigbud/contracts/serv
 
 type FileSource = Exclude<
   DesktopExternalUsageProviderSummary["provider"],
-  "opencode" | "cliProxy" | "devin"
+  "opencode" | "cliProxy" | "devin" | "antigravity"
 >;
 const scope: Record<FileSource, string> = {
   claude: "Assistant replies and separately metered advisor replies.",
@@ -11,6 +11,7 @@ const scope: Record<FileSource, string> = {
   copilot: "Completed session totals only. Shown in All → Split.",
   cursor: "Local assistant replies with token counters; excludes account and team activity.",
   muse: "Metered completions in the default Muse sessions folder.",
+  ohMyPi: "Assistant replies and metered usage entries in local JSONL sessions.",
   pi: "Assistant replies and metered usage entries, including compaction.",
 };
 

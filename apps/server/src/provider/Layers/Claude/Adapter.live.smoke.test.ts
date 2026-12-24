@@ -26,7 +26,7 @@ describe("Claude adapter real transport smoke", () => {
       const queries: Query[] = [];
       const nativeResumeOptions: Array<string | undefined> = [];
       const marker = `MARKER_${randomUUID().replaceAll("-", "")}`;
-      const threadId = ThreadId.makeUnsafe(`live-smoke-${randomUUID()}`);
+      const threadId = ThreadId.make(`live-smoke-${randomUUID()}`);
       const abortController = new AbortController();
       const deadline = setTimeout(() => abortController.abort(), 50_000);
       try {
@@ -52,7 +52,7 @@ describe("Claude adapter real transport smoke", () => {
                 tools: [],
                 allowedTools: [],
                 maxTurns: 1,
-                maxBudgetUsd: 0.075,
+                maxBudgetUsd: 0.15,
                 ...(safety.canUseTool ? { canUseTool: safety.canUseTool } : {}),
                 abortController,
               },

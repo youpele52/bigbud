@@ -84,8 +84,8 @@ it("keeps + Browser available and confirms a named fallback before replacing tab
     };
     const dialog = page.getByRole("alertdialog");
     const draft = await openMenu();
-    await expect.element(dialog).toHaveTextContent("couldn't determine the oldest tab");
-    await expect.element(dialog).toHaveTextContent("Example Docs");
+    await expect.element(dialog).toMatchTextContent("couldn't determine the oldest tab");
+    await expect.element(dialog).toMatchTextContent("Example Docs");
     await expect.element(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect.element(dialog).not.toBeInTheDocument();
@@ -120,8 +120,8 @@ it("confirms a named Games replacement and opens in game width only after Contin
     const play = page.getByRole("button", { name: "Play Snake" });
     const dialog = page.getByRole("alertdialog");
     await play.click();
-    await expect.element(dialog).toHaveTextContent("couldn't determine the oldest tab");
-    await expect.element(dialog).toHaveTextContent("Example Docs");
+    await expect.element(dialog).toMatchTextContent("couldn't determine the oldest tab");
+    await expect.element(dialog).toMatchTextContent("Example Docs");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(useRightPanelTabsStore.getState().openTabs).toEqual(openTabs);
     expect(useRightPanelTabsStore.getState().gamesWidthTabId).toBeNull();
@@ -160,14 +160,14 @@ it.each(["before opening", "while reviewing"])(
       openGameBrowserTab(game);
       const dialog = page.getByRole("alertdialog");
       if (leaseTiming === "while reviewing") {
-        await expect.element(dialog).toHaveTextContent("Example Docs");
+        await expect.element(dialog).toMatchTextContent("Example Docs");
         lease();
-        await expect.element(dialog).toHaveTextContent("Games can’t close “Example Docs”");
-        await expect.element(dialog).not.toHaveTextContent("Continuing will close");
+        await expect.element(dialog).toMatchTextContent("Games can’t close “Example Docs”");
+        await expect.element(dialog).not.toMatchTextContent("Continuing will close");
         await dialog.getByRole("button", { name: "Review replacement" }).click();
         await expect.element(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
       }
-      await expect.element(dialog).toHaveTextContent("Continuing will close “Example News”");
+      await expect.element(dialog).toMatchTextContent("Continuing will close “Example News”");
       expect(useRightPanelTabsStore.getState().openTabs).toEqual(openTabs);
       expect(game.onOpened).not.toHaveBeenCalled();
 

@@ -1,9 +1,9 @@
-import Mime from "@effect/platform-node/Mime";
 import { Effect, FileSystem, Option, Path } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { rejectWithoutMobileGatewayCredential } from "../mobile/mobileGatewayCredential";
 import { ServerConfig } from "../startup/config";
+import { contentTypeForPath } from "./http.contentType.ts";
 
 const MOBILE_WEB_ROUTE_PREFIX = "/mobile";
 
@@ -91,7 +91,7 @@ export const mobileWebStaticRouteLayer = HttpRouter.add(
 
     return HttpServerResponse.uint8Array(data, {
       status: 200,
-      contentType: Mime.getType(filePath) ?? "application/octet-stream",
+      contentType: contentTypeForPath(filePath),
     });
   }),
 );

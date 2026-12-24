@@ -133,7 +133,7 @@ describe("real draft materialization through both terminal surfaces", () => {
     "saves one $scope owner before opening terminals, with concurrent send=$concurrentSend",
     async ({ scope, concurrentSend }) => {
       const global = scope === "global";
-      const projectId = global ? ProjectId.makeUnsafe("__chats__") : PROJECT_ID;
+      const projectId = global ? ProjectId.make("__chats__") : PROJECT_ID;
       const cwd = global ? "/home/browser/Documents" : "/repo/project";
       const original = createDraftOnlySnapshot();
       const snapshot = {

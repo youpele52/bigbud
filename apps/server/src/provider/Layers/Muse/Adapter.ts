@@ -6,7 +6,7 @@ import type { MuseAdapterShape } from "../../Services/Muse/Adapter.ts";
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
 import { museValidationError } from "./Client.errors.ts";
 import { makeMuseApprovalResponder } from "./Adapter.approvals.ts";
-import { makeMuseInterruptTurn } from "./Adapter.controls.ts";
+import { makeMuseInterruptTurn, makeMuseStopSubagent } from "./Adapter.controls.ts";
 import { makeMuseInspectActiveTurn } from "./Adapter.inspection.ts";
 import { makeMuseUserInputResponder } from "./Adapter.questions.ts";
 import { makeMuseSendTurn } from "./Adapter.sendTurn.ts";
@@ -89,6 +89,7 @@ export const makeMuseAdapterShape = Effect.fn("makeMuseAdapterShape")(function* 
     startSession: makeMuseStartSession(ctx),
     sendTurn: makeMuseSendTurn(ctx),
     interruptTurn: makeMuseInterruptTurn(ctx),
+    stopSubagent: makeMuseStopSubagent(ctx),
     inspectActiveTurn: makeMuseInspectActiveTurn(ctx),
     respondToRequest: makeMuseApprovalResponder(ctx),
     respondToUserInput: makeMuseUserInputResponder(ctx),

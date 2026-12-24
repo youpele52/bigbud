@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ComposerAnnotationAttachment } from "../../../stores/composer";
+import type {
+  ComposerAnnotationAttachment,
+  ComposerCodeAnnotationAttachment,
+} from "../../../stores/composer";
 
 import {
   appendBrowserAnnotationsToPrompt,
@@ -212,11 +215,37 @@ describe("appendBrowserAnnotationsToPrompt", () => {
     const prompt = appendBrowserAnnotationsToPrompt("Please update", [annotation]);
     expect(prompt).toContain("Code annotation");
     expect(prompt).toContain("Project: bigbud");
+    expect(prompt).toContain("Workspace: /Users/youpele/DevWorld/bigbud");
     expect(prompt).toContain("Path: apps/web/src/main.ts");
+    expect(prompt).toContain("Full path: /Users/youpele/DevWorld/bigbud/apps/web/src/main.ts");
     expect(prompt).toContain("Lines: 20-22");
     expect(prompt).toContain(`Selected code:\n\`\`\`\n${serializedDiff}\n\`\`\``);
     expect(prompt).toContain("make the appropriate code change");
     expect(buildCodeAnnotationPrompt(annotation)).toContain(serializedDiff);
+  });
+
+  it("includes the full path for note annotations outside the workspace", () => {
+    const annotation: ComposerCodeAnnotationAttachment = {
+      id: "note-annotation-1",
+      kind: "code",
+      comment: "Summarize this note",
+      intent: "context",
+      createdAt: "2026-06-02T00:00:00.000Z",
+      file: {
+        cwd: "/state/notes/global",
+        relativePath: "Plan.md",
+      },
+      selection: {
+        startLine: 1,
+        endLine: 3,
+        text: "# Plan\n- one\n- two",
+      },
+    };
+
+    const prompt = buildCodeAnnotationPrompt(annotation);
+    expect(prompt).toContain("Workspace: /state/notes/global");
+    expect(prompt).toContain("Path: Plan.md");
+    expect(prompt).toContain("Full path: /state/notes/global/Plan.md");
   });
 
   it("appends terminal annotation metadata and selected output", () => {

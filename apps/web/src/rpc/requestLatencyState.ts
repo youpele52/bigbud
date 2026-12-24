@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "./atomRegistry";
 
@@ -7,8 +7,11 @@ export const SLOW_RPC_ACK_THRESHOLD_MS = 30_000;
 export const MAX_TRACKED_RPC_ACK_REQUESTS = 256;
 let slowRpcAckThresholdMs = SLOW_RPC_ACK_THRESHOLD_MS;
 
+/** Effect RPC wire request id, passed through unchanged (bigbud clients send decimal strings; see @bigbud/shared/rpcRequestIds). */
+export type RpcRequestId = string | number;
+
 export interface SlowRpcAckRequest {
-  readonly requestId: string;
+  readonly requestId: RpcRequestId;
   readonly startedAt: string;
   readonly startedAtMs: number;
   readonly tag: string;
@@ -20,7 +23,7 @@ interface PendingRpcAckRequest {
   readonly timeoutId: ReturnType<typeof setTimeout>;
 }
 
-const pendingRpcAckRequests = new Map<string, PendingRpcAckRequest>();
+const pendingRpcAckRequests = new Map<RpcRequestId, PendingRpcAckRequest>();
 
 const slowRpcAckRequestsAtom = Atom.make<ReadonlyArray<SlowRpcAckRequest>>([]).pipe(
   Atom.keepAlive,
@@ -43,7 +46,7 @@ export function getSlowRpcAckRequests(): ReadonlyArray<SlowRpcAckRequest> {
   return getSlowRpcAckRequestsValue();
 }
 
-export function trackRpcRequestSent(requestId: string, tag: string): void {
+export function trackRpcRequestSent(requestId: RpcRequestId, tag: string): void {
   if (!shouldTrackRpcAck(tag)) {
     return;
   }
@@ -70,7 +73,7 @@ export function trackRpcRequestSent(requestId: string, tag: string): void {
   });
 }
 
-export function acknowledgeRpcRequest(requestId: string): void {
+export function acknowledgeRpcRequest(requestId: RpcRequestId): void {
   clearTrackedRpcRequest(requestId);
   const slowRequests = getSlowRpcAckRequestsValue();
   if (!slowRequests.some((request) => request.requestId === requestId)) {
@@ -88,7 +91,7 @@ export function clearAllTrackedRpcRequests(): void {
   setSlowRpcAckRequests([]);
 }
 
-function clearTrackedRpcRequest(requestId: string): void {
+function clearTrackedRpcRequest(requestId: RpcRequestId): void {
   const pending = pendingRpcAckRequests.get(requestId);
   if (!pending) {
     return;

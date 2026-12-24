@@ -2,12 +2,13 @@ import {
   TerminalCwdError,
   TerminalRuntimeLeaseError,
 } from "@bigbud/contracts/workspace/terminal.ts";
+import { isTerminalCommandHistoryEnabled } from "@bigbud/shared/terminalCommandHistory";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { ServerSettingsService } from "../../ws/serverSettings";
 import { localShellDefaultsEnabled } from "../../constants/terminalShells";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { ServerConfig } from "../../startup/config";
@@ -15,10 +16,13 @@ import { TerminalManager } from "../Services/Manager";
 import { makeProductionSshTerminal } from "./Manager.sshOwnerProduction.ts";
 import { isProductionDirectSshTarget } from "../../ssh/sshOwnerProductionTerminal.ts";
 import { TerminalActivity } from "../Services/TerminalActivity.ts";
+import { CommandHistory } from "../commandHistory/CommandHistory.ts";
+import { makeCommandHistorySink } from "../commandHistory/CommandHistory.sink.ts";
 import { AppQuitIntent } from "../../lifecycle/AppQuitIntent.ts";
 import {
   installShellIntegration,
   remoteAgentHookFiles,
+  remoteShellIntegrationFiles,
   shellIntegrationEnv,
   shellIntegrationEnvWindows,
   shellIntegrationRoot,
@@ -64,6 +68,7 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
   const sshTerminal = yield* makeProductionSshTerminal(sql);
   const ownerShells = sshTerminal.shellProfiles;
   const activity = Option.getOrUndefined(yield* Effect.serviceOption(TerminalActivity));
+  const commandHistory = Option.getOrUndefined(yield* Effect.serviceOption(CommandHistory));
   const hooksEnabled = () =>
     settings?.currentSnapshot?.()?.settings.terminalAgentHooksEnabled ?? true;
   const terminalHookLifecycle = activity
@@ -167,6 +172,7 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
   const manager = yield* makeTerminalManagerWithOptions({
     logsDir: terminalLogsDir,
     workSink: activity,
+    ...(commandHistory ? { commandHistorySink: makeCommandHistorySink(commandHistory) } : {}),
     terminalHookLifecycle,
     shellIntegrationEnv: integration
       ? (base) => {
@@ -177,6 +183,10 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
         }
       : undefined,
     remoteAgentHookFiles: () => (hooksEnabled() ? remoteAgentHookFiles() : undefined),
+    remoteShellIntegrationFiles: () =>
+      isTerminalCommandHistoryEnabled(settings?.currentSnapshot?.()?.settings)
+        ? remoteShellIntegrationFiles()
+        : undefined,
     getLocalShellDefault: () =>
       localShellDefaultsEnabled()
         ? settings?.currentSnapshot?.()?.settings.terminalShells.hostDefaults.local

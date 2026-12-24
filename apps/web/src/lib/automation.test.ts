@@ -12,6 +12,28 @@ import {
 } from "./automation";
 
 describe("automation", () => {
+  it.each(["12-hour", "24-hour"] as const)("shows the upcoming run using %s time", (format) => {
+    const date = new Date(2026, 10, 2, 20, 15);
+    expect(
+      formatAutomationListTimeLabel(
+        {
+          scheduleKind: "once",
+          scheduleLabel: "Once",
+          nextRunAt: date.toISOString(),
+          completedAt: null,
+          pausedAt: null,
+        },
+        format,
+      ),
+    ).toBe(
+      new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+        hour12: format === "12-hour",
+      }).format(date),
+    );
+  });
+
   it("uses supervised authoring mode for automation setup threads", () => {
     expect(AUTOMATION_AUTHORING_RUNTIME_MODE).toBe("approval-required");
   });

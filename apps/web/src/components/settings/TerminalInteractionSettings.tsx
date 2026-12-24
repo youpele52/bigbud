@@ -121,10 +121,11 @@ export function TerminalScrollSettings() {
   );
 }
 
-/** Ligature and inline-image rendering; every change applies to open terminals live. */
+/** Ligature, inline-image and predictive typing behaviour; every change applies to open terminals live. */
 export function TerminalInteractionSettings() {
   const ligatures = useSettings((settings) => settings.terminalLigatures);
   const inlineImages = useSettings((settings) => settings.terminalInlineImages);
+  const predictiveTyping = useSettings((settings) => settings.terminalPredictiveTyping);
   const { updateSettings } = useUpdateSettings();
   return (
     <>
@@ -176,6 +177,32 @@ export function TerminalInteractionSettings() {
               updateSettings({ terminalInlineImages: Boolean(checked) })
             }
             aria-label="Terminal inline images"
+          />
+        }
+      />
+      <SettingsRow
+        title="Predictive typing"
+        description="Shows typed characters immediately on slow connections, then corrects them when the terminal answers."
+        resetAction={
+          predictiveTyping !== DEFAULT_UNIFIED_SETTINGS.terminalPredictiveTyping ? (
+            <SettingResetButton
+              label="predictive typing"
+              onClick={() =>
+                updateSettings({
+                  terminalPredictiveTyping: DEFAULT_UNIFIED_SETTINGS.terminalPredictiveTyping,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            tone="success"
+            checked={predictiveTyping}
+            onCheckedChange={(checked) =>
+              updateSettings({ terminalPredictiveTyping: Boolean(checked) })
+            }
+            aria-label="Predictive typing"
           />
         }
       />

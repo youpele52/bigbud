@@ -19,7 +19,7 @@ const organization = (
 });
 
 const summary = (id: string, org: ThreadOrganization): ThreadSummary => ({
-  id: ThreadId.makeUnsafe(id),
+  id: ThreadId.make(id),
   projectId: "project-elsewhere" as ThreadSummary["projectId"],
   title: id,
   purpose: "standard",

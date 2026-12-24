@@ -24,7 +24,7 @@ it("switches scopes with the existing toolbar controls and keeps one selected", 
   await expect.element(system).toHaveAttribute("aria-pressed", "false");
   await expect
     .element(screen.getByRole("status", { name: "Selected scope" }))
-    .toHaveTextContent("bigbud");
+    .toMatchTextContent("bigbud");
   await bigbud.click();
   await expect.element(bigbud).toHaveAttribute("aria-pressed", "true");
   await system.click();

@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeThreadOperationalStateSql } from "../../orchestration/Layers/ProjectionOperationalStateQuery.threadSql.ts";
 import { insertProjectionThreadParent } from "../Layers/ProjectionThread.test.helpers.ts";
@@ -19,7 +19,7 @@ for (const missingColumn of [true, false]) {
         // Model an installation that already recorded the earlier terminal-only 168.
         if (missingColumn)
           yield* sql`ALTER TABLE projection_turns DROP COLUMN checkpoint_completed_at`;
-        const threadId = ThreadId.makeUnsafe("checkpoint-migration-recovery");
+        const threadId = ThreadId.make("checkpoint-migration-recovery");
         yield* insertProjectionThreadParent({ sql, threadId });
         const at = "2026-11-11T00:00:00.000Z";
         const checkpointAt = "2026-11-11T00:00:01.000Z";

@@ -16,13 +16,13 @@ import {
 } from "./OrchestrationEngine.test.runtime.ts";
 import { ThreadOrganizationReactorLive } from "./ThreadOrganizationReactor.ts";
 
-const projectId = ProjectId.makeUnsafe("inyosira-snooze-recovery");
-const threadId = ThreadId.makeUnsafe("thread-snooze-recovery");
+const projectId = ProjectId.make("inyosira-snooze-recovery");
+const threadId = ThreadId.make("thread-snooze-recovery");
 const createdAt = "2026-10-30T00:00:00.000Z";
 
 const expire = (id: string, snoozeId: string): OrchestrationCommand => ({
   type: "thread.organization.snooze.expire",
-  commandId: CommandId.makeUnsafe(id),
+  commandId: CommandId.make(id),
   threadId,
   snoozeId,
   createdAt,
@@ -54,7 +54,7 @@ describe("Inyosira snooze delivery", () => {
         await first.runPromise(
           firstEngine.dispatch({
             type: "thread.organization.snooze",
-            commandId: CommandId.makeUnsafe("snooze-1"),
+            commandId: CommandId.make("snooze-1"),
             threadId,
             durationMinutes: 2,
             createdAt,

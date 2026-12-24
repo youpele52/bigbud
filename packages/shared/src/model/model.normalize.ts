@@ -3,9 +3,11 @@ import type {
   CopilotModelOptions,
   CodexModelOptions,
   CursorModelOptions,
+  AntigravityModelOptions,
   DevinModelOptions,
   ModelCapabilities,
   OpencodeModelOptions,
+  OhMyPiModelOptions,
   PiModelOptions,
 } from "@bigbud/contracts";
 
@@ -113,12 +115,27 @@ export function normalizeDevinModelOptionsWithCapabilities(
   return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
 }
 
-export function normalizePiModelOptionsWithCapabilities(
+export function normalizeAntigravityModelOptionsWithCapabilities(
   caps: ModelCapabilities,
-  modelOptions: PiModelOptions | null | undefined,
-): PiModelOptions | undefined {
+  modelOptions: AntigravityModelOptions | null | undefined,
+): AntigravityModelOptions | undefined {
+  const reasoning = resolveEffort(
+    caps,
+    modelOptions?.reasoning ??
+      (modelOptions as AntigravityModelOptions & { reasoningEffort?: string })?.reasoningEffort,
+  );
+  return reasoning ? { reasoning } : undefined;
+}
+
+export const normalizePiModelOptionsWithCapabilities = normalizeThinkingOptions<PiModelOptions>;
+export const normalizeOhMyPiModelOptionsWithCapabilities =
+  normalizeThinkingOptions<OhMyPiModelOptions>;
+function normalizeThinkingOptions<T extends OhMyPiModelOptions>(
+  caps: ModelCapabilities,
+  modelOptions: T | null | undefined,
+): T | undefined {
   const thinkingLevel = trimOrNull(modelOptions?.thinkingLevel);
   return thinkingLevel && hasEffortLevel(caps, thinkingLevel)
-    ? { thinkingLevel: thinkingLevel as PiModelOptions["thinkingLevel"] }
+    ? ({ thinkingLevel } as T)
     : undefined;
 }

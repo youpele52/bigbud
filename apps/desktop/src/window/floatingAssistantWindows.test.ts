@@ -110,8 +110,8 @@ vi.mock("electron", () => ({
   shell: { openExternal: vi.fn() },
 }));
 
-function createWindows(mascotBounds: { x: number; y: number } | null = null) {
-  const registry = new DesktopWindowRegistry();
+function createWindows(mascotBounds: { x: number; y: number } | null = null, quit = vi.fn()) {
+  const registry = new DesktopWindowRegistry(quit);
   const updatePreferences = vi.fn();
   const windows = new FloatingAssistantWindows({
     desktopDir: "/desktop",
@@ -146,6 +146,22 @@ describe("FloatingAssistantWindows", () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     mockWindowInstances.length = 0;
+  });
+
+  it("only keeps open floating surfaces alive, not hidden ones or their preferences", async () => {
+    const quit = vi.fn();
+    const { registry, windows } = createWindows(null, quit);
+    const chat = await windows.openCompactChat();
+    const mascot = registry.get("mascot") as unknown as MockWindow;
+    windows.hideCompactChat();
+    await windows.openCompactChat();
+    windows.hideMascot();
+    await new Promise<void>((done) => setImmediate(done));
+    expect(quit).not.toHaveBeenCalled();
+    emitWindow(chat as unknown as MockWindow, "close", { preventDefault: vi.fn() } as never);
+    await new Promise<void>((done) => setImmediate(done));
+    expect(quit).toHaveBeenCalledOnce();
+    expect(mascot.destroy).not.toHaveBeenCalled();
   });
 
   it("hides compact chat on close while keeping the mascot active", async () => {

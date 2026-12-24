@@ -6,7 +6,7 @@
  *
  * @module ProviderRuntimeIngestionService
  */
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 import type { Effect, Scope } from "effect";
 import type { ProviderRuntimeEvent } from "@bigbud/contracts";
 
@@ -44,7 +44,7 @@ export interface ProviderRuntimeIngestionShape {
 /**
  * ProviderRuntimeIngestionService - Service tag for runtime ingestion workers.
  */
-export class ProviderRuntimeIngestionService extends ServiceMap.Service<
+export class ProviderRuntimeIngestionService extends Context.Service<
   ProviderRuntimeIngestionService,
   ProviderRuntimeIngestionShape
 >()("t3/orchestration/Services/ProviderRuntimeIngestion/ProviderRuntimeIngestionService") {}

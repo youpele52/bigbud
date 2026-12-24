@@ -17,8 +17,8 @@ import {
   type TurnToolTracking,
 } from "./ProviderTurnSupervisor.tools.logic.ts";
 
-const threadId = ThreadId.makeUnsafe("tools-thread");
-const turnId = TurnId.makeUnsafe("tools-turn");
+const threadId = ThreadId.make("tools-thread");
+const turnId = TurnId.make("tools-turn");
 const since = "2026-10-22T09:59:00.000Z";
 
 /** 21 tools that started and completed, then a 22nd that started: past the 40-row budget. */
@@ -99,7 +99,7 @@ describe("tool activity scope", () => {
     });
     const early = {
       ...late,
-      id: EventId.makeUnsafe("early"),
+      id: EventId.make("early"),
       createdAt: "2026-10-22T09:00:00.000Z",
     };
     expect(findToolItemsInFlight([late, early], turnId, { since })).toEqual([
@@ -109,7 +109,7 @@ describe("tool activity scope", () => {
   });
 
   it("tracks the turn's end and starts over at the next turn", () => {
-    const next = TurnId.makeUnsafe("next-turn");
+    const next = TurnId.make("next-turn");
     const tracking = trackingOf([
       turnStarted(threadId, turnId),
       toolItem("item.started", threadId, turnId, "a", "Bash"),

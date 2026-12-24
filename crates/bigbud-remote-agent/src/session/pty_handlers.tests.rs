@@ -1,9 +1,10 @@
+#![cfg(unix)]
+
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::*;
 
-#[cfg(unix)]
 #[test]
 fn duplicate_pty_create_reuses_the_existing_process() {
     let suffix = SystemTime::now()

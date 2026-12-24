@@ -94,7 +94,7 @@ describe("SSH drain consent dialog", () => {
     const screen = await view.show();
     await expect
       .element(screen.getByRole("alert"))
-      .toHaveTextContent("The terminal host did not answer.");
+      .toMatchTextContent("The terminal host did not answer.");
     await screen.getByRole("button", { name: "Retry" }).click();
     expect(view.calls).toEqual(["retry"]);
     await view.replace({ phase: "review", panes: [pane("three")] });

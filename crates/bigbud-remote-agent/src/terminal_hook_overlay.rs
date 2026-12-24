@@ -20,7 +20,9 @@ pub(crate) fn claude_settings(helper: &Path, args: &[OsString]) -> Option<Value>
         "UserPromptSubmit": entry(),
         "Stop": entry(),
         "StopFailure": entry(),
+        "PermissionRequest": entry(),
         "Notification": prompt,
+        "Interrupt": entry(),
         "PostToolUse": entry(),
         "PostToolUseFailure": entry(),
         "SessionEnd": entry(),
@@ -49,7 +51,12 @@ mod tests {
                 .and_then(Value::as_str),
             Some("'/owned dir/it'\"'\"'s native' --terminal-hook-claude")
         );
-        assert!(value.pointer("/hooks/PermissionRequest").is_none());
+        for name in ["PermissionRequest", "Interrupt"] {
+            assert_eq!(
+                value.pointer(&format!("/hooks/{name}")),
+                value.pointer("/hooks/Stop")
+            );
+        }
         assert!(claude_settings(Path::new("relative"), &[]).is_none());
     }
 }

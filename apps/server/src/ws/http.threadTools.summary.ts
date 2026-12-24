@@ -1,6 +1,6 @@
 import { MessageId, type ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as HttpServerResponse from "effect/unstable/http/HttpServerResponse";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { ThreadToolRequestError, type ThreadToolRequest } from "./http.threadTools.schema.ts";
@@ -37,7 +37,7 @@ export const handleSetElevatorSummaryAction = Effect.fn("handleSetElevatorSummar
         threadId: callerThreadId,
         summary: body.summary,
         invocationId: body.invocationId,
-        sourceMessageId: MessageId.makeUnsafe(body.sourceMessageId),
+        sourceMessageId: MessageId.make(body.sourceMessageId),
       })
       .pipe(
         Effect.mapError(

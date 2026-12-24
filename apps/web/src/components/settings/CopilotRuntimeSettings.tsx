@@ -18,6 +18,12 @@ export function CopilotRuntimeSettings({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = working || copilotJobBusy(state?.job?.phase);
+  const incompatible = !!state?.available && state.compatibility === "incompatible";
+  const hasCustomPath = !!customPath && customPath !== "copilot";
+  // A saved custom path, then COPILOT_CLI_PATH, wins over the managed copy, so Install/Update
+  // can't fix these cases.
+  const customIncompatible = incompatible && hasCustomPath;
+  const envIncompatible = incompatible && !hasCustomPath && !!state?.configuredFromEnvironment;
   async function run(action: "install" | "update" | "uninstall" | "cancel") {
     if (
       action === "uninstall" &&
@@ -55,6 +61,23 @@ export function CopilotRuntimeSettings({
               {runtime.directory}
             </p>
           ))}
+          {incompatible ? (
+            <div role="status" className="space-y-1 text-xs text-warning">
+              <p className="break-all">
+                Copilot{state.version ? ` ${state.version}` : ""}
+                {state.path ? ` at ${state.path}` : ""} doesn't work with this version of bigbud.
+              </p>
+              {customIncompatible ? (
+                <p>Clear the custom path to use bigbud's managed Copilot.</p>
+              ) : null}
+              {envIncompatible ? (
+                <p>
+                  This path comes from the COPILOT_CLI_PATH environment variable. Remove it from
+                  your environment, then restart bigbud.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {state.job?.phase === "downloading" ? (
               <Button
@@ -76,18 +99,20 @@ export function CopilotRuntimeSettings({
                 Retry Copilot CLI operation
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run(state.managed.length ? "update" : "install")}
-            >
-              {state.managed.length
-                ? `Update (${state.pinnedVersion})`
-                : state.source !== "missing"
-                  ? "Install managed copy"
-                  : "Install Copilot"}
-            </Button>
+            {envIncompatible || customIncompatible ? null : (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void run(state.managed.length ? "update" : "install")}
+              >
+                {state.managed.length
+                  ? `Update (${state.pinnedVersion})`
+                  : state.source !== "missing"
+                    ? "Install managed copy"
+                    : "Install Copilot"}
+              </Button>
+            )}
             {state.managed.length ? (
               <Button
                 variant="outline"
@@ -98,7 +123,7 @@ export function CopilotRuntimeSettings({
                 Uninstall managed Copilot CLI
               </Button>
             ) : null}
-            {customPath && customPath !== "copilot" ? (
+            {hasCustomPath ? (
               <Button variant="outline" size="sm" onClick={onClearPath}>
                 Clear custom path
               </Button>

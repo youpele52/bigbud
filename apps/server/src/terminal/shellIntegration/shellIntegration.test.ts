@@ -6,6 +6,8 @@ import { fishScript } from "./shellIntegration.fish.ts";
 import { bashScript, zshEnvScript } from "./shellIntegration.posix.ts";
 import {
   installShellIntegration,
+  remoteAgentHookFiles,
+  remoteShellIntegrationFiles,
   shellIntegrationEnv,
   shellIntegrationEnvIsStable,
   shellIntegrationRoot,
@@ -19,10 +21,11 @@ const scripts = {
 
 describe("pane shell integration scripts", () => {
   it.each(Object.entries(scripts))(
-    "%s emits only OSC 133 C/D and never touches the prompt",
+    "%s emits only OSC 133 A/C/D, tags its new markers and never touches the prompt",
     (_, script) => {
       const markers = [...script.matchAll(/033\]133;([A-Z])/g)].map((match) => match[1]);
-      expect(new Set(markers)).toEqual(new Set(["C", "D"]));
+      expect(new Set(markers)).toEqual(new Set(["A", "C", "D"]));
+      expect(script).not.toMatch(/033\]133;[AC];(?!bb=1;)/);
       expect(script).not.toMatch(/\b(PS1|PROMPT|RPROMPT|fish_prompt)\s*=/);
       expect(script).not.toMatch(/function fish_prompt/);
     },
@@ -42,6 +45,19 @@ describe("pane shell integration scripts", () => {
     expect(zsh).toContain("precmd_functions=(__bigbud_precmd $precmd_functions)");
   });
 
+  it("keeps the 240-byte default cut for callers that pass no limit", () => {
+    expect(scripts.zsh).toContain('max="${2:-240}"');
+    expect(scripts.bash).toContain('__bigbud_urlencode "$BASH_COMMAND"\n');
+  });
+
+  it("bash marks the first prompt before arming the DEBUG trap", () => {
+    const bash = scripts.bash;
+    const armed = bash.indexOf("trap '__bigbud_preexec' DEBUG");
+    expect(bash.lastIndexOf("__bigbud_prompt_mark", armed)).toBeGreaterThan(
+      bash.indexOf('if [[ -n "$__bigbud_trap" ]]'),
+    );
+  });
+
   it("bash never replaces an existing DEBUG trap or bash-preexec", () => {
     expect(scripts.bash).toContain('[[ -z "$(trap -p DEBUG)" && -z "$__bp_imported" ]]');
   });
@@ -54,6 +70,24 @@ describe("pane shell integration scripts", () => {
       expect(script).toContain("notify[[:space:]]*=");
     }
     expect(scripts.fish).toContain("if not functions -q claude");
+  });
+});
+
+describe("remote integration files", () => {
+  it("ship the tagged markers to remote agents and the Direct SSH hook relay", () => {
+    const decoder = new TextDecoder();
+    const files = new Map(
+      remoteAgentHookFiles().map((file) => [file.relativePath, decoder.decode(file.content)]),
+    );
+    for (const name of ["zsh/.zshenv", "bash/bigbud.bash", "fish/fish/vendor_conf.d/bigbud.fish"])
+      expect(files.get(name)).toContain("133;A;bb=1");
+  });
+
+  it("send only the shell scripts when agent hooks are off", () => {
+    const paths = remoteShellIntegrationFiles().map((file) => file.relativePath);
+    expect(paths).toEqual(expect.arrayContaining(["zsh/.zshenv", "bash/bigbud.bash"]));
+    expect(paths.every((relative) => /^(zsh|bash|fish)\//.test(relative))).toBe(true);
+    expect(paths.length).toBeLessThan(remoteAgentHookFiles().length);
   });
 });
 

@@ -4,7 +4,7 @@ import type { RemoteAgentFrame } from "./remoteAgentProtocol";
 import { RemoteAgentPtyError } from "./remoteAgentPtyClient.types";
 
 export async function sendRemotePtyRequest(
-  connection: RemoteAgentConnection,
+  connection: Pick<RemoteAgentConnection, "request">,
   frame: RemoteAgentFrame,
   matches: (frame: RemoteAgentFrame) => boolean,
   signal: AbortSignal,
@@ -23,7 +23,7 @@ export async function sendRemotePtyRequest(
 }
 
 export async function signalRemotePty(
-  connection: RemoteAgentConnection,
+  connection: Pick<RemoteAgentConnection, "request">,
   ptyId: string,
   signal: string,
   cancellation: AbortSignal,
@@ -39,7 +39,7 @@ export async function signalRemotePty(
 
 /** An acknowledged close is not exit evidence; only `ptyExited` proves termination. */
 export async function closeRemotePty(
-  connection: RemoteAgentConnection,
+  connection: Pick<RemoteAgentConnection, "request">,
   ptyId: string,
   terminate: boolean,
   cancellation: AbortSignal,
@@ -48,7 +48,10 @@ export async function closeRemotePty(
   await sendRemotePtyRequest(
     connection,
     { type: "ptyCloseRequest", value: { requestId, ptyId, terminate } },
-    (frame) => frame.type === "ptyCloseResponse" && frame.value.ptyId === ptyId,
+    (frame) =>
+      frame.type === "ptyCloseResponse" &&
+      frame.value.requestId === requestId &&
+      frame.value.ptyId === ptyId,
     cancellation,
   );
 }

@@ -15,7 +15,7 @@ for (const timing of ["during", "after"] as const) {
   it(`accepted loss terminalizes once from proof ${timing} rejected close with polling stopped, and retries failed publication`, async () => {
     await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
       http.autoComplete = false;
-      const threadId = ThreadId.makeUnsafe(`shutdown-loss-${timing}`);
+      const threadId = ThreadId.make(`shutdown-loss-${timing}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -26,7 +26,7 @@ for (const timing of ["during", "after"] as const) {
         threadId,
         modelSelection,
         input: "accepted native",
-        requestMessageId: MessageId.makeUnsafe(`shutdown-message-${timing}`),
+        requestMessageId: MessageId.make(`shutdown-message-${timing}`),
       });
       const owner = runtime.get(threadId),
         row = owner.row!;
@@ -125,7 +125,7 @@ for (const timing of ["during", "after"] as const) {
 it("shutdown retains one hung publication and bounded owner until raw sink settlement; retries never duplicate raw dispatch", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("shutdown-hung-publish");
+    const threadId = ThreadId.make("shutdown-hung-publish");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -136,7 +136,7 @@ it("shutdown retains one hung publication and bounded owner until raw sink settl
       threadId,
       modelSelection,
       input: "native",
-      requestMessageId: MessageId.makeUnsafe("shutdown-hung-message"),
+      requestMessageId: MessageId.make("shutdown-hung-message"),
     });
     const owner = runtime.get(threadId);
     let exited = false,

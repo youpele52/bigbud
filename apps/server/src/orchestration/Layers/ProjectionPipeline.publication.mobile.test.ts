@@ -2,7 +2,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -12,16 +12,16 @@ import { BaseTestLayer } from "./ProjectionPipeline.test.helpers.ts";
 
 const projectCreated = (index: number) => ({
   type: "project.created" as const,
-  eventId: EventId.makeUnsafe(`mobile-publication-event-${index}`),
+  eventId: EventId.make(`mobile-publication-event-${index}`),
   aggregateKind: "project" as const,
-  aggregateId: ProjectId.makeUnsafe(`mobile-publication-project-${index}`),
+  aggregateId: ProjectId.make(`mobile-publication-project-${index}`),
   occurredAt: `2026-09-10T00:00:0${index}.000Z`,
-  commandId: CommandId.makeUnsafe(`mobile-publication-command-${index}`),
+  commandId: CommandId.make(`mobile-publication-command-${index}`),
   causationEventId: null,
   correlationId: null,
   metadata: {},
   payload: {
-    projectId: ProjectId.makeUnsafe(`mobile-publication-project-${index}`),
+    projectId: ProjectId.make(`mobile-publication-project-${index}`),
     title: `Publication ${index}`,
     workspaceRoot: `/tmp/mobile-publication-${index}`,
     defaultModelSelection: null,

@@ -42,8 +42,8 @@ import { ComputerUseDisabledTestLayer } from "./OrchestrationEngine.test.helpers
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────
 
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+export const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
 
 import { createProviderServiceHarness } from "./CheckpointReactor.test.provider.ts";
 export { createProviderServiceHarness } from "./CheckpointReactor.test.provider.ts";
@@ -65,7 +65,7 @@ export async function waitForThread(
     activities: ReadonlyArray<{ kind: string }>;
   }> => {
     const readModel = await Effect.runPromise(engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     if (thread && predicate(thread)) {
       return thread;
     }
@@ -255,7 +255,7 @@ export async function createHarness(options?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-create"),
+      commandId: CommandId.make("cmd-project-create"),
       projectId: asProjectId("project-1"),
       title: "Test Project",
       workspaceRoot: options?.projectWorkspaceRoot ?? cwd,
@@ -269,8 +269,8 @@ export async function createHarness(options?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-thread-create"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-thread-create"),
+      threadId: ThreadId.make("thread-1"),
       projectId: asProjectId("project-1"),
       title: "Thread",
       modelSelection: {
@@ -289,21 +289,21 @@ export async function createHarness(options?: {
     await runtime.runPromise(
       checkpointStore.captureCheckpoint({
         cwd,
-        checkpointRef: checkpointRefForThreadTurn(ThreadId.makeUnsafe("thread-1"), 0),
+        checkpointRef: checkpointRefForThreadTurn(ThreadId.make("thread-1"), 0),
       }),
     );
     fs.writeFileSync(path.join(cwd, "README.md"), "v2\n", "utf8");
     await runtime.runPromise(
       checkpointStore.captureCheckpoint({
         cwd,
-        checkpointRef: checkpointRefForThreadTurn(ThreadId.makeUnsafe("thread-1"), 1),
+        checkpointRef: checkpointRefForThreadTurn(ThreadId.make("thread-1"), 1),
       }),
     );
     fs.writeFileSync(path.join(cwd, "README.md"), "v3\n", "utf8");
     await runtime.runPromise(
       checkpointStore.captureCheckpoint({
         cwd,
-        checkpointRef: checkpointRefForThreadTurn(ThreadId.makeUnsafe("thread-1"), 2),
+        checkpointRef: checkpointRefForThreadTurn(ThreadId.make("thread-1"), 2),
       }),
     );
   }

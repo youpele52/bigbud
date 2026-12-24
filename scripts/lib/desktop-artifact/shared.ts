@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Data, Effect, Layer, Logger, Option, Path, Schema } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { BRAND_ASSET_PATHS } from "../brand-assets.ts";
 
@@ -29,7 +29,7 @@ export const ProductionWindowsIconSource = Effect.zipWith(
   Effect.service(Path.Path),
   (repoRoot, path) => path.join(repoRoot, BRAND_ASSET_PATHS.productionWindowsIconIco),
 );
-export const encodeJsonString = Schema.encodeEffect(Schema.UnknownFromJsonString);
+export const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 export interface PlatformConfig {
   readonly cliFlag: "--mac" | "--linux" | "--win";
@@ -179,16 +179,16 @@ export interface StagePackageJson {
 
 const BuildEnvConfig = Config.all({
   platform: optional(Config.schema(BuildPlatform, "BIGBUD_DESKTOP_PLATFORM")),
-  target: optional(Config.string("BIGBUD_DESKTOP_TARGET")),
+  target: optional(Config.String("BIGBUD_DESKTOP_TARGET")),
   arch: optional(Config.schema(BuildArch, "BIGBUD_DESKTOP_ARCH")),
-  version: optional(Config.string("BIGBUD_DESKTOP_VERSION")),
-  outputDir: optional(Config.string("BIGBUD_DESKTOP_OUTPUT_DIR")),
-  skipBuild: Config.boolean("BIGBUD_DESKTOP_SKIP_BUILD").pipe(Config.withDefault(false)),
-  keepStage: Config.boolean("BIGBUD_DESKTOP_KEEP_STAGE").pipe(Config.withDefault(false)),
-  signed: Config.boolean("BIGBUD_DESKTOP_SIGNED").pipe(Config.withDefault(false)),
-  verbose: Config.boolean("BIGBUD_DESKTOP_VERBOSE").pipe(Config.withDefault(false)),
-  mockUpdates: Config.boolean("BIGBUD_DESKTOP_MOCK_UPDATES").pipe(Config.withDefault(false)),
-  mockUpdateServerPort: optional(Config.string("BIGBUD_DESKTOP_MOCK_UPDATE_SERVER_PORT")),
+  version: optional(Config.String("BIGBUD_DESKTOP_VERSION")),
+  outputDir: optional(Config.String("BIGBUD_DESKTOP_OUTPUT_DIR")),
+  skipBuild: Config.Boolean("BIGBUD_DESKTOP_SKIP_BUILD").pipe(Config.withDefault(false)),
+  keepStage: Config.Boolean("BIGBUD_DESKTOP_KEEP_STAGE").pipe(Config.withDefault(false)),
+  signed: Config.Boolean("BIGBUD_DESKTOP_SIGNED").pipe(Config.withDefault(false)),
+  verbose: Config.Boolean("BIGBUD_DESKTOP_VERBOSE").pipe(Config.withDefault(false)),
+  mockUpdates: Config.Boolean("BIGBUD_DESKTOP_MOCK_UPDATES").pipe(Config.withDefault(false)),
+  mockUpdateServerPort: optional(Config.String("BIGBUD_DESKTOP_MOCK_UPDATE_SERVER_PORT")),
 });
 
 const resolveBooleanFlag = (flag: Option.Option<boolean>, envValue: boolean) =>
@@ -202,7 +202,7 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
 ) {
   const path = yield* Path.Path;
   const repoRoot = yield* RepoRoot;
-  const env = yield* BuildEnvConfig.asEffect();
+  const env = yield* BuildEnvConfig;
 
   const platform = mergeOptions(
     input.platform,

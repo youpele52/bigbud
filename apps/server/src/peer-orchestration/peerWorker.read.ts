@@ -23,7 +23,7 @@ export const loadPeerChildThread = Effect.fn("loadPeerChildThread")(function* (
   engine: OrchestrationEngineShape,
   childThreadId: string,
 ) {
-  const id = ThreadId.makeUnsafe(childThreadId);
+  const id = ThreadId.make(childThreadId);
   if (engine.ensureThreadState) {
     const thread = yield* engine.ensureThreadState(id, "history");
     if (thread) return thread;

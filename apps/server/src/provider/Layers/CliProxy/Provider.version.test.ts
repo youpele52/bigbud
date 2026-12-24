@@ -47,6 +47,7 @@ async function check(input: {
         Layer.mergeAll(
           ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
           Layer.succeed(CliProxyLifecycle, {
+            restart: async () => "not_owned" as const,
             isClaudeRunnable: async () => ({ _tag: "available" }) as const,
             activate,
           }),

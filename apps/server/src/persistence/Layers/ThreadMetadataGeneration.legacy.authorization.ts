@@ -3,7 +3,7 @@ import type { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { textGenerationStatusPrefix } from "../../git/Layers/InternalTextGeneration.statusIdentity.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 

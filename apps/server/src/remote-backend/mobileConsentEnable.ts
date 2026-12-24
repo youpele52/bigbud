@@ -1,7 +1,7 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import { BackendInstance } from "../startup/backendInstance.ts";
 import { ServerConfig } from "../startup/config.ts";
 import { RemoteBackendIdentityService } from "./identity.service.ts";
@@ -59,7 +59,7 @@ export interface RemoteMobileConsentJournalShape {
     expectedRevision: number,
   ) => Effect.Effect<MobileConsentState & { readonly changed: boolean }, MobileConsentJournalError>;
 }
-export class RemoteMobileConsentJournal extends ServiceMap.Service<
+export class RemoteMobileConsentJournal extends Context.Service<
   RemoteMobileConsentJournal,
   RemoteMobileConsentJournalShape
 >()("bigbud/remote-backend/MobileConsentJournal") {}
@@ -73,7 +73,7 @@ const asJournalError = (cause: unknown) =>
 export const RemoteMobileConsentJournalLive = Layer.effect(
   RemoteMobileConsentJournal,
   Effect.gen(function* () {
-    const services = yield* Effect.services<
+    const services = yield* Effect.context<
       BackendInstance | RemoteBackendIdentityService | ServerConfig
     >();
     const withRegistry = <A>(
@@ -84,7 +84,7 @@ export const RemoteMobileConsentJournalLive = Layer.effect(
     ) =>
       acquireMobileGatewayActivationAuthority.pipe(
         Effect.flatMap((authority) => Effect.tryPromise((signal) => use(authority, signal))),
-        Effect.provideServices(services),
+        Effect.provideContext(services),
         Effect.mapError((error) => asJournalError("cause" in error ? error.cause : error)),
       );
     return RemoteMobileConsentJournal.of({

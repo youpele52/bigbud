@@ -92,7 +92,7 @@ export async function recoverStaleTerminalLifecycle(input: {
     description:
       "Its current session was refreshed. Review it, then choose Close or Restart again if needed.",
     timeout: 10_000,
-    data: { threadId: ThreadId.makeUnsafe(snapshot.threadId) },
+    data: { threadId: ThreadId.make(snapshot.threadId) },
   });
   return true;
 }

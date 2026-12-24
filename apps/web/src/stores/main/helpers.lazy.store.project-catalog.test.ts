@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useStore } from "./main.store";
 import { makeEvent } from "./main.store.test.helpers";
 
-const projectId = ProjectId.makeUnsafe("project-1");
+const projectId = ProjectId.make("project-1");
 
 function makePage(
   projectionSequence: number,

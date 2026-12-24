@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CuaDriverError, type CuaDriverShape } from "../Services/CuaDriver.ts";
 import { executeForegroundDesktopComputerUse as executeDesktopComputerUse } from "./ComputerUse.desktop.testHelpers.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 function makeDriver(overrides: Partial<CuaDriverShape> = {}): CuaDriverShape {
   return {

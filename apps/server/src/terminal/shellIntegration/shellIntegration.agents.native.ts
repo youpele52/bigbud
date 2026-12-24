@@ -1,6 +1,5 @@
 /**
- * Wrappers for providers whose hooks come from an opt-in bigbud-owned file (Copilot, OpenCode):
- * the native launcher only adds the private hook environment, never arguments.
+ * Wrappers for providers that require the native launcher and have no shell fallback hook.
  */
 
 /** POSIX (bash/zsh) wrapper; `exists` tests for a user function or alias of the same name. */

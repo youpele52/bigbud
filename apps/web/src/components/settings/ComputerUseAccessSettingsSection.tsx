@@ -7,20 +7,28 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { readNativeApi } from "../../rpc/nativeApi";
+import { decideComputerUseDriver } from "@bigbud/shared/cua-driver/settingsDecision";
 import {
-  desktopComputerUsePermissionsQueryOptions,
   setDesktopComputerUsePermissionsQueryData,
-  setDesktopComputerUseStatusQueryData,
   useDesktopComputerUsePermissions,
   useDesktopComputerUseStatus,
 } from "../../lib/desktopComputerUseReactQuery";
+import {
+  invalidateDesktopComputerUseQueries,
+  runComputerUseOperation,
+  useComputerUseOperationPending,
+} from "../../lib/desktopComputerUseOperations";
+import { ComputerUseDriverSettingsRow } from "./ComputerUseDriverSettingsRow";
 import { ComputerUseLimitSettingsRows } from "./ComputerUseAccessSettingsSection.limits";
 import { PermissionStatusGrid } from "./ComputerUseAccessSettingsSection.permissions";
 import { ComputerUseSupervisedSettings } from "./ComputerUseSupervisedSettings";
 import { ComputerUseDeliverySettingsRow } from "./ComputerUseDeliverySettingsRow";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsAiIcon } from "./SettingsAiIcon";
-import { enableComputerUseInBackground } from "../computer-use/computerUseEnable";
+import {
+  disableComputerUse,
+  enableComputerUseInBackground,
+} from "../computer-use/computerUseEnable";
 import { normalizeComputerUsePermissionMessage } from "../computer-use/computerUsePermissionMessage";
 import {
   getComputerUseLimitedCapabilityDescription,
@@ -30,19 +38,6 @@ import {
   getComputerUseSettingsDescription,
   isMacComputerUsePlatform,
 } from "../computer-use/computerUsePlatformCopy";
-
-function formatStatusLabel(source: string | undefined): string {
-  switch (source) {
-    case "bundled":
-      return "Bundled with this desktop build.";
-    case "managed":
-      return "Installed and managed by bigbud.";
-    case "system":
-      return "Using an existing system installation.";
-    default:
-      return "Not installed yet.";
-  }
-}
 
 export function ComputerUseAccessSettingsSection() {
   const isDesktop = Boolean(readNativeApi());
@@ -55,75 +50,23 @@ export function ComputerUseAccessSettingsSection() {
   const permissionsQuery = useDesktopComputerUsePermissions({ enabled: isDesktop });
   const status = statusQuery.data ?? null;
   const permissions = permissionsQuery.data ?? null;
-  const installMutation = useMutation({
-    mutationFn: async () => {
-      const bridge = window.desktopBridge;
-      if (!bridge?.installComputerUseRuntime) {
-        throw new Error("Computer Use driver installation is only available in the desktop app.");
-      }
-      return bridge.installComputerUseRuntime();
-    },
-    onSuccess: (result) => {
-      setDesktopComputerUseStatusQueryData(queryClient, result.status);
-      void queryClient.invalidateQueries(desktopComputerUsePermissionsQueryOptions());
-      toastManager.add({
-        type: result.ok ? "success" : "error",
-        title: result.ok ? "Computer Use driver ready" : "Computer Use install failed",
-        description: result.status.message
-          ? normalizeComputerUsePermissionMessage(result.status.message)
-          : undefined,
-      });
-    },
-    onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "Computer Use install failed",
-        description:
-          error instanceof Error
-            ? normalizeComputerUsePermissionMessage(error.message)
-            : "Install failed.",
-      });
-    },
+  const pendingOperation = useComputerUseOperationPending();
+  const decision = decideComputerUseDriver({
+    status,
+    permissions,
+    enabled: settings.computerUseEnabled,
+    loading: statusQuery.isLoading,
+    operationPending: pendingOperation !== null,
   });
-
-  const doctorMutation = useMutation({
-    mutationFn: async () => {
-      const bridge = window.desktopBridge;
-      if (!bridge?.runComputerUseDoctor) {
-        throw new Error("Computer Use diagnostics are only available in the desktop app.");
-      }
-      return bridge.runComputerUseDoctor();
-    },
-    onSuccess: (nextStatus) => {
-      setDesktopComputerUseStatusQueryData(queryClient, nextStatus);
-      toastManager.add({
-        type: nextStatus.ready ? "success" : nextStatus.repairRequired ? "error" : "warning",
-        title: "Computer Use health check completed",
-        description: nextStatus.message
-          ? normalizeComputerUsePermissionMessage(nextStatus.message)
-          : undefined,
-      });
-    },
-    onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "Computer Use diagnostics failed",
-        description:
-          error instanceof Error
-            ? normalizeComputerUsePermissionMessage(error.message)
-            : "Diagnostics failed.",
-      });
-    },
-  });
-
   const requestPermissionsMutation = useMutation({
     mutationFn: async () => {
       const bridge = window.desktopBridge;
       if (!bridge?.requestComputerUsePermissions) {
         throw new Error("Computer Use permissions are only available in the desktop app.");
       }
-      return bridge.requestComputerUsePermissions();
+      return runComputerUseOperation("access", () => bridge.requestComputerUsePermissions());
     },
+    onSettled: () => invalidateDesktopComputerUseQueries(queryClient),
     onSuccess: (nextStatus) => {
       setDesktopComputerUsePermissionsQueryData(queryClient, nextStatus);
       toastManager.add({
@@ -146,26 +89,35 @@ export function ComputerUseAccessSettingsSection() {
     },
   });
 
+  const refreshOnReturn = useCallback(() => {
+    // Passive refresh once the user returns from System Settings; never prompts.
+    window.addEventListener("focus", () => invalidateDesktopComputerUseQueries(queryClient), {
+      once: true,
+    });
+  }, [queryClient]);
+
   const handleOpenAccessibilitySettings = useCallback(() => {
     const api = readNativeApi();
     if (api) {
+      refreshOnReturn();
       void api.shell.openExternal(
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
       );
     }
-  }, []);
+  }, [refreshOnReturn]);
 
   const handleOpenScreenRecordingSettings = useCallback(() => {
     const api = readNativeApi();
     if (api) {
+      refreshOnReturn();
       void api.shell.openExternal(MACOS_SCREEN_RECORDING_SETTINGS_URL);
     }
-  }, []);
+  }, [refreshOnReturn]);
 
   const handleComputerUseEnabledChange = useCallback(
     (checked: boolean) => {
       if (!checked) {
-        updateSettings({ computerUseEnabled: false });
+        disableComputerUse(updateSettings);
         return;
       }
       enableComputerUseInBackground({
@@ -225,7 +177,8 @@ export function ComputerUseAccessSettingsSection() {
             disabled={
               !settings.computerUseEnabled ||
               requestPermissionsMutation.isPending ||
-              !status?.available
+              pendingOperation !== null ||
+              !decision.offerAccessCheck
             }
             onClick={() => requestPermissionsMutation.mutate()}
           >
@@ -276,65 +229,11 @@ export function ComputerUseAccessSettingsSection() {
         ) : null}
       </SettingsRow>
 
-      <SettingsRow
-        title="Driver"
-        description="Desktop computer-use actions rely on the Cua driver."
-        status={
-          status ? (
-            <div className="space-y-1">
-              <div>{formatStatusLabel(status.source)}</div>
-              <div>
-                Daemon: {status.daemonState}. Platform: {status.platform}/{status.architecture} (
-                {status.platformHealth}).
-              </div>
-              <div>
-                Runtime: {status.version ?? "unknown"}; expected {status.expectedVersion}.
-              </div>
-              <div>
-                State: {status.state}. Health: {status.healthSummary ?? "not checked"}. Repair:{" "}
-                {status.repairRequired ? "required" : "not required"}. Manifest:{" "}
-                {status.manifestSchema ?? "unknown"}.
-              </div>
-              <div>
-                Policy: {status.policyVersion ?? "missing"}
-                {status.policySha256 ? ` (${status.policySha256.slice(0, 12)}…)` : ""}.
-              </div>
-              {status.lastError ? (
-                <div className="whitespace-pre-line">
-                  Last error: {normalizeComputerUsePermissionMessage(status.lastError)}
-                </div>
-              ) : null}
-              {status.message ? (
-                <div className="whitespace-pre-line">
-                  {normalizeComputerUsePermissionMessage(status.message)}
-                </div>
-              ) : null}
-            </div>
-          ) : statusQuery.isLoading ? (
-            "Checking driver status."
-          ) : (
-            "Unavailable."
-          )
-        }
-        control={
-          <>
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={doctorMutation.isPending || installMutation.isPending}
-              onClick={() => doctorMutation.mutate()}
-            >
-              Check health
-            </Button>
-            <Button
-              size="xs"
-              disabled={installMutation.isPending || doctorMutation.isPending}
-              onClick={() => installMutation.mutate()}
-            >
-              {status?.available ? "Repair" : "Install"}
-            </Button>
-          </>
-        }
+      <ComputerUseDriverSettingsRow
+        status={status}
+        permissions={permissions}
+        loading={statusQuery.isLoading}
+        enabled={settings.computerUseEnabled}
       />
 
       {isMac ? (

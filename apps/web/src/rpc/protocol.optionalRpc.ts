@@ -1,10 +1,11 @@
+import { WORKSPACE_ACCESS_METHODS } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import {
   type FromClientEncoded,
   RequestId,
   type ResponseExitEncoded,
   ResponseExitDieEncoded,
-} from "effect/unstable/rpc/RpcMessage";
+} from "effect/rpc/RpcMessage";
 
 const UNKNOWN_REQUEST_TAG_PREFIX = "Unknown request tag: ";
 
@@ -13,6 +14,7 @@ const UNKNOWN_REQUEST_TAG_PREFIX = "Unknown request tag: ";
  * connection-wide Defect; for these tags it must fail only the request, never the session.
  */
 export const OPTIONAL_WS_RPC_TAGS: ReadonlySet<string> = new Set([
+  ...Object.values(WORKSPACE_ACCESS_METHODS),
   WS_METHODS.serverReportWsConnectionDiagnostics,
   WS_METHODS.serverGetWsConnectionDiagnostics,
   WS_METHODS.serverListSshConfigHosts,
@@ -57,7 +59,8 @@ export function unknownOptionalRpcTag(defect: unknown): string | null {
 
 /** Tracks in-flight optional requests on one physical protocol so a defect can be scoped. */
 export class WsOptionalRpcTracker {
-  private readonly inFlight = new Map<string, string>();
+  // Keyed by the wire id as sent; Effect 4.2 echoes ids back unchanged (string | number).
+  private readonly inFlight = new Map<string | number, string>();
 
   trackSent(request: FromClientEncoded): void {
     if (request._tag === "Request" && OPTIONAL_WS_RPC_TAGS.has(request.tag)) {
@@ -67,7 +70,7 @@ export class WsOptionalRpcTracker {
     }
   }
 
-  settle(requestId: string): void {
+  settle(requestId: string | number): void {
     this.inFlight.delete(requestId);
   }
 
@@ -90,7 +93,8 @@ export class WsOptionalRpcTracker {
       exits.push(
         ResponseExitDieEncoded({
           requestId: RequestId(requestId),
-          defect: `${UNKNOWN_REQUEST_TAG_PREFIX}${tag}`,
+          // JSON serialization encodes a string defect as itself.
+          encodedDefect: `${UNKNOWN_REQUEST_TAG_PREFIX}${tag}`,
         }),
       );
     }

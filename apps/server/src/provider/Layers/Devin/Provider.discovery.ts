@@ -1,8 +1,9 @@
+import { parseSessionModeState, type AcpSessionModeState } from "../../acp/AcpRuntimeModel.ts";
 import * as nodeOs from "node:os";
 
 import type { DevinSettings, ModelCapabilities, ServerProviderModel } from "@bigbud/contracts";
 import { Cause, Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import { AcpSessionRuntime } from "../../acp/AcpSessionRuntime.ts";
 import { buildDevinAcpSpawnInput } from "../../acp/DevinAcpSupport.ts";
@@ -40,11 +41,17 @@ const withDevinAcpProbeRuntime = <A, E, R>(
   useRuntime: (acp: AcpSessionRuntime["Service"]) => Effect.Effect<A, E, R>,
 ) => makeDevinAcpProbeRuntime(devinSettings).pipe(Effect.flatMap(useRuntime), Effect.scoped);
 
-export const discoverDevinModelsViaAcp = (devinSettings: DevinSettings) =>
+export const discoverDevinModelsViaAcp = (
+  devinSettings: DevinSettings,
+  onModes?: (state: AcpSessionModeState | undefined) => void,
+) =>
   withDevinAcpProbeRuntime(devinSettings, (acp) =>
-    Effect.map(acp.start(), (started) =>
-      buildDevinDiscoveredModelsFromConfigOptions(started.sessionSetupResult.configOptions ?? []),
-    ),
+    Effect.map(acp.start(), (started) => {
+      onModes?.(parseSessionModeState(started.sessionSetupResult));
+      return buildDevinDiscoveredModelsFromConfigOptions(
+        started.sessionSetupResult.configOptions ?? [],
+      );
+    }),
   );
 
 export const discoverDevinModelCapabilitiesViaAcp = (

@@ -7,7 +7,7 @@ import { startProviderSession } from "./ProviderCommandReactorSessionOps.start.t
 
 describe("startProviderSession", () => {
   it("checks the deletion fence immediately before starting a provider session", async () => {
-    const threadId = ThreadId.makeUnsafe("fenced-thread");
+    const threadId = ThreadId.make("fenced-thread");
     const startSession = vi.fn(() => Effect.void);
 
     const effect = startProviderSession({

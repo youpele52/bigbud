@@ -8,6 +8,7 @@ import {
 } from "../core/baseSchemas";
 import { ModelSelection, ProviderInteractionMode, RuntimeMode } from "./orchestration.provider";
 import { WorktreeBinding } from "../workspace/worktreeBinding";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 
 const ThreadTurnStartBootstrapCreateThread = Schema.Struct({
   projectId: ProjectId,
@@ -18,6 +19,7 @@ const ThreadTurnStartBootstrapCreateThread = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   worktreeBinding: Schema.optional(WorktreeBinding),

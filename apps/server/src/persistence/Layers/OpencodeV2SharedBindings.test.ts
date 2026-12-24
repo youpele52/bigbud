@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "vitest";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { OpencodeV2SharedBindingsLive } from "./OpencodeV2SharedBindings.ts";

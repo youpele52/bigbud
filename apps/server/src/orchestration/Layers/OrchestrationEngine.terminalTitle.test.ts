@@ -10,19 +10,19 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const threadId = ThreadId.makeUnsafe("terminal-title");
+const threadId = ThreadId.make("terminal-title");
 const now = "2026-10-17T00:00:00.000Z";
 const rename = (id: string, title: string): OrchestrationCommand => ({
   type: "thread.meta.update",
-  commandId: CommandId.makeUnsafe(id),
+  commandId: CommandId.make(id),
   threadId,
   title,
 });
 const chat = (): OrchestrationCommand => ({
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("submit-chat"),
+  commandId: CommandId.make("submit-chat"),
   threadId,
-  message: { messageId: MessageId.makeUnsafe("chat"), text: "Review authentication" },
+  message: { messageId: MessageId.make("chat"), text: "Review authentication" },
   delivery: "queue",
   createdAt: now,
 });
@@ -42,7 +42,7 @@ describe("persisted terminal naming", () => {
         const first = createRuntime(dbPath);
         try {
           const engine = await engineFor(first);
-          for (const command of createCommands(ProjectId.makeUnsafe("title-project"), [threadId])) {
+          for (const command of createCommands(ProjectId.make("title-project"), [threadId])) {
             await first.runPromise(
               engine.dispatch(
                 command.type === "thread.create" ? { ...command, title: "New thread" } : command,
@@ -60,9 +60,9 @@ describe("persisted terminal naming", () => {
             await first.runPromise(
               engine.dispatch({
                 type: "thread.queued-prompt.remove",
-                commandId: CommandId.makeUnsafe("remove-chat"),
+                commandId: CommandId.make("remove-chat"),
                 threadId,
-                messageId: MessageId.makeUnsafe("chat"),
+                messageId: MessageId.make("chat"),
                 createdAt: now,
               }),
             );
@@ -112,7 +112,7 @@ describe("persisted terminal naming", () => {
       const runtime = createRuntime(dbPath);
       try {
         const engine = await engineFor(runtime);
-        for (const command of createCommands(ProjectId.makeUnsafe("title-project"), [threadId])) {
+        for (const command of createCommands(ProjectId.make("title-project"), [threadId])) {
           await runtime.runPromise(
             engine.dispatch(
               command.type === "thread.create" ? { ...command, title: "New thread" } : command,

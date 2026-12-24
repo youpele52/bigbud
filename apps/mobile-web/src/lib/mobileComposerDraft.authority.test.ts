@@ -67,7 +67,7 @@ function identities() {
 }
 function uncertain() {
   const draft = createMobileComposerDraft({
-    threadId: ThreadId.makeUnsafe("same-thread"),
+    threadId: ThreadId.make("same-thread"),
     prompt: "Retain my work",
   });
   return {
@@ -76,7 +76,7 @@ function uncertain() {
     submitted: {
       command: {
         type: "thread.turn.interrupt" as const,
-        commandId: CommandId.makeUnsafe("original-command-id"),
+        commandId: CommandId.make("original-command-id"),
         threadId: draft.threadId,
         createdAt: draft.updatedAt,
       },

@@ -62,7 +62,15 @@ fn linux_start_time_ms(stat: &str, boot: &str, ticks_per_second: u64) -> Option<
         .checked_add(start_ticks.checked_mul(1_000)? / ticks_per_second)
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(windows)]
+fn start_time_ms() -> Option<u64> {
+    // SAFETY: this borrowed pseudo-handle always names the calling process and is never closed.
+    let current = unsafe { windows_sys::Win32::System::Threading::GetCurrentProcess() };
+    let ticks = crate::local_control::windows::started(current).ok()?;
+    (ticks / 10_000).checked_sub(11_644_473_600_000)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn start_time_ms() -> Option<u64> {
     None
 }
@@ -86,7 +94,7 @@ mod tests {
     fn this_process_reports_its_pid_and_a_plausible_start_time() {
         let (pid, started) = current();
         assert_eq!(pid, u64::from(std::process::id()));
-        if cfg!(any(target_os = "linux", target_os = "macos")) {
+        if cfg!(any(target_os = "linux", target_os = "macos", windows)) {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_millis() as u64);

@@ -106,6 +106,11 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "workspace.patch",
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     "workspace.previewStream",
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    "workspace.scopedLease",
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    "terminal.helperLease",
+    "terminal.helperStart",
 ];
 
 pub(super) struct OwnerStartup<'a> {
@@ -198,6 +203,12 @@ impl Owner {
             picker.rebind_generation().map_err(|_| protocol_error())?;
         }
         self.storage = storage;
+        // A production target keeps its own generation, and its terminals, across this.
+        if self.targets.pinned().is_some() {
+            self.lanes
+                .terminals
+                .carry_over(&self.target, self.generation, generation);
+        }
         self.generation = generation;
         self.reset_guarded_write();
         // Production has no pinned target, so the multi-target reconciliation is

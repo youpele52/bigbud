@@ -13,8 +13,8 @@ const modelSelection = {
 
 it("a paused pre-acquisition start cannot launch/create/update/publish after namespace mutation becomes uncertain", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const incumbent = ThreadId.makeUnsafe("incumbent");
-    const successor = ThreadId.makeUnsafe("paused-successor");
+    const incumbent = ThreadId.make("incumbent");
+    const successor = ThreadId.make("paused-successor");
     await runtime.start({
       threadId: incumbent,
       cwd: directory,
@@ -57,7 +57,7 @@ it("a paused pre-acquisition start cannot launch/create/update/publish after nam
       runtime.send({
         threadId: successor,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("blocked"),
+        requestMessageId: MessageId.make("blocked"),
         input: "blocked",
       }),
     ).rejects.toThrow();
@@ -74,7 +74,7 @@ it("startup permission mutation ignoring abort keeps the namespace fenced across
       entered.resolve();
       await late.promise;
     });
-    const threadId = ThreadId.makeUnsafe("cancelled-update");
+    const threadId = ThreadId.make("cancelled-update");
     const attempt = new V2StartAttempt();
     const pending = runtime.start(
       { threadId, cwd: directory, modelSelection, runtimeMode: "approval-required" },
@@ -89,7 +89,7 @@ it("startup permission mutation ignoring abort keeps the namespace fenced across
     await lease.release();
     await expect(
       runtime.start({
-        threadId: ThreadId.makeUnsafe("replacement"),
+        threadId: ThreadId.make("replacement"),
         cwd: directory,
         modelSelection,
         runtimeMode: "approval-required",

@@ -1,15 +1,13 @@
-import { GREETING_NAME_MAX_LENGTH } from "@bigbud/contracts/core/settings.greeting.ts";
-
-import { Input } from "../ui/input";
 import { useGreetingNameDraft } from "./GeneralSettingsGreetingName.hooks";
+import { GREETING_NAME_TITLE, GreetingNameInput } from "./GreetingNameInput";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 
-export const GREETING_NAME_TITLE = "What should bigbud call you?";
 export const GREETING_NAME_DESCRIPTION =
   "An optional name or nickname for new-chat greetings. Shared across this bigbud instance; never sent to AI providers.";
 
 export function GeneralSettingsGreetingName() {
-  const { name, draft, setDraft, saving, save } = useGreetingNameDraft();
+  const greetingName = useGreetingNameDraft();
+  const { name, draft, saving, save } = greetingName;
 
   return (
     <SettingsRow
@@ -22,22 +20,11 @@ export function GeneralSettingsGreetingName() {
         ) : null
       }
       control={
-        <Input
-          aria-label={GREETING_NAME_TITLE}
+        <GreetingNameInput
+          greetingName={greetingName}
           className="w-full sm:w-56"
-          placeholder="Name or nickname"
-          maxLength={GREETING_NAME_MAX_LENGTH}
-          value={draft}
-          disabled={saving}
-          aria-busy={saving}
-          onChange={(event) => setDraft(event.target.value)}
           onBlur={() => void save(draft)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              void save(draft);
-            }
-          }}
+          onSubmit={() => void save(draft)}
         />
       }
     />

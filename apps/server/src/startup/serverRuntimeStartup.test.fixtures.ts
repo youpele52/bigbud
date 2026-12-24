@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, Option, Stream } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { GitCore } from "../git/Services/GitCore.ts";
 import { Keybindings } from "../keybindings/keybindings.ts";
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
@@ -59,6 +59,9 @@ export function startupLayer(
           loadConfigState: Effect.die("keybindings loadConfigState"),
           getSnapshot: Effect.die("keybindings getSnapshot"),
           streamChanges: Stream.empty,
+          openChanges: Effect.succeed(Stream.empty),
+          getEditableSnapshot: Effect.die("keybindings getEditableSnapshot"),
+          editRules: () => Effect.die("keybindings editRules"),
           upsertKeybindingRule: () => Effect.die("keybindings upsertKeybindingRule"),
         }),
         Layer.succeed(OrchestrationReactor, { start: () => reactorStart }),

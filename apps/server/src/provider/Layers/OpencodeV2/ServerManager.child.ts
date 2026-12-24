@@ -236,9 +236,11 @@ export async function startOwnedV2Process(
         TEMP: config.profileRoot,
       };
   const version = await executableVersion(config, env, launch.executable, launch.prefix);
-  assertDevelopmentVersion(version);
-  if (approval && version !== approval.nativeVersion)
-    throw new Error("V2 retail image/version mismatch.");
+  if (approval) {
+    if (version !== approval.nativeVersion) throw new Error("V2 retail image/version mismatch.");
+  } else {
+    assertDevelopmentVersion(version);
+  }
   if (approval) await verifyV2NativeFixtureImage(approval);
   if (synthetic) await verifyV2SyntheticNodeFixture(synthetic, config);
   let password = randomBytes(32).toString("base64url");
@@ -276,7 +278,7 @@ export async function startOwnedV2Process(
     const endpoint = await readiness(child);
     const client = makeOwnedClient({ endpoint, password });
     const info = await v2Request("server.info", (signal) => client.server.info({ signal }));
-    assertDevelopmentVersion(info.version);
+    if (!approval) assertDevelopmentVersion(info.version);
     if (info.version !== version) throw new Error("V2 owned image/health version mismatch.");
     if (approval) await verifyV2NativeFixtureImage(approval);
     if (info.pid !== child.pid || dead) throw new Error("OpenCode v2 endpoint ownership rejected.");

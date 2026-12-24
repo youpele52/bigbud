@@ -1,4 +1,4 @@
-import { isBuiltInChatsProject, ProjectId } from "@bigbud/contracts";
+import { isBuiltInChatsProject, type OrchestrationReadModel, ProjectId } from "@bigbud/contracts";
 import { Chatting01Icon, Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,7 +7,6 @@ import type { MobileRecoveryState } from "../../logic/mobileRecovery.types";
 import type { MobileConnectionState } from "../../logic/mobileConnection.logic";
 import type { StoredMobileSession } from "../../lib/mobileSession";
 import { useMobileNewThread } from "../../hooks/useMobileNewThread";
-import { useMobileSnapshot } from "../../hooks/useMobileSnapshot";
 import {
   sortProjectsForMobile,
   threadsForProject,
@@ -36,8 +35,11 @@ import {
   type MobileNavigationView,
 } from "./MobileNavigationSheet.logic";
 import type { ReactNode } from "react";
+import { type attentionEntries, beginAttention } from "../../logic/mobileAttention.logic";
 
 interface MobileNavigationSheetProps {
+  readonly attention: ReturnType<typeof attentionEntries>;
+  readonly snapshot: OrchestrationReadModel | undefined;
   readonly open: boolean;
   readonly view: MobileNavigationView;
   readonly session: StoredMobileSession | null;
@@ -56,8 +58,7 @@ const rowClassName =
 export function MobileNavigationSheet(props: MobileNavigationSheetProps) {
   const navigate = useNavigate();
   const { startNewChat, startNewThread } = useMobileNewThread();
-  const { snapshotQuery } = useMobileSnapshot(props.session);
-  const snapshot = snapshotQuery.data;
+  const { snapshot, attention } = props;
   const projectView = props.view.kind === "project" ? props.view : null;
   const projectId = projectView?.projectId ?? null;
   const title =
@@ -67,12 +68,12 @@ export function MobileNavigationSheet(props: MobileNavigationSheetProps) {
         ? (snapshot?.projects.find((project) => project.id === projectId)?.title ?? "Project")
         : "Chats";
 
-  function selectThread(threadId: string) {
+  function selectThread(threadId: string, token?: string) {
     void navigate({
       to: "/mobile/thread/$threadId",
       params: { threadId },
       replace: true,
-      state: (previous) => withoutMobileNavigationView(previous),
+      state: (previous) => ({ ...withoutMobileNavigationView(previous), mobileAttention: token }),
     });
   }
 
@@ -140,15 +141,43 @@ export function MobileNavigationSheet(props: MobileNavigationSheetProps) {
                 />
               ) : projectView ? (
                 <MobileProjectView
-                  projectId={ProjectId.makeUnsafe(projectView.projectId)}
+                  projectId={ProjectId.make(projectView.projectId)}
                   snapshot={snapshot}
                   onSelectThread={selectThread}
-                  onNewThread={() => startNewThread(ProjectId.makeUnsafe(projectView.projectId))}
+                  onNewThread={() => startNewThread(ProjectId.make(projectView.projectId))}
                 />
               ) : (
                 <MobileChatsView
                   snapshot={snapshot}
                   onSelectThread={selectThread}
+                  attention={
+                    attention.length && props.session ? (
+                      <MobileSheetSection
+                        title="Needs you"
+                        icon={<HugeiconsIcon aria-hidden="true" icon={Comment03Icon} size={16} />}
+                      >
+                        {attention.map((target) => (
+                          <button
+                            key={target.threadId}
+                            className={rowClassName}
+                            type="button"
+                            onClick={() => {
+                              if (props.session)
+                                selectThread(
+                                  target.threadId,
+                                  beginAttention(props.session, target),
+                                );
+                            }}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{target.title}</span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {target.kind === "approval" ? "Review approval" : "Answer question"}
+                            </span>
+                          </button>
+                        ))}
+                      </MobileSheetSection>
+                    ) : null
+                  }
                   onNewChat={() => {
                     props.onClose();
                     startNewChat();
@@ -174,14 +203,16 @@ export function MobileNavigationSheet(props: MobileNavigationSheetProps) {
 }
 
 function MobileChatsView({
+  attention,
   snapshot,
   onSelectThread,
   onNewChat,
   onProject,
   onSettings,
 }: {
-  readonly snapshot: ReturnType<typeof useMobileSnapshot>["snapshotQuery"]["data"];
+  readonly snapshot: OrchestrationReadModel | undefined;
   readonly onSelectThread: (threadId: string) => void;
+  readonly attention: ReactNode;
   readonly onNewChat: () => void;
   readonly onProject: (projectId: string) => void;
   readonly onSettings: () => void;
@@ -200,6 +231,7 @@ function MobileChatsView({
           <span>Settings</span>
         </button>
       </div>
+      {attention}
       <MobileSheetSection
         icon={
           <HugeiconsIcon
@@ -249,7 +281,7 @@ function MobileProjectView({
   onNewThread,
 }: {
   readonly projectId: ProjectId;
-  readonly snapshot: ReturnType<typeof useMobileSnapshot>["snapshotQuery"]["data"];
+  readonly snapshot: OrchestrationReadModel | undefined;
   readonly onSelectThread: (threadId: string) => void;
   readonly onNewThread: () => void;
 }) {

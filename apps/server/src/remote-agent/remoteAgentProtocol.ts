@@ -11,6 +11,12 @@ export {
   REMOTE_AGENT_TRANSFER_FRAME,
 } from "./remoteAgentProtocol.transfer.ts";
 export type { RemoteAgentTransferFrame } from "./remoteAgentProtocol.transfer.ts";
+import type { ScopedCreateFrame } from "./remoteAgentProtocol.scopedCreate.ts";
+import type { ScopedListFrame } from "./remoteAgentProtocol.scopedList.ts";
+import type { ScopedMetadataFrame } from "./remoteAgentProtocol.scopedMetadata.ts";
+import type { ScopedCopyFrame } from "./remoteAgentProtocol.scopedCopy.ts";
+import type { ScopedPublicationFrame } from "./remoteAgentProtocol.scopedPublication.ts";
+import type { ScopedReadFrame } from "./remoteAgentProtocol.scopedRead.ts";
 import type { RemoteAgentWriteReceiptFrame } from "./remoteAgentProtocol.writeReceipt.ts";
 import type { RemoteAgentEntryMutationFrame } from "./remoteAgentProtocol.entryMutation.ts";
 import type { RemoteAgentResourceCleanupFrame } from "./remoteAgentProtocol.resourceCleanup.ts";
@@ -39,7 +45,7 @@ export type {
   RemoteAgentSupervisorShutdownResponse,
 } from "./remoteAgentProtocol.control.ts";
 export const REMOTE_AGENT_PROTOCOL_MAJOR = 1;
-export const REMOTE_AGENT_PROTOCOL_MINOR = 11;
+export const REMOTE_AGENT_PROTOCOL_MINOR = 12;
 export const REMOTE_AGENT_DEFAULT_MAX_FRAME_BYTES = 1024 * 1024;
 export interface RemoteAgentClientHello {
   readonly protocolMajor: number;
@@ -310,6 +316,12 @@ export type RemoteAgentFrame =
   | RemoteAgentWorkspaceWatchFrame
   | RemoteAgentPasteStagingFrame
   | RemoteAgentSearchFrame
+  | ScopedCreateFrame
+  | ScopedListFrame
+  | ScopedMetadataFrame
+  | ScopedCopyFrame
+  | ScopedPublicationFrame
+  | ScopedReadFrame
   | RemoteAgentWriteReceiptFrame
   | RemoteAgentWritePatchFrame
   | RemoteAgentTransferFrame

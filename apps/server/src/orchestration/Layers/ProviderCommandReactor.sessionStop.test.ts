@@ -14,14 +14,14 @@ describe("ProviderCommandReactor thread.session.stop", () => {
   it("ends an idle live provider session and projects it stopped", async () => {
     const harness = await createHarness();
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     await Effect.runPromise(
       harness.startSession(threadId, { threadId, provider: "codex", runtimeMode: "full-access" }),
     );
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set-idle"),
+        commandId: CommandId.make("cmd-session-set-idle"),
         threadId,
         session: {
           threadId,
@@ -38,7 +38,7 @@ describe("ProviderCommandReactor thread.session.stop", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.stop",
-        commandId: CommandId.makeUnsafe("cmd-session-stop-idle"),
+        commandId: CommandId.make("cmd-session-stop-idle"),
         threadId,
         createdAt: now,
       }),

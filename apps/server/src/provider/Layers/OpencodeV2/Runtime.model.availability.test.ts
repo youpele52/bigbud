@@ -7,7 +7,7 @@ import { assertV2ModelAvailable } from "./Runtime.model.availability.ts";
 
 it("rejects an unavailable catalog selection before journaling or an uncertain native prompt, without fallback", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("catalog-unavailable");
+    const threadId = ThreadId.make("catalog-unavailable");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic",
@@ -20,7 +20,7 @@ it("rejects an unavailable catalog selection before journaling or an uncertain n
       runtimeMode: "approval-required",
     });
     http.modelUnavailable = true;
-    const requestMessageId = MessageId.makeUnsafe("not-admitted");
+    const requestMessageId = MessageId.make("not-admitted");
     await expect(
       runtime.send({ threadId, requestMessageId, input: "no prompt", modelSelection }),
     ).rejects.toThrow("selected connection mode and chat Location");
@@ -39,7 +39,7 @@ it("rejects an unavailable catalog selection before journaling or an uncertain n
 
 it("reports an empty native Location HTTP 500 before creating history, without a different-Location fallback", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("location-denied-start");
+    const threadId = ThreadId.make("location-denied-start");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic",
@@ -73,7 +73,7 @@ it("reports an empty native Location HTTP 500 before creating history, without a
 
 it("rejects a Location failure on an established session before journal intent or prompt dispatch", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("location-denied-send");
+    const threadId = ThreadId.make("location-denied-send");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic",
@@ -86,7 +86,7 @@ it("rejects a Location failure on an established session before journal intent o
       runtimeMode: "approval-required",
     });
     http.modelHttpFailures.set(await realpath(directory), 500);
-    const requestMessageId = MessageId.makeUnsafe("location-not-admitted");
+    const requestMessageId = MessageId.make("location-not-admitted");
     await expect(
       runtime.send({ threadId, requestMessageId, input: "synthetic no prompt", modelSelection }),
     ).rejects.toThrow("macOS Files and Folders permissions");

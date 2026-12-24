@@ -26,8 +26,10 @@ function DiscoveryHarness({ initialPrompt }: { initialPrompt: string }) {
       copilot: [],
       opencode: [],
       pi: [],
+      ohMyPi: [],
       cursor: [],
       devin: [],
+      antigravity: [],
       muse: [],
     },
     discoveredAgents: [{ id: "review", name: "review", provider: "codex", source: "user" }],
@@ -61,7 +63,7 @@ it.each([
       </QueryClientProvider>,
     );
     await page.getByRole("button", { name: label, exact: true }).click();
-    await expect.element(page.getByTestId("prompt")).toHaveTextContent(expectedPrompt.trim());
+    await expect.element(page.getByTestId("prompt")).toMatchTextContent(expectedPrompt.trim());
   },
 );
 

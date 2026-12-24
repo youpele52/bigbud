@@ -7,7 +7,7 @@
  * @module CopilotAdapter.mapEvent
  */
 import { type EventId, type ProviderRuntimeEvent, TurnId } from "@bigbud/contracts";
-import { type SessionEvent } from "@github/copilot-sdk";
+import { type SessionEvent } from "@microsoft/copilot-sdk";
 import { Effect } from "effect";
 
 import {
@@ -48,8 +48,24 @@ export const mapEvent = (
     if (subagentEvents) return subagentEvents;
 
     switch (event.type) {
+      case "session.mode_changed": {
+        session.appliedMode = event.data.newMode;
+        return [
+          {
+            ...eventBase({
+              eventId: stamp.eventId,
+              createdAt: event.timestamp,
+              threadId: session.threadId,
+              sessionEpoch: session.sessionEpoch,
+              raw,
+            }),
+            type: "session.configured",
+            payload: { config: { providerModeId: event.data.newMode } },
+          },
+        ];
+      }
       case "assistant.turn_start": {
-        const eventTurnId = TurnId.makeUnsafe(event.data.turnId);
+        const eventTurnId = TurnId.make(event.data.turnId);
         return [
           {
             ...eventBase({
@@ -148,7 +164,7 @@ export const mapEvent = (
           },
         ];
       case "assistant.usage": {
-        if (event.agentId || event.data.parentToolCallId || event.data.initiator) return [];
+        if (event.agentId || event.data.initiator) return [];
         if (event.data.inputTokens === undefined && event.data.outputTokens === undefined)
           return [];
         const usage = normalizeUsage(event);
@@ -194,9 +210,7 @@ export const mapEvent = (
               raw,
             }),
             type: "thread.token-usage.updated",
-            payload: {
-              ...(accounting ? { accounting } : {}),
-            },
+            payload: accounting ? { accounting } : {},
           },
         ];
       }

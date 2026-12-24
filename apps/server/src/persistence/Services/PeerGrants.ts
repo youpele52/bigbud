@@ -1,11 +1,14 @@
-import { Schema, ServiceMap } from "effect";
+import type { PeerReviewFocus } from "@bigbud/contracts/server/remotePeer.inspection.ts";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
+import type { CodexModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import type { PeerGrant } from "@bigbud/contracts/server/remotePeer.ts";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
 
 /** The grant would exceed the worker's local permission ceiling. */
-export class PeerGrantExceedsCeiling extends Schema.TaggedErrorClass<PeerGrantExceedsCeiling>()(
+export class PeerGrantExceedsCeiling extends Schema.TaggedError<PeerGrantExceedsCeiling>()(
   "PeerGrantExceedsCeiling",
   { detail: Schema.String },
 ) {}
@@ -30,6 +33,17 @@ export interface PeerGrantRepositoryShape {
     readonly grant: PeerGrant;
     readonly localCeiling: PeerGrant["ceiling"];
   }) => Effect.Effect<PeerGrant, PeerGrantRepositoryError>;
+  /** A server-generated, new grant and review-only enrollment in one transaction.
+   * Never accepts a grant ID to promote, including a previous metadata grant. */
+  readonly issueReview: (input: {
+    readonly grant: Omit<PeerGrant, "grantId">;
+    readonly localCeiling: PeerGrant["ceiling"];
+    readonly reviewProjectId: ProjectId;
+    readonly reviewFocus?: PeerReviewFocus;
+    readonly reviewFile?: string;
+    readonly projectCreatedAt: string;
+    readonly modelSelection: CodexModelSelection;
+  }) => Effect.Effect<PeerGrant, PeerGrantRepositoryError>;
   readonly get: (grantId: string) => Find;
   /** The coordinator's unrevoked grant, if any; expiry is evaluated by the caller. */
   readonly findActiveForCoordinator: (coordinatorAuthorityId: string) => Find;
@@ -41,7 +55,7 @@ export interface PeerGrantRepositoryShape {
   readonly revoke: (grantId: string, revokedAt: string) => Find;
 }
 
-export class PeerGrantRepository extends ServiceMap.Service<
+export class PeerGrantRepository extends Context.Service<
   PeerGrantRepository,
   PeerGrantRepositoryShape
 >()("bigbud/persistence/PeerGrantRepository") {}

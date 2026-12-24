@@ -1,3 +1,4 @@
+import { startAppIcon } from "./hooks/useAppIcon";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
@@ -10,6 +11,15 @@ import { isElectron } from "./config/env";
 import { getRouter } from "./config/router";
 import { BackendScopeGate } from "./components/remote-backend/BackendScopeGate";
 import { bootstrapBackendScope } from "./rpc/backendScope";
+
+startAppIcon();
+
+// Local dictation has no use for the old API key. Retire only the notice, without reading credentials.
+try {
+  window.localStorage.removeItem("bigbud:stt-migration-dismissed:v1");
+} catch {
+  // Storage may be disabled for this origin.
+}
 
 // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
 const history = isElectron ? createHashHistory() : createBrowserHistory();

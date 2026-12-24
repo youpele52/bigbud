@@ -10,7 +10,7 @@ import {
   recordTerminalLaunch,
 } from "../../lib/terminalLaunchBinding";
 import { terminalProfileOpenOptions } from "../../components/terminal/TerminalViewport.profile";
-const threadId = ThreadId.makeUnsafe("automatic-test");
+const threadId = ThreadId.make("automatic-test");
 const sourceId = "original";
 const context = {
   cwd: "/original/work",

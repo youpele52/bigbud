@@ -253,7 +253,7 @@ export function decideModelChoice(input: {
       ...unapplied("model-not-selected"),
       options,
       deadlineAt: input.deadlineAt,
-      heldMessageId: MessageId.makeUnsafe(input.heldMessageId),
+      heldMessageId: MessageId.make(input.heldMessageId),
     },
     suggestions,
   };

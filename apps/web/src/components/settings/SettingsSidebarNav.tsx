@@ -3,7 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { SIDEBAR_ICON_SIZE_CLASS } from "../sidebar/Sidebar.iconSizes";
 import { SidebarDownloads } from "../sidebar/SidebarDownloads";
+import { canOpenVoiceSettings } from "../voice/voiceAvailability";
 import { SETTINGS_NAV_ITEMS } from "./SettingsSidebarNav.items";
+import { readMaintenanceBridge } from "../maintenance/maintenance.client";
 import {
   SidebarContent,
   SidebarFooter,
@@ -22,7 +24,11 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       <SidebarContent className="overflow-x-hidden">
         <SidebarGroup className="px-2 py-3">
           <SidebarMenu>
-            {SETTINGS_NAV_ITEMS.map((item) => {
+            {SETTINGS_NAV_ITEMS.filter((item) =>
+              item.desktopCapability === "maintenance"
+                ? Boolean(readMaintenanceBridge())
+                : !item.desktopOnly || canOpenVoiceSettings(),
+            ).map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.to;
               return (

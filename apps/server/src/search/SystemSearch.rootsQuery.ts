@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError } from "../persistence/Errors.ts";
 import type { SearchProjectRoot, SearchWorktreeRoot } from "./SystemSearch.roots.ts";

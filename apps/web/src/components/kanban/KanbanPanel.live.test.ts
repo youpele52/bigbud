@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { hasUnsavedKanbanEdits, mergeEditingCardIntoBoard } from "./KanbanPanel.live";
 
-const cardId = KanbanCardId.makeUnsafe("kanban/global/task-1.md");
+const cardId = KanbanCardId.make("kanban/global/task-1.md");
 
 const sampleCard: KanbanCardSummary = {
   cardId,

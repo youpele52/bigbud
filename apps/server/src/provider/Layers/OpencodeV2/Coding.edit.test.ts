@@ -17,7 +17,7 @@ it("edit approves and writes replacement metacharacters literally, not String.re
       enableLocalTools: true,
     });
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("coding-literal-edit");
+    const threadId = ThreadId.make("coding-literal-edit");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -33,7 +33,7 @@ it("edit approves and writes replacement metacharacters literally, not String.re
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("literal-edit"),
+        requestMessageId: MessageId.make("literal-edit"),
         input: "synthetic",
       });
       for (const [index, newText] of ["$&", "$$", "$`", "$'"].entries()) {

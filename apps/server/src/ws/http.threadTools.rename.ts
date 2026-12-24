@@ -1,6 +1,6 @@
 import { MessageId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
+import { HttpServerResponse } from "effect/http";
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { ThreadToolRequestError, type ThreadToolRequest } from "./http.threadTools.schema.ts";
 
@@ -25,11 +25,11 @@ export const handleRenameThreadAction = Effect.fn("handleRenameThreadAction")(fu
       threadId: callerThreadId,
       title: body.title?.trim() ?? "",
       ...(body.targetThreadId !== undefined
-        ? { targetThreadId: ThreadId.makeUnsafe(body.targetThreadId.trim()) }
+        ? { targetThreadId: ThreadId.make(body.targetThreadId.trim()) }
         : {}),
       ...(body.invocationId !== undefined ? { invocationId: body.invocationId } : {}),
       ...(body.sourceMessageId !== undefined
-        ? { sourceMessageId: MessageId.makeUnsafe(body.sourceMessageId) }
+        ? { sourceMessageId: MessageId.make(body.sourceMessageId) }
         : {}),
     }),
     catch: () =>

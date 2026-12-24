@@ -5,6 +5,7 @@ pub mod collector;
 pub mod inventory;
 mod observation;
 pub mod process_identity;
+pub mod process_usage;
 mod service;
 
 pub use observation::{model, rate};

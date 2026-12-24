@@ -7,6 +7,7 @@ import { NetService } from "@bigbud/shared/Net";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { deriveServerPaths } from "../startup/config";
 import { resolveServerConfig } from "./cli";
+import { openReadFdScoped } from "./cli-config.bootstrapFd.test.helpers.ts";
 
 it.layer(NodeServices.layer)("cli config resolution", (it) => {
   const defaultObservabilityConfig = {
@@ -26,7 +27,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     const fs = yield* FileSystem.FileSystem;
     const filePath = yield* fs.makeTempFileScoped({ prefix: "t3-bootstrap-", suffix: ".ndjson" });
     yield* fs.writeFileString(filePath, `${JSON.stringify(payload)}\n`);
-    const { fd } = yield* fs.open(filePath, { flag: "r" });
+    const fd = yield* openReadFdScoped(filePath);
     return fd;
   });
 

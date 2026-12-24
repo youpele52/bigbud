@@ -138,5 +138,24 @@ message AgentControlState {
 // state are reused.
 message AgentProxyLeaseOpen {
   bytes lease = 1;
+  // Exactly one mode. Field 2 remains the legacy --proxy recipe. Omit it for
+  // scoped or terminal-only opens so older owners cannot silently downgrade.
   AgentRuntime runtime = 2;
+  AgentScopedWorkspace scoped_workspace = 3;
+  AgentTerminalHelper terminal_helper = 4;
+}
+
+// Verified installed managed binary and account-local terminal socket only.
+message AgentTerminalHelper {
+  AgentRuntime runtime = 1;
+  // Requires terminal.helperStart when true. Default attaches only. Never install
+  // or replace a live helper; the detached server outlives the proxy lease.
+  bool ensure_running = 2;
+}
+
+// Presence explicitly selects the dedicated --scoped-workspace stdio recipe.
+// Bind the approved read-only registry snapshot as well as the managed binary.
+message AgentScopedWorkspace {
+  AgentRuntime runtime = 1;
+  string registry_sha256 = 2;
 }

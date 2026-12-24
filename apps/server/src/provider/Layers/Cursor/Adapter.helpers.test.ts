@@ -28,7 +28,7 @@ describe("scheduleFullAccessPermissionAutoApproval", () => {
   it("auto-approves pending requests after the full-access delay", async () => {
     vi.useFakeTimers();
 
-    const requestId = ApprovalRequestId.makeUnsafe("approval-1");
+    const requestId = ApprovalRequestId.make("approval-1");
     const decision = await Effect.runPromise(Deferred.make<ProviderApprovalDecision>());
     const pendingApprovals = new Map([[requestId, { decision, kind: "tool" }]]);
 
@@ -49,7 +49,7 @@ describe("scheduleFullAccessPermissionAutoApproval", () => {
   it("does not resolve approvals after the session stops", async () => {
     vi.useFakeTimers();
 
-    const requestId = ApprovalRequestId.makeUnsafe("approval-2");
+    const requestId = ApprovalRequestId.make("approval-2");
     const decision = await Effect.runPromise(Deferred.make<ProviderApprovalDecision>());
     const pendingApprovals = new Map([[requestId, { decision, kind: "tool" }]]);
     let stopped = false;
@@ -75,8 +75,8 @@ describe("settlePendingUserInputsAsCancelled", () => {
       const first = yield* Deferred.make<CursorUserInputResolution>();
       const second = yield* Deferred.make<CursorUserInputResolution>();
       const pending = new Map([
-        [ApprovalRequestId.makeUnsafe("input-1"), { resolution: first }],
-        [ApprovalRequestId.makeUnsafe("input-2"), { resolution: second }],
+        [ApprovalRequestId.make("input-1"), { resolution: first }],
+        [ApprovalRequestId.make("input-2"), { resolution: second }],
       ]);
 
       yield* settlePendingUserInputsAsCancelled(pending);

@@ -30,7 +30,8 @@ import {
 export const connectRemoteAgentEffect = Effect.fn("connectRemoteAgentEffect")(function* (
   input: ServerConnectRemoteAgentInput,
   remoteAgentUpdateCoordinator?: RemoteAgentUpdateCoordinatorShape,
-  operations?: Pick<RemoteAgentInstallOperations, "retireAfterActivation">,
+  operations?: Pick<RemoteAgentInstallOperations, "retireAfterActivation"> &
+    Partial<Pick<RemoteAgentInstallOperations, "get" | "stagedBuild">>,
 ): Effect.fn.Return<ServerConnectRemoteAgentResult, ServerInstallRemoteAgentError> {
   if (!isRemoteAgentConfigured())
     return yield* new ServerInstallRemoteAgentError({
@@ -42,12 +43,27 @@ export const connectRemoteAgentEffect = Effect.fn("connectRemoteAgentEffect")(fu
     });
   if (input.intent === "retry-existing")
     return yield* retryExistingRemoteAgent(input.executionTargetId, input.replace);
+  const staged = input.stagedOperationId ? operations?.get?.(input.stagedOperationId) : null;
+  const exactBuildId = staged ? operations?.stagedBuild?.(staged.operationId)?.buildId : undefined;
+  if (
+    input.stagedOperationId &&
+    (!staged ||
+      !exactBuildId ||
+      staged.executionTargetId !== input.executionTargetId ||
+      staged.outcome !== "staged" ||
+      !staged.completedAt ||
+      Date.now() - staged.completedAt > 30 * 60_000)
+  )
+    return yield* new ServerInstallRemoteAgentError({
+      message: "The staged installation is no longer available. Start setup again.",
+    });
   const connected = yield* Effect.tryPromise({
     try: () =>
       activateRemoteAgentFresh(
         input.executionTargetId,
         input.requestId,
         remoteAgentUpdateCoordinator,
+        exactBuildId ? { explicitManual: true, exactBuildId } : {},
       ),
     catch: (cause) =>
       new ServerInstallRemoteAgentError({

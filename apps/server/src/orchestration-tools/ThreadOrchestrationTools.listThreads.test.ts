@@ -21,9 +21,9 @@ import {
   normalizeListThreadsLimit,
 } from "./ThreadOrchestrationTools.listThreads.ts";
 
-const CALLER_THREAD_ID = ThreadId.makeUnsafe("thread-list-caller");
-const PROJECT_ID = ProjectId.makeUnsafe("project-list-primary");
-const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-list-other");
+const CALLER_THREAD_ID = ThreadId.make("thread-list-caller");
+const PROJECT_ID = ProjectId.make("project-list-primary");
+const OTHER_PROJECT_ID = ProjectId.make("project-list-other");
 const NOW = "2026-07-26T00:00:00.000Z";
 
 function makeProject(id: ProjectId, title: string): OrchestrationProject {
@@ -42,7 +42,7 @@ function makeProject(id: ProjectId, title: string): OrchestrationProject {
 
 function assistantMessage(text: string): OrchestrationMessage {
   return {
-    id: MessageId.makeUnsafe(`message-${text}`),
+    id: MessageId.make(`message-${text}`),
     role: "assistant",
     text,
     turnId: null,
@@ -63,7 +63,7 @@ function makeThread(input: {
   readonly messages?: ReadonlyArray<OrchestrationMessage>;
 }): OrchestrationThread {
   return {
-    id: ThreadId.makeUnsafe(input.id),
+    id: ThreadId.make(input.id),
     projectId: input.projectId ?? PROJECT_ID,
     title: input.title ?? input.id,
     elevatorSummary: null,
@@ -323,7 +323,7 @@ describe("listThreadsViaOrchestration", () => {
         listThreadsViaOrchestration({
           ...harness,
           callerThreadId: CALLER_THREAD_ID,
-          projectId: ProjectId.makeUnsafe("project-missing"),
+          projectId: ProjectId.make("project-missing"),
         }),
       ),
     ).rejects.toThrow("was not found");
@@ -331,7 +331,7 @@ describe("listThreadsViaOrchestration", () => {
       Effect.runPromise(
         listThreadsViaOrchestration({
           ...harness,
-          callerThreadId: ThreadId.makeUnsafe("thread-missing"),
+          callerThreadId: ThreadId.make("thread-missing"),
         }),
       ),
     ).rejects.toThrow("Caller thread could not be resolved.");

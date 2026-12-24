@@ -11,9 +11,11 @@ import type {
 } from "./Adapter.types.ts";
 import type { OfferClaudeRuntimeEvent } from "./Adapter.events.ts";
 import type { StreamHandlers } from "./Adapter.stream.ts";
+import type { ClaudeMcpDeliveryProbe } from "./Adapter.mcpDelivery.ts";
 import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-bridge/remoteWorkspaceReadiness.ts";
 
 export interface SessionStartDeps {
+  readonly probeMcpDelivery?: ClaudeMcpDeliveryProbe;
   readonly remoteWorkspaceReadinessProbe?: RemoteWorkspaceReadinessProbe;
   readonly fileSystem: FileSystem.FileSystem;
   readonly serverConfig: {

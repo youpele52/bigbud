@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package bigbud.maintenance.v1;
+
+// Stable operation identifiers carried in Envelope.json_payload as `operation`.
+enum Operation {
+  OPERATION_UNSPECIFIED = 0;
+  OPERATION_DISCOVER = 1;
+  OPERATION_SCHEDULE = 2;
+  OPERATION_EXECUTE = 3;
+  OPERATION_RECONCILE = 4;
+  OPERATION_CLASSIFY_FAILURE = 5;
+  OPERATION_VERIFY = 6;
+}

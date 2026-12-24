@@ -16,11 +16,11 @@ import {
   withDatabase,
 } from "./OrchestrationEngine.test.runtime.ts";
 
-const threadId = ThreadId.makeUnsafe("park-test-thread");
-const messageId = MessageId.makeUnsafe("already-in-transcript");
-const suffixId = MessageId.makeUnsafe("later-queued");
-const approval = ApprovalRequestId.makeUnsafe("approval");
-const question = ApprovalRequestId.makeUnsafe("question");
+const threadId = ThreadId.make("park-test-thread");
+const messageId = MessageId.make("already-in-transcript");
+const suffixId = MessageId.make("later-queued");
+const approval = ApprovalRequestId.make("approval");
+const question = ApprovalRequestId.make("question");
 const createdAt = "2026-11-23T12:00:00.000Z";
 const options = {
   interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -41,11 +41,11 @@ function close(
   const id = `${kind}:${requestId}:${epoch}`;
   return {
     type: "thread.activity.append",
-    commandId: CommandId.makeUnsafe(id),
+    commandId: CommandId.make(id),
     threadId,
     createdAt,
     activity: {
-      id: EventId.makeUnsafe(id),
+      id: EventId.make(id),
       kind,
       tone: "info",
       summary: kind,
@@ -63,7 +63,7 @@ function close(
 
 const park: OrchestrationCommand = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("park"),
+  commandId: CommandId.make("park"),
   threadId,
   message: { messageId, text: "Continue" },
   ...options,
@@ -76,7 +76,7 @@ const park: OrchestrationCommand = {
 function stop(): OrchestrationCommand {
   return {
     type: "thread.session.stop",
-    commandId: CommandId.makeUnsafe("stop"),
+    commandId: CommandId.make("stop"),
     threadId,
     createdAt,
   };
@@ -84,7 +84,7 @@ function stop(): OrchestrationCommand {
 
 const release = (id: string): OrchestrationCommand => ({
   type: "thread.queued-prompt.flush",
-  commandId: CommandId.makeUnsafe(id),
+  commandId: CommandId.make(id),
   threadId,
   createdAt,
   messageId,
@@ -99,10 +99,10 @@ describe("durable pending interaction queue fence", () => {
       try {
         const engine = await engineFor(first);
         const commands: OrchestrationCommand[] = [
-          ...createCommands(ProjectId.makeUnsafe("manual-project"), [threadId]),
+          ...createCommands(ProjectId.make("manual-project"), [threadId]),
           {
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("manual-original"),
+            commandId: CommandId.make("manual-original"),
             threadId,
             message: { messageId, role: "user", text: "Continue", attachments: [] },
             ...options,
@@ -146,7 +146,7 @@ describe("durable pending interaction queue fence", () => {
             type: "thread.queued-prompt.remove",
             threadId,
             messageId,
-            commandId: CommandId.makeUnsafe("discard-held"),
+            commandId: CommandId.make("discard-held"),
             createdAt,
           }),
         );
@@ -165,10 +165,10 @@ describe("durable pending interaction queue fence", () => {
       try {
         const engine = await engineFor(first);
         const commands: OrchestrationCommand[] = [
-          ...createCommands(ProjectId.makeUnsafe("park-project"), [threadId]),
+          ...createCommands(ProjectId.make("park-project"), [threadId]),
           {
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("original-send"),
+            commandId: CommandId.make("original-send"),
             threadId,
             message: { messageId, role: "user", text: "Continue", attachments: [] },
             ...options,
@@ -176,7 +176,7 @@ describe("durable pending interaction queue fence", () => {
           },
           {
             type: "thread.message.submit",
-            commandId: CommandId.makeUnsafe("queue-suffix"),
+            commandId: CommandId.make("queue-suffix"),
             threadId,
             message: { messageId: suffixId, text: "Later" },
             delivery: "queue",
@@ -186,7 +186,7 @@ describe("durable pending interaction queue fence", () => {
           stop(),
           {
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe("old-session-stopped"),
+            commandId: CommandId.make("old-session-stopped"),
             advanceSessionEpoch: true,
             threadId,
             session: {
@@ -203,7 +203,7 @@ describe("durable pending interaction queue fence", () => {
           },
           {
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe("replacement-session"),
+            commandId: CommandId.make("replacement-session"),
             threadId,
             advanceSessionEpoch: true,
             session: {

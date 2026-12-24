@@ -1,6 +1,6 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Cause, Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { verifyCanonicalPurgeProof } from "./EntityPurge.proof.ts";
 import { makeProjectDeletionSql } from "./ProjectDeletion.sql.ts";

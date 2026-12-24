@@ -79,7 +79,7 @@ export const runNativeMobileActivation = Effect.fn("runNativeMobileActivation")(
       stage.phase === "files-published",
   );
   const run = Effect.runPromiseWith(
-    yield* Effect.services<
+    yield* Effect.context<
       Effect.Services<ReturnType<typeof runNativeMobileGatewaySession>> | SelectionServices
     >(),
   );

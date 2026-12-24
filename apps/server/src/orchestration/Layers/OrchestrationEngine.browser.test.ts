@@ -11,8 +11,8 @@ import type { BrowserManagerShape } from "../../browser/Services/BrowserManager.
 import type { VisibleBrowserControlShape } from "../../browser/Services/VisibleBrowserControl.ts";
 import { executeBrowserAction } from "./OrchestrationEngine.browser.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("browser-routing-thread");
-const TURN_ID = TurnId.makeUnsafe("browser-routing-turn");
+const THREAD_ID = ThreadId.make("browser-routing-thread");
+const TURN_ID = TurnId.make("browser-routing-turn");
 
 const readModel = () =>
   ({

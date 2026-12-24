@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { readManagedProviderAttachment } from "../../attachments/providerAttachments.managed.ts";
@@ -23,14 +23,14 @@ import {
 } from "./OrchestrationEngine.test.runtime.ts";
 
 const at = "2026-11-23T12:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("held-queue-thread");
-const messageId = MessageId.makeUnsafe("held-message");
-const projectId = ProjectId.makeUnsafe("held-queue-project");
+const threadId = ThreadId.make("held-queue-thread");
+const messageId = MessageId.make("held-message");
+const projectId = ProjectId.make("held-queue-project");
 const claim = {
   type: "thread.queued-prompt.claim",
   threadId,
   messageId,
-  commandId: CommandId.makeUnsafe("held-queue-claim"),
+  commandId: CommandId.make("held-queue-claim"),
   createdAt: at,
   promptCreatedAt: at,
   alreadySent: false,
@@ -48,7 +48,7 @@ it("atomically claims a still-held occurrence and replays only that claim after 
       await first.runPromise(
         engine.dispatch({
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe("held-submit"),
+          commandId: CommandId.make("held-submit"),
           threadId,
           message: { messageId, text: "do not send" },
           delivery: "queue",
@@ -59,14 +59,14 @@ it("atomically claims a still-held occurrence and replays only that claim after 
         first.runPromise(
           engine.dispatch({
             ...claim,
-            commandId: CommandId.makeUnsafe("not-yet-held"),
+            commandId: CommandId.make("not-yet-held"),
           }),
         ),
       ).rejects.toMatchObject({ code: "queue_stale_selection" });
       await first.runPromise(
         engine.dispatch({
           type: "thread.session.stop",
-          commandId: CommandId.makeUnsafe("hold-queue"),
+          commandId: CommandId.make("hold-queue"),
           threadId,
           createdAt: at,
         }),
@@ -75,7 +75,7 @@ it("atomically claims a still-held occurrence and replays only that claim after 
         first.runPromise(
           engine.dispatch({
             ...claim,
-            commandId: CommandId.makeUnsafe("wrong-occurrence"),
+            commandId: CommandId.make("wrong-occurrence"),
             promptCreatedAt: "2026-11-22T12:00:00.000Z",
           }),
         ),
@@ -85,7 +85,7 @@ it("atomically claims a still-held occurrence and replays only that claim after 
         first.runPromise(
           engine.dispatch({
             ...claim,
-            commandId: CommandId.makeUnsafe("competing-claim"),
+            commandId: CommandId.make("competing-claim"),
           }),
         ),
       ).rejects.toMatchObject({ code: "queue_stale_selection" });
@@ -118,7 +118,7 @@ const send = {
   type: "thread.queued-prompt.recovered",
   action: "send",
   claimId: claim.commandId,
-  commandId: CommandId.makeUnsafe("send-recovered"),
+  commandId: CommandId.make("send-recovered"),
   threadId,
   createdAt: at,
 } satisfies OrchestrationCommand;
@@ -133,15 +133,15 @@ it.each([false, true])("sends a recovered desktop attachment with older held wor
       for (const command of createCommands(projectId, [threadId])) await dispatch(command);
       await dispatch({
         type: "thread.session.stop",
-        commandId: CommandId.makeUnsafe("hold"),
+        commandId: CommandId.make("hold"),
         threadId,
         createdAt: at,
       });
-      const earlier = MessageId.makeUnsafe("earlier-held");
+      const earlier = MessageId.make("earlier-held");
       if (older)
         await dispatch({
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe("earlier-submit"),
+          commandId: CommandId.make("earlier-submit"),
           threadId,
           message: { messageId: earlier, text: "first" },
           delivery: "queue",
@@ -161,7 +161,7 @@ it.each([false, true])("sends a recovered desktop attachment with older held wor
             const { attachmentsDir } = yield* ServerConfig;
             const normalized = yield* normalizeDispatchCommand({
               type: "thread.message.submit",
-              commandId: CommandId.makeUnsafe("queue-desktop"),
+              commandId: CommandId.make("queue-desktop"),
               threadId,
               message: {
                 messageId,
@@ -201,7 +201,7 @@ it.each([false, true])("sends a recovered desktop attachment with older held wor
               const receipt = await dispatch(send);
               await expect(dispatch(send)).resolves.toEqual(receipt);
               await expect(
-                dispatch({ ...send, commandId: CommandId.makeUnsafe("duplicate-send") }),
+                dispatch({ ...send, commandId: CommandId.make("duplicate-send") }),
               ).rejects.toMatchObject({ code: "queue_stale_selection" });
             });
             const model = yield* Effect.promise(() => runtime.runPromise(engine.getReadModel()));

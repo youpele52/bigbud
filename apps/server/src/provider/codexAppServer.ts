@@ -1,3 +1,4 @@
+import { codexListings, type ModeListings } from "./providerModeDiscovery.ts";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import readline from "node:readline";
 import type {
@@ -21,6 +22,7 @@ interface JsonRpcProbeResponse {
 }
 
 export interface CodexDiscoverySnapshot {
+  readonly modeListings?: ModeListings;
   readonly account: CodexAccountSnapshot;
   readonly skills: ReadonlyArray<ServerProviderSkill>;
   readonly models: ReadonlyArray<ServerProviderModel>;
@@ -117,6 +119,9 @@ export async function probeCodexDiscovery(input: {
     let enrichmentTimer: ReturnType<typeof setTimeout> | undefined;
     let modelTimer: ReturnType<typeof setTimeout> | undefined;
     let usageTimer: ReturnType<typeof setTimeout> | undefined;
+    const pendingModes = new Set(input.usageOnly ? [] : [6, 7]);
+    let modes: unknown;
+    let profiles: unknown;
     let usageComplete = !input.includeUsageLimits;
     let usageLimits: ServerProviderUsageLimits | undefined;
 
@@ -150,7 +155,13 @@ export async function probeCodexDiscovery(input: {
       );
 
     const maybeResolve = () => {
-      if (!account || skills === undefined || models === undefined || !usageComplete) {
+      if (
+        pendingModes.size ||
+        !account ||
+        skills === undefined ||
+        models === undefined ||
+        !usageComplete
+      ) {
         return;
       }
       const resolvedAccount = account;
@@ -161,6 +172,7 @@ export async function probeCodexDiscovery(input: {
           account: resolvedAccount,
           skills: resolvedSkills,
           models: resolvedModels,
+          ...(modes || profiles ? { modeListings: codexListings(modes, profiles) } : {}),
           ...(usageLimits ? { usageLimits } : {}),
         }),
       );
@@ -168,6 +180,7 @@ export async function probeCodexDiscovery(input: {
 
     const resolveAvailableModels = () => {
       if (models === undefined) return;
+      pendingModes.clear();
       account ??= readCodexAccountSnapshot(undefined);
       skills ??= [];
       if (!usageComplete && account.type !== "chatgpt") {
@@ -229,12 +242,21 @@ export async function probeCodexDiscovery(input: {
             5000,
           );
           writeMessage({ id: 2, method: "model/list", params: { cursor: null, limit: 100 } });
+          writeMessage({ id: 6, method: "collaborationMode/list", params: {} });
+          writeMessage({ id: 7, method: "permissionProfile/list", params: { cwd: input.cwd } });
           writeMessage({ id: 3, method: "skills/list", params: { cwds: [input.cwd] } });
         }
         writeMessage({ id: 4, method: "account/read", params: {} });
         return;
       }
 
+      if (response.id === 6 || response.id === 7) {
+        if (response.id === 6) modes = response.result;
+        else profiles = response.result;
+        pendingModes.delete(response.id);
+        maybeResolve();
+        return;
+      }
       if (response.id === 2) {
         const errorMessage = readErrorMessage(response);
         if (errorMessage) {

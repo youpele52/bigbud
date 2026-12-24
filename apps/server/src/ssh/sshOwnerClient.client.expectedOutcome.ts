@@ -107,6 +107,8 @@ export const expectedOutcome = {
   agentControlStatus: "agentControl",
   agentControlCancel: "agentControl",
   agentProxyLeaseOpen: "agentProxyLease",
+  agentScopedWorkspaceLeaseOpen: "agentProxyLease",
+  agentTerminalHelperLeaseOpen: "agentProxyLease",
   agentProxyLeaseStatus: "agentProxyLease",
   agentProxyLeaseClose: "agentProxyLease",
   probeSshOwnerPi: "proofPiVersion",

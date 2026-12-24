@@ -1,7 +1,7 @@
 import { LOCAL_EXECUTION_TARGET_ID, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionProjectRepository } from "../Services/ProjectionProjects.ts";
 import { ProjectionProjectRepositoryLive } from "./ProjectionProjects.ts";
@@ -24,8 +24,8 @@ layer("ProjectionProjectRepository deletion", (it) => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const projects = yield* ProjectionProjectRepository;
-      const owned = ProjectId.makeUnsafe("delete-project");
-      const other = ProjectId.makeUnsafe("other-project");
+      const owned = ProjectId.make("delete-project");
+      const other = ProjectId.make("other-project");
       yield* projects.upsert({
         projectId: owned,
         title: "Delete project",
@@ -127,9 +127,7 @@ layer("ProjectionProjectRepository deletion", (it) => {
           },
         ],
       );
-      assert.isNotNull(
-        yield* projects.getById({ projectId: ProjectId.makeUnsafe("other-project") }),
-      );
+      assert.isNotNull(yield* projects.getById({ projectId: ProjectId.make("other-project") }));
     }),
   );
 });

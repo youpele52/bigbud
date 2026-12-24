@@ -221,8 +221,23 @@ export interface ProviderAdapterShape<TError> {
   readonly stopSession: (threadId: ThreadId) => Effect.Effect<void, TError>;
 
   /**
+   * Thread deletion: remove the provider's native session data for a stopped session, read from
+   * its persisted resume cursor. Must never fail; failures are logged.
+   */
+  readonly deleteNativeSession?: (input: {
+    readonly threadId: ThreadId;
+    readonly resumeCursor: unknown;
+  }) => Effect.Effect<void>;
+
+  /**
    * List currently active provider sessions for this adapter.
    */
+  /** Return undefined for a session requiring the existing resume/restart path. */
+  readonly setProviderModes?: (
+    session: ProviderSession,
+    modes: Pick<ProviderSessionStartInput, "runtimeMode" | "providerModeSelection"> &
+      Pick<ProviderSendTurnInput, "interactionMode">,
+  ) => Effect.Effect<ProviderSession | undefined, TError>;
   readonly listSessions: () => Effect.Effect<ReadonlyArray<ProviderSession>>;
 
   /**

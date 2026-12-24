@@ -1,9 +1,9 @@
 import type { TerminalShellProfile } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
-export class LocalShellDiscoveryError extends Schema.TaggedErrorClass<LocalShellDiscoveryError>()(
+export class LocalShellDiscoveryError extends Schema.TaggedError<LocalShellDiscoveryError>()(
   "LocalShellDiscoveryError",
   { reason: Schema.Literals(["probe-failed", "timed-out"]) },
 ) {}
@@ -18,7 +18,7 @@ export interface LocalShellProfilesShape {
 }
 
 /** Deliberately local-only. Never substitute this inventory for SSH, WSL, or agent profiles. */
-export class LocalShellProfiles extends ServiceMap.Service<
+export class LocalShellProfiles extends Context.Service<
   LocalShellProfiles,
   LocalShellProfilesShape
 >()("bigbud/terminal/LocalShellProfiles") {}

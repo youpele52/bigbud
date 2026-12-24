@@ -8,7 +8,7 @@
  */
 import type { ProviderKind, ServerProvider, ServerProviderModel } from "@bigbud/contracts";
 import type { ServerRefreshUsageLimitsResult } from "@bigbud/contracts/server/rpc.usage.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option, Scope, Stream } from "effect";
 
 export interface ProviderRegistryShape {
@@ -49,6 +49,6 @@ export interface ProviderRegistryShape {
   readonly awaitFirstReadyProvider: Effect.Effect<Option.Option<ServerProvider>>;
 }
 
-export class ProviderRegistry extends ServiceMap.Service<ProviderRegistry, ProviderRegistryShape>()(
+export class ProviderRegistry extends Context.Service<ProviderRegistry, ProviderRegistryShape>()(
   "t3/provider/Services/ProviderRegistry",
 ) {}

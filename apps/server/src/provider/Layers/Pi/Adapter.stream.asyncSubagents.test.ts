@@ -72,9 +72,9 @@ function widgetMessage(widgetKey: string, value: unknown) {
 
 describe("Pi async subagent status widget", () => {
   it("retains a child's first turn association across later parent turns", () => {
-    const isolated = { ...session, activeTurnId: TurnId.makeUnsafe("root-1") } as ActivePiSession;
+    const isolated = { ...session, activeTurnId: TurnId.make("root-1") } as ActivePiSession;
     mapPiAsyncSubagentWidget(isolated, widgetMessage("subagent-async", snapshot(1000, "running")));
-    isolated.activeTurnId = TurnId.makeUnsafe("root-2");
+    isolated.activeTurnId = TurnId.make("root-2");
     const done = mapPiAsyncSubagentWidget(
       isolated,
       widgetMessage("subagent-async", snapshot(2000, "complete")),
@@ -91,7 +91,7 @@ describe("Pi async subagent status widget", () => {
   it("does not attach a previously detached child to a subsequent turn", () => {
     const isolated = { ...session, activeTurnId: undefined } as ActivePiSession;
     mapPiAsyncSubagentWidget(isolated, widgetMessage("subagent-async", snapshot(1000, "running")));
-    isolated.activeTurnId = TurnId.makeUnsafe("root-2");
+    isolated.activeTurnId = TurnId.make("root-2");
     const done = mapPiAsyncSubagentWidget(
       isolated,
       widgetMessage("subagent-async", snapshot(2000, "complete")),

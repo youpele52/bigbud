@@ -4,8 +4,8 @@
  * @module GitCoreExecutor
  */
 import { Effect, FileSystem, Option, Path, Scope, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as SqlClient from "effect/sql/SqlClient";
 import { gitNeedsWorkspaceReservation, withWorktreeAccess } from "./WorktreeAccess.ts";
 
 import { GitCommandError } from "@bigbud/contracts";

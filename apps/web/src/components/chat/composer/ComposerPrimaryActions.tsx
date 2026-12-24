@@ -158,6 +158,19 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       <HugeiconsIcon icon={TrafficJam01Icon} className="size-4" aria-hidden="true" />
     </button>
   ) : null;
+  // Background subagents alone do not queue: Send stays next to Stop while the root is idle.
+  const idleAction = (
+    <ComposerIdlePrimaryAction
+      compact={compact}
+      showPlanFollowUpPrompt={showPlanFollowUpPrompt}
+      promptHasText={promptHasText}
+      isSendBusy={isSendBusy}
+      isConnecting={isConnecting}
+      isPreparingWorktree={isPreparingWorktree}
+      hasSendableContent={hasSendableContent}
+      onImplementPlanInNewThread={onImplementPlanInNewThread}
+    />
+  );
   if (isRunning || hasBackgroundWork) {
     return (
       <>
@@ -175,13 +188,34 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           </button>
           <ComposerEscapeStopHint visible={hintVisible} />
         </span>
-        {queueAction}
+        {queueAction ?? (isRunning ? null : idleAction)}
       </>
     );
   }
 
-  if (queueAction) return queueAction;
+  return queueAction ?? idleAction;
+});
 
+function ComposerIdlePrimaryAction({
+  compact,
+  showPlanFollowUpPrompt,
+  promptHasText,
+  isSendBusy,
+  isConnecting,
+  isPreparingWorktree,
+  hasSendableContent,
+  onImplementPlanInNewThread,
+}: Pick<
+  ComposerPrimaryActionsProps,
+  | "compact"
+  | "showPlanFollowUpPrompt"
+  | "promptHasText"
+  | "isSendBusy"
+  | "isConnecting"
+  | "isPreparingWorktree"
+  | "hasSendableContent"
+  | "onImplementPlanInNewThread"
+>) {
   if (showPlanFollowUpPrompt) {
     if (promptHasText) {
       return (
@@ -280,4 +314,4 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       )}
     </button>
   );
-});
+}

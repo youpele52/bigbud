@@ -15,6 +15,7 @@ import {
 import { Duration, Effect, FileSystem, Path, Scope, Stream } from "effect";
 
 import { hasOverlappingShortcutContext, isSameKeybindingRule } from "./keybindings.compiler";
+import { keybindingsSourceRevision } from "./keybindings.edit";
 
 const LEGACY_COMMAND_PALETTE_RULE: KeybindingRule = {
   key: "mod+k",
@@ -165,38 +166,32 @@ type SerializeWrite = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect
 interface RuntimeCustomKeybindingsConfig {
   readonly keybindings: readonly KeybindingRule[];
   readonly issues: readonly ServerConfigIssue[];
+  readonly source: string | undefined;
 }
 
 export function makeSyncDefaultKeybindingsOnStartup(input: {
   readonly serializeWrite: SerializeWrite;
   readonly keybindingsConfigPath: string;
   readonly defaultKeybindings: ReadonlyArray<KeybindingRule>;
-  readonly readConfigExists: Effect.Effect<boolean, KeybindingsConfigError>;
   readonly loadRuntimeCustomKeybindingsConfig: () => Effect.Effect<
     RuntimeCustomKeybindingsConfig,
     KeybindingsConfigError
   >;
   readonly writeConfigAtomically: (
     rules: readonly KeybindingRule[],
+    expectedRevision: string,
   ) => Effect.Effect<void, KeybindingsConfigError>;
   readonly invalidateResolvedConfigCache: Effect.Effect<void, KeybindingsConfigError>;
 }) {
   return input.serializeWrite(
     Effect.gen(function* () {
-      const configExists = yield* input.readConfigExists;
-      if (!configExists) {
-        yield* input.writeConfigAtomically(input.defaultKeybindings);
-        yield* input.invalidateResolvedConfigCache;
-        return;
-      }
-
       const runtimeConfig = yield* input.loadRuntimeCustomKeybindingsConfig();
       if (runtimeConfig.issues.length > 0) {
         yield* Effect.logWarning(
           "skipping startup keybindings default sync because config has issues",
           {
             path: input.keybindingsConfigPath,
-            issues: runtimeConfig.issues,
+            issueCount: runtimeConfig.issues.length,
           },
         );
         yield* input.invalidateResolvedConfigCache;
@@ -264,18 +259,22 @@ export function makeSyncDefaultKeybindingsOnStartup(input: {
       }
 
       const nextConfig = [...customConfig, ...missingDefaults];
-      const cappedConfig =
-        nextConfig.length > MAX_KEYBINDINGS_COUNT
-          ? nextConfig.slice(-MAX_KEYBINDINGS_COUNT)
-          : nextConfig;
       if (nextConfig.length > MAX_KEYBINDINGS_COUNT) {
-        yield* Effect.logWarning("truncating keybindings config to max entries", {
-          path: input.keybindingsConfigPath,
-          maxEntries: MAX_KEYBINDINGS_COUNT,
-        });
+        yield* Effect.logWarning(
+          "skipping keybindings default sync because config would exceed the limit",
+          {
+            path: input.keybindingsConfigPath,
+            maxEntries: MAX_KEYBINDINGS_COUNT,
+          },
+        );
+        yield* input.invalidateResolvedConfigCache;
+        return;
       }
 
-      yield* input.writeConfigAtomically(cappedConfig);
+      yield* input.writeConfigAtomically(
+        nextConfig,
+        keybindingsSourceRevision(runtimeConfig.source),
+      );
       yield* input.invalidateResolvedConfigCache;
     }),
   );

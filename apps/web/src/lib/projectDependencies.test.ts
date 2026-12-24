@@ -23,7 +23,7 @@ function page(index: number, scope: "local" | "remote" = "local") {
     projects: [
       {
         ...chatsPage.projects[0]!,
-        id: ProjectId.makeUnsafe(`dependency-${index}`),
+        id: ProjectId.make(`dependency-${index}`),
         workspaceRoot: `/workspace/${index}`,
         workspaceExecutionTargetId: scope === "local" ? "local" : "ssh-target",
       },

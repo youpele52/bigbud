@@ -3,8 +3,8 @@ import { useState } from "react";
 import { vi } from "vitest";
 import GitActionsControl from "./GitActionsControl";
 
-export const THREAD_A = ThreadId.makeUnsafe("thread-a");
-export const THREAD_B = ThreadId.makeUnsafe("thread-b");
+export const THREAD_A = ThreadId.make("thread-a");
+export const THREAD_B = ThreadId.make("thread-b");
 export const GIT_CWD = "/repo/project";
 export const BRANCH_NAME = "feature/toast-scope";
 export const branchQueryData = {

@@ -1,4 +1,4 @@
-import type { ModelInfo } from "@github/copilot-sdk";
+import type { Model } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "vitest";
 
 import { resolveCopilotModels } from "./Provider.ts";
@@ -27,7 +27,7 @@ describe("resolveCopilotModels", () => {
         supports: { vision: false, reasoningEffort: false },
         limits: { max_context_window_tokens: 1_000 },
       },
-    } as ModelInfo;
+    } as Model;
     expect(resolveCopilotModels([model], true, []).map(({ slug }) => slug)).toEqual(["test-model"]);
   });
 

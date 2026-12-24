@@ -47,7 +47,7 @@ import { AGENT_WORKSPACE_TOOL_SPECS } from "./AgentWorkspaceToolSpecs.ts";
 export function renderPiOrchestrationBridgeSource(input: ThreadOrchestrationHttpConfig): string {
   const config = renderThreadOrchestrationConfigLiteral(input);
   return [
-    'import { Type } from "@earendil-works/pi-ai";',
+    'import { Type } from "typebox";',
     'import { defineTool } from "@earendil-works/pi-coding-agent";',
     'import { createHash } from "node:crypto";',
     "",

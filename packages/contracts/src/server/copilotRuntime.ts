@@ -1,12 +1,13 @@
 import * as Schema from "effect/Schema";
 
-export class CopilotRuntimeError extends Schema.TaggedErrorClass<CopilotRuntimeError>()(
+export class CopilotRuntimeError extends Schema.TaggedError<CopilotRuntimeError>()(
   "CopilotRuntimeError",
   { message: Schema.String },
 ) {}
 
 export const CopilotRuntimeInput = Schema.Struct({
   action: Schema.Literals(["status", "install", "update", "uninstall", "cancel", "acknowledge"]),
+  /** `cancel`: the download to stop. `acknowledge`: the finished job whose notice to dismiss. */
   jobId: Schema.optionalKey(Schema.String),
 });
 export type CopilotRuntimeInput = typeof CopilotRuntimeInput.Type;
@@ -36,6 +37,15 @@ export const CopilotRuntimeJob = Schema.Struct({
   error: Schema.NullOr(Schema.String),
 });
 export type CopilotRuntimeJob = typeof CopilotRuntimeJob.Type;
+export const CopilotRuntimeCompatibility = Schema.Literals([
+  "compatible",
+  "incompatible",
+  "unknown",
+]);
+export type CopilotRuntimeCompatibility = typeof CopilotRuntimeCompatibility.Type;
+/** Shared user-facing explanation for a runtime that fails SDK protocol negotiation. */
+export const INCOMPATIBLE_COPILOT_MESSAGE =
+  "This Copilot version doesn't work with this version of bigbud. Open Settings → Providers → GitHub Copilot to fix it.";
 export const CopilotRuntimeState = Schema.Struct({
   available: Schema.Boolean,
   source: Schema.Literals([
@@ -56,5 +66,12 @@ export const CopilotRuntimeState = Schema.Struct({
   job: Schema.NullOr(CopilotRuntimeJob),
   error: Schema.NullOr(Schema.String),
   diagnostic: Schema.NullOr(Schema.String),
+  /**
+   * Whether the resolved runtime speaks this app's SDK protocol. `unknown` until a client has
+   * started it; older servers omit the field, which consumers treat like `compatible`.
+   */
+  compatibility: Schema.optionalKey(CopilotRuntimeCompatibility),
+  /** True when a `configured` path comes from `COPILOT_CLI_PATH`, which the UI cannot clear. */
+  configuredFromEnvironment: Schema.optionalKey(Schema.Boolean),
 });
 export type CopilotRuntimeState = typeof CopilotRuntimeState.Type;

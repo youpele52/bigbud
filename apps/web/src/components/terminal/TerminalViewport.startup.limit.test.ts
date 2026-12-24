@@ -21,7 +21,7 @@ vi.mock("../../stores/remoteAccess/remoteAccess.store", () => ({
   REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE: "disconnected",
 }));
 
-const threadId = ThreadId.makeUnsafe("limit-thread");
+const threadId = ThreadId.make("limit-thread");
 const candidate = {
   threadId: "old-thread",
   terminalId: "old-pane",

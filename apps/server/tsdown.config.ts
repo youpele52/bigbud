@@ -3,21 +3,22 @@ import { defineConfig } from "tsdown";
 // Packages that MUST remain external and cannot be inlined into the bundle:
 // - node-pty: native C++ addon (.node binary + spawn-helper executable); also
 //   resolved at runtime via createRequire/require.resolve in NodePTY.ts.
-// - @github/copilot-sdk, @github/copilot: the Copilot runtime resolver loads
-//   the platform-native optional dependency at runtime under Electron.
-// - @mariozechner/pi-coding-agent: PiCli.ts uses createRequire().resolve(...) at
+// - @microsoft/copilot-sdk, @github/copilot: the Copilot runtime resolver loads
+//   the platform-native optional dependency at runtime (the standalone CLI under
+//   Electron, the SDK's own spawned runtime on server-only and remote hosts).
+// - @earendil-works/pi-coding-agent: Pi/Cli.ts uses import.meta.resolve(...) at
 //   runtime to locate Pi's bundled CLI entry point on disk.
 // - @effect/sql-sqlite-bun, @effect/platform-bun: Bun-only; wrap bun:sqlite
 //   and Bun built-in APIs. Never loaded in an Electron/Node context.
 //
 // Everything else (effect, @effect/platform-node, @anthropic-ai/claude-agent-sdk,
-// @opencode-ai/sdk, @pierre/diffs, open, @bigbud/*) is inlined to produce a
+// @opencode/client, @pierre/diffs, open, @bigbud/*) is inlined to produce a
 // self-contained bundle that does not require a node_modules tree at runtime.
 // This is critical for packaged desktop builds where the server runs under
 // Electron's Node.js via ELECTRON_RUN_AS_NODE=1.
 const EXTERNAL_PACKAGES = [
   "node-pty",
-  "@github/copilot-sdk",
+  "@microsoft/copilot-sdk",
   "@github/copilot",
   "@earendil-works/pi-coding-agent",
   "@effect/sql-sqlite-bun",

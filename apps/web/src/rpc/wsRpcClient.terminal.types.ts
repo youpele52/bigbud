@@ -59,4 +59,12 @@ export interface TerminalRpcClient {
   readonly keepOpen: RpcUnaryMethod<typeof WS_METHODS.terminalKeepOpen>;
   readonly retrySetup: RpcUnaryMethod<typeof WS_METHODS.terminalRetrySetup>;
   readonly closeDrainingHosts: RpcUnaryNoArgMethod<typeof WS_METHODS.terminalCloseDrainingHosts>;
+  readonly commandHistoryList: RpcUnaryMethod<typeof WS_METHODS.terminalCommandHistoryList>;
+  readonly commandHistoryRecord: RpcUnaryMethod<typeof WS_METHODS.terminalCommandHistoryRecord>;
+  readonly commandHistoryClear: RpcUnaryNoArgMethod<typeof WS_METHODS.terminalCommandHistoryClear>;
+  /** Aborting `signal` interrupts the request, which interrupts the server handler too. */
+  readonly commandSuggestionAi: RpcUnaryMethod<
+    typeof WS_METHODS.terminalCommandSuggestionAi,
+    [options?: { readonly signal?: AbortSignal }]
+  >;
 }

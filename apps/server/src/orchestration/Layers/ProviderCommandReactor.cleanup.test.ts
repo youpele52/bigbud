@@ -22,14 +22,14 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set-for-stop"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-session-set-for-stop"),
+        threadId: ThreadId.make("thread-1"),
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "running",
           providerName: "codex",
           runtimeMode: "approval-required",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
           lastError: null,
           updatedAt: now,
         },
@@ -39,15 +39,15 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.stop",
-        commandId: CommandId.makeUnsafe("cmd-session-stop"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-session-stop"),
+        threadId: ThreadId.make("thread-1"),
         createdAt: now,
       }),
     );
 
     await waitFor(() => harness.interruptTurn.mock.calls.length === 1);
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.session).not.toBeNull();
     expect(harness.stopSession).not.toHaveBeenCalled();
     expect(thread?.session?.status).toBe("running");
@@ -60,8 +60,8 @@ describe("ProviderCommandReactor", () => {
     const now = new Date().toISOString();
 
     await Effect.runPromise(
-      harness.startSession(ThreadId.makeUnsafe("thread-1"), {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+      harness.startSession(ThreadId.make("thread-1"), {
+        threadId: ThreadId.make("thread-1"),
         provider: "codex",
         runtimeMode: "approval-required",
       }),
@@ -69,10 +69,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set-for-delete"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-session-set-for-delete"),
+        threadId: ThreadId.make("thread-1"),
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "ready",
           providerName: "codex",
           runtimeMode: "approval-required",
@@ -86,8 +86,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-thread-delete"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-thread-delete"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
 
@@ -99,13 +99,13 @@ describe("ProviderCommandReactor", () => {
     await waitFor(async () => {
       const readModel = await Effect.runPromise(harness.engine.getReadModel());
       return (
-        readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"))
-          ?.deletedAt !== null
+        readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"))?.deletedAt !==
+        null
       );
     });
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread).toBeUndefined();
   });
 
@@ -116,8 +116,8 @@ describe("ProviderCommandReactor", () => {
     const now = new Date().toISOString();
 
     await Effect.runPromise(
-      harness.startSession(ThreadId.makeUnsafe("thread-1"), {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+      harness.startSession(ThreadId.make("thread-1"), {
+        threadId: ThreadId.make("thread-1"),
         provider: "codex",
         runtimeMode: "approval-required",
       }),
@@ -125,10 +125,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set-for-delete-failure"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-session-set-for-delete-failure"),
+        threadId: ThreadId.make("thread-1"),
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "ready",
           providerName: "codex",
           runtimeMode: "approval-required",
@@ -143,8 +143,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-thread-delete-failure"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-thread-delete-failure"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
 
@@ -153,9 +153,7 @@ describe("ProviderCommandReactor", () => {
     await waitFor(() => harness.terminalClose.mock.calls.length === 1);
     await waitFor(async () => {
       const readModel = await Effect.runPromise(harness.engine.getReadModel());
-      const thread = readModel.threads.find(
-        (entry) => entry.id === ThreadId.makeUnsafe("thread-1"),
-      );
+      const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
       return (
         thread?.deletingAt === null &&
         thread.deletedAt === null &&
@@ -164,7 +162,7 @@ describe("ProviderCommandReactor", () => {
     });
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.deletedAt).toBeNull();
     expect(thread?.deletingAt).toBeNull();
     expect(thread?.activities.some((activity) => activity.kind === "thread.delete.failed")).toBe(
@@ -188,8 +186,8 @@ describe("ProviderCommandReactor", () => {
     }
 
     await Effect.runPromise(
-      harness.startSession(ThreadId.makeUnsafe("thread-1"), {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+      harness.startSession(ThreadId.make("thread-1"), {
+        threadId: ThreadId.make("thread-1"),
         provider: "codex",
         runtimeMode: "approval-required",
       }),
@@ -197,10 +195,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-set-for-project-delete"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-session-set-for-project-delete"),
+        threadId: ThreadId.make("thread-1"),
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "ready",
           providerName: "codex",
           runtimeMode: "approval-required",
@@ -211,11 +209,11 @@ describe("ProviderCommandReactor", () => {
         createdAt: now,
       }),
     );
-    const childThreadId = ThreadId.makeUnsafe("project-delete-child");
+    const childThreadId = ThreadId.make("project-delete-child");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-delete-child-create"),
+        commandId: CommandId.make("cmd-project-delete-child-create"),
         threadId: childThreadId,
         projectId: asProjectId("project-1"),
         title: "Project deletion child",
@@ -225,7 +223,7 @@ describe("ProviderCommandReactor", () => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "New thread",
         },
@@ -236,15 +234,15 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-single-delete-before-project-delete"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-single-delete-before-project-delete"),
+        threadId: ThreadId.make("thread-1"),
       }),
     );
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("cmd-project-delete-live-thread"),
+        commandId: CommandId.make("cmd-project-delete-live-thread"),
         projectId: asProjectId("project-1"),
       }),
     );
@@ -262,7 +260,7 @@ describe("ProviderCommandReactor", () => {
 
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
     const project = readModel.projects.find((entry) => entry.id === asProjectId("project-1"));
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     const child = readModel.threads.find((entry) => entry.id === childThreadId);
     expect(project?.deletedAt).not.toBeNull();
     expect(project?.deletingAt).toBeNull();
@@ -277,13 +275,13 @@ describe("ProviderCommandReactor", () => {
   it("aborts project deletion before child teardown when cleanup preparation is unavailable", async () => {
     const prepare = vi.fn(() => Effect.fail(new Error("cleanup helper unavailable")) as never);
     const harness = await createHarness({ cleanupExecutor: { prepare } });
-    const childThreadId = ThreadId.makeUnsafe("project-delete-preflight-child");
+    const childThreadId = ThreadId.make("project-delete-preflight-child");
     const now = new Date().toISOString();
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-preflight-child-create"),
+        commandId: CommandId.make("cmd-project-preflight-child-create"),
         threadId: childThreadId,
         projectId: asProjectId("project-1"),
         title: "Preflight child",
@@ -293,7 +291,7 @@ describe("ProviderCommandReactor", () => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "New thread",
         },
@@ -303,7 +301,7 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("cmd-project-preflight-delete"),
+        commandId: CommandId.make("cmd-project-preflight-delete"),
         projectId: asProjectId("project-1"),
       }),
     );
@@ -323,9 +321,7 @@ describe("ProviderCommandReactor", () => {
         deletingAt: null,
       },
     );
-    expect(
-      model.threads.find((thread) => thread.id === ThreadId.makeUnsafe("thread-1")),
-    ).toMatchObject({
+    expect(model.threads.find((thread) => thread.id === ThreadId.make("thread-1"))).toMatchObject({
       deletedAt: null,
       deletingAt: null,
     });

@@ -154,7 +154,7 @@ async function workspaceHarness(input: {
     await Effect.runPromise(
       sendTurnForThread(services)({
         threadId,
-        requestMessageId: MessageId.makeUnsafe(id),
+        requestMessageId: MessageId.make(id),
         messageText: id,
         createdAt,
       }),

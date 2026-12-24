@@ -72,7 +72,7 @@ function setup(chatVisible = true) {
     expect(chat.isVisible()).toBe(false);
     return { mimeType: "image/jpeg", sizeBytes: 4, dataUrl: "data:image/jpeg;base64,anBlZw==" };
   });
-  return { screenshots, operations, mascot, chat, openChat, enabled };
+  return { screenshots, operations, mascot, chat, openChat, enabled, registry };
 }
 
 describe("floating screenshot action", () => {
@@ -102,6 +102,19 @@ describe("floating screenshot action", () => {
       sizeBytes: 4,
     });
   });
+
+  it.each(["mascot", "compact-chat"] as const)(
+    "does not reopen %s dismissed during capture",
+    async (role) => {
+      const { registry, screenshots, mascot, chat, openChat } = setup();
+      const request = screenshots.request();
+      registry.setFloatingOpen(role, false);
+      await request;
+      expect(mascot.isVisible()).toBe(role !== "mascot");
+      expect(chat.isVisible()).toBe(role !== "compact-chat");
+      if (role === "compact-chat") expect(openChat).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not briefly restore a chat that was initially hidden", async () => {
     const { screenshots, chat, openChat } = setup(false);

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as Command from "effect/unstable/cli/Command";
+import * as Command from "effect/cli/Command";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, expect, it, vi } from "vitest";
 import { createMobileOwnerPairing } from "./cli.mobile.client.ts";

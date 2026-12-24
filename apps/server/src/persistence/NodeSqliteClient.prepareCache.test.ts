@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterAll } from "vitest";
 
 import * as SqliteClient from "./NodeSqliteClient.ts";

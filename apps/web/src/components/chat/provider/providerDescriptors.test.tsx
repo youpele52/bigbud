@@ -55,6 +55,7 @@ describe("provider descriptors", () => {
 
   it("centralizes sub-provider support", () => {
     expect(providerSupportsSubProviderID("opencode")).toBe(true);
+    expect(providerSupportsSubProviderID("ohMyPi")).toBe(true);
     expect(providerSupportsSubProviderID("pi")).toBe(true);
     expect(providerSupportsSubProviderID("cliProxy")).toBe(false);
   });

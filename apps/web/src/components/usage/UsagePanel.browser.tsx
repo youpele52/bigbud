@@ -125,7 +125,7 @@ describe("Usage panel", () => {
     expect(
       mounted.getByText("Last 24 hours · rolling token totals and top provider/model").all(),
     ).toHaveLength(0);
-    for (const label of ["Claude", "Codex", "Cursor", "OpenCode Go"]) {
+    for (const label of ["Claude", "Codex", "Grok Build", "OpenCode Go"]) {
       await expect
         .element(mounted.getByRole("region", { name: `${label} subscription limits` }))
         .toBeVisible();
@@ -176,7 +176,7 @@ describe("Usage panel", () => {
     tick!();
     await expect
       .element(mounted.getByRole("region", { name: "Usage overview" }).getByRole("status"))
-      .toHaveTextContent("Refreshing usage");
+      .toMatchTextContent("Refreshing usage");
     await expect.element(mounted.getByText("12,345")).toBeVisible();
     expect(document.querySelector(".animate-pulse-slow")).toBeNull();
     finishRefresh(summary);
@@ -187,7 +187,7 @@ describe("Usage panel", () => {
     tick!();
     await expect
       .element(mounted.getByRole("region", { name: "Usage overview" }).getByRole("status"))
-      .toHaveTextContent("Showing last successful data");
+      .toMatchTextContent("Showing last successful data");
     expectCenteredStatuses(
       mounted.getByRole("region", { name: "Usage overview" }).getByRole("status").element()
         .parentElement!,
@@ -228,7 +228,7 @@ describe("Usage panel", () => {
       </RouterContextProvider>,
     );
     const loader = mounted.getByRole("region", { name: "Usage overview" }).getByRole("status");
-    await expect.element(loader).toHaveTextContent("Loading usage overview");
+    await expect.element(loader).toMatchTextContent("Loading usage overview");
     const logo = loader.element().querySelector(".animate-pulse-slow")!.getBoundingClientRect();
     const bounds = loader.element().getBoundingClientRect();
     expect(bounds.height).toBeGreaterThanOrEqual(320);
@@ -341,7 +341,7 @@ describe("Usage panel", () => {
       .element(
         mounted.getByRole("region", { name: "Subscription limits" }).getByRole("status").first(),
       )
-      .toHaveTextContent("Loading subscription limits");
+      .toMatchTextContent("Loading subscription limits");
     expect(
       mounted.getByText("Subscription limits unavailable for enabled providers.").all(),
     ).toHaveLength(0);

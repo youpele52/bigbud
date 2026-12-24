@@ -1,7 +1,7 @@
-import * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { Schema } from "effect";
 
-export class BrowserUploadAuthorizationError extends Schema.TaggedErrorClass<BrowserUploadAuthorizationError>()(
+export class BrowserUploadAuthorizationError extends Schema.TaggedError<BrowserUploadAuthorizationError>()(
   "BrowserUploadAuthorizationError",
   { code: Schema.Literal("unauthorized"), message: Schema.String },
 ) {}

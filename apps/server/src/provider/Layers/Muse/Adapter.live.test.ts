@@ -36,7 +36,7 @@ type Ev = ProviderRuntimeEvent & {
 };
 const events: Ev[] = [];
 const transcript: string[] = [];
-const threadId = ThreadId.makeUnsafe("muse-live-probe-thread");
+const threadId = ThreadId.make("muse-live-probe-thread");
 // A trailing dot segment below exercises canonicalization on every platform.
 const live = process.env.MUSE_LIVE_PROBE === "1";
 const rawWorkspace = live
@@ -308,7 +308,7 @@ describe.skipIf(process.env.MUSE_LIVE_PROBE !== "1")("Muse live probe (real CLI)
     expect((await completion(turn.turnId)).payload.state).toBe("completed");
     expect(assistantText(turn.turnId)).toMatch(/PONG/);
     expect(firstTurnId).toBeTruthy();
-    expect(TurnId.makeUnsafe("x")).toBeTruthy();
+    expect(TurnId.make("x")).toBeTruthy();
   }, 200_000);
   it("I: a cursorless restart of a bound session resumes it instead of re-creating", async () => {
     const bound = bindingRow?.nativeSessionId;

@@ -1,3 +1,4 @@
+import { accessFixture } from "../common/ComposerModeGroups.fixture";
 import "../../../index.css";
 import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/settings";
 import type { ProviderKind, RuntimeMode, ModelSelection } from "@bigbud/contracts";
@@ -24,7 +25,22 @@ for (const provider of ["opencodeV2", "codex"] as const satisfies readonly Provi
           selectedProvider={provider}
           selectedModelForPickerWithCustomFallback={selection.model}
           lockedProvider={provider}
-          providerStatuses={[]}
+          providerStatuses={[
+            {
+              provider,
+              enabled: true,
+              installed: true,
+              version: "1",
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: new Date().toISOString(),
+              initialProbeComplete: true,
+              models: [],
+              skills: [],
+              slashCommands: [],
+              modeGroups: [accessFixture],
+            },
+          ]}
           modelOptionsByProvider={getCustomModelOptionsByProvider(
             DEFAULT_UNIFIED_SETTINGS,
             [],

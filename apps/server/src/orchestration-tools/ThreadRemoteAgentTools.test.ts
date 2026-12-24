@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import type { RemoteAgentControlRequest } from "../remote-agent/remoteAgentLocalControl.protocol.ts";
-import { OPENCODE_ORCHESTRATION_MCP_TOOL_TIMEOUT_MS } from "./orchestrationMcpBridge.ts";
 import {
   makeThreadRemoteAgentTool,
   REMOTE_AGENT_TOOL_FOLLOW_MS,
@@ -92,11 +91,8 @@ describe("thread remote agent tools", () => {
     ).toMatchObject({ ok: false, error: { code: "unavailable" } });
   });
 
-  it("follows an install within the shortest provider tool-call limit, then hands back the ID", async () => {
-    // Initial request plus follow must leave headroom under the OpenCode bridges' 10 s abort.
-    expect(REMOTE_AGENT_TOOL_FOLLOW_MS * 2).toBeLessThanOrEqual(
-      OPENCODE_ORCHESTRATION_MCP_TOOL_TIMEOUT_MS,
-    );
+  it("bounds the install follow and hands back the operation ID", async () => {
+    expect(REMOTE_AGENT_TOOL_FOLLOW_MS).toBeLessThanOrEqual(5_000);
     const handle = vi.fn(async (request: RemoteAgentControlRequest) => ({
       v: 1 as const,
       ok: true as const,

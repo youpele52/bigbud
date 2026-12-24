@@ -78,6 +78,7 @@ export interface CodexDynamicToolSpec {
 }
 
 export interface CodexDynamicToolCallInput {
+  readonly destinationAdmission?: import("./codexAppServerManager.destination.ts").CodexDestinationAdmission;
   readonly turnId?: string;
   readonly namespace?: string;
   readonly tool: string;
@@ -164,6 +165,7 @@ export interface JsonRpcNotification {
 }
 
 export interface CodexAppServerSendTurnInput {
+  readonly destinationAdmission?: import("./codexAppServerManager.destination.ts").CodexDestinationAdmission;
   readonly threadId: ThreadId;
   readonly input?: string;
   readonly attachments?: ReadonlyArray<
@@ -195,6 +197,7 @@ export interface CodexAppServerStartSessionInput {
   readonly customModels?: ReadonlyArray<string>;
   readonly resumeCursor?: unknown;
   readonly binaryPath: string;
+  readonly isolatedEndpoint?: string;
   readonly homePath?: string;
   readonly configArgs?: ReadonlyArray<string>;
   readonly expectedMcpServerNames?: ReadonlyArray<string>;

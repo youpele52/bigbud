@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { ThreadId } from "@bigbud/contracts";
-import type { ToolInvocation } from "@github/copilot-sdk";
+import type { ToolInvocation } from "@microsoft/copilot-sdk";
 import {
   SYSTEM_RESOURCE_READ_PARAMETERS,
   SYSTEM_RESOURCE_RULE_PARAMETERS,
@@ -51,9 +51,7 @@ it("forwards bounded arguments through Codex/Copilot and the canonical OpenCodeV
     getSystemResources,
     configureSystemResourceRules,
   } as unknown as ThreadOrchestrationToolDispatcherShape);
-  const codex = createCodexThreadOrchestrationDynamicToolHandler(
-    ThreadId.makeUnsafe("resource-parity"),
-  );
+  const codex = createCodexThreadOrchestrationDynamicToolHandler(ThreadId.make("resource-parity"));
   await codex({
     namespace: "bigbud_orchestration",
     tool: "get_system_resources",

@@ -33,6 +33,8 @@ function config(providers: ReadonlyArray<ServerProvider>): ServerConfig {
     cwd: "/workspace",
     storage: { notesDir: "/workspace/notes", kanbanDir: "/workspace/kanban" },
     keybindingsConfigPath: "/workspace/keybindings.json",
+    keybindingsRevision: 0,
+    keybindingsEditable: true,
     keybindings: [],
     issues: [],
     providers,
@@ -50,19 +52,34 @@ function config(providers: ReadonlyArray<ServerProvider>): ServerConfig {
 
 const makeHarness = Effect.gen(function* () {
   const changes = yield* PubSub.unbounded<ReadonlyArray<ServerProvider>>();
+  const keybindingsChanges = yield* PubSub.unbounded<{
+    readonly keybindings: ServerConfig["keybindings"];
+    readonly issues: ServerConfig["issues"];
+  }>();
   const providers = yield* Ref.make(checking);
+  const keybindings = yield* Ref.make<{
+    readonly keybindings: ServerConfig["keybindings"];
+    readonly issues: ServerConfig["issues"];
+  }>({ keybindings: [], issues: [] });
   const getProviders = Ref.get(providers);
   return {
     changes,
     publish: (next: ReadonlyArray<ServerProvider>) =>
       Ref.set(providers, next).pipe(Effect.andThen(PubSub.publish(changes, next))),
+    publishKeybindings: (next: {
+      readonly keybindings: ServerConfig["keybindings"];
+      readonly issues: ServerConfig["issues"];
+    }) => Ref.set(keybindings, next).pipe(Effect.andThen(PubSub.publish(keybindingsChanges, next))),
     input: {
       loadServerConfig: getProviders.pipe(Effect.map(config)),
       providerRegistry: {
         getProviders,
         openChanges: PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription)),
       },
-      keybindings: { streamChanges: Stream.never },
+      keybindings: {
+        getSnapshot: Ref.get(keybindings),
+        openChanges: PubSub.subscribe(keybindingsChanges).pipe(Effect.map(Stream.fromSubscription)),
+      },
       discoveryRegistry: { streamChanges: Stream.never },
       serverSettings: { streamChanges: Stream.never },
     },
@@ -97,6 +114,74 @@ it.effect("retains updates between stream construction and consumption", () =>
     assert.deepEqual(events, [
       { version: 1, type: "snapshot", config: config(checking) },
       { version: 1, type: "providerStatuses", payload: { providers: ready } },
+    ]);
+  }),
+);
+
+it.effect("publishes the latest full keybindings snapshot with a per-stream revision", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeHarness;
+    const stream = yield* makeServerConfigUpdateStream(harness.input);
+    const keybindings: ServerConfig["keybindings"] = [
+      {
+        command: "search.toggle",
+        shortcut: {
+          key: "k",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    yield* harness.publishKeybindings({ keybindings, issues: [] });
+    const events = yield* Stream.runCollect(Stream.take(stream, 2));
+    assert.deepEqual(events, [
+      { version: 1, type: "snapshot", config: config(checking) },
+      {
+        version: 1,
+        type: "keybindingsUpdated",
+        payload: { keybindings, keybindingsRevision: 1, issues: [] },
+      },
+    ]);
+  }),
+);
+
+it.effect("keeps mobile config snapshots non-editable and omits live keybinding lists", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeHarness;
+    const stream = yield* makeServerConfigUpdateStream({
+      ...harness.input,
+      fullAuthority: false,
+    });
+    const keybindings: ServerConfig["keybindings"] = [
+      {
+        command: "search.toggle",
+        shortcut: {
+          key: "k",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    yield* harness.publishKeybindings({ keybindings, issues: [] });
+    const { keybindingsRevision: _revision, ...mobileConfig } = config(checking);
+    const mobileSnapshot: ServerConfig = {
+      ...mobileConfig,
+      keybindingsEditable: false,
+    };
+    const events = yield* Stream.runCollect(Stream.take(stream, 2));
+    assert.deepEqual(events, [
+      {
+        version: 1,
+        type: "snapshot",
+        config: mobileSnapshot,
+      },
+      { version: 1, type: "keybindingsUpdated", payload: { issues: [] } },
     ]);
   }),
 );

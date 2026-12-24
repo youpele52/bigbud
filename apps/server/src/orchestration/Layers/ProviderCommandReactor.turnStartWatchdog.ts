@@ -8,7 +8,7 @@ import { makeProviderFailureHandlers } from "./ProviderCommandReactorHandlers.fa
 export const PENDING_TURN_START_TIMEOUT_MS = 10 * 60_000;
 
 const gateKey = (thread: OrchestrationThread) =>
-  `${thread.id}\u0000${thread.pendingTurnStart?.messageId ?? ""}`;
+  `${thread.id}\u0000${thread.pendingTurnStart?.messageId ?? ""}\u0000${thread.pendingTurnStart?.requestedSequence ?? ""}`;
 
 /**
  * Ages each pending start from when this process first saw it, on the server clock, so client
@@ -62,6 +62,7 @@ export const makeTurnStartWatchdogPass = (orchestrationEngine: OrchestrationEngi
         detail: "The provider did not start this turn within 10 minutes.",
         failureClass: "unknown",
         createdAt: new Date().toISOString(),
+        expectedStartSequence: thread.pendingTurnStart!.requestedSequence,
         messageId,
       });
       firstSeenAt.delete(gateKey(thread));

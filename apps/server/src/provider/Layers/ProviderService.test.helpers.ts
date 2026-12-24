@@ -44,11 +44,10 @@ import {
 
 export const defaultServerSettingsLayer = ServerSettingsService.layerTest();
 
-export const asRequestId = (value: string): ApprovalRequestId =>
-  ApprovalRequestId.makeUnsafe(value);
-export const asEventId = (value: string): EventId => EventId.makeUnsafe(value);
-export const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+export const asRequestId = (value: string): ApprovalRequestId => ApprovalRequestId.make(value);
+export const asEventId = (value: string): EventId => EventId.make(value);
+export const asThreadId = (value: string): ThreadId => ThreadId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
 
 export type LegacyProviderRuntimeEvent = {
   readonly type: string;
@@ -109,7 +108,7 @@ export function makeFakeCodexAdapter(
         );
       }
 
-      const turnId = TurnId.makeUnsafe(`turn-${String(input.threadId)}`);
+      const turnId = TurnId.make(`turn-${String(input.threadId)}`);
       if (!options?.blockingCompletedSendTurn) {
         const session = sessions.get(input.threadId);
         if (session) {

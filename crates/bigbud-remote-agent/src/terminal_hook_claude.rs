@@ -12,6 +12,11 @@ pub(crate) enum Kind {
     TurnFailed,
     /// A permission dialog proven displayed by `Notification`/`permission_prompt`.
     ApprovalShown,
+    // Claude labels a request before display, but its eventual notification omits the tool.
+    ClaudeQuestionCandidate,
+    ClaudeApprovalCandidate,
+    QuestionShown,
+    QuestionDone,
     /// A tool of the same prompt finished, so a displayed dialog was answered with allow.
     ToolDone,
     /// The provider reported the turn was interrupted.
@@ -42,11 +47,29 @@ pub(crate) fn normalize(input: &[u8]) -> Option<Event> {
             Kind::TurnFinished
         }
         "StopFailure" => Kind::TurnFailed,
+        "Interrupt"
+            if matches!(
+                fields.get("reason")?.as_str()?,
+                "permission_denied" | "stop" | "rewind" | "other"
+            ) =>
+        {
+            Kind::TurnInterrupted
+        }
+        "PermissionRequest" => match fields.get("tool_name")?.as_str()? {
+            "AskUserQuestion" => Kind::ClaudeQuestionCandidate,
+            "" => return None,
+            _ => Kind::ClaudeApprovalCandidate,
+        },
         "Notification"
             if fields.get("notification_type").and_then(Value::as_str)
                 == Some("permission_prompt") =>
         {
             Kind::ApprovalShown
+        }
+        "PostToolUse" | "PostToolUseFailure"
+            if fields.get("tool_name").and_then(Value::as_str) == Some("AskUserQuestion") =>
+        {
+            Kind::QuestionDone
         }
         "PostToolUse" | "PostToolUseFailure" => Kind::ToolDone,
         "SessionEnd" => Kind::SessionEnd,
@@ -57,6 +80,10 @@ pub(crate) fn normalize(input: &[u8]) -> Option<Event> {
         Kind::TurnStart
         | Kind::TurnFinished
         | Kind::TurnFailed
+        | Kind::ClaudeQuestionCandidate
+        | Kind::ClaudeApprovalCandidate
+        | Kind::QuestionShown
+        | Kind::QuestionDone
         | Kind::ApprovalShown
         | Kind::ToolDone
         | Kind::TurnInterrupted => Some(id(fields.get("prompt_id")?)?.to_owned()),

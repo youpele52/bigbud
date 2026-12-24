@@ -60,7 +60,7 @@ describe("store read model sync", () => {
           model: "sonnet",
         },
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "ready",
           providerName: "claudeAgent",
           runtimeMode: "approval-required",
@@ -86,7 +86,7 @@ describe("store read model sync", () => {
           model: "kimi-k2.5",
         },
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "ready",
           providerName: "cursor",
           runtimeMode: "approval-required",
@@ -145,9 +145,9 @@ describe("store read model sync", () => {
   });
 
   it("replaces projects using snapshot order during recovery", () => {
-    const project1 = ProjectId.makeUnsafe("project-1");
-    const project2 = ProjectId.makeUnsafe("project-2");
-    const project3 = ProjectId.makeUnsafe("project-3");
+    const project1 = ProjectId.make("project-1");
+    const project2 = ProjectId.make("project-2");
+    const project3 = ProjectId.make("project-3");
     const initialState: AppState = {
       projects: [
         {
@@ -216,7 +216,7 @@ describe("store read model sync", () => {
   });
 
   it("preserves transcript fields while accepting authoritative bounded runtime state", () => {
-    const threadId = ThreadId.makeUnsafe("hydrated-thread");
+    const threadId = ThreadId.make("hydrated-thread");
     const turnId = "turn-completed" as never;
     const latestTurn = {
       turnId,
@@ -302,9 +302,9 @@ describe("store read model sync", () => {
   });
 
   it("reconciles compact assistant text without treating message detail as native completion", () => {
-    const threadId = ThreadId.makeUnsafe("compact-thread");
-    const turnId = TurnId.makeUnsafe("compact-turn");
-    const assistantMessageId = MessageId.makeUnsafe("compact-assistant-message");
+    const threadId = ThreadId.make("compact-thread");
+    const turnId = TurnId.make("compact-turn");
+    const assistantMessageId = MessageId.make("compact-assistant-message");
     const thread = makeThread({
       id: threadId,
       messages: [

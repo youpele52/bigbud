@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { afterEach, expect } from "vitest";
 import { join } from "node:path";
 import { getHttpServerUrl, serverTestLayer } from "../server.test.rpc.ts";
@@ -30,12 +30,9 @@ it.layer(serverTestLayer)("authenticated own-thread summary HTTP", (it) => {
         const runtime = createRuntime(join(baseDir, "summary.sqlite"));
         yield* Effect.addFinalizer(() => Effect.promise(() => runtime.dispose()));
         const engine = yield* Effect.promise(() => engineFor(runtime));
-        const caller = ThreadId.makeUnsafe("summary-caller");
-        const other = ThreadId.makeUnsafe("summary-other");
-        for (const command of createCommands(ProjectId.makeUnsafe("summary-project"), [
-          caller,
-          other,
-        ]))
+        const caller = ThreadId.make("summary-caller");
+        const other = ThreadId.make("summary-other");
+        for (const command of createCommands(ProjectId.make("summary-project"), [caller, other]))
           yield* engine.dispatch(command);
         const token = "owned-summary-fixture-token";
         yield* Effect.promise(() =>

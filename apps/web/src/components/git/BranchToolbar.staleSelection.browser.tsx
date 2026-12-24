@@ -22,8 +22,8 @@ vi.mock("./BranchToolbarProjectMenu", () => ({ default: vi.fn(() => null) }));
 
 import BranchToolbar from "./BranchToolbar";
 
-const threadId = ThreadId.makeUnsafe("reopened-stale-worktree");
-const projectId = ProjectId.makeUnsafe("project");
+const threadId = ThreadId.make("reopened-stale-worktree");
+const projectId = ProjectId.make("project");
 const inventory: WorktreeInventory = {
   repository: "/repo/.git",
   checkoutPath: "/repo",

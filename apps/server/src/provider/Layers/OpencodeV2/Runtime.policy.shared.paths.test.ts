@@ -39,6 +39,12 @@ it("preserves access modes and appends denies for the verified registration dire
       effect: "deny",
     });
     expect(rules).toContainEqual({ action: "subagent", resource: "*", effect: "deny" });
+    // Only a caller-proven local workspace in Full access allows native subagents.
+    expect(v2SharedToolPolicy(mode, database, true, registration, true)).toContainEqual({
+      action: "subagent",
+      resource: "*",
+      effect: mode === "full-access" ? "allow" : "deny",
+    });
   }
   expect(v2SharedToolPolicy("full-access", database, false, registration)).toEqual([
     { action: "*", resource: "*", effect: "deny" },

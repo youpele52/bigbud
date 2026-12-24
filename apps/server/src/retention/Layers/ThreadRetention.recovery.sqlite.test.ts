@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
 import { ThreadRetentionRepository } from "../../persistence/Services/ThreadRetentionRepository.ts";
@@ -41,7 +41,7 @@ for (const status of ["selecting", "preparing", "purging"] as const) {
       yield* sql`UPDATE thread_retention_runs SET cutoff_at = '2026-08-20T00:00:00.000Z' WHERE run_id = 'queued'`;
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("queued-thread"),
+        threadId: ThreadId.make("queued-thread"),
         projectId: "retention-project",
         createdAt: "2026-08-15T00:00:00.000Z",
       });

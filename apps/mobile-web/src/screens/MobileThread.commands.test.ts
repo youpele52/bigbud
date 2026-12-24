@@ -5,7 +5,7 @@ import { buildMobileExistingThreadMessageSubmitCommand } from "./MobileThread.co
 import { createMobileThreadCommands } from "./MobileThread.commands";
 import { createMobileCommandDeliveryController } from "../lib/mobileCommandDelivery";
 
-const threadId = ThreadId.makeUnsafe("thread-existing");
+const threadId = ThreadId.make("thread-existing");
 
 function makeThread(): OrchestrationThread {
   return {
@@ -75,8 +75,8 @@ describe("mobile existing-thread command builder", () => {
         subProviderID: "synthetic-provider",
       } as const;
       const command = buildMobileExistingThreadMessageSubmitCommand({
-        commandId: CommandId.makeUnsafe("v2-command"),
-        messageId: MessageId.makeUnsafe("v2-message"),
+        commandId: CommandId.make("v2-command"),
+        messageId: MessageId.make("v2-message"),
         createdAt: "2026-01-01T00:00:01.000Z",
         modelSelection,
         text: "Explicit V2 action",
@@ -89,9 +89,9 @@ describe("mobile existing-thread command builder", () => {
   );
   it("uses the admission submission and preserves thread modes", () => {
     const command = buildMobileExistingThreadMessageSubmitCommand({
-      commandId: CommandId.makeUnsafe("command-1"),
+      commandId: CommandId.make("command-1"),
       createdAt: "2026-01-01T00:00:01.000Z",
-      messageId: MessageId.makeUnsafe("message-1"),
+      messageId: MessageId.make("message-1"),
       modelSelection: { provider: "claudeAgent", model: "sonnet" },
       text: "Continue this thread",
       thread: makeThread(),

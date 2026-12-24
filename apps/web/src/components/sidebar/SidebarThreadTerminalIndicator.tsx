@@ -9,7 +9,7 @@ import {
 } from "../../stores/terminal/terminalLiveness.store";
 import {
   useThreadHasAgentWorking,
-  useThreadNeedsAgentApproval,
+  useThreadAgentPrompt,
 } from "../../stores/terminal/terminalAgentStatus.store";
 import {
   hasPendingIdleWarning,
@@ -34,6 +34,10 @@ const AGENT_APPROVAL_STATUS: TerminalStatusIndicator = {
   colorClass: "text-warning",
   pulse: true,
 };
+const AGENT_PROMPTS = {
+  "needs-approval": AGENT_APPROVAL_STATUS,
+  "needs-input": { ...AGENT_APPROVAL_STATUS, label: "Terminal agent has a question" },
+};
 const AGENT_WORKING_STATUS: TerminalStatusIndicator = {
   label: "Terminal agent working",
   colorClass: "text-info-foreground",
@@ -41,7 +45,7 @@ const AGENT_WORKING_STATUS: TerminalStatusIndicator = {
 };
 
 /**
- * The row's terminal glyph. Agent approval and verified work win across all panes; then finished
+ * The row's terminal glyph. Agent prompts and verified work win across all panes; then finished
  * terminal work (`finished`, in Needs you), followed by live terminal inventory (plan §11.2).
  */
 export function SidebarThreadTerminalIndicator({
@@ -58,13 +62,13 @@ export function SidebarThreadTerminalIndicator({
     useShallow((state) => selectThreadSurfacePanes(state, threadId)),
   );
   const liveness = livenessForThreadPanes(threadLiveness, panes);
-  const needsApproval = useThreadNeedsAgentApproval(threadId);
+  const promptState = useThreadAgentPrompt(threadId);
   const agentWorking = useThreadHasAgentWorking(threadId);
   // Read on every render; the refresh only schedules renders while a countdown is visible.
   const now = Date.now();
   useLivenessRefresh(finished === null && hasPendingIdleWarning(liveness, now));
   const status =
-    (needsApproval ? AGENT_APPROVAL_STATUS : null) ??
+    (promptState ? AGENT_PROMPTS[promptState] : null) ??
     (agentWorking ? AGENT_WORKING_STATUS : null) ??
     finished ??
     terminalStatusFromLiveness(liveness, now);

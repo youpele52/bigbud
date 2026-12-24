@@ -12,7 +12,7 @@ describe("internal text-generation activity", () => {
       "user-turn-bound",
       "title-stage",
     ].map((kind) => ({
-      id: EventId.makeUnsafe(`fixture:${kind}`),
+      id: EventId.make(`fixture:${kind}`),
       kind: `text-generation.${kind}`,
       tone: "info",
       summary: "Internal generation metadata",

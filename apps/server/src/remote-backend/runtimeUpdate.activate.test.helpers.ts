@@ -5,7 +5,7 @@
  */
 import { dirname, join } from "node:path";
 import { Deferred, Effect, Layer, ManagedRuntime } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   makeRuntimeMaintenanceGate,

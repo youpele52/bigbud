@@ -84,6 +84,8 @@ mod retirement;
 #[path = "terminal_host.rs"]
 mod terminal_host;
 #[cfg(unix)]
+pub(crate) use terminal_host::upgrade::DecodedHost;
+#[cfg(unix)]
 #[path = "transfer.rs"]
 mod transfer;
 #[cfg(unix)]
@@ -104,6 +106,8 @@ mod workspace_handlers;
 mod workspace_patch;
 #[path = "workspace_receipt.rs"]
 mod workspace_receipt;
+#[path = "workspace_scoped.rs"]
+pub(crate) mod workspace_scoped;
 #[path = "workspace_watch_handlers.rs"]
 mod workspace_watch_handlers;
 
@@ -169,10 +173,7 @@ use protocol_helpers::{
 };
 pub use search::PreparedSearch;
 
-/// How long a terminal process result (state, exit code, output watermark)
-/// and an accepted-operation identity are kept. Long enough to survive a
-/// laptop sleep; retained output stays bounded by the per-operation and
-/// journal byte caps, and running work never expires.
+/// Keep completed results and identities across sleep, subject to byte caps; running work never expires.
 const PROCESS_RESULT_RETENTION: Duration = Duration::from_secs(24 * 60 * 60);
 const ACCEPTED_OPERATION_RETENTION: Duration = PROCESS_RESULT_RETENTION;
 const MAX_ACCEPTED_OPERATIONS: usize = 256;
@@ -226,6 +227,7 @@ pub enum SessionError {
 
 pub struct AgentSession {
     ready: bool,
+    scoped_files: workspace_scoped::ScopedFiles,
     accepting_work: bool,
     accepted_operations: HashMap<String, AcceptedOperation>,
     process_operations: OperationRegistry,
@@ -300,6 +302,7 @@ impl AgentSession {
     ) -> Self {
         Self {
             ready: false,
+            scoped_files: Default::default(),
             accepting_work: true,
             accepted_operations: HashMap::new(),
             process_operations: OperationRegistry::new(
@@ -346,22 +349,6 @@ impl AgentSession {
         let host = HostLifecycle::new(&self.agent_epoch, state_root, options);
         self.terminal_host = Some(Arc::clone(&host));
         host
-    }
-
-    /// Enables terminal lifecycle for a supervisor (`--supervisor`): screens, spools under
-    /// `state_root`, policy and notices. `local_desktop_host` adds `terminal.local-launch`.
-    pub fn enable_terminal_lifecycle(
-        &mut self,
-        state_root: &std::path::Path,
-        local_desktop_host: bool,
-    ) {
-        let _host = self.enable_terminal_host(
-            Some(state_root),
-            HostOptions {
-                local_desktop_host,
-                ..HostOptions::default()
-            },
-        );
     }
 
     fn has_managed_service_account(&self) -> bool {

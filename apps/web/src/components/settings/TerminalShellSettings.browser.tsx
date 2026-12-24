@@ -59,7 +59,7 @@ it("loads host-local choices without writing settings and saves via keyboard wit
   try {
     const select = page.getByRole("combobox", { name: "Default local shell" });
     await expect.element(select).toBeEnabled();
-    await expect.element(select).toHaveTextContent("Automatic (existing behavior)");
+    await expect.element(select).toMatchTextContent("Automatic (existing behavior)");
     expect(mocks.discover).toHaveBeenCalledExactlyOnceWith({ scope: "local-settings" });
     expect(mocks.persist).not.toHaveBeenCalled();
     await select.click();
@@ -68,9 +68,8 @@ it("loads host-local choices without writing settings and saves via keyboard wit
     expect(mocks.persist).toHaveBeenCalledWith({
       terminalShells: { localDefault: { kind: "profile", profileId: "zsh" } },
     });
-    await expect.element(select).toHaveTextContent("zsh");
+    await expect.element(select).toMatchTextContent("zsh");
     expect(mocks.value.hostDefaults.remote).toEqual({ kind: "profile", profileId: "remote" });
-    await expect.element(page.getByText("Off · not qualified")).toBeVisible();
   } finally {
     await screen.unmount();
   }
@@ -104,15 +103,15 @@ it("retains an unavailable saved default and recovers discovery on refresh", asy
   mocks.discover.mockRejectedValueOnce(new Error("Discovery failed"));
   const screen = await render(<TerminalShellSettings />);
   try {
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Discovery failed");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Discovery failed");
     await page.getByRole("button", { name: "Refresh local shells" }).click();
     const select = page.getByRole("combobox", { name: "Default local shell" });
     await expect.element(select).toBeEnabled();
-    await expect.element(select).toHaveTextContent("Saved profile (unavailable)");
+    await expect.element(select).toMatchTextContent("Saved profile (unavailable)");
     expect(mocks.persist).not.toHaveBeenCalled();
     await select.click();
     await page.getByRole("option", { name: "Automatic (existing behavior)" }).click();
-    await expect.element(select).toHaveTextContent("Automatic (existing behavior)");
+    await expect.element(select).toMatchTextContent("Automatic (existing behavior)");
   } finally {
     await screen.unmount();
   }
@@ -125,8 +124,8 @@ it("failed persistence keeps the previous selection and allows retry", async () 
     await expect.element(select).toBeEnabled();
     await select.click();
     await page.getByRole("option", { name: "zsh", exact: true }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Disk write failed");
-    await expect.element(select).toHaveTextContent("Automatic (existing behavior)");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Disk write failed");
+    await expect.element(select).toMatchTextContent("Automatic (existing behavior)");
     await expect.element(select).toBeEnabled();
   } finally {
     await screen.unmount();

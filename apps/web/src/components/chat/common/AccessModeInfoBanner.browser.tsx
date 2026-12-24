@@ -29,7 +29,7 @@ describe("AccessModeInfoBanner", () => {
     await screen.rerender(
       <AccessModeInfoBanner {...props} accessModeChangeId={1} runtimeMode="auto-accept-edits" />,
     );
-    await expect.element(status).toHaveTextContent("Access: Auto-accept edits");
+    await expect.element(status).toMatchTextContent("Access: Auto-accept edits");
     await expect.element(status).toHaveClass("bg-transparent");
     await expect.element(status).not.toHaveClass("bg-warning/4");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("AccessModeInfoBanner", () => {
     );
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("bounded canonical file edits");
+      .toMatchTextContent("bounded canonical file edits");
 
     await screen.rerender(
       <AccessModeInfoBanner

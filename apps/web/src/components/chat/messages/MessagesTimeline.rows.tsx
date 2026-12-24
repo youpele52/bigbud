@@ -6,6 +6,7 @@ import type {
   ChatFileAttachment,
   ChatImageAttachment,
   ChatPathAttachment,
+  ChatProjectAttachment,
 } from "../../../models/types/app.types";
 import { SubagentsCard } from "../agents/SubagentsCard";
 import { ProposedPlanCard } from "../plan/ProposedPlanCard";
@@ -39,7 +40,7 @@ import { ActivityAccordion } from "../common/ActivityAccordion";
 import {
   UserFileReferenceChips,
   UserFileSourcePaths,
-  UserThreadReferenceChips,
+  UserReferenceChips,
 } from "./MessagesTimeline.userAttachments";
 
 export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProps) {
@@ -92,12 +93,35 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
         <SubagentsCard agents={row.agents} presentation="accordion" accordion={accordion} />
       ) : null}
       {row.kind === "html-render" && <HtmlRenderFrame content={row.content} />}
+      {row.kind === "maintenance-result" && (
+        <div
+          className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2"
+          data-maintenance-result="true"
+        >
+          <span className="shrink-0 pt-0.5 text-xs font-medium text-muted-foreground">
+            Maintenance
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs leading-5 text-foreground/85">{row.summary}</p>
+            <p className="text-xs text-muted-foreground/70">
+              {row.outcome === "verified-resolved"
+                ? "Resolved"
+                : row.outcome === "waiting-for-activation"
+                  ? "Waiting for activation"
+                  : row.outcome === "blocked"
+                    ? "Unable to continue"
+                    : "Needs review"}
+            </p>
+          </div>
+        </div>
+      )}
       {row.kind === "work" && (
         <MessagesTimelineWorkGroup
           row={row}
           isExpanded={expandedWorkGroups[row.id] ?? false}
           onToggleWorkGroup={onToggleWorkGroup}
           executionTargetId={workspaceExecutionTargetId}
+          workspaceRoot={markdownCwd ?? workspaceRoot}
           accordion={accordion}
           activityAccordionOpenById={activityAccordionOpenById}
           onSetActivityAccordionOpen={onSetActivityAccordionOpen}
@@ -117,6 +141,9 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
           const userThreadReferences = allAttachments.filter(
             (a): a is Extract<(typeof allAttachments)[number], { type: "thread" }> =>
               a.type === "thread",
+          );
+          const userProjectReferences = allAttachments.filter(
+            (a): a is ChatProjectAttachment => a.type === "project",
           );
           const userFileReferences = allAttachments.filter(
             (a): a is ChatFileAttachment | ChatPathAttachment =>
@@ -212,7 +239,10 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
                   markdownCwd={markdownCwd}
                   resolvedTheme={resolvedTheme}
                 />
-                <UserThreadReferenceChips threads={userThreadReferences} />
+                <UserReferenceChips
+                  threads={userThreadReferences}
+                  projects={userProjectReferences}
+                />
                 <UserFileSourcePaths
                   files={userFilesWithSourcePath}
                   markdownCwd={markdownCwd}

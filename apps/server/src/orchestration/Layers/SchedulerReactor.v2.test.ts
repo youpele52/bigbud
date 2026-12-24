@@ -27,14 +27,14 @@ for (const { admitted, mode } of [false, true].flatMap((admitted) =>
       Effect.scoped(
         Effect.gen(function* () {
           const repository = yield* AutomationScheduleRepository;
-          const automationId = AutomationId.makeUnsafe(`v2-schedule-${admitted}`);
-          const threadId = ThreadId.makeUnsafe(`v2-schedule-${admitted}`);
+          const automationId = AutomationId.make(`v2-schedule-${admitted}`);
+          const threadId = ThreadId.make(`v2-schedule-${admitted}`);
           const run: AutomationRun = {
-            runId: AutomationRunId.makeUnsafe(`v2-run-${admitted}`),
+            runId: AutomationRunId.make(`v2-run-${admitted}`),
             automationId,
             threadId,
-            messageId: MessageId.makeUnsafe(`v2-message-${admitted}`),
-            commandId: CommandId.makeUnsafe(`v2-command-${admitted}`),
+            messageId: MessageId.make(`v2-message-${admitted}`),
+            commandId: CommandId.make(`v2-command-${admitted}`),
             triggerKind: "scheduled",
             scheduledFor: "2026-09-30T00:00:00.000Z",
             startedAt: "2026-09-30T00:00:00.000Z",
@@ -46,7 +46,7 @@ for (const { admitted, mode } of [false, true].flatMap((admitted) =>
           };
           yield* repository.create({
             automationId,
-            projectId: ProjectId.makeUnsafe("v2-project"),
+            projectId: ProjectId.make("v2-project"),
             targetThreadId: threadId,
             title: "V2 task",
             prompt: "Synthetic task",

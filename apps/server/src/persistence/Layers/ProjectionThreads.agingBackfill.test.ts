@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import {
@@ -72,7 +72,7 @@ it.effect("persists bounded event progress and does not overwrite a concurrent l
       assert.equal(cursor?.observed_revision, ORGANIZATION_AGE_PAGE_SIZE);
       assert.equal((yield* ageRow("many"))?.provenance, "pending");
       yield* makeSetThreadOrganization(sql)({
-        threadId: ThreadId.makeUnsafe("many"),
+        threadId: ThreadId.make("many"),
         reason: "move",
         source: "deliberate",
         organization: {

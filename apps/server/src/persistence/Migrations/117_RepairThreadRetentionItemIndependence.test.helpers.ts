@@ -1,6 +1,6 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { insertProjectionThreadParent } from "../Layers/ProjectionThread.test.helpers.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -46,7 +46,7 @@ export const seedLegacyRetentionItem = Effect.fn("seedLegacyRetentionItem")(func
   const sql = yield* SqlClient.SqlClient;
   yield* insertProjectionThreadParent({
     sql,
-    threadId: ThreadId.makeUnsafe(threadId),
+    threadId: ThreadId.make(threadId),
     projectId: "retention-project",
     createdAt: oldAt,
   });

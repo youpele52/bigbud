@@ -1,5 +1,5 @@
 import { IsoDateTime, MessageId, ThreadId, TrimmedNonEmptyString } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect } from "effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -105,7 +105,7 @@ export interface ProjectionThreadWatchRepositoryShape {
   >;
 }
 
-export class ProjectionThreadWatchRepository extends ServiceMap.Service<
+export class ProjectionThreadWatchRepository extends Context.Service<
   ProjectionThreadWatchRepository,
   ProjectionThreadWatchRepositoryShape
 >()("t3/persistence/Services/ProjectionThreadWatches/ProjectionThreadWatchRepository") {}

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 
 import { runMetadataGenerationAttempt } from "../../git/Layers/MetadataTextGeneration.ts";
@@ -19,7 +21,10 @@ import {
   MetadataCoordinatorError,
   type MetadataCoordinatorDependencies,
 } from "./ThreadMetadataGeneration.coordinator.types.ts";
-import { metadataExecutionFingerprint } from "./ThreadMetadataGeneration.policy.ts";
+import {
+  METADATA_GENERATION_LIMITS,
+  metadataExecutionFingerprint,
+} from "./ThreadMetadataGeneration.policy.ts";
 import { metadataTitleAdapter } from "./ThreadMetadataGeneration.title.ts";
 import { metadataSummaryAdapter } from "./ThreadMetadataGeneration.summary.ts";
 
@@ -68,14 +73,12 @@ export const executeMetadataAuxiliary = Effect.fn("executeMetadataAuxiliary")(fu
     return yield* new MetadataCoordinatorError({
       detail: "Retained attempt stage is inconsistent.",
     });
-  const settings = yield* host.providerSettings(context, decoded.path);
-  if (!settings) {
-    yield* r.settleAttempt({ attempt, state: "unavailable", at: host.now() });
-    return;
-  }
   const operation =
     context.operation === "title" ? "generateThreadTitle" : "generateThreadElevatorSummary";
   let claimWon = false;
+  // Set only by the identity and admission checks below, never by a provider runner: a failed
+  // provider start may hold resources, so it settles at once and leaves the fallback its turn.
+  let checkMayRecover = false;
   const beforeDispatch = Effect.fn("metadata.claimAuxiliaryDispatch")(function* () {
     yield* host
       .withDispatchAdmission(
@@ -86,6 +89,7 @@ export const executeMetadataAuxiliary = Effect.fn("executeMetadataAuxiliary")(fu
             return yield* new TextGenerationError({
               operation,
               detail: "Dispatch claim refused.",
+              kind: "invalid-input",
               metadataOutcome: "unavailable",
             });
           }
@@ -93,6 +97,14 @@ export const executeMetadataAuxiliary = Effect.fn("executeMetadataAuxiliary")(fu
         }),
       )
       .pipe(
+        Effect.tapError((error) =>
+          Effect.sync(() => {
+            checkMayRecover =
+              error._tag === "TextGenerationError" &&
+              error.metadataOutcome === "unavailable" &&
+              error.kind !== "invalid-input";
+          }),
+        ),
         Effect.mapError((error) =>
           error._tag === "TextGenerationError"
             ? error
@@ -110,29 +122,62 @@ export const executeMetadataAuxiliary = Effect.fn("executeMetadataAuxiliary")(fu
         metadataOutcome: "unavailable",
       });
   });
-  const outcome = yield* runMetadataGenerationAttempt<{ title?: string; summary?: string }>({
-    operation,
-    attempt: {
-      selection: decoded.path.selection,
-      executionTarget: decoded.path.executionTarget,
-      providerSettings: settings,
-      beforeDispatch,
-    },
-    ...(context.operation === "title" ? { titleSeed: context.titleSeed } : {}),
-    generate: (metadataAttempt) =>
-      context.operation === "title"
-        ? metadataTitleAdapter
-            .generate(textGeneration, context, metadataAttempt)
-            .pipe(Effect.map((title) => ({ title })))
-        : metadataSummaryAdapter
-            .generate(textGeneration, context, metadataAttempt)
-            .pipe(Effect.map((summary) => ({ summary }))),
-  }).pipe(Effect.result);
+  const submit = Effect.fn("metadata.submitAuxiliary")(function* () {
+    checkMayRecover = false;
+    const settings = yield* host.providerSettings(context, decoded.path);
+    if (!settings) {
+      checkMayRecover = true;
+      return Result.fail(
+        new TextGenerationError({
+          operation,
+          detail: "The captured provider identity could not be confirmed.",
+          metadataOutcome: "unavailable",
+        }),
+      );
+    }
+    return yield* runMetadataGenerationAttempt<{ title?: string; summary?: string }>({
+      operation,
+      attempt: {
+        selection: decoded.path.selection,
+        accountIdentity: decoded.path.accountIdentity,
+        transport: decoded.path.transport,
+        executionTarget: decoded.path.executionTarget,
+        providerSettings: settings,
+        beforeDispatch,
+      },
+      ...(context.operation === "title" ? { titleSeed: context.titleSeed } : {}),
+      generate: (metadataAttempt) =>
+        context.operation === "title"
+          ? metadataTitleAdapter
+              .generate(textGeneration, context, metadataAttempt)
+              .pipe(Effect.map((title) => ({ title })))
+          : metadataSummaryAdapter
+              .generate(textGeneration, context, metadataAttempt)
+              .pipe(Effect.map((summary) => ({ summary }))),
+    }).pipe(Effect.result);
+  });
+  const startedAt = yield* Clock.currentTimeMillis;
+  let outcome = yield* submit();
+  const refusedBeforeDispatch = () =>
+    !claimWon && outcome._tag === "Failure" && outcome.failure.metadataOutcome === "unavailable";
+  // Admission checks have short deadlines that a busy machine can miss. Repeat only the
+  // checks, and only while this exact attempt is still prepared: a won claim, another
+  // worker or a retired job ends the loop, so a retry can never submit work twice.
+  for (const delay of dependencies.preflightRetryDelaysMs ??
+    METADATA_GENERATION_LIMITS.preflightRetryDelaysMs) {
+    if (!checkMayRecover || !refusedBeforeDispatch()) break;
+    const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
+    if (elapsed + delay > METADATA_GENERATION_LIMITS.preflightRetryWindowMs) break;
+    yield* Effect.sleep(delay);
+    const current = (yield* r.listAttempts(job.jobId)).find((a) => a.attemptId === attemptId);
+    if (current?.state !== "prepared" || current.revision !== attempt.revision) return;
+    outcome = yield* submit();
+  }
   // A definitive preflight refusal can settle only this exact still-prepared revision.
   // A winning dispatch changes that revision/state, so a loser cannot settle its work.
   // Lost responses stay unknown; they never acquire this unavailable-only escape hatch.
   if (!claimWon) {
-    if (outcome._tag === "Failure" && outcome.failure.metadataOutcome === "unavailable")
+    if (refusedBeforeDispatch())
       yield* r.settleAttempt({ attempt, state: "unavailable", at: host.now() });
     return;
   }

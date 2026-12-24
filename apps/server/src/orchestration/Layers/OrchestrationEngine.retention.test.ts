@@ -15,7 +15,7 @@ import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
 import { OrchestrationEngineLive } from "./OrchestrationEngine.ts";
 import { OrchestrationProjectionPipelineLive } from "./ProjectionPipeline.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 const oldAt = "2026-01-01T00:00:00.000Z";
 const cutoffAt = "2026-02-01T00:00:00.000Z";
@@ -49,11 +49,11 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
       runtime.runPromise(effect as Effect.Effect<A, E, never>);
     const engine = await run(Effect.service(OrchestrationEngineService));
     const repository = await run(Effect.service(ThreadRetentionRepository));
-    const projectId = ProjectId.makeUnsafe("retention-command-project");
+    const projectId = ProjectId.make("retention-command-project");
     await run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("retention-project-create"),
+        commandId: CommandId.make("retention-project-create"),
         projectId,
         title: "Retention",
         workspaceRoot: "/tmp/retention-command",
@@ -66,8 +66,8 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
       await run(
         engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe(`create-${threadId}`),
-          threadId: ThreadId.makeUnsafe(threadId),
+          commandId: CommandId.make(`create-${threadId}`),
+          threadId: ThreadId.make(threadId),
           projectId,
           title: threadId,
           modelSelection: { provider: "codex", model: "gpt-5.4" },
@@ -79,11 +79,11 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
         }),
       );
     }
-    const retentionChildId = ThreadId.makeUnsafe("retention-duplicate-child");
+    const retentionChildId = ThreadId.make("retention-duplicate-child");
     await run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("create-retention-duplicate-child"),
+        commandId: CommandId.make("create-retention-duplicate-child"),
         threadId: retentionChildId,
         projectId,
         title: "Retention child",
@@ -93,7 +93,7 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("retention-duplicate"),
+          threadId: ThreadId.make("retention-duplicate"),
           projectId,
           title: "retention-duplicate",
         },
@@ -115,12 +115,12 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
         runId: "retention-command-run",
         candidates: [
           {
-            threadId: ThreadId.makeUnsafe("retention-race"),
+            threadId: ThreadId.make("retention-race"),
             lastActivityAt: oldAt,
             deletionCommandId: "retention-race-command",
           },
           {
-            threadId: ThreadId.makeUnsafe("retention-duplicate"),
+            threadId: ThreadId.make("retention-duplicate"),
             lastActivityAt: oldAt,
             deletionCommandId: "retention-duplicate-command",
           },
@@ -139,8 +139,8 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
 
     const raceCommand = {
       type: "thread.retention-delete" as const,
-      commandId: CommandId.makeUnsafe("retention-race-command"),
-      threadId: ThreadId.makeUnsafe("retention-race"),
+      commandId: CommandId.make("retention-race-command"),
+      threadId: ThreadId.make("retention-race"),
       runId: "retention-command-run",
       expectedLastActivityAt: oldAt,
       cutoffAt,
@@ -156,8 +156,8 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
 
     const duplicateCommand = {
       ...raceCommand,
-      commandId: CommandId.makeUnsafe("retention-duplicate-command"),
-      threadId: ThreadId.makeUnsafe("retention-duplicate"),
+      commandId: CommandId.make("retention-duplicate-command"),
+      threadId: ThreadId.make("retention-duplicate"),
     };
     assert.isTrue(
       await run(engine.threadDeletion!.acquireFence(duplicateCommand.threadId, "single")),
@@ -188,7 +188,7 @@ it("claims in the command transaction, safely skips races, and deduplicates comm
       Effect.exit(
         engine.dispatch({
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("retention-late-session"),
+          commandId: CommandId.make("retention-late-session"),
           threadId: duplicateCommand.threadId,
           session: {
             threadId: duplicateCommand.threadId,

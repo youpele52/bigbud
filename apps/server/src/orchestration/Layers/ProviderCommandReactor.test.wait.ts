@@ -1,6 +1,7 @@
 export async function waitFor(
   predicate: () => boolean | Promise<boolean>,
-  timeoutMs = 2000,
+  // Only bounds a real failure: a project deletion alone takes about 2 s, longer on a busy machine.
+  timeoutMs = 15_000,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   const poll = async (): Promise<void> => {

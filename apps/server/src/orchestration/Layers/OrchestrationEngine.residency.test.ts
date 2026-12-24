@@ -7,6 +7,7 @@ import {
 } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
+import { operation } from "../QueuedPromptPolicy.test.helpers.ts";
 import { isThreadResidentWorkIdle, makeThreadResidency } from "./OrchestrationEngine.residency.ts";
 
 const at = "2026-11-18T00:00:00.000Z";
@@ -14,8 +15,8 @@ const bounds = { maxResidentThreads: 3, idleTtlMs: 1_000, minResidencyMs: 100, b
 
 function thread(id: string, overrides: Partial<OrchestrationThread> = {}): OrchestrationThread {
   return {
-    id: ThreadId.makeUnsafe(id),
-    projectId: ProjectId.makeUnsafe("residency-project"),
+    id: ThreadId.make(id),
+    projectId: ProjectId.make("residency-project"),
     title: id,
     elevatorSummary: null,
     elevatorSummaryMessageCount: 0,
@@ -51,23 +52,28 @@ describe("read-model residency", () => {
   it("keeps every thread that carries work a restart would resume", () => {
     const session = (status: "ready" | "running" | "stopped", activeTurnId: string | null = null) =>
       ({
-        threadId: ThreadId.makeUnsafe("t"),
+        threadId: ThreadId.make("t"),
         status,
         providerName: "codex",
         runtimeMode: "full-access",
-        activeTurnId: activeTurnId === null ? null : TurnId.makeUnsafe(activeTurnId),
+        activeTurnId: activeTurnId === null ? null : TurnId.make(activeTurnId),
         lastError: null,
         updatedAt: at,
       }) as OrchestrationThread["session"];
     expect(isThreadResidentWorkIdle(thread("idle"))).toBe(true);
     expect(isThreadResidentWorkIdle(thread("stopped", { session: session("stopped") }))).toBe(true);
+    const finished = operation({ state: "completed" });
+    expect(
+      isThreadResidentWorkIdle(thread("finished", { pendingTurnControlOperation: finished })),
+    ).toBe(true);
     for (const busy of [
+      thread("ambiguous", { pendingTurnControlOperation: operation({ state: "ambiguous" }) }),
       thread("ready", { session: session("ready") }),
       thread("running", { session: session("running", "turn") }),
       thread("pinned", { pinnedAt: at }),
       thread("deleting", { deletingAt: at }),
       thread("pending", {
-        pendingTurnStart: { messageId: MessageId.makeUnsafe("m"), requestedAt: at },
+        pendingTurnStart: { messageId: MessageId.make("m"), requestedAt: at },
       }),
       thread("queued", { queuedPrompts: [{ id: "q" }] as never }),
       thread("recovery", { recovery: {} as never }),
@@ -86,7 +92,7 @@ describe("read-model residency", () => {
     const threads = [thread("a"), thread("b")];
     residency.selectCandidates(threads); // first seen at 0
     now = 500;
-    residency.touch(ThreadId.makeUnsafe("b"));
+    residency.touch(ThreadId.make("b"));
     now = 1_200;
     expect(residency.selectCandidates(threads)).toEqual(["a"]);
     now = 1_600;
@@ -101,7 +107,7 @@ describe("read-model residency", () => {
     now = 50;
     expect(residency.selectCandidates(threads)).toEqual([]);
     now = 200;
-    residency.touch(ThreadId.makeUnsafe("a"));
+    residency.touch(ThreadId.make("a"));
     // Five resident against a bound of three: the two least recently used go.
     expect(residency.selectCandidates(threads)).toEqual(["b", "c"]);
   });

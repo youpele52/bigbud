@@ -19,7 +19,7 @@ for (const boundary of ["ack", "SQL-result"] as const) {
       const consent = new V2ConsentAuthority(settings);
       const shared = new OpencodeV2Runtime(sharedV2FixtureOptions(runtime, http, consent));
       const repair = vi.spyOn(shared, "scheduleRepair").mockImplementation(() => {});
-      const threadId = ThreadId.makeUnsafe(`admission-consent-${boundary}`);
+      const threadId = ThreadId.make(`admission-consent-${boundary}`);
       const entered = deferred<void>(),
         release = deferred<void>();
       http.autoComplete = false;
@@ -60,7 +60,7 @@ for (const boundary of ["ack", "SQL-result"] as const) {
         try {
           const pending = shared.send({
             threadId,
-            requestMessageId: MessageId.makeUnsafe("original-operation"),
+            requestMessageId: MessageId.make("original-operation"),
             input: "Synthetic admission",
           });
           const rejected = expect(pending).rejects.toThrow();

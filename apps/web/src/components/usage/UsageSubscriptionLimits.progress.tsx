@@ -12,18 +12,17 @@ import {
   remainingAllowanceColor,
   remainingAllowancePercent,
 } from "./UsageSubscriptionLimits.logic";
-import { formatSubscriptionTimestamp } from "./UsageSubscriptionLimits.timestamp";
 
 /** Displays the same remaining-allowance semantics for quota windows and extra spending caps. */
 export function UsageSubscriptionLimitProgress({
   label,
   utilization,
-  resetAt,
+  resetLabel,
   description,
 }: {
   readonly label: string;
   readonly utilization: number;
-  readonly resetAt?: string | undefined;
+  readonly resetLabel?: string | undefined;
   readonly description?: string | undefined;
 }) {
   const remaining = remainingAllowancePercent(utilization);
@@ -50,10 +49,8 @@ export function UsageSubscriptionLimitProgress({
         <ProgressTrack>
           <ProgressIndicator style={{ backgroundColor: remainingAllowanceColor(remaining) }} />
         </ProgressTrack>
-        {resetAt ? (
-          <div className="text-xs text-muted-foreground">
-            Resets {formatSubscriptionTimestamp(resetAt)}
-          </div>
+        {resetLabel ? (
+          <div className="text-xs text-muted-foreground">Resets {resetLabel}</div>
         ) : null}
         {description ? <div className="text-xs text-muted-foreground">{description}</div> : null}
       </TooltipTrigger>

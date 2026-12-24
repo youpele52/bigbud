@@ -10,7 +10,7 @@ export function codexSessionEvent(
   message: string,
 ): ProviderEvent {
   return {
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind,
     provider: "codex",
     threadId: context.session.threadId,

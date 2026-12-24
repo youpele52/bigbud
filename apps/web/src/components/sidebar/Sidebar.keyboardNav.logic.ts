@@ -2,11 +2,14 @@ import { useEffect } from "react";
 import { type ThreadId, type ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import { isTerminalFocused } from "../../lib/terminalFocus";
 import {
-  resolveShortcutCommand,
   shouldShowThreadJumpHints,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
 } from "../../models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "../keybindings/shortcutDispatchCoordinator";
 import { resolveAdjacentThreadId } from "./Sidebar.logic";
 
 interface UseSidebarKeyboardNavOptions {
@@ -49,7 +52,7 @@ export function useSidebarKeyboardNav({
         return;
       }
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         platform,
         context: getShortcutContext(),
       });
@@ -98,12 +101,12 @@ export function useSidebarKeyboardNav({
       updateThreadJumpHintsVisibility(false);
     };
 
-    window.addEventListener("keydown", onWindowKeyDown, { capture: true });
+    const unregister = registerWindowShortcutHandler(onWindowKeyDown);
     window.addEventListener("keyup", onWindowKeyUp, { capture: true });
     window.addEventListener("blur", onWindowBlur);
 
     return () => {
-      window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
+      unregister();
       window.removeEventListener("keyup", onWindowKeyUp, { capture: true });
       window.removeEventListener("blur", onWindowBlur);
     };

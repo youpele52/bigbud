@@ -163,7 +163,7 @@ export const ServerSetThreadRetentionPolicyInput = Schema.Union([
 ]);
 export type ServerSetThreadRetentionPolicyInput = typeof ServerSetThreadRetentionPolicyInput.Type;
 
-export class ServerThreadRetentionError extends Schema.TaggedErrorClass<ServerThreadRetentionError>()(
+export class ServerThreadRetentionError extends Schema.TaggedError<ServerThreadRetentionError>()(
   "ServerThreadRetentionError",
   {
     code: Schema.Literals([

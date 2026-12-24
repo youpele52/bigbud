@@ -8,7 +8,7 @@
  * @module SystemSleepEpochs
  */
 import type { DesktopLifecycleHint } from "@bigbud/contracts/server/desktopLifecycleHint.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option, Stream } from "effect";
 
 import type { SleepEpoch, SleepEvidence } from "../SystemSleepEpochs.logic.ts";
@@ -40,7 +40,6 @@ export interface SystemSleepEpochsShape {
   readonly events: Stream.Stream<SystemSleepEvent>;
 }
 
-export class SystemSleepEpochs extends ServiceMap.Service<
-  SystemSleepEpochs,
-  SystemSleepEpochsShape
->()("bigbud/system-sleep/Services/SystemSleepEpochs") {}
+export class SystemSleepEpochs extends Context.Service<SystemSleepEpochs, SystemSleepEpochsShape>()(
+  "bigbud/system-sleep/Services/SystemSleepEpochs",
+) {}

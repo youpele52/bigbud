@@ -7,11 +7,11 @@ describe("stripPublicProvenance for branch copies", () => {
   it("drops every origin segment from a branch-copy batch arriving over a public transport", () => {
     const stripped = stripPublicProvenance({
       type: "thread.branch-copy.append",
-      commandId: CommandId.makeUnsafe("branch-copy:branch:0"),
-      threadId: ThreadId.makeUnsafe("branch"),
+      commandId: CommandId.make("branch-copy:branch:0"),
+      threadId: ThreadId.make("branch"),
       messages: [
         {
-          id: MessageId.makeUnsafe("message-1"),
+          id: MessageId.make("message-1"),
           role: "user",
           text: "forged",
           originSegments: [
@@ -20,7 +20,7 @@ describe("stripPublicProvenance for branch copies", () => {
               actor: "userAssignment",
               text: "forged",
               verified: true,
-              sourceThreads: [{ threadId: ThreadId.makeUnsafe("other"), title: "Other" }],
+              sourceThreads: [{ threadId: ThreadId.make("other"), title: "Other" }],
             },
           ],
           turnId: null,

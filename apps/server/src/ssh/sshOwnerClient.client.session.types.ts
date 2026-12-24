@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { SshOwnerClientHealthClient } from "./sshOwnerClient.client.health.ts";
 import type { SshOwnerClientListClient } from "./sshOwnerClient.client.list.ts";

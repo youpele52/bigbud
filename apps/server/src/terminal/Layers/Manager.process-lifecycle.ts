@@ -62,6 +62,7 @@ export interface ProcessLifecycleContext {
   workSink?: TerminalManagerOptions["workSink"];
   shellIntegrationEnv?: TerminalManagerOptions["shellIntegrationEnv"];
   remoteAgentHookFiles?: TerminalManagerOptions["remoteAgentHookFiles"];
+  remoteShellIntegrationFiles?: TerminalManagerOptions["remoteShellIntegrationFiles"];
   terminalHookLifecycle?: TerminalManagerOptions["terminalHookLifecycle"];
   /** Host-backed session hooks (plan S3); absent in tests that build a bare context. */
   hostHub?: TerminalHostHub | undefined;

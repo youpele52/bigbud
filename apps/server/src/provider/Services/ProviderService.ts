@@ -6,7 +6,7 @@
  * session-scoped calls via `ProviderSessionDirectory`, and exposes one unified
  * provider event stream to callers.
  *
- * Uses Effect `ServiceMap.Service` for dependency injection and returns typed
+ * Uses Effect `Context.Service` for dependency injection and returns typed
  * domain errors for validation, session, codex, and checkpoint workflows.
  *
  * @module ProviderService
@@ -31,7 +31,7 @@ import type {
   ProviderTurnLiveness,
 } from "@bigbud/contracts/orchestration/providerTurnLiveness";
 import type { ProviderStopSubagentInput } from "@bigbud/contracts/server/subagents";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 import type { ProviderServiceError } from "../Errors.ts";
@@ -217,11 +217,20 @@ export interface ProviderServiceShape {
     input: ProviderStopSessionInput,
   ) => Effect.Effect<void, ProviderServiceError>;
 
+  /** Thread deletion: removes the thread's native session data when its adapter supports it. */
+  readonly deleteNativeSession?: (input: { readonly threadId: ThreadId }) => Effect.Effect<void>;
+
   /**
    * List active provider sessions.
    *
    * Aggregates runtime session lists from all registered adapters.
    */
+  /** Return undefined for a session requiring the existing resume/restart path. */
+  readonly setProviderModes?: (
+    session: ProviderSession,
+    modes: Pick<ProviderSessionStartInput, "runtimeMode" | "providerModeSelection"> &
+      Pick<ProviderSendTurnInput, "interactionMode">,
+  ) => Effect.Effect<ProviderSession | undefined, ProviderServiceError>;
   readonly listSessions: () => Effect.Effect<ReadonlyArray<ProviderSession>>;
 
   /** Failure-isolated provider discovery used only by reconciliation. */
@@ -265,6 +274,6 @@ export interface ProviderServiceShape {
 /**
  * ProviderService - Service tag for provider orchestration.
  */
-export class ProviderService extends ServiceMap.Service<ProviderService, ProviderServiceShape>()(
+export class ProviderService extends Context.Service<ProviderService, ProviderServiceShape>()(
   "t3/provider/Services/ProviderService",
 ) {}

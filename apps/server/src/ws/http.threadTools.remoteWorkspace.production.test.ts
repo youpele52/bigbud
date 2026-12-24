@@ -25,8 +25,8 @@ vi.mock("./http.threadTools.remoteWorkspaceTool.ts", async (importOriginal) => (
   runLegacyRemoteWorkspaceTool: vi.fn(async () => ({ tool: "write_text", path: "a" })),
 }));
 
-const threadId = ThreadId.makeUnsafe("thread-production-shell");
-const projectId = ProjectId.makeUnsafe("project-production-shell");
+const threadId = ThreadId.make("thread-production-shell");
+const projectId = ProjectId.make("project-production-shell");
 const target = "ssh:host=devbox&user=root&port=22&transport=direct-ssh";
 const root = "/srv/project";
 

@@ -25,7 +25,7 @@ import {
 function makeContext(overrides?: Partial<TerminalContextDraft>): TerminalContextDraft {
   return {
     id: "context-1",
-    threadId: ThreadId.makeUnsafe("thread-1"),
+    threadId: ThreadId.make("thread-1"),
     terminalId: "default",
     terminalLabel: "Terminal 1",
     lineStart: 12,
@@ -197,6 +197,7 @@ describe("terminalContext", () => {
       "Project: bigbud",
       "Workspace: /Users/youpele/DevWorld/bigbud",
       "Path: apps/web/src/main.ts",
+      "Full path: /Users/youpele/DevWorld/bigbud/apps/web/src/main.ts",
       "Lines: 20-22",
       "",
       "Selected code:",

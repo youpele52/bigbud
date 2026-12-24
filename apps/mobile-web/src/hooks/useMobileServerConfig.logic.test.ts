@@ -80,6 +80,33 @@ describe("mobile server config binding", () => {
     );
   });
 
+  it("does not apply full-authority keybindings notifications to mobile config", () => {
+    const source = fixture();
+    source.emit({ type: "snapshot", config });
+    const previous = source.state();
+    source.emit({
+      type: "keybindingsUpdated",
+      payload: {
+        keybindings: [
+          {
+            command: "search.toggle",
+            shortcut: {
+              key: "k",
+              metaKey: false,
+              ctrlKey: false,
+              shiftKey: false,
+              altKey: false,
+              modKey: true,
+            },
+          },
+        ],
+        keybindingsRevision: 1,
+      },
+    });
+    expect(source.state()).toBe(previous);
+    expect(currentMobileServerConfig(source.state(), source.client, "session-a")).toBe(config);
+  });
+
   it("discards an already queued state update when its subscription is replaced", () => {
     let listener: (event: unknown) => void = vi.fn();
     let apply: (previous: ScopedMobileServerConfig | null) => ScopedMobileServerConfig | null =

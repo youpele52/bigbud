@@ -12,7 +12,7 @@
  * @module EventLogMaintenance.tick
  */
 import { Cause, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { TRACE_RETAIN_ATTRIBUTE } from "../../observability/TracePolicy.ts";
 import type { OrchestrationEventStoreError, ProjectionRepositoryError } from "../Errors.ts";

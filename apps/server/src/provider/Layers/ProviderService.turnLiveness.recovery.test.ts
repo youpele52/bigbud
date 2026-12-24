@@ -28,8 +28,8 @@ function terminalEvent(input: {
   return {
     eventId: input.eventId,
     provider: input.provider,
-    threadId: ThreadId.makeUnsafe("thread-1"),
-    turnId: TurnId.makeUnsafe("turn-1"),
+    threadId: ThreadId.make("thread-1"),
+    turnId: TurnId.make("turn-1"),
     createdAt: "2026-10-29T00:00:00.000Z",
     type: "turn.completed",
     payload: {

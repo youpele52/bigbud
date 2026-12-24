@@ -73,7 +73,7 @@ export const makeMobileSuccessorUpstream = Effect.fn("makeMobileSuccessorUpstrea
 ) {
   const config = yield* ServerConfig,
     owner = yield* BackendInstance;
-  const services = yield* Effect.services<UpstreamServices>();
+  const services = yield* Effect.context<UpstreamServices>();
   return async (
     credential: string,
     signal: AbortSignal,

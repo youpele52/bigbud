@@ -9,8 +9,8 @@ import { TOAST_DURATION_MS } from "./toast.policy";
 const route = vi.hoisted(() => ({ current: "active" as string | null }));
 vi.mock("@tanstack/react-router", () => ({ useParams: () => route.current }));
 
-const activeThread = ThreadId.makeUnsafe("active");
-const otherThread = ThreadId.makeUnsafe("other");
+const activeThread = ThreadId.make("active");
+const otherThread = ThreadId.make("other");
 const focusedCard = () => document.activeElement?.closest<HTMLElement>('[data-slot="toast-popup"]');
 
 function addHiddenToasts() {

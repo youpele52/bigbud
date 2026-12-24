@@ -12,9 +12,9 @@ import {
 function submit(id: string, delivery: "queue" | "auto" = "auto"): OrchestrationCommand {
   return {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`submit-${id}`),
+    commandId: CommandId.make(`submit-${id}`),
     threadId,
-    message: { messageId: MessageId.makeUnsafe(id), text: id },
+    message: { messageId: MessageId.make(id), text: id },
     delivery,
     createdAt: now,
   };
@@ -33,11 +33,11 @@ describe("persisted queue ownership", () => {
       try {
         const engine = await engineFor(first);
         const commands: OrchestrationCommand[] = [
-          ...createCommands(ProjectId.makeUnsafe("project-ownership"), [threadId]),
+          ...createCommands(ProjectId.make("project-ownership"), [threadId]),
           submit("one", "queue"),
           {
             type: "thread.turn-control.set",
-            commandId: CommandId.makeUnsafe("reserve"),
+            commandId: CommandId.make("reserve"),
             threadId,
             operation: reserved,
             createdAt: now,
@@ -58,9 +58,9 @@ describe("persisted queue ownership", () => {
           second.runPromise(
             engine.dispatch({
               type: "thread.queued-prompt.remove",
-              commandId: CommandId.makeUnsafe("remove"),
+              commandId: CommandId.make("remove"),
               threadId,
-              messageId: MessageId.makeUnsafe("one"),
+              messageId: MessageId.make("one"),
               createdAt: now,
             }),
           ),

@@ -97,7 +97,7 @@ describe("Claude approval request lifecycle", () => {
       if (requested.value.requestId === undefined) return;
       yield* adapter.respondToUserInput(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(String(requested.value.requestId)),
+        ApprovalRequestId.make(String(requested.value.requestId)),
         {
           Continue: "Yes",
         },

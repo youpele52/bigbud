@@ -35,7 +35,7 @@ export const ProviderControlsSnapshot = Schema.Struct({
   message: Schema.optional(Schema.String),
 });
 export type ProviderControlsSnapshot = typeof ProviderControlsSnapshot.Type;
-export class ProviderControlsError extends Schema.TaggedErrorClass<ProviderControlsError>()(
+export class ProviderControlsError extends Schema.TaggedError<ProviderControlsError>()(
   "ProviderControlsError",
   { message: TrimmedNonEmptyString },
 ) {}

@@ -124,7 +124,7 @@ export function makeCodexSubagentTracker() {
     const turnId = agent.turnId ?? event.turnId;
     return providerSubagentEvent(
       {
-        eventId: EventId.makeUnsafe(`${event.id}:subagent:${agent.nativeId}`),
+        eventId: EventId.make(`${event.id}:subagent:${agent.nativeId}`),
         provider: "codex",
         threadId: event.threadId,
         createdAt: event.createdAt,

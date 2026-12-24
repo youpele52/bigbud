@@ -32,7 +32,7 @@ function installBackend() {
     listeners,
     publish: (status: DesktopBackendStartupState["status"], nextUrl = url) => {
       url = nextUrl;
-      state = { generation: 2, startedAt: 2, status };
+      state = status === "idle" ? { ...state, status } : { generation: 2, startedAt: 2, status };
       for (const listener of listeners) listener(state);
     },
   };
@@ -87,8 +87,10 @@ describe("desktop socket retry readiness", () => {
     await waitFor(() => expect(second.sent.length).toBeGreaterThan(0));
     welcome(second, 2);
     await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
-    expect(backend.listeners.size).toBe(0);
+    expect(backend.listeners.size).toBe(1);
     stop();
+    await transport.dispose();
+    expect(backend.listeners.size).toBe(0);
   });
 
   it("keeps subscriptions pending after startup failure instead of retrying a dead endpoint", async () => {
@@ -134,6 +136,58 @@ describe("desktop socket retry readiness", () => {
     backend.publish("ready");
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(sockets).toHaveLength(1);
+  });
+
+  it("fences an open session on a new ready generation even without a socket close", async () => {
+    const backend = installBackend();
+    const transport = createTransport(transports);
+    const listener = vi.fn();
+    const stop = transport.subscribe(
+      (client) => client[WS_METHODS.subscribeServerLifecycle]({}),
+      listener,
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const first = getSocket(sockets);
+    first.open();
+    await waitFor(() => expect(first.sent.length).toBeGreaterThan(0));
+    welcome(first, 1);
+    await waitFor(() => expect(listener).toHaveBeenCalledOnce());
+    backend.publish("ready", "ws://127.0.0.1:3774/?token=new-token");
+    welcome(first, 2);
+    await waitFor(() => expect(sockets).toHaveLength(2));
+    expect(first.readyState).toBe(MockWebSocket.CLOSED);
+    expect(listener).toHaveBeenCalledOnce();
+    const second = getSocket(sockets);
+    expect(second.url).toBe("ws://127.0.0.1:3774/ws?token=new-token");
+    second.open();
+    await waitFor(() => expect(second.sent.length).toBeGreaterThan(0));
+    welcome(second, 1);
+    await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+    backend.publish("ready");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(sockets).toHaveLength(2);
+    stop();
+  });
+
+  it("does not replay an outstanding unary or queue another during an idle restart", async () => {
+    const backend = installBackend();
+    const transport = createTransport(transports);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const first = getSocket(sockets);
+    first.open();
+    const ping = () => transport.request((client) => client[WS_METHODS.serverPing]({}));
+    const outstanding = ping();
+    await waitFor(() => expect(first.sent.length).toBeGreaterThan(0));
+    backend.publish("idle");
+    await expect(outstanding).rejects.toBeDefined();
+    await waitFor(() => expect(backend.listeners.size).toBe(1));
+    await expect(ping()).rejects.toMatchObject({ name: "WsTransportDisconnectedError" });
+    backend.publish("ready");
+    await waitFor(() => expect(sockets).toHaveLength(2));
+    const second = getSocket(sockets);
+    second.open();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(second.sent).toHaveLength(0);
   });
 
   it("keeps explicit connection targets when desktop publishes a new endpoint", async () => {

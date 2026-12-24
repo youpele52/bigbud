@@ -6,8 +6,8 @@ import {
   repairDuplicateCreateDraft,
 } from "./ChatView.sendTurn.ownership";
 
-const projectId = ProjectId.makeUnsafe("project-1");
-const threadId = ThreadId.makeUnsafe("thread-poisoned");
+const projectId = ProjectId.make("project-1");
+const threadId = ThreadId.make("thread-poisoned");
 
 describe("repairDuplicateCreateDraft", () => {
   it("moves a rejected bootstrap draft away from canonical ownership", async () => {

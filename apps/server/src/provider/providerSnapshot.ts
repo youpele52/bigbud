@@ -12,9 +12,10 @@ import type {
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
 import { compareCodexCliVersions, MINIMUM_CODEX_CLI_VERSION } from "./codexCliVersion.ts";
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "./providerSubagents.capabilities.ts";
+import { seedProviderModeGroups } from "./providerModeGroups.ts";
 import { PROVIDER_SESSION_MODEL_SWITCH } from "./providerSessionModelSwitch.ts";
 import { Effect, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { normalizeModelSlug } from "@bigbud/shared/model";
 import { isWindowsCommandNotFound } from "../utils/processRunner";
 
@@ -172,6 +173,7 @@ export function providerModelsFromSettings(
 }
 
 export function buildServerProvider(input: {
+  readonly modeGroups?: ServerProvider["modeGroups"];
   provider: ServerProvider["provider"];
   enabled: boolean;
   checkedAt: string;
@@ -185,6 +187,7 @@ export function buildServerProvider(input: {
 }): ServerProvider {
   const message = nonEmptyTrimmed(input.probe.message);
   const nativeSteer =
+    input.provider === "ohMyPi" ||
     input.provider === "pi" ||
     input.provider === "copilot" ||
     (input.provider === "codex" &&
@@ -212,6 +215,7 @@ export function buildServerProvider(input: {
     supportsAttachments: providerAttachmentPolicy(input.provider).supported,
     ...(PROVIDER_SUBAGENT_CAPABILITIES[input.provider].stop === true ? { subagentStop: true } : {}),
     sessionModelSwitch: PROVIDER_SESSION_MODEL_SWITCH[input.provider],
+    modeGroups: input.modeGroups ?? seedProviderModeGroups(input.provider),
     turnControl: {
       nativeSteer,
       interruptTarget: input.provider === "codex" ? "exact-turn" : "current-session",
@@ -219,30 +223,6 @@ export function buildServerProvider(input: {
       continuation: input.provider !== "opencodeV2",
     },
   };
-}
-
-export function buildInstalledProviderAvailability(input: {
-  readonly provider: ServerProvider["provider"];
-  readonly version: string;
-  readonly checkedAt: string;
-  readonly models: ReadonlyArray<ServerProviderModel>;
-  readonly message: string;
-  readonly modelDiscovery?: ServerProviderModelDiscovery;
-}): ServerProvider {
-  return buildServerProvider({
-    provider: input.provider,
-    enabled: true,
-    checkedAt: input.checkedAt,
-    models: input.models,
-    ...(input.modelDiscovery ? { modelDiscovery: input.modelDiscovery } : {}),
-    probe: {
-      installed: true,
-      version: input.version,
-      status: "ready",
-      auth: { status: "unknown" },
-      message: input.message,
-    },
-  });
 }
 
 export const collectStreamAsString = <E>(

@@ -12,13 +12,16 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ChatRouteImport } from './routes/_chat'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
+import { Route as SettingsVoiceRouteImport } from './routes/settings.voice'
 import { Route as SettingsTerminalRouteImport } from './routes/settings.terminal'
 import { Route as SettingsRemoteRouteImport } from './routes/settings.remote'
 import { Route as SettingsProvidersRouteImport } from './routes/settings.providers'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsMaintenanceRouteImport } from './routes/settings.maintenance'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
 import { Route as SettingsGeneralRouteImport } from './routes/settings.general'
 import { Route as SettingsArchivedRouteImport } from './routes/settings.archived'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsAiRouteImport } from './routes/settings.ai'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
@@ -50,6 +53,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ChatRoute,
 } as any)
+const SettingsVoiceRoute = SettingsVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsTerminalRoute = SettingsTerminalRouteImport.update({
   id: '/terminal',
   path: '/terminal',
@@ -70,6 +78,11 @@ const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsMaintenanceRoute = SettingsMaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsKeybindingsRoute = SettingsKeybindingsRouteImport.update({
   id: '/keybindings',
   path: '/keybindings',
@@ -83,6 +96,11 @@ const SettingsGeneralRoute = SettingsGeneralRouteImport.update({
 const SettingsArchivedRoute = SettingsArchivedRouteImport.update({
   id: '/archived',
   path: '/archived',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsAiRoute = SettingsAiRouteImport.update({
@@ -179,13 +197,16 @@ export interface FileRoutesByFullPath {
   '/usage': typeof ChatUsageRouteWithChildren
   '/settings/about': typeof SettingsAboutRoute
   '/settings/ai': typeof SettingsAiRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/maintenance': typeof SettingsMaintenanceRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
   '/automations/': typeof ChatAutomationsIndexRoute
@@ -200,13 +221,16 @@ export interface FileRoutesByTo {
   '/resource-monitor': typeof ChatResourceMonitorRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/ai': typeof SettingsAiRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/maintenance': typeof SettingsMaintenanceRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/': typeof ChatIndexRoute
   '/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
@@ -229,13 +253,16 @@ export interface FileRoutesById {
   '/_chat/usage': typeof ChatUsageRouteWithChildren
   '/settings/about': typeof SettingsAboutRoute
   '/settings/ai': typeof SettingsAiRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/maintenance': typeof SettingsMaintenanceRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/_chat/': typeof ChatIndexRoute
   '/_chat/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/_chat/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
@@ -259,13 +286,16 @@ export interface FileRouteTypes {
     | '/usage'
     | '/settings/about'
     | '/settings/ai'
+    | '/settings/appearance'
     | '/settings/archived'
     | '/settings/general'
     | '/settings/keybindings'
+    | '/settings/maintenance'
     | '/settings/notifications'
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/automations/$automationId'
     | '/plugins/$pluginId'
     | '/automations/'
@@ -280,13 +310,16 @@ export interface FileRouteTypes {
     | '/resource-monitor'
     | '/settings/about'
     | '/settings/ai'
+    | '/settings/appearance'
     | '/settings/archived'
     | '/settings/general'
     | '/settings/keybindings'
+    | '/settings/maintenance'
     | '/settings/notifications'
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/'
     | '/automations/$automationId'
     | '/plugins/$pluginId'
@@ -308,13 +341,16 @@ export interface FileRouteTypes {
     | '/_chat/usage'
     | '/settings/about'
     | '/settings/ai'
+    | '/settings/appearance'
     | '/settings/archived'
     | '/settings/general'
     | '/settings/keybindings'
+    | '/settings/maintenance'
     | '/settings/notifications'
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/_chat/'
     | '/_chat/automations/$automationId'
     | '/_chat/plugins/$pluginId'
@@ -353,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatIndexRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/settings/voice': {
+      id: '/settings/voice'
+      path: '/voice'
+      fullPath: '/settings/voice'
+      preLoaderRoute: typeof SettingsVoiceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/terminal': {
       id: '/settings/terminal'
       path: '/terminal'
@@ -381,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsNotificationsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/maintenance': {
+      id: '/settings/maintenance'
+      path: '/maintenance'
+      fullPath: '/settings/maintenance'
+      preLoaderRoute: typeof SettingsMaintenanceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/keybindings': {
       id: '/settings/keybindings'
       path: '/keybindings'
@@ -400,6 +450,13 @@ declare module '@tanstack/react-router' {
       path: '/archived'
       fullPath: '/settings/archived'
       preLoaderRoute: typeof SettingsArchivedRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/ai': {
@@ -607,25 +664,31 @@ const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 interface SettingsRouteChildren {
   SettingsAboutRoute: typeof SettingsAboutRoute
   SettingsAiRoute: typeof SettingsAiRoute
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsArchivedRoute: typeof SettingsArchivedRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
+  SettingsMaintenanceRoute: typeof SettingsMaintenanceRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsProvidersRoute: typeof SettingsProvidersRoute
   SettingsRemoteRoute: typeof SettingsRemoteRoute
   SettingsTerminalRoute: typeof SettingsTerminalRoute
+  SettingsVoiceRoute: typeof SettingsVoiceRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAboutRoute: SettingsAboutRoute,
   SettingsAiRoute: SettingsAiRoute,
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsArchivedRoute: SettingsArchivedRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,
+  SettingsMaintenanceRoute: SettingsMaintenanceRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsProvidersRoute: SettingsProvidersRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,
   SettingsTerminalRoute: SettingsTerminalRoute,
+  SettingsVoiceRoute: SettingsVoiceRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

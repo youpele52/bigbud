@@ -18,11 +18,11 @@ describe("ProviderCommandReactor project cascade resources", () => {
   it("cleans the cascaded threads' provider logs like a direct thread delete", async () => {
     const harness = await createHarness();
     const projectId = asProjectId("project-1");
-    const childThreadId = ThreadId.makeUnsafe("project-cascade-resources-child");
+    const childThreadId = ThreadId.make("project-cascade-resources-child");
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-cascade-resources-child"),
+        commandId: CommandId.make("cmd-project-cascade-resources-child"),
         threadId: childThreadId,
         projectId,
         title: "Cascade child",
@@ -31,7 +31,7 @@ describe("ProviderCommandReactor project cascade resources", () => {
         runtimeMode: "approval-required",
         branch: null,
         worktreePath: null,
-        parentThread: { threadId: ThreadId.makeUnsafe("thread-1"), projectId, title: "New thread" },
+        parentThread: { threadId: ThreadId.make("thread-1"), projectId, title: "New thread" },
         createdAt: new Date().toISOString(),
       }),
     );
@@ -47,7 +47,7 @@ describe("ProviderCommandReactor project cascade resources", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("cmd-project-cascade-resources-delete"),
+        commandId: CommandId.make("cmd-project-cascade-resources-delete"),
         projectId,
       }),
     );

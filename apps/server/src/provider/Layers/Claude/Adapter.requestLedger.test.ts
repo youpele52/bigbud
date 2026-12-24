@@ -12,7 +12,7 @@ describe("Claude request ledger", () => {
   it("keeps the bounded ledger and removes malformed keys during rehydration", () => {
     const ledger: ClaudeRequestLedger = new Map();
     for (let index = 0; index < REQUEST_LEDGER_LIMIT + 1; index += 1) {
-      const requestId = ApprovalRequestId.makeUnsafe(`request-${index}`);
+      const requestId = ApprovalRequestId.make(`request-${index}`);
       ledger.set(requestId, {
         kind: "approval",
         state: "resolved",
@@ -28,8 +28,8 @@ describe("Claude request ledger", () => {
     trimRequestLedger(ledger);
     assert.equal(ledger.size, REQUEST_LEDGER_LIMIT);
 
-    const malformedId = ApprovalRequestId.makeUnsafe("malformed-key");
-    const validId = ApprovalRequestId.makeUnsafe("valid-key");
+    const malformedId = ApprovalRequestId.make("malformed-key");
+    const validId = ApprovalRequestId.make("valid-key");
     ledger.set(validId, {
       kind: "approval",
       state: "resolved",

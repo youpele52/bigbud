@@ -2,7 +2,7 @@ import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/core/settings.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const settings = vi.hoisted(() => ({ keepRunning: false, hostEnabled: true }));
+const settings = vi.hoisted(() => ({ preview: false, keepRunning: false, hostEnabled: true }));
 
 vi.mock("../../hooks/useSettings", () => ({
   useSettings: (selector: (value: typeof DEFAULT_UNIFIED_SETTINGS) => unknown) =>
@@ -10,6 +10,7 @@ vi.mock("../../hooks/useSettings", () => ({
   useUpdateSettings: () => ({ updateSettings: vi.fn() }),
 }));
 vi.mock("../../rpc/serverState", () => ({
+  useWindowsTerminalPreview: () => settings.preview,
   useServerTerminalHostEnabled: () => settings.hostEnabled,
 }));
 
@@ -18,6 +19,7 @@ import { TerminalLifecycleSettings } from "./TerminalLifecycleSettings";
 const HOST_OFF = "Available when the background terminal host is enabled.";
 
 beforeEach(() => {
+  settings.preview = false;
   settings.hostEnabled = true;
 });
 
@@ -63,5 +65,16 @@ describe("TerminalLifecycleSettings", () => {
     const markup = renderToStaticMarkup(<TerminalLifecycleSettings platform="Win32" />);
     expect(markup).toContain("Not available on Windows yet.");
     expect(markup).not.toContain(HOST_OFF);
+  });
+  it("honors keep-running only with a running Windows preview host", () => {
+    settings.preview = true;
+    settings.keepRunning = true;
+    expect(renderToStaticMarkup(<TerminalLifecycleSettings platform="Win32" />)).toContain(
+      'aria-checked="true"',
+    );
+    settings.hostEnabled = false;
+    expect(renderToStaticMarkup(<TerminalLifecycleSettings platform="Win32" />)).toContain(
+      HOST_OFF,
+    );
   });
 });

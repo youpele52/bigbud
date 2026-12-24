@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { basename, posix } from "node:path";
 
 import { ServerConfig } from "../startup/config.ts";

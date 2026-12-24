@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { ProviderAdapterError } from "../../Errors.ts";
 import type { ProviderAdapterShape } from "../ProviderAdapter.ts";
@@ -7,6 +7,6 @@ export interface DevinAdapterShape extends ProviderAdapterShape<ProviderAdapterE
   readonly provider: "devin";
 }
 
-export class DevinAdapter extends ServiceMap.Service<DevinAdapter, DevinAdapterShape>()(
+export class DevinAdapter extends Context.Service<DevinAdapter, DevinAdapterShape>()(
   "bigcode/provider/Services/DevinAdapter",
 ) {}

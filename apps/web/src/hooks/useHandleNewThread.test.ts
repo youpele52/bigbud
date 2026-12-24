@@ -6,7 +6,7 @@ import { useStore } from "../stores/main";
 import { loadProjectById } from "../lib/projectCatalog";
 import { activateNewThreadRoute } from "./useHandleNewThread.activation";
 
-const projectId = ProjectId.makeUnsafe("project-1");
+const projectId = ProjectId.make("project-1");
 const project: Project = {
   id: projectId,
   name: "Project 1",

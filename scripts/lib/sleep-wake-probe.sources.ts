@@ -257,7 +257,6 @@ const PROVIDER_CLI: Readonly<Record<string, string>> = {
   claudeAgent: "claude",
   copilot: "copilot",
   opencodeV2: "opencode",
-  opencode: "opencode",
   pi: "pi",
   cursor: "agent",
   devin: "devin",
@@ -266,8 +265,8 @@ const PROVIDER_CLI: Readonly<Record<string, string>> = {
 /** SDK packages the server embeds, read from the dev checkout's `apps/server`. */
 const PROVIDER_SDK: Readonly<Record<string, string>> = {
   claudeAgent: "@anthropic-ai/claude-agent-sdk",
-  copilot: "@github/copilot-sdk",
-  opencodeV2: "@opencode-ai/sdk",
+  copilot: "@microsoft/copilot-sdk",
+  opencodeV2: "@opencode/client",
   pi: "@earendil-works/pi-coding-agent",
 };
 
@@ -323,7 +322,10 @@ export function detectProviderVersion(input: {
 }): ProviderVersionInfo {
   const parts: string[] = [];
   const sources: string[] = [];
-  const binary = configuredBinary(input.stateDir, input.provider) ?? PROVIDER_CLI[input.provider];
+  const binary =
+    input.provider === "opencode"
+      ? undefined
+      : (configuredBinary(input.stateDir, input.provider) ?? PROVIDER_CLI[input.provider]);
   const cli = binary === undefined ? null : cliVersion(binary);
   if (cli !== null) {
     parts.push(`cli ${cli}`);

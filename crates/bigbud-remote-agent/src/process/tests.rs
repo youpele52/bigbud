@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use super::*;
@@ -11,7 +13,6 @@ fn lock_process_test() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[cfg(unix)]
 #[test]
 fn captures_separate_bounded_output() {
     let _guard = lock_process_test();
@@ -37,7 +38,6 @@ fn captures_separate_bounded_output() {
     assert_eq!(result.exit_code, Some(0));
 }
 
-#[cfg(unix)]
 #[test]
 fn terminates_a_timed_out_process() {
     let _guard = lock_process_test();
@@ -57,7 +57,6 @@ fn terminates_a_timed_out_process() {
     assert!(result.timed_out);
 }
 
-#[cfg(unix)]
 #[test]
 fn supplies_explicit_stdin_and_environment() {
     let _guard = lock_process_test();
@@ -81,7 +80,6 @@ fn supplies_explicit_stdin_and_environment() {
     assert_eq!(result.exit_code, Some(0));
 }
 
-#[cfg(unix)]
 #[test]
 fn preserves_remote_user_environment_and_ignores_protected_overrides() {
     let _guard = lock_process_test();
@@ -112,7 +110,6 @@ fn preserves_remote_user_environment_and_ignores_protected_overrides() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn terminates_when_cancellation_is_requested() {
     let _guard = lock_process_test();
@@ -140,7 +137,6 @@ fn terminates_when_cancellation_is_requested() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn streams_bounded_output_before_process_completion() {
     let _guard = lock_process_test();
@@ -173,4 +169,41 @@ fn streams_bounded_output_before_process_completion() {
         chunks.iter().map(|(_, bytes)| bytes.len()).sum::<usize>(),
         11
     );
+}
+
+#[test]
+fn production_spawn_waits_for_terminal_descriptor_setup() {
+    let _serial = lock_process_test();
+    let gate = bigbud_terminal::spawn_gate::lock().unwrap();
+    let (started, ready) = std::sync::mpsc::channel();
+    let (done, finished) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        bigbud_terminal::spawn_gate::observe_contention(started);
+        let result = run_bounded_process(
+            Path::new("."),
+            "sh",
+            &["-c".into(), "exit 0".into()],
+            ProcessOptions {
+                environment: &[],
+                stdin_bytes: &[],
+                timeout: TEST_PROCESS_TIMEOUT,
+                max_output_bytes: 64,
+                cancellation: None,
+            },
+        );
+        done.send(result).unwrap();
+    });
+    ready.recv_timeout(TEST_PROCESS_TIMEOUT).unwrap();
+    let blocked = finished.try_recv();
+    drop(gate);
+    assert!(matches!(blocked, Err(std::sync::mpsc::TryRecvError::Empty)));
+    assert_eq!(
+        finished
+            .recv_timeout(TEST_PROCESS_TIMEOUT)
+            .unwrap()
+            .unwrap()
+            .exit_code,
+        Some(0)
+    );
+    worker.join().unwrap();
 }

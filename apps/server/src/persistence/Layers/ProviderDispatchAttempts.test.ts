@@ -1,7 +1,7 @@
 import { MessageId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderDispatchAttemptRepository } from "../Services/ProviderDispatchAttempts.ts";
 import { ThreadRecoveryIntentRepository } from "../Services/ThreadRecoveryIntents.ts";
@@ -15,8 +15,8 @@ const layer = Layer.mergeAll(
 ).pipe(Layer.provideMerge(SqlitePersistenceMemory));
 
 const at = (minute: number) => `2026-10-22T10:${String(minute).padStart(2, "0")}:00.000Z`;
-const messageId = MessageId.makeUnsafe("m");
-const turnId = TurnId.makeUnsafe("turn-ack");
+const messageId = MessageId.make("m");
+const turnId = TurnId.make("turn-ack");
 
 /** An intent with one attempt in `may-have-been-sent`, and a probe table for the alongside writes. */
 const seedAttempt = (threadId: ThreadId) =>
@@ -52,7 +52,7 @@ const seedAttempt = (threadId: ThreadId) =>
 it.layer(layer)("provider dispatch attempt acknowledgement", (it) => {
   it.effect("acknowledgement rolls back when the attempt update itself fails", () =>
     Effect.gen(function* () {
-      const threadId = ThreadId.makeUnsafe("ack-missing");
+      const threadId = ThreadId.make("ack-missing");
       const seeded = yield* seedAttempt(threadId);
       // The attempt row is gone (pruned); nothing may be acknowledged, and the writes alongside
       // must not stand on their own inside the transaction.
@@ -70,9 +70,39 @@ it.layer(layer)("provider dispatch attempt acknowledgement", (it) => {
     }),
   );
 
+  it.effect(
+    "releases only the matching unsubmitted attempt, never a later send or acknowledgement",
+    () =>
+      Effect.gen(function* () {
+        const threadId = ThreadId.make("release-attempt");
+        const { attempts, attempt, ack, probe } = yield* seedAttempt(threadId);
+        const current = attempts
+          .latestForIntent({ threadId, messageId })
+          .pipe(Effect.map(Option.getOrThrow));
+        yield* attempts.releaseUnsubmitted(attempt);
+        yield* attempts.releaseUnsubmitted(attempt);
+        assert.strictEqual((yield* current).state, "prepared");
+        assert.isNull((yield* current).mayHaveBeenSentAt);
+        const next = Option.getOrThrow(
+          yield* attempts.markMayHaveBeenSent({
+            threadId,
+            messageId,
+            provider: "codex",
+            payloadDigest: "d",
+            at: at(2),
+          }),
+        );
+        yield* attempts.releaseUnsubmitted(attempt);
+        assert.strictEqual((yield* current).state, "may-have-been-sent");
+        yield* attempts.acknowledgeWith(ack(next.attemptId), probe);
+        yield* attempts.releaseUnsubmitted(next);
+        assert.strictEqual((yield* current).state, "provider-acknowledged");
+      }),
+  );
+
   it.effect("acknowledges only an attempt that may have been sent, and only once", () =>
     Effect.gen(function* () {
-      const threadId = ThreadId.makeUnsafe("ack-once");
+      const threadId = ThreadId.make("ack-once");
       const seeded = yield* seedAttempt(threadId);
       yield* seeded.attempts.acknowledgeWith(seeded.ack(seeded.attempt.attemptId), seeded.probe);
       assert.strictEqual(yield* seeded.probes, 1);

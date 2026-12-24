@@ -7,8 +7,8 @@ import { V2StartAttempt } from "./Runtime.start.ts";
 import { makeIsolatedOpencodeV2Adapter } from "./Adapter.execution.ts";
 import { makeV2LearningReview } from "./Runtime.learning.ts";
 
-const threadId = ThreadId.makeUnsafe("teardown-owner");
-const siblingId = ThreadId.makeUnsafe("teardown-sibling");
+const threadId = ThreadId.make("teardown-owner");
+const siblingId = ThreadId.make("teardown-sibling");
 const modelSelection = {
   provider: "opencodeV2",
   subProviderID: "synthetic-provider",
@@ -112,12 +112,12 @@ it("quarantines an abort-ignoring native interrupt beyond its deadline while sib
       expect(blocked).toBe(true);
       expect(runtime.teardown.capacity()).toBe(2);
       await expect(
-        runtime.start({ ...start, threadId: ThreadId.makeUnsafe("over-quarantine-capacity") }),
+        runtime.start({ ...start, threadId: ThreadId.make("over-quarantine-capacity") }),
       ).rejects.toThrow("capacity");
       await expect(runtime.cancelStart(attempt)).rejects.toThrow();
       await runtime.send({
         threadId: siblingId,
-        requestMessageId: MessageId.makeUnsafe("teardown-sibling-input"),
+        requestMessageId: MessageId.make("teardown-sibling-input"),
         input: "synthetic sibling",
         modelSelection,
       });

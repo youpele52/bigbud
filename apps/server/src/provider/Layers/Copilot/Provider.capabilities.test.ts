@@ -1,9 +1,9 @@
-import type { ModelInfo } from "@github/copilot-sdk";
+import type { Model } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "vitest";
 
 import { mapCopilotModelCapabilities } from "./Provider.ts";
 
-function model(supportsReasoningEffort: boolean, supportedReasoningEfforts?: unknown): ModelInfo {
+function model(supportsReasoningEffort: boolean, supportedReasoningEfforts?: unknown): Model {
   return {
     id: "test-model",
     name: "Test model",
@@ -13,8 +13,8 @@ function model(supportsReasoningEffort: boolean, supportedReasoningEfforts?: unk
     },
     ...(supportedReasoningEfforts === undefined
       ? {}
-      : ({ supportedReasoningEfforts } as Partial<ModelInfo>)),
-  } as ModelInfo;
+      : ({ supportedReasoningEfforts } as Partial<Model>)),
+  } as Model;
 }
 
 describe("Copilot reasoning capability mapping", () => {
@@ -39,8 +39,6 @@ describe("Copilot reasoning capability mapping", () => {
       capabilities: { supports: { reasoningEffort: unknown } };
     };
     malformed.capabilities.supports.reasoningEffort = "yes";
-    expect(mapCopilotModelCapabilities(malformed as ModelInfo).effortMetadataStatus).toBe(
-      "unknown",
-    );
+    expect(mapCopilotModelCapabilities(malformed as Model).effortMetadataStatus).toBe("unknown");
   });
 });

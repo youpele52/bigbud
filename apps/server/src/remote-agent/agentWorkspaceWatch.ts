@@ -180,7 +180,7 @@ export function makeAgentWorkspaceWatch(
     return Stream.callback<ProjectDirectoryWatchEvent, WorkspaceFileSystemError>(
       (queue) =>
         Effect.gen(function* () {
-          const services = yield* Effect.services();
+          const services = yield* Effect.context();
           const runFork = Effect.runForkWith(services);
           let overflowScheduled = false;
           let currentBackend: ProjectDirectoryWatchBackend = "native";

@@ -25,6 +25,7 @@ export {
   getProviderEffortField,
   getRawProviderEffort,
   patchProviderEffort,
+  usesAcpReasoningOption,
 } from "./model.effortFields";
 export {
   getDefaultContextWindow,
@@ -32,6 +33,7 @@ export {
   resolveContextWindow,
 } from "./model.context";
 export {
+  normalizeAntigravityModelOptionsWithCapabilities,
   normalizeClaudeModelOptionsWithCapabilities,
   normalizeCodexModelOptionsWithCapabilities,
   normalizeCopilotModelOptionsWithCapabilities,
@@ -39,6 +41,7 @@ export {
   normalizeDevinModelOptionsWithCapabilities,
   normalizeOpencodeModelOptionsWithCapabilities,
   normalizePiModelOptionsWithCapabilities,
+  normalizeOhMyPiModelOptionsWithCapabilities,
 } from "./model.normalize";
 export { trimOrNull } from "./model.strings";
 

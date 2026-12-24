@@ -36,7 +36,7 @@ const waitFor = async (predicate: () => boolean, timeoutMs = 6_000) => {
   return predicate();
 };
 
-function setup(mode: FakeCursorAgentMode, timeoutMs = 30_000) {
+function setup(mode: FakeCursorAgentMode, timeoutMs = 30_000, model = "default") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bigbud-cursor-textgen-"));
   tempDirs.push(dir);
   const agent = writeFakeCursorAgent(dir, mode);
@@ -67,7 +67,7 @@ function setup(mode: FakeCursorAgentMode, timeoutMs = 30_000) {
     return yield* textGeneration.generateThreadTitle({
       cwd: dir,
       message: "Name this thread",
-      modelSelection: { provider: "cursor", model: "default" },
+      modelSelection: { provider: "cursor", model },
     });
   }).pipe(
     Effect.provideService(Scope.Scope, callerScope),
@@ -97,14 +97,14 @@ describe.skipIf(process.platform === "win32")("CursorTextGeneration agent lifecy
   it("kills the agent after a failed request", async () => {
     const { layer, generateTitle, expectAgentTreeGone } = setup("invalid-output");
     const error = await Effect.runPromise(generateTitle.pipe(Effect.flip, Effect.provide(layer)));
-    expect(error.detail).toBe("Cursor Agent returned invalid structured output.");
+    expect(error.detail).toBe("Grok Build returned invalid structured output.");
     await expectAgentTreeGone();
   });
 
   it("kills the agent when the request times out", async () => {
     const { layer, generateTitle, expectAgentTreeGone } = setup("hang", 1_500);
     const error = await Effect.runPromise(generateTitle.pipe(Effect.flip, Effect.provide(layer)));
-    expect(error.detail).toBe("Cursor Agent request timed out.");
+    expect(error.detail).toBe("Grok Build request timed out.");
     await expectAgentTreeGone();
   });
 
@@ -129,6 +129,20 @@ describe.skipIf(process.platform === "win32")("CursorTextGeneration agent lifecy
       }).pipe(Effect.provide(layer)),
     );
     await expectAgentTreeGone();
+  });
+
+  it("launches Grok Build over stdio and keeps its model when bigbud's is not offered", async () => {
+    const { agent, layer, generateTitle, expectAgentTreeGone, tracked } = setup(
+      "grok",
+      30_000,
+      "claude-haiku-4-5",
+    );
+    const result = await Effect.runPromise(generateTitle.pipe(Effect.provide(layer)));
+    expect(result.title).toBe("Fake title");
+    await expectAgentTreeGone();
+    expect(tracked.map((entry) => [entry.command, entry.args])).toEqual([
+      [agent.binaryPath, ["--no-auto-update", "agent", "stdio"]],
+    ]);
   });
 
   it("records the agent in the ambient process ledger as a process group", async () => {

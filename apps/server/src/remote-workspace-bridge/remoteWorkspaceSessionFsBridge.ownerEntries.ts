@@ -1,4 +1,4 @@
-import type { SessionFsFileInfo } from "@github/copilot-sdk";
+import type { SessionFsFileInfo } from "@microsoft/copilot-sdk";
 
 import type { WorkspaceEntryInfo } from "../ssh/sshOwnerClient.codec.workspaceEntry.ts";
 import { SelectedSshOwnerWorkspaceBridgeError } from "./remoteWorkspaceReadiness.ts";

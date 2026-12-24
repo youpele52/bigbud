@@ -125,7 +125,7 @@ it("a turn already queued when Stop arrives cannot reopen remote tools or dispat
     await entered.promise;
     const sending = h.runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("queued-before-stop"),
+      requestMessageId: MessageId.make("queued-before-stop"),
       modelSelection: workspaceModel,
       input: "must not run",
     });

@@ -4,10 +4,11 @@ import { makeV2SchemaReader, schemaObject } from "./SharedService.schema.ts";
 import { verifyV2ConsumedRequest } from "./SharedService.protocol.requests.ts";
 import { V2_CANONICAL_NATIVE_OPERATIONS } from "./NativeCompatibility.contract.ts";
 import { V2NativeCompatibilityError } from "./NativeCompatibility.types.ts";
+import { V2SharedServiceError } from "./SharedService.errors.ts";
 import { verifyV2NativeSecurityProjections } from "./NativeCompatibility.api.security.ts";
 import {
-  V2_NATIVE_POLICY_ACTIONS,
   V2_NATIVE_POLICY_PROJECTION,
+  V2_NATIVE_SCHEMA_REQUIRED_POLICY_ACTIONS,
 } from "./NativeCompatibility.policy.actions.ts";
 
 type Reader = ReturnType<typeof makeV2SchemaReader>;
@@ -21,6 +22,22 @@ function exactValues(shape: Shape, allowed: readonly string[]) {
     values.some((v) => !allowed.includes(v as string))
   )
     throw new Error("Unknown consumed security state.");
+}
+
+/** Additive enums (e.g. new native policy actions) stay compatible; a missing required value
+ * does not. Unknown values actually observed at runtime are rejected by source validation.
+ * An open (non-enum) string schema is rejected on purpose: it would no longer bound actions.
+ * Assumption: this guard against unknown future actions relies on every natively enforced
+ * policy being visible through config.get. An action applied natively but not exposed there is
+ * outside bigbud's review; re-check that assumption before widening this any further. */
+function requiredValues(shape: Shape, required: readonly string[]) {
+  const values = shape.enum;
+  if (
+    !Array.isArray(values) ||
+    values.some((v) => typeof v !== "string") ||
+    required.some((v) => !values.includes(v))
+  )
+    throw new Error("Missing consumed policy action.");
 }
 
 function tags(value: unknown, key: string, allowed: readonly string[], read: Reader) {
@@ -78,7 +95,7 @@ function configProjection(response: Shape, read: Reader) {
   exactValues(read.field(rule, "effect"), ["allow", "ask", "deny"]);
   const policy = read.resolve(read.field(info, "policies", "array").items);
   for (const field of ["action", "resource", "effect"]) read.requiredField(policy, field, "string");
-  exactValues(read.field(policy, "action"), V2_NATIVE_POLICY_ACTIONS);
+  requiredValues(read.field(policy, "action"), V2_NATIVE_SCHEMA_REQUIRED_POLICY_ACTIONS);
   exactValues(read.field(policy, "effect"), ["allow", "deny"]);
 }
 
@@ -112,6 +129,14 @@ function genericRpcObject(shape: Shape) {
     )
   )
     throw new Error("Narrowed generic RPC object.");
+}
+
+/** Checker messages are bigbud-authored constants/field names; bound them and never echo
+ * arbitrary native schema text into user-visible diagnostics. */
+export function v2ContractIssue(cause: unknown) {
+  if (cause instanceof V2SharedServiceError) return "missing shared service capability";
+  const message = cause instanceof Error ? cause.message : "";
+  return /^[\w .,:'/-]{1,160}$/.test(message) ? message.replace(/\.$/, "") : "unrecognised shape";
 }
 
 /** Directional finite consumed checks: unrelated paths/optional fields/ref aliases never enter the digest. */
@@ -173,10 +198,10 @@ export function assertV2CanonicalNativeApi(value: unknown, nativeVersion: string
     return createHash("sha256")
       .update(JSON.stringify({ format: "bigbud.thread.consumed-api.v1", projection }))
       .digest("hex");
-  } catch {
+  } catch (cause) {
     throw new V2NativeCompatibilityError(
       "native-contract-incompatible",
-      "native consumed API contract is incompatible; no installation, history intent or canonical dispatch is authorized.",
+      `native consumed API contract is incompatible (${v2ContractIssue(cause)}); no installation, history intent or canonical dispatch is authorized.`,
       nativeVersion,
     );
   }

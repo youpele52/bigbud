@@ -26,6 +26,7 @@ export interface LocalWorkspaceWatchAgentOptions {
   readonly restartDelayMs?: number;
   /** Desktop-embedded backend only: lets the agent serve "this computer" search. */
   readonly osIndex?: boolean;
+  readonly publicationDirectory?: string | undefined;
 }
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
@@ -70,6 +71,7 @@ export class LocalWorkspaceWatchAgent {
       ((binaryPath) =>
         RemoteAgentConnection.local({
           binaryPath,
+          env: { ...process.env, BIGBUD_SCOPED_PUBLICATION_DIR: options.publicationDirectory },
           args: options.osIndex ? ["--ephemeral", "--os-index"] : ["--ephemeral"],
         }));
     this.wait = options.wait ?? wait;

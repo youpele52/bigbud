@@ -41,9 +41,9 @@ describe("thread orchestration pinned tools route", () => {
             remaining: 4,
             threads: [
               {
-                threadId: ThreadId.makeUnsafe(TARGET_THREAD_ID),
+                threadId: ThreadId.make(TARGET_THREAD_ID),
                 title: "Other project thread",
-                projectId: ProjectId.makeUnsafe("project-pinned-other"),
+                projectId: ProjectId.make("project-pinned-other"),
                 projectTitle: null,
                 archived: false,
                 available: true,
@@ -87,7 +87,7 @@ describe("thread orchestration pinned tools route", () => {
         );
         assert.equal(listResponse.status, 200);
         expect(listPinned).toHaveBeenCalledWith({
-          callerThreadId: ThreadId.makeUnsafe(CALLER_THREAD_ID),
+          callerThreadId: ThreadId.make(CALLER_THREAD_ID),
         });
 
         const pinResponse = yield* Effect.promise(() =>
@@ -99,8 +99,8 @@ describe("thread orchestration pinned tools route", () => {
         );
         assert.equal(pinResponse.status, 200);
         expect(setPinned).toHaveBeenCalledWith({
-          callerThreadId: ThreadId.makeUnsafe(CALLER_THREAD_ID),
-          threadId: ThreadId.makeUnsafe(TARGET_THREAD_ID),
+          callerThreadId: ThreadId.make(CALLER_THREAD_ID),
+          threadId: ThreadId.make(TARGET_THREAD_ID),
           pinned: true,
         });
       }).pipe(Effect.provide(serverHttpTestLayer)),

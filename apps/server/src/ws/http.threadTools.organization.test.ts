@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { afterEach, expect } from "vitest";
 import { join } from "node:path";
 import { getHttpServerUrl, serverTestLayer } from "../server.test.rpc.ts";
@@ -30,12 +30,12 @@ it.layer(serverTestLayer)("authenticated Inyosira organization HTTP", (it) => {
         const runtime = createRuntime(join(baseDir, "inyosira.sqlite"));
         yield* Effect.addFinalizer(() => Effect.promise(() => runtime.dispose()));
         const engine = yield* Effect.promise(() => engineFor(runtime));
-        const caller = ThreadId.makeUnsafe("inyosira-caller");
-        const target = ThreadId.makeUnsafe("inyosira-target");
-        const foreign = ThreadId.makeUnsafe("inyosira-foreign");
+        const caller = ThreadId.make("inyosira-caller");
+        const target = ThreadId.make("inyosira-target");
+        const foreign = ThreadId.make("inyosira-foreign");
         for (const command of [
-          ...createCommands(ProjectId.makeUnsafe("inyosira-project"), [caller, target]),
-          ...createCommands(ProjectId.makeUnsafe("inyosira-foreign-project"), [foreign]),
+          ...createCommands(ProjectId.make("inyosira-project"), [caller, target]),
+          ...createCommands(ProjectId.make("inyosira-foreign-project"), [foreign]),
         ])
           yield* engine.dispatch(command);
         const token = "inyosira-fixture-token";

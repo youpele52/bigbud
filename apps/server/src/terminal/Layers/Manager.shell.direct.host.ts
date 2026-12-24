@@ -119,7 +119,7 @@ const spawnHostedDirectShell = Effect.fn("terminal.spawnHostedDirectShell")(func
   const record = reserved ?? current ?? (yield* Effect.orElseSucceed(reserve(), () => undefined));
   // Stores the remote shell PID, restores it on reattach, and releases the record on exit.
   if (record && store) {
-    const run = Effect.runForkWith(yield* Effect.services<never>());
+    const run = Effect.runForkWith(yield* Effect.context<never>());
     trackHostedDirectShellRecord({
       store,
       record,

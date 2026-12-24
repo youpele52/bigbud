@@ -38,8 +38,8 @@ import {
 } from "../Services/OrchestrationEngine.ts";
 import { ProviderRuntimeIngestionService } from "../Services/ProviderRuntimeIngestion.ts";
 
-const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
+const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+const asThreadId = (value: string): ThreadId => ThreadId.make(value);
 
 type TestReadModel = OrchestrationReadModel;
 type TestThread = TestReadModel["threads"][number];
@@ -182,7 +182,7 @@ export function useThinkingHarness() {
     await Effect.runPromise(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-provider-project-create"),
+        commandId: CommandId.make("cmd-provider-project-create"),
         projectId: asProjectId("project-1"),
         title: "Provider Project",
         workspaceRoot,
@@ -196,7 +196,7 @@ export function useThinkingHarness() {
     await Effect.runPromise(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-create"),
+        commandId: CommandId.make("cmd-thread-create"),
         threadId: asThreadId("thread-1"),
         projectId: asProjectId("project-1"),
         title: "Thread",
@@ -214,7 +214,7 @@ export function useThinkingHarness() {
     await Effect.runPromise(
       engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("cmd-session-seed"),
+        commandId: CommandId.make("cmd-session-seed"),
         threadId: asThreadId("thread-1"),
         session: {
           threadId: asThreadId("thread-1"),

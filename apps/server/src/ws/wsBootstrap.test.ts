@@ -49,15 +49,15 @@ describe("dispatchBootstrapThreadCommand", () => {
       { runForThread: () => Effect.die("not reached") },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (parentCommandId, tag) => CommandId.makeUnsafe(`server:${parentCommandId}:${tag}`),
+      (parentCommandId, tag) => CommandId.make(`server:${parentCommandId}:${tag}`),
       withoutBootstrapLock,
     );
     const command = {
       type: "thread.turn.start" as const,
-      commandId: CommandId.makeUnsafe("cmd-bootstrap-retry"),
-      threadId: ThreadId.makeUnsafe("thread-bootstrap-retry"),
+      commandId: CommandId.make("cmd-bootstrap-retry"),
+      threadId: ThreadId.make("thread-bootstrap-retry"),
       message: {
-        messageId: MessageId.makeUnsafe("msg-bootstrap-retry"),
+        messageId: MessageId.make("msg-bootstrap-retry"),
         role: "user" as const,
         text: "hello",
         attachments: [],
@@ -67,7 +67,7 @@ describe("dispatchBootstrapThreadCommand", () => {
       createdAt: "2026-08-26T00:00:00.000Z",
       bootstrap: {
         createThread: {
-          projectId: ProjectId.makeUnsafe("project-bootstrap-retry"),
+          projectId: ProjectId.make("project-bootstrap-retry"),
           title: "Thread",
           modelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
           runtimeMode: "approval-required" as const,
@@ -109,7 +109,7 @@ describe("dispatchBootstrapThreadCommand", () => {
       { runForThread: () => Effect.die("not reached") },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (_parentCommandId, tag) => CommandId.makeUnsafe(tag),
+      (_parentCommandId, tag) => CommandId.make(tag),
       withoutBootstrapLock,
     );
 
@@ -117,10 +117,10 @@ describe("dispatchBootstrapThreadCommand", () => {
       Effect.flip(
         dispatchBootstrapThreadCommand({
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("cmd-duplicate"),
-          threadId: ThreadId.makeUnsafe("thread-duplicate"),
+          commandId: CommandId.make("cmd-duplicate"),
+          threadId: ThreadId.make("thread-duplicate"),
           message: {
-            messageId: MessageId.makeUnsafe("msg-duplicate"),
+            messageId: MessageId.make("msg-duplicate"),
             role: "user",
             text: "hello",
             attachments: [],
@@ -130,7 +130,7 @@ describe("dispatchBootstrapThreadCommand", () => {
           createdAt: "2026-08-26T00:00:00.000Z",
           bootstrap: {
             createThread: {
-              projectId: ProjectId.makeUnsafe("project-1"),
+              projectId: ProjectId.make("project-1"),
               title: "Thread",
               modelSelection: { provider: "codex", model: "gpt-5-codex" },
               runtimeMode: "approval-required",
@@ -151,13 +151,11 @@ describe("dispatchBootstrapThreadCommand", () => {
   });
 
   it("resumes after committed worktree metadata without recreating or deleting", async () => {
-    const parentCommandId = CommandId.makeUnsafe("cmd-bootstrap-resume");
-    const threadId = ThreadId.makeUnsafe("thread-bootstrap-resume");
-    const projectId = ProjectId.makeUnsafe("project-bootstrap-resume");
-    const createCommandId = CommandId.makeUnsafe(
-      "server:cmd-bootstrap-resume:bootstrap-thread-create",
-    );
-    const metaCommandId = CommandId.makeUnsafe(
+    const parentCommandId = CommandId.make("cmd-bootstrap-resume");
+    const threadId = ThreadId.make("thread-bootstrap-resume");
+    const projectId = ProjectId.make("project-bootstrap-resume");
+    const createCommandId = CommandId.make("server:cmd-bootstrap-resume:bootstrap-thread-create");
+    const metaCommandId = CommandId.make(
       "server:cmd-bootstrap-resume:bootstrap-thread-meta-update",
     );
     const dispatched: string[] = [];
@@ -213,7 +211,7 @@ describe("dispatchBootstrapThreadCommand", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
     );
 
@@ -224,7 +222,7 @@ describe("dispatchBootstrapThreadCommand", () => {
           commandId: parentCommandId,
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("msg-bootstrap-resume"),
+            messageId: MessageId.make("msg-bootstrap-resume"),
             role: "user",
             text: "resume",
             attachments: [],
@@ -277,7 +275,7 @@ describe("dispatchBootstrapThreadCommand", () => {
             updatedAt: "2026-07-04T00:00:00.000Z",
             projects: [
               {
-                id: ProjectId.makeUnsafe("project-1"),
+                id: ProjectId.make("project-1"),
                 title: "Project",
                 workspaceRoot: "/repo/project",
                 defaultModelSelection: {
@@ -322,7 +320,7 @@ describe("dispatchBootstrapThreadCommand", () => {
       },
       () => Deferred.await(refreshRelease),
       () => Effect.succeed({ sequence: 0 }),
-      (_parentCommandId, tag) => CommandId.makeUnsafe(tag),
+      (_parentCommandId, tag) => CommandId.make(tag),
       withoutBootstrapLock,
     );
 
@@ -331,10 +329,10 @@ describe("dispatchBootstrapThreadCommand", () => {
         Effect.gen(function* () {
           const fiber = yield* dispatchBootstrapThreadCommand({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("cmd-turn-start"),
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            commandId: CommandId.make("cmd-turn-start"),
+            threadId: ThreadId.make("thread-1"),
             message: {
-              messageId: MessageId.makeUnsafe("msg-1"),
+              messageId: MessageId.make("msg-1"),
               role: "user",
               text: "hello",
               attachments: [],
@@ -344,7 +342,7 @@ describe("dispatchBootstrapThreadCommand", () => {
             createdAt: "2026-07-04T00:00:00.000Z",
             bootstrap: {
               createThread: {
-                projectId: ProjectId.makeUnsafe("project-1"),
+                projectId: ProjectId.make("project-1"),
                 title: "Thread",
                 modelSelection: {
                   provider: "codex",

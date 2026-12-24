@@ -70,14 +70,14 @@ it.each([true, false])(
       mocks.read.mockResolvedValue(disk);
       await page.getByRole("button", { name: "Check disk" }).click();
       if (applied) {
-        await expect.element(page.getByRole("status")).toHaveTextContent("Saved to host");
+        await expect.element(page.getByRole("status")).toMatchTextContent("Saved to host");
         expect(mocks.write).toHaveBeenCalledOnce();
       } else {
         await expect.element(retry).toBeEnabled();
         expect(mocks.write).toHaveBeenCalledOnce();
         mocks.write.mockResolvedValueOnce({ relativePath: path, resultSha256: attempted.sha256 });
         await retry.click();
-        await expect.element(page.getByRole("status")).toHaveTextContent("Saved to host");
+        await expect.element(page.getByRole("status")).toMatchTextContent("Saved to host");
         expect(mocks.write).toHaveBeenCalledTimes(2);
         const retryWrite = mocks.write.mock.calls[1]?.[0];
         expect(retryWrite).toMatchObject({

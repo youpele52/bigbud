@@ -65,13 +65,51 @@ describe("cua-driver embedded invocation", () => {
     ]);
   });
 
-  it("honours --pid-file for 0.38.0 only (0.9.1 parses but ignores it)", () => {
+  it("honours --pid-file for 0.38.0 and the 0.76.3 candidate (0.9.1 parses but ignores it)", () => {
     expect(cuaDriverHonoursPidFile("0.38.0")).toBe(true);
+    expect(cuaDriverHonoursPidFile("0.76.3")).toBe(true);
     expect(cuaDriverHonoursPidFile("0.9.1")).toBe(false);
     expect(cuaDriverHonoursPidFile(null)).toBe(false);
     expect(cuaDriverHonoursPidFile(undefined)).toBe(false);
     expect(cuaDriverHonoursPidFile("0.38.1")).toBe(false); // unlisted: decided when pinned
+    expect(cuaDriverHonoursPidFile("0.76.4")).toBe(false);
+    expect(cuaDriverHonoursPidFile("toString")).toBe(false);
   });
+
+  it.each(["", "  "])("never falls back to the default socket for endpoint %j", (endpoint) => {
+    expect(() => cuaDriverMcpArguments(endpoint, "ai.bigbud.desktop")).toThrow("private endpoint");
+    expect(() => cuaDriverServeArguments(endpoint, "ai.bigbud.desktop")).toThrow(
+      "private endpoint",
+    );
+    expect(() => cuaDriverEmbeddedEnvironment(endpoint, "ai.bigbud.desktop")).toThrow(
+      "private endpoint",
+    );
+  });
+
+  it.each(["0.38.0", "0.76.3"] as const)(
+    "keeps both embedded switches and the explicit endpoint for %s",
+    (version) => {
+      const pidFile = cuaDriverHonoursPidFile(version) ? { pidFile: "/private/run/cua.pid" } : {};
+      const serve = cuaDriverServeArguments("/private/run/cua.sock", "ai.bigbud.desktop", pidFile);
+      expect(serve.slice(0, 6)).toEqual([
+        "serve",
+        "--embedded",
+        "--socket",
+        "/private/run/cua.sock",
+        "--host-bundle-id",
+        "ai.bigbud.desktop",
+      ]);
+      expect(serve).toContain("--pid-file");
+      for (const removed of [
+        "--experimental-pip",
+        "--session-policy",
+        "--approve-session-policy",
+        "--claude-code-computer-use-compat",
+      ]) {
+        expect(serve).not.toContain(removed);
+      }
+    },
+  );
 
   it("rejects a missing embedded host identity", () => {
     expect(() => cuaDriverMcpArguments("/private/run/cua.sock", " ")).toThrow(

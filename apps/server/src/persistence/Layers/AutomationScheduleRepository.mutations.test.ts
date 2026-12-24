@@ -8,7 +8,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -34,7 +34,7 @@ const createActiveSchedule = (
     const repository = yield* AutomationScheduleRepository;
     yield* repository.create({
       automationId,
-      projectId: ProjectId.makeUnsafe("project-mutations"),
+      projectId: ProjectId.make("project-mutations"),
       targetThreadId: threadId,
       title: "Mutations",
       prompt: "Test",
@@ -52,8 +52,8 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-claim");
-      const threadId = ThreadId.makeUnsafe("thread-claim");
+      const automationId = AutomationId.make("auto-claim");
+      const threadId = ThreadId.make("thread-claim");
       const scheduledFor = "2026-06-16T12:00:00.000Z";
 
       yield* createActiveSchedule(automationId, threadId, scheduledFor);
@@ -62,10 +62,10 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
         automationId,
         scheduledFor,
         nextRunAt: "2026-06-16T13:00:00.000Z",
-        runId: AutomationRunId.makeUnsafe("run-claim-1"),
+        runId: AutomationRunId.make("run-claim-1"),
         threadId,
-        messageId: MessageId.makeUnsafe("msg-claim-1"),
-        commandId: CommandId.makeUnsafe("cmd-claim-1"),
+        messageId: MessageId.make("msg-claim-1"),
+        commandId: CommandId.make("cmd-claim-1"),
         startedAt: scheduledFor,
         updatedAt: scheduledFor,
       });
@@ -75,10 +75,10 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
         automationId,
         scheduledFor,
         nextRunAt: "2026-06-16T14:00:00.000Z",
-        runId: AutomationRunId.makeUnsafe("run-claim-2"),
+        runId: AutomationRunId.make("run-claim-2"),
         threadId,
-        messageId: MessageId.makeUnsafe("msg-claim-2"),
-        commandId: CommandId.makeUnsafe("cmd-claim-2"),
+        messageId: MessageId.make("msg-claim-2"),
+        commandId: CommandId.make("cmd-claim-2"),
         startedAt: scheduledFor,
         updatedAt: scheduledFor,
       });
@@ -94,8 +94,8 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-pause-twice");
-      yield* createActiveSchedule(automationId, ThreadId.makeUnsafe("thread-pause"));
+      const automationId = AutomationId.make("auto-pause-twice");
+      yield* createActiveSchedule(automationId, ThreadId.make("thread-pause"));
 
       yield* repository.pause({
         automationId,
@@ -119,8 +119,8 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-resume-active");
-      yield* createActiveSchedule(automationId, ThreadId.makeUnsafe("thread-resume"));
+      const automationId = AutomationId.make("auto-resume-active");
+      yield* createActiveSchedule(automationId, ThreadId.make("thread-resume"));
 
       const exit = yield* Effect.exit(
         repository.resume({
@@ -138,8 +138,8 @@ mutationsTestLayer("AutomationScheduleRepository mutations", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-delete-twice");
-      yield* createActiveSchedule(automationId, ThreadId.makeUnsafe("thread-delete"));
+      const automationId = AutomationId.make("auto-delete-twice");
+      yield* createActiveSchedule(automationId, ThreadId.make("thread-delete"));
 
       yield* repository.delete({
         automationId,

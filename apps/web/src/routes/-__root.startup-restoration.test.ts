@@ -11,9 +11,9 @@ import {
 } from "./-__root.startup-restoration";
 import { useStore } from "../stores/main";
 
-const serverThread = ThreadId.makeUnsafe("server-thread");
-const persistedThread = ThreadId.makeUnsafe("persisted-thread");
-const serverProject = ProjectId.makeUnsafe("server-project");
+const serverThread = ThreadId.make("server-thread");
+const persistedThread = ThreadId.make("persisted-thread");
+const serverProject = ProjectId.make("server-project");
 
 function makeInput(
   overrides: Partial<Parameters<typeof restoreStartupContext>[0]> = {},

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { shouldStampRunningSessionAfterSend } from "./ProviderCommandReactorSessionOps.send.stamp.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-1");
+const THREAD_ID = ThreadId.make("thread-1");
 
 const readyLive: ProviderSession = {
   provider: "cursor",

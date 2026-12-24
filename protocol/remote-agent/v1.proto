@@ -11,6 +11,9 @@ import "remote-agent/pty_lifecycle.proto";
 import "remote-agent/resource_cleanup.proto";
 import "remote-agent/search.proto";
 import "remote-agent/workspace.proto";
+import "remote-agent/workspace_scoped.proto";
+import "remote-agent/workspace_copy.proto";
+import "remote-agent/workspace_publication.proto";
 import "remote-agent/terminal_host.proto";
 import "remote-agent/transfer.proto";
 import "remote-agent/terminal_agent.proto";
@@ -131,6 +134,8 @@ message Frame {
     TerminalHostInventoryResponse terminal_host_inventory_response = 129;
     TerminalHostRetireSshSpawnRequest terminal_host_retire_ssh_spawn_request = 130;
     TerminalHostRetireSshSpawnResponse terminal_host_retire_ssh_spawn_response = 131;
+    SupervisorUpgradeRequest supervisor_upgrade_request = 132;
+    SupervisorUpgradeRefusal supervisor_upgrade_refusal = 133;
     // E4c patch saves (`workspace.write-patch` 1.0).
     WritePatchRequest write_patch_request = 140;
     WritePatchResponse write_patch_response = 141;
@@ -150,5 +155,23 @@ message Frame {
     TransferSweepResponse transfer_sweep_response = 163;
     // terminal.agent-status 1.0
     TerminalAgentStatus terminal_agent_status = 180;
+    ScopedReadBindRequest scoped_read_bind_request = 181;
+    ScopedReadRequest scoped_read_request = 182;
+    ScopedReadResponse scoped_read_response = 183;
+    ScopedCreateStageRequest scoped_create_stage_request = 184;
+    ScopedCreatePublishRequest scoped_create_publish_request = 185;
+    ScopedCreateResponse scoped_create_response = 186;
+    ScopedListBindRequest scoped_list_bind_request = 187;
+    ScopedListRequest scoped_list_request = 188;
+    ScopedListResponse scoped_list_response = 189;
+    ScopedMetadataRequest scoped_metadata_request = 190;
+    ScopedMetadataResponse scoped_metadata_response = 191;
+    ScopedCreateReleaseRequest scoped_create_release_request = 192;
+    ScopedCreateReleaseResponse scoped_create_release_response = 193;
+    ScopedCopyOpenRequest scoped_copy_open_request = 194;
+    ScopedCopyStepRequest scoped_copy_step_request = 195;
+    ScopedCopyResponse scoped_copy_response = 196;
+    ScopedPublicationRequest scoped_publication_request = 197;
+    ScopedPublicationResponse scoped_publication_response = 198;
   }
 }

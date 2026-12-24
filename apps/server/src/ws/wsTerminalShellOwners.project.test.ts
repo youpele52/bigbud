@@ -11,10 +11,10 @@ import { historyPath } from "../terminal/Layers/Manager.history-io";
 import { remoteFixture } from "../terminal/Layers/Manager.shell.remote.test.helpers";
 import { makeProjectShellOwnerApi } from "./wsTerminalShellOwners.project";
 
-const projectId = ProjectId.makeUnsafe("remote-project");
-const root = ThreadId.makeUnsafe("root-thread");
+const projectId = ProjectId.make("remote-project");
+const root = ThreadId.make("root-thread");
 // The record sits on a nested side chat, not the thread the project cascade names in its failure.
-const child = ThreadId.makeUnsafe("child-thread");
+const child = ThreadId.make("child-thread");
 
 it.layer(NodeServices.layer, { excludeTestServices: true })(
   "removing a project held by a legacy direct shell record",

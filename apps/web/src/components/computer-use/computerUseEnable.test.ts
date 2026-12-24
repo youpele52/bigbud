@@ -1,45 +1,36 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type DesktopComputerUsePermissionsStatus,
-  type DesktopComputerUseRuntimeStatus,
-  type DesktopComputerUseInstallResult,
+import type {
+  DesktopComputerUseInstallResult,
+  DesktopComputerUsePermissionsStatus,
+  DesktopComputerUseRuntimeStatus,
 } from "@bigbud/contracts";
+
 import { makeDesktopBridge } from "../../rpc/wsNativeApi.test.helpers";
-import { desktopComputerUseQueryKeys } from "../../lib/desktopComputerUseReactQuery";
-import { enableComputerUseInBackground } from "./computerUseEnable";
+import { runComputerUseOperation } from "../../lib/desktopComputerUseOperations";
+import { disableComputerUse, enableComputerUseInBackground } from "./computerUseEnable";
 
-const { addToast, closeToast } = vi.hoisted(() => ({
-  addToast: vi.fn(),
-  closeToast: vi.fn(),
-}));
+const { addToast, closeToast } = vi.hoisted(() => ({ addToast: vi.fn(), closeToast: vi.fn() }));
+vi.mock("../ui/toast", () => ({ toastManager: { add: addToast, close: closeToast } }));
 
-vi.mock("../ui/toast", () => ({
-  toastManager: {
-    add: addToast,
-    close: closeToast,
-  },
-}));
-
-const grantedPermissions: DesktopComputerUsePermissionsStatus = {
+const granted: DesktopComputerUsePermissionsStatus = {
   runtimeAvailable: true,
   granted: true,
   message: null,
-  permissions: [
-    { name: "accessibility", granted: true },
-    { name: "screen_recording", granted: true },
-  ],
+  permissions: [{ name: "accessibility", granted: true }],
+  runtimeId: "rt-1",
+  accessState: "granted",
 };
 
-const managedRuntime: DesktopComputerUseRuntimeStatus = {
+const ready: DesktopComputerUseRuntimeStatus = {
   available: true,
   ready: true,
   repairRequired: false,
   state: "ready",
   source: "managed",
-  binaryPath: "/tmp/cua-driver",
-  version: "cua-driver 0.9.1",
-  expectedVersion: "0.9.1",
+  binaryPath: null,
+  version: "0.38.0",
+  expectedVersion: "0.38.0",
   manifestSchema: "1",
   policyVersion: "1",
   policySha256: "digest",
@@ -51,282 +42,212 @@ const managedRuntime: DesktopComputerUseRuntimeStatus = {
   lastError: null,
   message: null,
   diagnostics: null,
+  runtimeId: "rt-1",
+  selectionRevision: "sel-1",
+  recoveryReady: true,
+  reasonCode: "ready",
+  permittedOperation: "none",
+  installTarget: "0.38.0",
+  guardedInstall: true,
 };
 
-function getTestWindow(): Window & typeof globalThis & { desktopBridge?: unknown } {
-  const testGlobal = globalThis as typeof globalThis & {
-    window?: Window & typeof globalThis & { desktopBridge?: unknown };
-  };
-  if (!testGlobal.window) {
-    testGlobal.window = {} as Window & typeof globalThis & { desktopBridge?: unknown };
-  }
-  return testGlobal.window;
+const missing: DesktopComputerUseRuntimeStatus = {
+  ...ready,
+  available: false,
+  ready: false,
+  state: "missing",
+  source: "missing",
+  version: null,
+  daemonState: "stopped",
+  runtimeId: null,
+  reasonCode: "missing",
+  permittedOperation: "install",
+};
+
+function setBridge(overrides: Parameters<typeof makeDesktopBridge>[0]) {
+  (globalThis as { window?: unknown }).window ??= {};
+  (window as unknown as { desktopBridge: unknown }).desktopBridge = makeDesktopBridge({
+    getComputerUsePermissionsStatus: async () => granted,
+    requestComputerUsePermissions: async () => granted,
+    ...overrides,
+  });
 }
+
+function enable() {
+  const queryClient = new QueryClient();
+  const updateSettings = vi.fn();
+  enableComputerUseInBackground({ queryClient, updateSettings });
+  return { queryClient, updateSettings };
+}
+
+const lastToast = () => addToast.mock.calls.at(-1)?.[0];
 
 describe("enableComputerUseInBackground", () => {
   beforeEach(() => {
-    addToast.mockReset().mockReturnValue("computer-use-progress");
+    addToast.mockReset().mockReturnValue("progress");
     closeToast.mockReset();
-    Object.defineProperty(Navigator.prototype, "platform", {
-      configurable: true,
-      value: "MacIntel",
-    });
   });
 
-  it("enables immediately and skips reinstall when the runtime is already available", async () => {
-    const queryClient = new QueryClient();
-    const updateSettings = vi.fn();
-    const requestPermissions = vi.fn().mockResolvedValue(grantedPermissions);
-    const installRuntime = vi.fn();
-
-    getTestWindow().desktopBridge = makeDesktopBridge({
-      getComputerUseRuntimeStatus: async () => managedRuntime,
-      installComputerUseRuntime: installRuntime,
-      requestComputerUsePermissions: requestPermissions,
+  it("enables at once and reports ready only from a paired, granted read", async () => {
+    const install = vi.fn();
+    setBridge({
+      getComputerUseRuntimeStatus: async () => ready,
+      installComputerUseRuntime: install,
     });
+    const { updateSettings } = enable();
+    expect(updateSettings).toHaveBeenCalledWith({ computerUseEnabled: true });
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ title: "Computer Use enabled" }));
+    expect(install).not.toHaveBeenCalled();
+  });
 
-    enableComputerUseInBackground({ queryClient, updateSettings });
-
-    expect(updateSettings).toHaveBeenCalledWith({
-      computerUseEnabled: true,
+  it("installs a confirmed missing runtime with the guarded request", async () => {
+    let installed = false;
+    const install = vi.fn(async (): Promise<DesktopComputerUseInstallResult> => {
+      installed = true;
+      return { ok: true, outcome: "applied", status: ready };
     });
-
-    await vi.waitFor(() => {
-      expect(requestPermissions).toHaveBeenCalledTimes(1);
+    setBridge({
+      getComputerUseRuntimeStatus: async () => (installed ? ready : missing),
+      installComputerUseRuntime: install,
     });
+    enable();
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ title: "Computer Use enabled" }));
+    expect(install).toHaveBeenCalledWith({ intent: "install", expectedSelectionRevision: "sel-1" });
+    expect(closeToast).toHaveBeenCalledExactlyOnceWith("progress");
+  });
 
-    expect(installRuntime).not.toHaveBeenCalled();
-    expect(closeToast).not.toHaveBeenCalled();
-    expect(queryClient.getQueryData(desktopComputerUseQueryKeys.status())).toEqual(managedRuntime);
-    expect(queryClient.getQueryData(desktopComputerUseQueryKeys.permissions())).toEqual(
-      grantedPermissions,
+  it("repairs the same version but never updates from the enable flow", async () => {
+    const install = vi.fn(async () => ({ ok: true, outcome: "applied" as const, status: ready }));
+    setBridge({
+      getComputerUseRuntimeStatus: async () => ({
+        ...ready,
+        ready: false,
+        reasonCode: "incompatible",
+        permittedOperation: "repair",
+      }),
+      installComputerUseRuntime: install,
+    });
+    enable();
+    await vi.waitFor(() =>
+      expect(install).toHaveBeenCalledWith(expect.objectContaining({ intent: "repair" })),
     );
-    expect(addToast).toHaveBeenCalledWith({
-      type: "success",
-      title: "Computer Use enabled",
-      description: "Desktop automation is ready to use.",
-    });
-  });
 
-  it("installs in the background before requesting permissions when the runtime is missing", async () => {
-    const queryClient = new QueryClient();
-    const updateSettings = vi.fn();
-    const installRuntime = vi.fn().mockResolvedValue({
-      ok: true,
-      status: managedRuntime,
-    });
-    const requestPermissions = vi.fn().mockResolvedValue(grantedPermissions);
-
-    getTestWindow().desktopBridge = makeDesktopBridge({
+    install.mockClear();
+    addToast.mockClear();
+    setBridge({
       getComputerUseRuntimeStatus: async () => ({
-        available: false,
-        ready: false,
-        repairRequired: true,
-        state: "missing",
-        source: "missing",
-        binaryPath: null,
-        version: null,
-        expectedVersion: "0.9.1",
-        manifestSchema: null,
-        policyVersion: null,
-        policySha256: null,
-        daemonState: "stopped",
-        platform: "darwin",
-        architecture: "arm64",
-        platformHealth: "degraded",
-        healthSummary: null,
-        lastError: null,
-        message: "Computer Use runtime is not installed yet.",
-        diagnostics: null,
+        ...ready,
+        reasonCode: "outdated",
+        permittedOperation: "update",
       }),
-      installComputerUseRuntime: installRuntime,
-      requestComputerUsePermissions: requestPermissions,
+      installComputerUseRuntime: install,
     });
-
-    enableComputerUseInBackground({ queryClient, updateSettings });
-
-    await vi.waitFor(() => {
-      expect(installRuntime).toHaveBeenCalledTimes(1);
-      expect(requestPermissions).toHaveBeenCalledTimes(1);
-    });
-
-    expect(addToast).toHaveBeenCalledWith({
-      type: "loading",
-      title: "Setting up Computer Use",
-      description: "bigbud is preparing desktop automation in the background.",
-    });
+    enable();
+    await vi.waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Computer Use driver update available" }),
+      ),
+    );
+    // The working older driver keeps going: enable continues to access and readiness.
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ title: "Computer Use enabled" }));
+    expect(install).not.toHaveBeenCalled();
   });
 
-  it("requests permissions without reinstalling a permission-degraded runtime", async () => {
-    const queryClient = new QueryClient();
-    const updateSettings = vi.fn();
-    const installRuntime = vi.fn();
-    const requestPermissions = vi.fn().mockResolvedValue({
-      runtimeAvailable: true,
-      granted: false,
-      pendingHostAccessibilityApproval: true,
-      message:
-        "❌ Accessibility: not granted. ✅ Screen Recording: granted. ℹ️ Approve Accessibility, then check access again.",
-      permissions: [{ name: "accessibility", granted: false }],
+  it("reports a failed install and requests no access", async () => {
+    const request = vi.fn(async () => granted);
+    setBridge({
+      getComputerUseRuntimeStatus: async () => missing,
+      installComputerUseRuntime: async () => ({
+        ok: false,
+        outcome: "failed",
+        status: { ...missing, message: "offline" },
+      }),
+      requestComputerUsePermissions: request,
     });
+    enable();
+    await vi.waitFor(() =>
+      expect(lastToast()).toMatchObject({
+        type: "error",
+        title: "Computer Use driver setup failed",
+      }),
+    );
+    // The desktop's raw message never reaches the toast.
+    expect(JSON.stringify(lastToast())).not.toContain("offline");
+    expect(request).not.toHaveBeenCalled();
+    expect(closeToast).toHaveBeenCalledExactlyOnceWith("progress");
+  });
 
-    getTestWindow().desktopBridge = makeDesktopBridge({
+  it("asks for access without reinstalling a permission-only runtime", async () => {
+    const install = vi.fn();
+    const pending = { ...granted, granted: false, accessState: "pending" as const, message: null };
+    setBridge({
       getComputerUseRuntimeStatus: async () => ({
-        ...managedRuntime,
+        ...ready,
         ready: false,
-        repairRequired: false,
+        reasonCode: "access-needed",
         state: "degraded",
-        daemonState: "degraded",
-        platformHealth: "degraded",
-        healthSummary: "degraded",
       }),
-      installComputerUseRuntime: installRuntime,
-      requestComputerUsePermissions: requestPermissions,
+      installComputerUseRuntime: install,
+      requestComputerUsePermissions: async () => pending,
+      getComputerUsePermissionsStatus: async () => pending,
     });
-
-    enableComputerUseInBackground({ queryClient, updateSettings });
-
-    await vi.waitFor(() => {
-      expect(requestPermissions).toHaveBeenCalledTimes(1);
-    });
-    expect(installRuntime).not.toHaveBeenCalled();
-    expect(addToast).toHaveBeenCalledWith({
-      type: "warning",
-      title: "Finish macOS permissions",
-      description:
-        "Accessibility: not granted.\nScreen Recording: granted.\nApprove Accessibility, then check access again.",
-    });
+    enable();
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ type: "warning" }));
+    expect(install).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["success", "success", "Computer Use enabled"],
-    ["install failure", "error", "Computer Use setup failed"],
-    ["runtime not ready", "error", "Computer Use driver is not ready"],
-    ["permissions attention", "warning", "Finish macOS permissions"],
-    ["install exception", "error", "Computer Use setup failed"],
-    ["permissions exception", "error", "Computer Use setup failed"],
-  ])("closes only the progress toast after %s", async (outcome, type, title) => {
-    const queryClient = new QueryClient();
-    let resolveInstall!: (result: DesktopComputerUseInstallResult) => void;
-    let rejectInstall!: (reason: Error) => void;
-    const installResult = new Promise<DesktopComputerUseInstallResult>((resolve, reject) => {
-      resolveInstall = resolve;
-      rejectInstall = reject;
+  it("never combines reads from different runtimes into a success", async () => {
+    setBridge({
+      getComputerUseRuntimeStatus: async () => ready,
+      getComputerUsePermissionsStatus: async () => ({ ...granted, runtimeId: "rt-old" }),
     });
-    const requestPermissions = vi.fn(async () => {
-      if (outcome === "permissions exception") throw new Error("Permissions unavailable");
-      return outcome === "permissions attention"
-        ? { ...grantedPermissions, granted: false, pendingHostAccessibilityApproval: true }
-        : grantedPermissions;
-    });
-    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
-    getTestWindow().desktopBridge = makeDesktopBridge({
-      getComputerUseRuntimeStatus: async () => ({ ...managedRuntime, repairRequired: true }),
-      installComputerUseRuntime: () => installResult,
-      requestComputerUsePermissions: requestPermissions,
-    });
-
-    enableComputerUseInBackground({ queryClient, updateSettings: vi.fn() });
-
-    await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: "loading" }));
-    });
-    expect(closeToast).not.toHaveBeenCalled();
-    expect(requestPermissions).not.toHaveBeenCalled();
-    addToast.mockReturnValue("computer-use-terminal");
-    if (outcome === "install exception") {
-      rejectInstall(new Error("Install unavailable"));
-    } else {
-      resolveInstall({
-        ok: outcome !== "install failure",
-        status:
-          outcome === "runtime not ready"
-            ? { ...managedRuntime, ready: false, state: "unavailable" }
-            : managedRuntime,
-      });
-    }
-
-    await vi.waitFor(() => {
-      expect(closeToast).toHaveBeenCalledExactlyOnceWith("computer-use-progress");
-    });
-    expect(addToast).toHaveBeenCalledTimes(2);
-    expect(addToast).toHaveBeenLastCalledWith(expect.objectContaining({ type, title }));
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: desktopComputerUseQueryKeys.status(),
-    });
-    if (outcome === "permissions attention") {
-      expect(invalidateQueries).not.toHaveBeenCalledWith({
-        queryKey: desktopComputerUseQueryKeys.permissions(),
-      });
-    } else {
-      expect(invalidateQueries).toHaveBeenCalledWith({
-        queryKey: desktopComputerUseQueryKeys.permissions(),
-      });
-    }
+    enable();
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ type: "warning" }));
   });
 
-  it("repairs an available but incompatible runtime before requesting permissions", async () => {
-    const queryClient = new QueryClient();
-    const updateSettings = vi.fn();
-    const installRuntime = vi.fn().mockResolvedValue({ ok: true, status: managedRuntime });
-    const requestPermissions = vi.fn().mockResolvedValue(grantedPermissions);
-
-    getTestWindow().desktopBridge = makeDesktopBridge({
-      getComputerUseRuntimeStatus: async () => ({
-        ...managedRuntime,
-        ready: false,
-        repairRequired: true,
-        state: "incompatible",
-        version: "cua-driver 0.6.8",
-        daemonState: "degraded",
-        platformHealth: "degraded",
-        healthSummary: null,
-        lastError: "cua-driver is missing required tools: get_session_state.",
-        message: "Expected cua-driver 0.9.1.",
-      }),
-      installComputerUseRuntime: installRuntime,
-      requestComputerUsePermissions: requestPermissions,
+  it("stops after a disable during setup", async () => {
+    let finishInstall!: (result: DesktopComputerUseInstallResult) => void;
+    const request = vi.fn(async () => granted);
+    setBridge({
+      getComputerUseRuntimeStatus: async () => missing,
+      installComputerUseRuntime: () => new Promise((resolve) => (finishInstall = resolve)),
+      requestComputerUsePermissions: request,
     });
-
-    enableComputerUseInBackground({ queryClient, updateSettings });
-
-    await vi.waitFor(() => {
-      expect(installRuntime).toHaveBeenCalledTimes(1);
-      expect(requestPermissions).toHaveBeenCalledTimes(1);
-    });
+    const { updateSettings } = enable();
+    await vi.waitFor(() => expect(finishInstall).toBeTypeOf("function"));
+    disableComputerUse(updateSettings);
+    finishInstall({ ok: true, outcome: "applied", status: ready });
+    await vi.waitFor(() => expect(closeToast).toHaveBeenCalled());
+    expect(request).not.toHaveBeenCalled();
+    expect(updateSettings).toHaveBeenLastCalledWith({ computerUseEnabled: false });
   });
 
-  it("uses a generic permissions toast outside macOS", async () => {
-    Object.defineProperty(Navigator.prototype, "platform", {
-      configurable: true,
-      value: "Linux x86_64",
+  it("keeps an older bridge passive", async () => {
+    const install = vi.fn();
+    const request = vi.fn();
+    setBridge({
+      getComputerUseRuntimeStatus: async () => ({ ...missing, guardedInstall: false }),
+      installComputerUseRuntime: install,
+      requestComputerUsePermissions: request,
     });
+    enable();
+    await vi.waitFor(() =>
+      expect(lastToast()).toMatchObject({ title: "Computer Use needs attention" }),
+    );
+    expect(install).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
 
-    const queryClient = new QueryClient();
-    const updateSettings = vi.fn();
-    const requestPermissions = vi.fn().mockResolvedValue({
-      runtimeAvailable: true,
-      granted: false,
-      message: null,
-      permissions: [],
-    });
-
-    getTestWindow().desktopBridge = makeDesktopBridge({
-      getComputerUseRuntimeStatus: async () => managedRuntime,
-      requestComputerUsePermissions: requestPermissions,
-    });
-
-    enableComputerUseInBackground({ queryClient, updateSettings });
-
-    await vi.waitFor(() => {
-      expect(requestPermissions).toHaveBeenCalledTimes(1);
-    });
-
-    expect(addToast).toHaveBeenCalledWith({
-      type: "warning",
-      title: "Finish desktop permissions",
-      description:
-        "Grant the needed operating system permissions in system settings, then return to bigbud and check access.",
-    });
+  it("refuses to start while another operation runs", async () => {
+    let release!: () => void;
+    const running = runComputerUseOperation(
+      "health",
+      () => new Promise<void>((r) => (release = r)),
+    );
+    setBridge({ getComputerUseRuntimeStatus: async () => ready });
+    enable();
+    await vi.waitFor(() => expect(lastToast()).toMatchObject({ title: "Computer Use is busy" }));
+    release();
+    await running;
   });
 });

@@ -8,7 +8,7 @@ import { TerminalViewportStatus } from "./TerminalViewportStatus";
 
 vi.mock("@tanstack/react-router", () => ({ useParams: () => "lifecycle" }));
 const props = {
-  threadId: ThreadId.makeUnsafe("lifecycle"),
+  threadId: ThreadId.make("lifecycle"),
   terminalId: "one",
   terminalLabel: "Chats",
   inputEnabled: false,

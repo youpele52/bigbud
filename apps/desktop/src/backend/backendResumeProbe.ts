@@ -73,7 +73,8 @@ export async function probeBackendAfterResume(deps: BackendResumeProbeDeps): Pro
   const result = await (deps.probe ?? probeBackendPort)(target.host, target.port);
   deps.log("resume_probe", `result=${result} generation=${state.generation}`);
   const current = deps.getStartupState();
-  if (deps.getIsQuitting() || current.generation !== state.generation) return;
+  if (deps.getIsQuitting() || current.generation !== state.generation || current.status !== "ready")
+    return;
   if (result === "listening") deps.republish();
   else if (result === "refused") deps.restart("backend port refused connections after resume");
 }

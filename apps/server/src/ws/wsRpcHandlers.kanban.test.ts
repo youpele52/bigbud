@@ -75,7 +75,7 @@ describe("wsRpcHandlers.kanban", () => {
       const handlers = makeHandlers(kanban);
       return yield* Effect.exit(
         handlers[WS_METHODS.kanbanGet]({
-          cardId: KanbanCardId.makeUnsafe("kanban/global/missing.md"),
+          cardId: KanbanCardId.make("kanban/global/missing.md"),
         }),
       );
     }).pipe(Effect.provide(kanbanTestLayer), Effect.runPromise);

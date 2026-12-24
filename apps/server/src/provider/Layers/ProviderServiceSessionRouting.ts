@@ -8,6 +8,7 @@
 import { type ProviderKind, type ProviderSession, ThreadId } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
 
+import { compatibleIsolation } from "../../workspace-access/WorkspacePrivateRuntime.ts";
 import {
   providerMetricAttributes,
   providerSessionsTotal,
@@ -114,6 +115,13 @@ export function makeRecoverSessionForThread(
         }
       }
 
+      if (
+        !(yield* compatibleIsolation(input.binding.threadId, input.binding.provider, input.binding))
+      )
+        return yield* toValidationError(
+          input.operation,
+          "An isolated provider cannot be recovered outside its private runtime.",
+        );
       const recoveryMode = adapter.capabilities.sessionRecovery;
       if (recoveryMode === "unsupported") {
         return yield* toValidationError(

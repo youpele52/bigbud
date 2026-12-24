@@ -113,7 +113,7 @@ it.skipIf(!binaryPath)(
               pollIntervalMs: 100,
             });
             try {
-              const threadId = ThreadId.makeUnsafe("native-synthetic-thread");
+              const threadId = ThreadId.make("native-synthetic-thread");
               const modelSelection = {
                 provider: "opencodeV2",
                 subProviderID: "bigbud-v2-fixture",
@@ -129,7 +129,7 @@ it.skipIf(!binaryPath)(
               );
               const input = {
                 threadId,
-                requestMessageId: MessageId.makeUnsafe("native-synthetic-request"),
+                requestMessageId: MessageId.make("native-synthetic-request"),
                 input: "Return synthetic output without tools",
                 modelSelection,
               };
@@ -212,7 +212,7 @@ it.skipIf(!binaryPath)(
                 const threads = [
                   threadId,
                   ...Array.from({ length: 24 }, (_, index) =>
-                    ThreadId.makeUnsafe(`native-load-${index}`),
+                    ThreadId.make(`native-load-${index}`),
                   ),
                 ];
                 await Promise.all(
@@ -232,7 +232,7 @@ it.skipIf(!binaryPath)(
                       runtime.send({
                         ...input,
                         threadId: id,
-                        requestMessageId: MessageId.makeUnsafe(`native-concurrent-${index}`),
+                        requestMessageId: MessageId.make(`native-concurrent-${index}`),
                       }),
                     ),
                   );
@@ -264,7 +264,7 @@ it.skipIf(!binaryPath)(
                 failModel = true;
                 await runtime.send({
                   ...input,
-                  requestMessageId: MessageId.makeUnsafe("native-failure"),
+                  requestMessageId: MessageId.make("native-failure"),
                 });
                 await expect
                   .poll(() => runtime.get(threadId).row?.terminalOutcome, { timeout: 20000 })
@@ -274,7 +274,7 @@ it.skipIf(!binaryPath)(
                 try {
                   const interrupted = await runtime.send({
                     ...input,
-                    requestMessageId: MessageId.makeUnsafe("native-interrupted"),
+                    requestMessageId: MessageId.make("native-interrupted"),
                   });
                   await expect
                     .poll(() => pending.length, { timeout: 20000 })

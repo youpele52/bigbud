@@ -56,6 +56,19 @@ describe("terminal agent process detection", () => {
     expect(agentFromProcessCommand("/Users/me/.local/bin/muse-binder --help")).toBeNull();
   });
 
+  it("recognizes Grok Build's commands as the Grok Build provider", () => {
+    expect(agentFromProcessCommand("/Users/me/.local/bin/grok")).toBe("cursor");
+    expect(agentFromProcessCommand("/Users/me/.grok/bin/agent-host")).toBe("cursor");
+    expect(agentFromProcessCommand("/Users/me/.local/bin/gork")).toBe("cursor");
+    expect(agentFromProcessCommand("rg 'grok' README.md")).toBeNull();
+  });
+
+  it("keeps instrumented OMP binaries and package scripts distinct from Pi", () => {
+    expect(agentFromProcessCommand("/usr/bin/omp --extension /private/omp.mjs")).toBe("ohMyPi");
+    expect(agentFromProcessCommand("bun /opt/@oh-my-pi/pi-coding-agent/src/cli.ts")).toBe("ohMyPi");
+    expect(agentFromProcessCommand("pi --extension /private/omp.mjs")).toBe("pi");
+  });
+
   it("recognizes supported runtime wrappers without matching unrelated output", () => {
     expect(
       agentFromProcessCommand(

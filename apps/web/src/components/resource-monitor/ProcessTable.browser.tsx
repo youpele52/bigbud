@@ -48,7 +48,7 @@ it("uses the app select for every process sort without changing search or direct
       const option = page.getByRole("option", { name: label, exact: true });
       await expect.element(option).toHaveAttribute("data-slot", "select-item");
       await option.click();
-      await expect.element(trigger).toHaveTextContent(label);
+      await expect.element(trigger).toMatchTextContent(label);
       expect(onChange).toHaveBeenLastCalledWith({
         search: "worker",
         sort: value,
@@ -72,7 +72,7 @@ it("supports keyboard selection and dismissal without applying a cancelled sort"
     expect(onChange).not.toHaveBeenCalled();
     await trigger.click();
     await userEvent.keyboard("{End}{Enter}");
-    await expect.element(trigger).toHaveTextContent("PID");
+    await expect.element(trigger).toMatchTextContent("PID");
     expect(onChange).toHaveBeenLastCalledWith({ search: "worker", sort: "pid", descending: true });
   } finally {
     await screen.unmount();

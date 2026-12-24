@@ -1,7 +1,7 @@
 import { CommandId, EventId, MessageId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { makeThreadMetadataGenerationRepository } from "../../persistence/Layers/ThreadMetadataGeneration.ts";
@@ -180,7 +180,7 @@ describe("canonical metadata result transaction", () => {
             await runtime.runPromise(
               f.engine.dispatch({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("manual"),
+                commandId: CommandId.make("manual"),
                 threadId,
                 title: "New thread",
               }),
@@ -189,7 +189,7 @@ describe("canonical metadata result transaction", () => {
             await runtime.runPromise(
               f.engine.dispatch({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("workspace"),
+                commandId: CommandId.make("workspace"),
                 threadId,
                 branch: "different-branch",
               }),
@@ -198,9 +198,9 @@ describe("canonical metadata result transaction", () => {
             await runtime.runPromise(
               f.engine.dispatch({
                 type: "thread.message.assistant.replace",
-                commandId: CommandId.makeUnsafe("source-rewrite"),
+                commandId: CommandId.make("source-rewrite"),
                 threadId,
-                messageId: MessageId.makeUnsafe("source"),
+                messageId: MessageId.make("source"),
                 text: "Replaced source text",
                 createdAt: initialTime,
               }),
@@ -283,11 +283,11 @@ describe("canonical metadata result transaction", () => {
         await runtime.runPromise(
           f.engine.dispatch({
             type: "thread.activity.append",
-            commandId: CommandId.makeUnsafe("successful-model"),
+            commandId: CommandId.make("successful-model"),
             threadId,
             createdAt: initialTime,
             activity: {
-              id: EventId.makeUnsafe("successful-model"),
+              id: EventId.make("successful-model"),
               kind: "text-generation.model-succeeded",
               payload: selection,
               tone: "info",

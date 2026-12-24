@@ -8,12 +8,12 @@ describe("work log and prompt suggestions", () => {
     const entries = deriveWorkLogEntries(
       [
         {
-          id: EventId.makeUnsafe("suggestion"),
+          id: EventId.make("suggestion"),
           tone: "info",
           kind: "prompt.suggestion",
           summary: "Suggested next prompt",
           payload: { suggestion: "Add tests for the parser", source: "native", provider: "codex" },
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           createdAt: "2026-10-16T10:00:00.000Z",
         },
       ],

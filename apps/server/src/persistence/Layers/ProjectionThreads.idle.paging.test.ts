@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
 import { makeListIdleThreadCandidates } from "./ProjectionThreads.idle.ts";
@@ -19,7 +19,7 @@ layer("bounded idle keyset paging", (it) => {
         for (let index = 0; index < 252; index++) {
           yield* insertProjectionThreadParent({
             sql,
-            threadId: ThreadId.makeUnsafe(`paging-${String(index).padStart(3, "0")}`),
+            threadId: ThreadId.make(`paging-${String(index).padStart(3, "0")}`),
             createdAt: OLD,
           });
         }
@@ -36,7 +36,7 @@ layer("bounded idle keyset paging", (it) => {
             cutoff: LATER,
             limit: 50,
             ...(after ? { after } : {}),
-            excludeThreadIds: [ThreadId.makeUnsafe("paging-250")],
+            excludeThreadIds: [ThreadId.make("paging-250")],
           });
           sizes.push(page.length);
           seen.push(...page.map((entry) => entry.threadId));
@@ -46,7 +46,7 @@ layer("bounded idle keyset paging", (it) => {
         assert.equal(new Set(seen).size, 251);
         assert.equal(seen.at(-1), "paging-251");
         assert.isUndefined(paging.after("idle"));
-        const last = { activityAt: LATER, threadId: ThreadId.makeUnsafe("paging-251") };
+        const last = { activityAt: LATER, threadId: ThreadId.make("paging-251") };
         assert.deepEqual(
           yield* list({ states: ["present"], cutoff: LATER, limit: 50, after: last }),
           [],
@@ -56,7 +56,7 @@ layer("bounded idle keyset paging", (it) => {
           states: ["present"],
           cutoff: OLD,
           limit: 1,
-          after: { activityAt: OLD, threadId: ThreadId.makeUnsafe("paging-049") },
+          after: { activityAt: OLD, threadId: ThreadId.make("paging-049") },
         });
         assert.equal(tied[0]?.threadId, "paging-050");
       }),

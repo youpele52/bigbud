@@ -8,8 +8,8 @@ import {
 } from "@bigbud/contracts/orchestration/orchestration.catalog.ts";
 import { Effect, Layer, Schema } from "effect";
 import { clamp } from "effect/Number";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import {

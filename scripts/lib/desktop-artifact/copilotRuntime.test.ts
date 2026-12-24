@@ -25,7 +25,9 @@ async function fixture() {
   roots.push(root);
   const modules = Path.join(root, "_modules");
   const github = Path.join(modules, "@github");
-  await file(Path.join(github, "copilot-sdk", "package.json"));
+  const microsoft = Path.join(modules, "@microsoft");
+  await file(Path.join(microsoft, "copilot-sdk", "package.json"));
+  await file(Path.join(microsoft, "copilot-sdk-darwin-arm64", "prebuilds", "runtime.node"));
   await file(Path.join(github, "copilot", "package.json"));
   for (const name of ["copilot", "package.json", "README.md", "LICENSE.md"])
     await file(Path.join(github, "copilot-darwin-arm64", name));
@@ -40,13 +42,22 @@ async function fixture() {
     "runtime.node",
   );
   await file(nested);
+  const nestedV2 = Path.join(
+    modules,
+    "other",
+    "node_modules",
+    "@microsoft",
+    "copilot-sdk-linux-x64",
+    "runtime.node",
+  );
+  await file(nestedV2);
   await file(Path.join(modules, ".bin", "copilot-darwin-arm64"));
   await file(Path.join(modules, ".bin", "copilot-win32-x64.cmd"));
   const pi = Path.join(modules, "@earendil-works", "pi-coding-agent", "native.bin");
   const cua = Path.join(root, "cua-driver", "bin", "cua-driver");
   await file(pi, "Pi must remain");
   await file(cua, "cua-driver must remain");
-  return { root, modules, github, nested, pi, cua };
+  return { root, modules, github, microsoft, nested, nestedV2, pi, cua };
 }
 
 describe("deliberate bridge/slim Copilot packaging", () => {
@@ -66,8 +77,11 @@ describe("deliberate bridge/slim Copilot packaging", () => {
     expect(assertCopilotRuntimePackaging(f.root).mode).toBe("bridge");
     expect(existsSync(Path.join(f.github, "copilot-darwin-arm64", "copilot"))).toBe(true);
     expect(existsSync(Path.join(f.github, "copilot-sdk-darwin-arm64"))).toBe(false);
+    expect(existsSync(Path.join(f.microsoft, "copilot-sdk-darwin-arm64"))).toBe(false);
+    expect(existsSync(Path.join(f.microsoft, "copilot-sdk", "package.json"))).toBe(true);
     expect(existsSync(Path.join(f.github, "copilot-win32-x64"))).toBe(false);
     expect(existsSync(f.nested)).toBe(false);
+    expect(existsSync(f.nestedV2)).toBe(false);
     expect(existsSync(Path.join(f.modules, ".bin", "copilot-darwin-arm64"))).toBe(true);
     expect(existsSync(Path.join(f.modules, ".bin", "copilot-win32-x64.cmd"))).toBe(false);
     expect(await readFile(f.pi, "utf8")).toBe("Pi must remain");
@@ -85,19 +99,21 @@ describe("deliberate bridge/slim Copilot packaging", () => {
       "copilot-win32-x64",
     ])
       expect(existsSync(Path.join(f.github, name))).toBe(false);
-    expect(existsSync(Path.join(f.github, "copilot-sdk", "package.json"))).toBe(true);
+    expect(existsSync(Path.join(f.microsoft, "copilot-sdk-darwin-arm64"))).toBe(false);
+    expect(existsSync(f.nestedV2)).toBe(false);
+    expect(existsSync(Path.join(f.microsoft, "copilot-sdk", "package.json"))).toBe(true);
     expect(existsSync(Path.join(f.modules, ".bin", "copilot-darwin-arm64"))).toBe(false);
     expect(await readFile(f.pi, "utf8")).toBe("Pi must remain");
     expect(await readFile(f.cua, "utf8")).toBe("cua-driver must remain");
     const dependencies = {
-      "@github/copilot": "1.0.105",
-      "@github/copilot-sdk": "1.0.28",
-      "@earendil-works/pi-coding-agent": "1.4.0",
+      "@github/copilot": "1.0.129",
+      "@microsoft/copilot-sdk": "2.0.16",
+      "@earendil-works/pi-coding-agent": "1.10.0",
       "node-pty": "1.1.0",
     };
     expect(pickExternalDependencies(dependencies, "slim")).toEqual({
-      "@github/copilot-sdk": "1.0.28",
-      "@earendil-works/pi-coding-agent": "1.4.0",
+      "@microsoft/copilot-sdk": "2.0.16",
+      "@earendil-works/pi-coding-agent": "1.10.0",
       "node-pty": "1.1.0",
     });
     expect(pickExternalDependencies(dependencies)).toEqual(dependencies);
@@ -119,6 +135,30 @@ describe("deliberate bridge/slim Copilot packaging", () => {
       );
     },
   );
+  it.each(["bridge", "slim"] as const)(
+    "the %s artifact guard rejects a reintroduced SDK v2 native runtime",
+    async (mode) => {
+      const f = await fixture();
+      pruneCopilotRuntimePackages(f.modules, mode, ["darwin-arm64"]);
+      writeCopilotPackagingManifest(f.root, mode, ["darwin-arm64"]);
+      await file(Path.join(f.modules, "x", "node_modules", "@microsoft", "copilot-sdk-x", "a"));
+      expect(() => assertCopilotRuntimePackaging(f.root)).toThrow(
+        "Forbidden bundled Copilot runtime",
+      );
+    },
+  );
+  it("fails when the deprecated @github/copilot-sdk is still present or the v2 SDK is missing", async () => {
+    const f = await fixture();
+    pruneCopilotRuntimePackages(f.modules, "slim", ["darwin-arm64"]);
+    writeCopilotPackagingManifest(f.root, "slim", ["darwin-arm64"]);
+    await file(Path.join(f.github, "copilot-sdk", "package.json"));
+    expect(() => assertCopilotRuntimePackaging(f.root)).toThrow("Deprecated @github/copilot-sdk");
+    await rm(Path.join(f.github, "copilot-sdk"), { recursive: true });
+    await rm(Path.join(f.microsoft, "copilot-sdk"), { recursive: true });
+    expect(() => assertCopilotRuntimePackaging(f.root)).toThrow(
+      "lightweight Copilot SDK is missing",
+    );
+  });
   it("fails the bridge guard if its migration source, license, or launcher is missing", async () => {
     const f = await fixture();
     pruneCopilotRuntimePackages(f.modules, "bridge", ["darwin-arm64"]);

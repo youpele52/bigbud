@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { dirname } from "node:path";
 
 import { CheckpointStoreLive } from "../../checkpointing/Layers/CheckpointStore.ts";
@@ -46,7 +46,7 @@ const seedPurgeableThread = Effect.fn("test.seedPurgeableThread")(function* (thr
   const sql = yield* SqlClient.SqlClient;
   const fs = yield* FileSystem.FileSystem;
   const config = yield* ServerConfig;
-  const projectId = ProjectId.makeUnsafe(`project-${threadId}`);
+  const projectId = ProjectId.make(`project-${threadId}`);
   yield* sql`INSERT INTO projection_projects (project_id, title, scripts_json, created_at, updated_at)
     VALUES (${projectId}, 'Project', '{}', ${NOW}, ${NOW})`;
   yield* sql`INSERT INTO projection_threads (thread_id, project_id, title, model_selection_json,
@@ -87,7 +87,7 @@ it.layer(purgeLayer(fakeTerminal, "bigbud-purge-terminal-held-"))(
       Effect.gen(function* () {
         held.panes = new Set(["held"]);
         const purge = yield* EntityPurge;
-        const threadId = ThreadId.makeUnsafe("purge-held-history");
+        const threadId = ThreadId.make("purge-held-history");
         const { exists } = yield* seedPurgeableThread(threadId);
         const job = yield* purge.requestThread(threadId);
         const claimed = job.resourceManifest.filter((r) => r.kind === "terminal-history");
@@ -102,7 +102,7 @@ it.layer(purgeLayer(fakeTerminal, "bigbud-purge-terminal-held-"))(
       Effect.gen(function* () {
         held.panes = "unknown";
         const purge = yield* EntityPurge;
-        const threadId = ThreadId.makeUnsafe("purge-unknown-history");
+        const threadId = ThreadId.make("purge-unknown-history");
         const { exists } = yield* seedPurgeableThread(threadId);
         const job = yield* purge.requestThread(threadId);
         assert.isFalse(job.resourceManifest.some((r) => r.kind === "terminal-history"));
@@ -120,7 +120,7 @@ it.layer(purgeLayer(undefined, "bigbud-purge-terminal-none-"))(
     it.effect("treats every pane as held", () =>
       Effect.gen(function* () {
         const purge = yield* EntityPurge;
-        const threadId = ThreadId.makeUnsafe("purge-no-terminal-manager");
+        const threadId = ThreadId.make("purge-no-terminal-manager");
         const { exists } = yield* seedPurgeableThread(threadId);
         const job = yield* purge.requestThread(threadId);
         yield* purge.run(job);

@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import type { PersistenceSqlError, PersistenceDecodeError } from "../Errors.ts";
 
@@ -36,7 +36,7 @@ export const V2_SHARED_BINDING_CONFLICT_DETAILS = {
   staleTransition:
     "Shared binding transition lost its exact revision/material check; history retained, no replay.",
 } as const;
-export class OpencodeV2SharedBindingConflict extends Schema.TaggedErrorClass<OpencodeV2SharedBindingConflict>()(
+export class OpencodeV2SharedBindingConflict extends Schema.TaggedError<OpencodeV2SharedBindingConflict>()(
   "OpencodeV2SharedBindingConflict",
   { detail: Schema.String },
 ) {}
@@ -57,7 +57,7 @@ export interface OpencodeV2SharedBindingsShape {
   ) => Effect.Effect<OpencodeV2SharedBinding, SharedBindingError>;
   readonly hasRecords: Effect.Effect<boolean, SharedBindingError>;
 }
-export class OpencodeV2SharedBindings extends ServiceMap.Service<
+export class OpencodeV2SharedBindings extends Context.Service<
   OpencodeV2SharedBindings,
   OpencodeV2SharedBindingsShape
 >()("bigbud/persistence/OpencodeV2SharedBindings") {}

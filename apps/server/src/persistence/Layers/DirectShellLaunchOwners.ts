@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   parseDirectShellLaunchOwner,
   type DirectShellLaunchOwner,
@@ -22,7 +22,7 @@ export const makeDirectShellLaunchOwners = Effect.fn("makeDirectShellLaunchOwner
   const sql = yield* SqlClient.SqlClient;
   yield* sql`PRAGMA synchronous = FULL`;
   yield* reconcileLegacyDirectShellOwners(sql);
-  const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+  const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
   type OwnerRow = {
     owner_key: string;
     reservation_id: string;

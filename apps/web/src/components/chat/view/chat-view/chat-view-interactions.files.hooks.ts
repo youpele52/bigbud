@@ -1,7 +1,8 @@
 import { useCallback, useRef } from "react";
 import { providerAttachmentPolicy } from "@bigbud/shared/providerAttachments";
 import type { ProviderKind } from "@bigbud/contracts";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@bigbud/contracts";
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
+import type { WorkspaceReferenceEntry } from "~/rpc/workspaceAccess";
 import { randomUUID } from "~/lib/utils";
 
 import { isElectron } from "~/config/env/env.config";
@@ -9,10 +10,6 @@ import {
   BIGBUD_FILES_PANEL_DRAG_MIME,
   parseFilesPanelDragEntry,
 } from "../../../files/filesPanel.dnd";
-import {
-  BIGBUD_THREAD_CONTEXT_DRAG_MIME,
-  parseThreadContextDragPayload,
-} from "../../../sidebar/threadPanel.dnd";
 import { toastManager } from "../../../ui/toast";
 
 import {
@@ -22,11 +19,40 @@ import {
 } from "../ChatView.composerHandlers.logic";
 import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import type { ChatViewRuntimeState } from "./chat-view-runtime.hooks";
+import {
+  attachReferenceContextDrop,
+  hasReferenceContextDragData,
+  hasRoomForComposerAttachment,
+} from "./chat-view-interactions.references";
 
 interface UseChatViewInteractionFilesInput {
   base: ChatViewBaseState;
   runtime: ChatViewRuntimeState;
   provider: ProviderKind;
+}
+
+export function attachPathReference(
+  base: Pick<ChatViewBaseState, "composerFilesRef" | "composerImages" | "addComposerFile">,
+  payload: Omit<WorkspaceReferenceEntry, "workspace"> & {
+    readonly workspaceItem?: WorkspaceItemReference;
+  },
+  workspace?: WorkspaceReferenceEntry["workspace"],
+) {
+  if (hasRoomForComposerAttachment(base)) {
+    base.addComposerFile({
+      type: "file",
+      id: randomUUID(),
+      name: payload.name,
+      mimeType: payload.entryKind === "directory" ? "inode/directory" : "text/plain",
+      sizeBytes: 0,
+      entryKind: payload.entryKind,
+      attachmentMode: "path-reference",
+      filePath: payload.path,
+      file: null,
+      ...(workspace ? { workspace } : {}),
+      ...(payload.workspaceItem ? { workspaceItem: payload.workspaceItem } : {}),
+    });
+  }
 }
 
 export function useChatViewInteractionFiles({
@@ -94,7 +120,7 @@ export function useChatViewInteractionFiles({
     return (
       event.dataTransfer.types.includes("Files") ||
       event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME) ||
-      event.dataTransfer.types.includes(BIGBUD_THREAD_CONTEXT_DRAG_MIME)
+      hasReferenceContextDragData(event.dataTransfer.types)
     );
   }, []);
 
@@ -142,50 +168,15 @@ export function useChatViewInteractionFiles({
     (event: React.DragEvent<HTMLElement>) => {
       const hasNativeFiles = event.dataTransfer.types.includes("Files");
       const hasFilesPanelEntry = event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME);
-      const hasThreadContextEntry = event.dataTransfer.types.includes(
-        BIGBUD_THREAD_CONTEXT_DRAG_MIME,
-      );
-      if (!hasNativeFiles && !hasFilesPanelEntry && !hasThreadContextEntry) return;
+      const hasReferenceContextEntry = hasReferenceContextDragData(event.dataTransfer.types);
+      if (!hasNativeFiles && !hasFilesPanelEntry && !hasReferenceContextEntry) return;
       event.preventDefault();
       base.dragDepthRef.current = 0;
       base.setIsDragOverComposer(false);
 
       if (rejectAttachments()) return;
-      if (hasThreadContextEntry && base.activeThreadId) {
-        const payload = parseThreadContextDragPayload(
-          event.dataTransfer.getData(BIGBUD_THREAD_CONTEXT_DRAG_MIME),
-        );
-        if (payload) {
-          if (payload.threadId === base.activeThreadId) {
-            toastManager.add({
-              type: "error",
-              title: "Cannot use a thread as context for itself.",
-            });
-            return;
-          }
-          const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
-          if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-            toastManager.add({
-              type: "error",
-              title: `You can attach up to ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} files per message.`,
-            });
-            return;
-          }
-          base.addComposerFile({
-            type: "file",
-            id: randomUUID(),
-            name: payload.title,
-            mimeType: "application/x-bigbud-thread-reference",
-            sizeBytes: 0,
-            attachmentMode: "thread-reference",
-            filePath: "",
-            file: null,
-            threadId: payload.threadId,
-            threadTitle: payload.title,
-            watchForCompletion: true,
-          });
-          runtime.focusComposer();
-        }
+      if (hasReferenceContextEntry && base.activeThreadId) {
+        if (attachReferenceContextDrop(base, event.dataTransfer)) runtime.focusComposer();
         return;
       }
 
@@ -200,29 +191,9 @@ export function useChatViewInteractionFiles({
           });
           return;
         }
-        {
-          const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
-          if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-            toastManager.add({
-              type: "error",
-              title: `You can attach up to ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} files per message.`,
-            });
-          } else {
-            base.addComposerFile({
-              type: "file",
-              id: randomUUID(),
-              name: payload.name,
-              mimeType: payload.entryKind === "directory" ? "inode/directory" : "text/plain",
-              sizeBytes: 0,
-              entryKind: payload.entryKind,
-              attachmentMode: "path-reference",
-              filePath: payload.path,
-              file: null,
-            });
-          }
-          runtime.focusComposer();
-          return;
-        }
+        attachPathReference(base, payload);
+        runtime.focusComposer();
+        return;
       }
 
       const allFiles = Array.from(event.dataTransfer.files);

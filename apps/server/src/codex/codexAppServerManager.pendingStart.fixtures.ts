@@ -83,7 +83,7 @@ let remoteHostCount = 0;
 export function remoteStartInput(threadId: string): CodexAppServerStartSessionInput {
   remoteHostCount += 1;
   return {
-    threadId: ThreadId.makeUnsafe(threadId),
+    threadId: ThreadId.make(threadId),
     provider: "codex",
     executionTargetId: `ssh:host=198.51.100.${remoteHostCount}&user=root&port=22&auth=ssh-key`,
     cwd: "/root/project",
@@ -98,7 +98,7 @@ export function localStartInput(
   cwd: string,
 ): CodexAppServerStartSessionInput {
   return {
-    threadId: ThreadId.makeUnsafe(threadId),
+    threadId: ThreadId.make(threadId),
     provider: "codex",
     cwd,
     runtimeMode: "full-access",

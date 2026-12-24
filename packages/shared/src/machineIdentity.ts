@@ -3,9 +3,17 @@
  *
  * Hostnames are not stable: macOS renames the host with the network (`name.local` vs
  * `name.fritz.box`). The platform id survives that: macOS `IOPlatformUUID` (ioreg), Linux
- * `/etc/machine-id` or `/var/lib/dbus/machine-id`. The raw id is never stored; records carry an
- * app-scoped SHA-256 digest of it. `null` when unavailable: callers then keep the hostname rule.
- * Computed once per process; the ioreg call runs under a fixed C locale.
+ * `/etc/machine-id` or `/var/lib/dbus/machine-id`, Windows `MachineGuid`
+ * (`machineIdentity.windows.ts`). The raw id is never stored; records carry an app-scoped SHA-256
+ * digest of it. `null` when unavailable: callers then keep the hostname rule. Computed once per
+ * process; the ioreg call runs under a fixed C locale.
+ *
+ * Windows upgrade (before MachineGuid it had no platform id, and `localHostIdentity` had no
+ * installation fallback either, because private file modes cannot be verified there): every
+ * per-host record written by an older Windows build carries no machine id, so it keeps the
+ * hostname rule (`stateDirLock.isSameStateDirLockHost`) exactly as before, and the next write by
+ * the upgraded backend records the `machine-v1:` identity. When both the record and this process
+ * carry a machine id only the ids are compared, so a different host is never accepted on its name.
  *
  * `localHostIdentity` adds a fallback for callers that only need "is this the same machine as
  * the one that wrote this record": without a platform id it derives `install-v1:<sha256>` from a
@@ -23,6 +31,7 @@ import os from "node:os";
 
 import { resolveOwnershipBaseDir } from "./backendOwnership.paths.ts";
 import { readOrCreateInstallationId } from "./machineIdentity.installation.ts";
+import { win32PlatformId } from "./machineIdentity.windows.ts";
 
 const PREFIX = "machine-v1:";
 const INSTALLATION_PREFIX = "install-v1:";
@@ -64,7 +73,9 @@ function platformId(): string | undefined {
     ? darwinPlatformId()
     : process.platform === "linux"
       ? linuxPlatformId()
-      : undefined;
+      : process.platform === "win32"
+        ? win32PlatformId()
+        : undefined;
 }
 
 let cached: string | null | undefined;

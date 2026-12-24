@@ -3,7 +3,7 @@ import type {
   TerminalViewInput,
   TerminalWorkActivity,
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 import type { TerminalFinishedCandidate } from "../activity/terminalWorkSignalReader.ts";
 
 /**
@@ -33,6 +33,6 @@ export interface TerminalActivityShape {
   ) => Effect.Effect<() => void>;
 }
 
-export class TerminalActivity extends ServiceMap.Service<TerminalActivity, TerminalActivityShape>()(
+export class TerminalActivity extends Context.Service<TerminalActivity, TerminalActivityShape>()(
   "bigbud/terminal/Services/TerminalActivity",
 ) {}

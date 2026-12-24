@@ -9,7 +9,7 @@ import {
 } from "@bigbud/contracts";
 import { expect, it } from "vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   asProjectId,
   createOrchestrationSystem,
@@ -42,7 +42,7 @@ it.each([
       await system.run(
         system.engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("create"),
+          commandId: CommandId.make("create"),
           projectId,
           title: "Coordinator",
           workspaceRoot: null,
@@ -57,9 +57,9 @@ it.each([
       await system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("thread"),
+          commandId: CommandId.make("thread"),
           projectId,
-          threadId: ThreadId.makeUnsafe("cold"),
+          threadId: ThreadId.make("cold"),
           title: "Dormant native owner",
           modelSelection: { provider: "codex", model: "gpt-5-codex" },
           runtimeMode: "approval-required",
@@ -73,11 +73,11 @@ it.each([
         await system.run(
           system.engine.dispatch({
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe("ready"),
-            threadId: ThreadId.makeUnsafe("cold"),
+            commandId: CommandId.make("ready"),
+            threadId: ThreadId.make("cold"),
             createdAt: now(),
             session: {
-              threadId: ThreadId.makeUnsafe("cold"),
+              threadId: ThreadId.make("cold"),
               providerName: "muse",
               status: "ready",
               runtimeMode: "approval-required",
@@ -91,7 +91,7 @@ it.each([
       const before = await system.run(system.engine.getReadModel());
       const command: OrchestrationCommand = {
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe("transfer"),
+        commandId: CommandId.make("transfer"),
         projectId,
         title: project.title,
         workspaceRoot: destination,
@@ -176,7 +176,7 @@ it.each([
                         Effect.succeed([
                           {
                             provider: "muse",
-                            threadId: ThreadId.makeUnsafe("cold"),
+                            threadId: ThreadId.make("cold"),
                             status: "ready",
                             runtimeMode: "approval-required",
                             createdAt: now(),
@@ -197,8 +197,8 @@ it.each([
                           const racingStart = yield* system.engine
                             .dispatch({
                               type: "thread.session.set",
-                              commandId: CommandId.makeUnsafe("racing-ready"),
-                              threadId: ThreadId.makeUnsafe("cold"),
+                              commandId: CommandId.make("racing-ready"),
+                              threadId: ThreadId.make("cold"),
                               createdAt: now(),
                               session: {
                                 ...before.threads[0]!.session!,
@@ -244,7 +244,7 @@ it.each([
           await system.run(
             coordinate({
               ...command,
-              commandId: CommandId.makeUnsafe("consented-new-request"),
+              commandId: CommandId.make("consented-new-request"),
               nativeContextReset: "archive-and-reset-muse",
             }),
           );

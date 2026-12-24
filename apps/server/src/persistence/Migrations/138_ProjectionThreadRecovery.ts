@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** The thread's visible sleep and wake recovery notice. Nullable, no backfill. */
 export default Effect.gen(function* () {

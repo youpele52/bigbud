@@ -1,5 +1,5 @@
 import { Data, Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { latestMigrationId, migrationEntries } from "../../persistence/Migrations.ts";
 import { PROJECTION_BASELINE_REQUIRED_TABLES } from "../../persistence/ProjectionBaselineSchema.ts";

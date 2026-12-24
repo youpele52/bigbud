@@ -4,6 +4,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { NetService } from "@bigbud/shared/Net";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { resolveServerConfig } from "./cli";
+import { openReadFdScoped } from "./cli-config.bootstrapFd.test.helpers.ts";
 
 it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it) => {
   const resolveWithEnvelope = Effect.fn(function* (extra: Record<string, unknown>) {
@@ -15,7 +16,7 @@ it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it)
     });
     const envelope = { mode: "desktop", port: 4888, t3Home: baseDir, noBrowser: true, ...extra };
     yield* fs.writeFileString(filePath, `${JSON.stringify(envelope)}\n`);
-    const { fd } = yield* fs.open(filePath, { flag: "r" });
+    const fd = yield* openReadFdScoped(filePath);
     return yield* resolveServerConfig(
       {
         mode: Option.none(),
@@ -67,6 +68,25 @@ it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it)
       const oldDesktop = yield* resolveWithEnvelope({ startReason: "resume-probe-restart" });
       assert.strictEqual(oldDesktop.desktopStartReason, "resume-probe-restart");
       assert.isUndefined(oldDesktop.desktopLifecycleHintFd);
+    }),
+  );
+
+  it.effect("propagates the Cua recovery descriptor only when the desktop announces fd 10", () =>
+    Effect.gen(function* () {
+      const announced = yield* resolveWithEnvelope({ cuaRecoveryFd: 10 });
+      assert.strictEqual(announced.desktopCuaRecoveryFd, 10);
+      const silent = yield* resolveWithEnvelope({});
+      assert.isUndefined(silent.desktopCuaRecoveryFd);
+      const otherFd = yield* Effect.exit(resolveWithEnvelope({ cuaRecoveryFd: 8 }));
+      assert.strictEqual(otherFd._tag, "Failure");
+    }),
+  );
+
+  it.effect("rejects the Cua recovery descriptor outside desktop mode", () =>
+    Effect.gen(function* () {
+      const web = yield* Effect.exit(resolveWithEnvelope({ mode: "web", cuaRecoveryFd: 10 }));
+      assert.strictEqual(web._tag, "Failure");
+      assert.include(String(web), "Private Cua recovery descriptor is desktop-only.");
     }),
   );
 });

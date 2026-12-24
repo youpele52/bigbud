@@ -280,6 +280,7 @@ export class OpencodeV2Runtime<C extends V2ProcessConfig = V2ProcessConfig> {
     void this.authorized(() =>
       this.exclusive(session, async () => {
         session.consentPermit?.assertCurrent();
+        session.repairRequested = false;
         const generation = session.dirtyGeneration;
         const hubGeneration = session.lease.hub.generation(session.native.id);
         try {
@@ -287,6 +288,7 @@ export class OpencodeV2Runtime<C extends V2ProcessConfig = V2ProcessConfig> {
         } finally {
           session.repairQueued = false;
           if (
+            session.repairRequested ||
             session.dirtyGeneration !== generation ||
             session.lease.hub.generation(session.native.id) !== hubGeneration
           )

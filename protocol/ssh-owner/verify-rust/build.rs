@@ -30,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     prost_build::Config::new()
         .boxed(".bigbud.ssh_owner.v1.Request.operation.git_tracked_push")
         .boxed(".bigbud.ssh_owner.v1.Request.operation.agent_control_open")
+        .boxed(".bigbud.ssh_owner.v1.AgentProxyLeaseOpen.terminal_helper")
         .boxed(".bigbud.ssh_owner.v1.Request.operation.workspace_patch")
         .message_attribute(
             ".bigbud.ssh_owner.v1.TransferStreamControl",

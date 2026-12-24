@@ -10,11 +10,11 @@ import {
 } from "./sshOwnerClient.codec.wire.ts";
 
 /**
- * W2 T-prov production Pi/Codex provider leases (Request 80–83, Reply 51–52). The owner
+ * W2 T-prov production provider leases (Request 80–83, Reply 51–52). The owner
  * discovers the executable on the exact target and compiles the argv; the request names the
  * provider kind and the authorized session only.
  */
-export type ProviderLeaseKind = "pi" | "codex";
+export type ProviderLeaseKind = "pi" | "codex" | "ohMyPi";
 
 export interface ProviderLeaseScope {
   readonly provider: ProviderLeaseKind;
@@ -24,7 +24,8 @@ export interface ProviderLeaseScope {
   readonly cwd: string;
   /** Codex start only: the owner-compiled default-mode question feature. */
   readonly defaultModeUserInput?: boolean;
-  /** Pi only: resume file; the target admits it only beneath `~/.pi/agent/sessions`. */
+  readonly ompApproval?: string;
+  /** Target-validated resume file: Pi sessions root or OMP private thread directory. */
   readonly sessionFile?: string;
   /** Codex only: `CODEX_HOME`; the target admits only a directory beneath the home. */
   readonly codexHome?: string;
@@ -55,13 +56,13 @@ export type ProviderLeaseState = { readonly lease: Uint8Array } & (
   | { readonly phase: "running" | "closed" | "lost" | "rejected" | "unconfirmed" }
 );
 
-const KIND = { pi: 1, codex: 2 } as const;
+const KIND = { pi: 1, codex: 2, ohMyPi: 3 } as const;
 const MAX_THREAD_BYTES = 128;
 
 /** Mirrors the owner's operand check so a refusal never needs a round trip. */
 export function providerLeaseScopeAdmits(scope: ProviderLeaseScope, probe: boolean): boolean {
   return (
-    (scope.provider === "pi" || scope.provider === "codex") &&
+    (scope.provider === "pi" || scope.provider === "codex" || scope.provider === "ohMyPi") &&
     // The cwd may be the remote root `/`, like any workspace root.
     (scope.cwd === "/" || isExactRemotePath(scope.cwd)) &&
     scope.threadId.length > 0 &&
@@ -69,8 +70,11 @@ export function providerLeaseScopeAdmits(scope: ProviderLeaseScope, probe: boole
     [...scope.threadId].every((char) => char >= "!" && char <= "~") &&
     Number.isSafeInteger(scope.sessionEpoch) &&
     scope.sessionEpoch >= 0 &&
-    !(scope.defaultModeUserInput && (probe || scope.provider === "pi")) &&
-    !(scope.sessionFile !== undefined && scope.provider !== "pi") &&
+    !(scope.defaultModeUserInput && (probe || scope.provider !== "codex")) &&
+    !(scope.sessionFile !== undefined && scope.provider === "codex") &&
+    (scope.ompApproval === undefined ||
+      (scope.provider === "ohMyPi" &&
+        ["always-ask", "write", "yolo"].includes(scope.ompApproval))) &&
     !(scope.codexHome !== undefined && scope.provider !== "codex") &&
     [scope.sessionFile, scope.codexHome].every(
       (path) => path === undefined || (isExactRemotePath(path) && path !== "/"),
@@ -89,6 +93,7 @@ function writeScope(scope: ProviderLeaseScope, probe: boolean): Uint8Array {
   writer.fieldBool(5, scope.defaultModeUserInput === true);
   if (scope.sessionFile !== undefined) writer.fieldString(6, scope.sessionFile);
   if (scope.codexHome !== undefined) writer.fieldString(7, scope.codexHome);
+  if (scope.ompApproval !== undefined) writer.fieldString(8, scope.ompApproval);
   return writer.finish();
 }
 

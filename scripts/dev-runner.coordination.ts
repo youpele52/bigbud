@@ -25,7 +25,7 @@ export interface CoordinatedRunnerPortsInput {
 export const reserveRunnerPorts = Effect.fn("reserveRunnerPorts")(function* (
   input: CoordinatedRunnerPortsInput,
 ) {
-  const runSelection = Effect.runPromiseWith(yield* Effect.services());
+  const runSelection = Effect.runPromiseWith(yield* Effect.context());
   const controller = new AbortController();
   let pending: Promise<unknown> | undefined;
   let lease: Awaited<ReturnType<typeof reserveDevPort>> | undefined;

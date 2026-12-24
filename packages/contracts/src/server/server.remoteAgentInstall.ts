@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { TerminalHelperTarget } from "../core/settings.terminalLifecycle";
 import { ExecutionTargetId, ProjectId, TrimmedNonEmptyString } from "../core/baseSchemas";
 
 /** Request the version-pinned command a user runs on the remote host to stage the agent. */
@@ -32,6 +33,13 @@ export const ServerGetRemoteAgentManualInstallResult = Schema.Struct({
 export type ServerGetRemoteAgentManualInstallResult =
   typeof ServerGetRemoteAgentManualInstallResult.Type;
 
+export const ServerSetupTerminalHelperInput = Schema.Struct({
+  executionTargetId: TerminalHelperTarget,
+});
+export type ServerSetupTerminalHelperInput = typeof ServerSetupTerminalHelperInput.Type;
+export const ServerSetupTerminalHelperResult = Schema.Struct({ ready: Schema.Literal(true) });
+export type ServerSetupTerminalHelperResult = typeof ServerSetupTerminalHelperResult.Type;
+
 export const ServerInstallRemoteAgentInput = Schema.Struct({
   executionTargetId: ExecutionTargetId,
   replace: Schema.optional(Schema.Boolean),
@@ -47,6 +55,7 @@ export const ServerConnectRemoteAgentInput = Schema.Struct({
   requestId: TrimmedNonEmptyString,
   /** `retry-existing` only reconnects the currently configured runtime; it never prepares a build. */
   intent: Schema.Literals(["fresh", "retry-existing"]),
+  stagedOperationId: Schema.optional(TrimmedNonEmptyString),
   replace: Schema.optional(Schema.Boolean),
 });
 export type ServerConnectRemoteAgentInput = typeof ServerConnectRemoteAgentInput.Type;

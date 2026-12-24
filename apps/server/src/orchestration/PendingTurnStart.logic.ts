@@ -1,3 +1,4 @@
+import { isPeerObservation, matchesPeerObservation } from "./PeerObservation.logic.ts";
 import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
@@ -36,6 +37,8 @@ function isUserTurnBoundWhileIdle(activity: BoundActivity): boolean {
  */
 export function mayChangePendingTurnStart(event: OrchestrationEvent): boolean {
   switch (event.type) {
+    case "thread.message-sent":
+      return isPeerObservation(event);
     case "thread.created":
     case "thread.turn-start-requested":
     case "thread.turn-start-failed":
@@ -83,6 +86,8 @@ export function nextPendingTurnStart(
   }
   if (current === null || !mayChangePendingTurnStart(event)) return undefined;
   switch (event.type) {
+    case "thread.message-sent":
+      return matchesPeerObservation(event, current) ? null : undefined;
     case "thread.turn-start-failed": {
       // Older events carry no message ID and keep the original behaviour: any failure clears.
       const failedMessageId = event.payload.messageId;
@@ -134,7 +139,7 @@ export function makeOrphanedPendingTurnStartCommand(input: {
   const session = thread.session;
   return {
     type: "thread.session.set",
-    commandId: CommandId.makeUnsafe(`server:orphaned-turn-start:${crypto.randomUUID()}`),
+    commandId: CommandId.make(`server:orphaned-turn-start:${crypto.randomUUID()}`),
     threadId: thread.id,
     session: {
       threadId: thread.id,

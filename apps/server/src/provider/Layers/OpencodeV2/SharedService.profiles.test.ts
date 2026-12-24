@@ -16,7 +16,7 @@ it("two independent profiles retain distinct sessions for the same thread and Lo
   await withV2RuntimeFixture(async (a) =>
     withV2RuntimeFixture(async (b) => {
       const input = {
-        threadId: ThreadId.makeUnsafe("same-thread"),
+        threadId: ThreadId.make("same-thread"),
         cwd: a.directory,
         runtimeMode: "approval-required" as const,
         modelSelection,
@@ -84,7 +84,7 @@ it("scoped lost-ack creation retains scheme/issuer and never recreates missing h
       profileIssuer: async () => "c".repeat(64),
     };
     const input = {
-      threadId: ThreadId.makeUnsafe("lost-scoped-create"),
+      threadId: ThreadId.make("lost-scoped-create"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection,

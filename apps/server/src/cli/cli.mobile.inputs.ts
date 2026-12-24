@@ -3,8 +3,8 @@ import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake.ts";
 import { verifyMobileOptionalArtifactBytes } from "@bigbud/shared/mobileOptionalArtifact";
 import { mobileRegistryReleaseId } from "../remote-agent/remoteAgentInstall.mobile.schema.ts";
@@ -85,23 +85,23 @@ export const mobileInputsCommand = Command.make("inputs").pipe(
   Command.withDescription("Manage this account's owner-private mobile proof inputs."),
   Command.withSubcommands([
     Command.make("set", {
-      authorityId: Flag.string("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
-      trustedKeys: Flag.string("trusted-keys").pipe(
+      authorityId: Flag.String("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
+      trustedKeys: Flag.String("trusted-keys").pipe(
         Flag.withDescription("Owner-private JSON map of pinned Ed25519 public keys."),
       ),
-      gateway: Flag.string("gateway").pipe(
+      gateway: Flag.String("gateway").pipe(
         Flag.withDescription("Owner-private signed mobile-gateway descriptor JSON."),
       ),
-      gatewayFile: Flag.string("gateway-file").pipe(
+      gatewayFile: Flag.String("gateway-file").pipe(
         Flag.withDescription("Local gateway executable whose bytes the descriptor signs."),
       ),
-      assets: Flag.string("assets").pipe(
+      assets: Flag.String("assets").pipe(
         Flag.withDescription("Owner-private signed mobile-assets descriptor JSON."),
       ),
-      assetsFile: Flag.string("assets-file").pipe(
+      assetsFile: Flag.String("assets-file").pipe(
         Flag.withDescription("Local assets archive whose bytes the descriptor signs."),
       ),
-      stageId: Flag.string("stage-id").pipe(
+      stageId: Flag.String("stage-id").pipe(
         Flag.optional,
         Flag.withDescription("Optional stage id; defaults to the signed release id."),
       ),

@@ -3,7 +3,7 @@ import { assertV2SharedCapabilities } from "./SharedService.capabilities.ts";
 import { v2OfficialContract } from "./SharedService.official.fixture.ts";
 import { makeV2SchemaReader, schemaObject } from "./SharedService.schema.ts";
 
-it.each(["2.0.24", "2.0.26"] as const)(
+it.each(["2.0.24", "2.0.26", "2.6.4"] as const)(
   "accepts the independent pinned official %s contract",
   (version) => {
     expect(() => assertV2SharedCapabilities(v2OfficialContract(version), version)).not.toThrow();

@@ -49,7 +49,7 @@ it.each([0, 1, 2, 3])(
       {
         id: `warning-${primaryFailures}`,
         configEpoch: "epoch-1",
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         operation: "summary",
         createdAt: "2026-11-09T00:00:00.000Z",
         primaryFailures,
@@ -77,7 +77,7 @@ it.each([0, 1, 2, 3])(
 it.each(["title", "summary"] as const)(
   "delivers the final %s warning and only its recovery action",
   async (operation) => {
-    const threadId = ThreadId.makeUnsafe("failed-thread");
+    const threadId = ThreadId.make("failed-thread");
     mocks.warnings = [
       {
         id: `final-${operation}`,

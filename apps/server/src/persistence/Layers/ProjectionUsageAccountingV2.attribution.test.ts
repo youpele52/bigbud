@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts";
@@ -12,7 +12,7 @@ it.layer(SqlitePersistenceMemory)("historical usage attribution", (it) => {
   it.effect("recovers only exact, unambiguous requests and preserves unattributed totals", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("historical-attribution");
+      const threadId = ThreadId.make("historical-attribution");
       const requestedAt = "2026-10-01T00:00:00.000Z";
       yield* insertProjectionThreadParent({ sql, threadId });
       // These are deliberately unrelated to the historical requests below.

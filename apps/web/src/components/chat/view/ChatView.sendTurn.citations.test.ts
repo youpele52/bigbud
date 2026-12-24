@@ -10,14 +10,14 @@ import { restoreMessageComposerDraftAfterFailure } from "./ChatView.sendTurn.hel
 import { prepareComposerPrompt } from "./ChatView.sendTurn.prepare";
 import type { UseOnSendInput } from "./ChatView.sendTurn.types";
 
-const threadId = ThreadId.makeUnsafe("thread-citation");
+const threadId = ThreadId.make("thread-citation");
 const citation: ComposerChatCitationAttachment = {
   id: "citation-1",
   kind: "chat",
   comment: "",
   intent: "context",
   createdAt: "2026-10-29T22:00:00.000Z",
-  source: { threadId, messageId: MessageId.makeUnsafe("source-message"), role: "assistant" },
+  source: { threadId, messageId: MessageId.make("source-message"), role: "assistant" },
   selection: { text: 'exact phrase\n"quoted"', startOffset: 12, endOffset: 33 },
 };
 
@@ -26,7 +26,7 @@ const questionCitation: ComposerChatCitationAttachment = {
   source: {
     kind: "question",
     threadId,
-    requestId: ApprovalRequestId.makeUnsafe("theme-request"),
+    requestId: ApprovalRequestId.make("theme-request"),
     questionId: "theme",
     region: "question",
   },

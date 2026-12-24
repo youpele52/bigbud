@@ -203,6 +203,7 @@ export async function openSshOwnerClientSession(
     states,
     failClosed,
     multiTarget: ownerMultiTarget,
+    capabilities: ownerCapabilities,
   });
   const run = exchange.run;
   const admit = <T>(start: () => Promise<T>, options?: SessionQueueRunOptions): Promise<T> => {

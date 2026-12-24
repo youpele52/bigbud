@@ -45,7 +45,7 @@ export const BackendDrainDecisionResult = Schema.Union([
 ]);
 export type BackendDrainDecisionResult = typeof BackendDrainDecisionResult.Type;
 
-export class BackendDrainConsentError extends Schema.TaggedErrorClass<BackendDrainConsentError>()(
+export class BackendDrainConsentError extends Schema.TaggedError<BackendDrainConsentError>()(
   "BackendDrainConsentError",
   {
     code: Schema.Literals(["unavailable", "invalid"]),

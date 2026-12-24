@@ -4,13 +4,13 @@
  *
  * @module peerWorker.starter.layer
  */
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
 import { PeerChildRepository } from "../persistence/Services/PeerChildren.ts";
 import { makePeerChildStarter, type PeerChildStarter } from "./peerWorker.start.ts";
 
-export class PeerChildStarterService extends ServiceMap.Service<
+export class PeerChildStarterService extends Context.Service<
   PeerChildStarterService,
   PeerChildStarter
 >()("bigbud/peer-orchestration/PeerChildStarterService") {}

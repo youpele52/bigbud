@@ -18,14 +18,27 @@ import { cpus, loadavg, platform, release } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
+import {
+  benchmarkCriteria,
+  isIdleWindow,
+  parseBenchmarkRuns,
+  parseHostRun,
+  parseScreenRun,
+} from "./terminalHostBench.results.ts";
+
 const { values: flags } = parseArgs({
   options: {
     runs: { type: "string", default: "3" },
+    calibrate: { type: "boolean", default: false },
     out: { type: "string" },
     "skip-rss": { type: "boolean", default: false },
   },
 });
-const runs = Math.max(1, Number(flags.runs));
+const runs = parseBenchmarkRuns(flags.runs);
+const calibrate = flags.calibrate;
+if (calibrate && (runs < 3 || flags["skip-rss"])) {
+  throw new Error("Calibration requires at least three runs including RSS.");
+}
 const repository = resolve(import.meta.dirname, "../../..");
 const out = resolve(flags.out ?? `/tmp/bigbud-terminal-bench-${Date.now()}.json`);
 
@@ -38,31 +51,29 @@ function cargo(args: ReadonlyArray<string>, env: NodeJS.ProcessEnv = {}) {
       env: { ...process.env, TMPDIR: tmp, ...env },
       maxBuffer: 64 * 1024 * 1024,
     });
-    return { ok: result.status === 0, text: `${result.stdout}\n${result.stderr}` };
+    return {
+      ok: result.status === 0 && !result.error,
+      text: `${result.stdout}\n${result.stderr}\n${result.error?.message ?? ""}`,
+    };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-const number = (text: string, pattern: RegExp) => {
-  const match = pattern.exec(text);
-  return match ? Number(match[1]) : null;
-};
-
+const screenTarget = ["test", "--release", "--locked", "-p", "bigbud-terminal", "--lib"];
 const INGEST = [
-  "test",
-  "--release",
-  "--locked",
-  "-p",
-  "bigbud-remote-agent",
-  "--lib",
-  "terminal_screen::tests::bench",
+  ...screenTarget,
   "--",
+  calibrate
+    ? "terminal_screen::tests::bench::idle_ingest_sample"
+    : "terminal_screen::tests::bench::ingest_throughput_meets_the_budget",
+  "terminal_screen::tests::bench::snapshot_serialization_meets_the_budget",
+  "--exact",
   "--ignored",
   "--nocapture",
   "--test-threads=1",
 ];
-const RSS = [
+const hostTarget = [
   "test",
   "--release",
   "--locked",
@@ -70,6 +81,9 @@ const RSS = [
   "bigbud-remote-agent",
   "--test",
   "terminal_host_load",
+];
+const RSS = [
+  ...hostTarget,
   "host_rss_stays_within_256_mib_at_24_ptys_with_two_snapshots_in_flight",
   "--",
   "--ignored",
@@ -80,45 +94,47 @@ const hostEnv: NodeJS.ProcessEnv = platform() === "darwin" ? { MallocMaxMagazine
 
 const before = loadavg();
 console.error("building release benches…");
-const build = cargo(["test", "--release", "--locked", "-p", "bigbud-remote-agent", "--no-run"]);
-if (!build.ok) {
-  console.error(build.text);
+const builds = flags["skip-rss"] ? [screenTarget] : [screenTarget, hostTarget];
+for (const args of builds) {
+  const build = cargo([...args, "--no-run"]);
+  if (!build.ok) {
+    console.error(build.text);
+    process.exit(2);
+  }
+}
+
+const afterBuild = loadavg();
+const cpuCount = cpus().length;
+const idleBeforeBuild = isIdleWindow(platform(), cpuCount, [before[0]!]);
+const idleAfterBuild = isIdleWindow(platform(), cpuCount, [afterBuild[0]!]);
+const idleAtStart = idleBeforeBuild && idleAfterBuild;
+if (calibrate && !idleAtStart) {
+  console.error(
+    `No idle reference: one-minute load ${before[0]} before and ${afterBuild[0]} after build; need < ${cpuCount * 0.25} on a supported host. Retry when idle.`,
+  );
   process.exit(2);
 }
-
-const ingest: Array<Record<string, number | boolean | null>> = [];
-const rss: Array<Record<string, number | boolean | null>> = [];
+if (!idleAtStart || flags["skip-rss"] || runs < 3) {
+  console.error(
+    "Diagnostic run only: qualification requires at least three runs, an idle machine before and after the build, and RSS measurements.",
+  );
+}
+const ingest: ReturnType<typeof parseScreenRun>[] = [];
+const rss: ReturnType<typeof parseHostRun>[] = [];
+const ingestLoads = [afterBuild[0]!];
 for (let run = 1; run <= runs; run++) {
   console.error(`run ${run}/${runs}: screen ingest and serialisation`);
-  const screen = cargo(INGEST);
-  ingest.push({
-    passed: screen.ok,
-    mixedMiBps: number(screen.text, /ingest mixed: ([\d.]+) MiB\/s/),
-    coreSharePercentAt100KBps: number(screen.text, /\(([\d.]+)% of a core at 100 KB\/s\)/),
-    rawVt100MiBps: number(screen.text, /raw vt100 ([\d.]+) MiB\/s/),
-    boxDrawingMiBps: number(screen.text, /ingest box drawing and CJK: ([\d.]+) MiB\/s/),
-    backgroundColourMiBps: number(screen.text, /ingest with a background colour: ([\d.]+) MiB\/s/),
-  });
-  if (flags["skip-rss"]) continue;
+  ingest.push(parseScreenRun(cargo(INGEST)));
+  ingestLoads.push(loadavg()[0]!);
+}
+const idle = idleAtStart && isIdleWindow(platform(), cpuCount, ingestLoads);
+if (idleAtStart && !idle)
+  console.error("Load increased during ingest; no idle reference or qualification.");
+for (let run = 1; !flags["skip-rss"] && run <= runs; run++) {
   console.error(`run ${run}/${runs}: host RSS at 24 PTYs`);
-  const host = cargo(RSS, hostEnv);
-  rss.push({
-    passed: host.ok,
-    screenModelsMiB: number(host.text, /screen models (\d+) MiB/),
-    idleMiB: number(host.text, /host RSS idle (\d+) MiB/),
-    peakMiB: number(host.text, /peak (\d+) MiB with/),
-  });
+  rss.push(parseHostRun(cargo(RSS, hostEnv)));
 }
 
-const values = (rows: typeof ingest, key: string) =>
-  rows.map((row) => row[key]).filter((value): value is number => typeof value === "number");
-const median = (list: number[]) =>
-  list.length ? list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]! : null;
-const ingestMedian = median(values(ingest, "mixedMiBps"));
-const peakMax = values(rss, "peakMiB").reduce<number | null>(
-  (max, v) => Math.max(max ?? v, v),
-  null,
-);
 const report = {
   kind: "bigbud-terminal-host-bench",
   at: new Date().toISOString(),
@@ -126,23 +142,31 @@ const report = {
     platform: platform(),
     release: release(),
     cpu: cpus()[0]?.model ?? "unknown",
-    cpus: cpus().length,
+    cpus: cpuCount,
     loadavgBefore: before,
+    loadavgAfterBuild: afterBuild,
     loadavgAfter: loadavg(),
-    idle: before[0]! < cpus().length * 0.25,
+    idleBeforeBuild,
+    idleAfterBuild,
+    ingestLoads,
+    idle,
   },
   hostEnv,
   ingest,
   rss,
-  criteria: {
-    ingestMedianMiBps: ingestMedian,
-    ingestOk: ingestMedian !== null && ingestMedian >= 50,
-    rssPeakMaxMiB: peakMax,
-    rssOk: flags["skip-rss"] ? null : peakMax !== null && peakMax <= 256,
-  },
+  mode: calibrate ? "calibration" : "benchmark",
+  criteria: benchmarkCriteria({ runs, ingest, rss, skipRss: flags["skip-rss"], idle, calibrate }),
 };
 writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
 console.log(
-  JSON.stringify({ out: join(out), machine: report.machine, criteria: report.criteria }, null, 2),
+  JSON.stringify(
+    { out: join(out), mode: report.mode, machine: report.machine, criteria: report.criteria },
+    null,
+    2,
+  ),
 );
-process.exit(report.criteria.ingestOk && report.criteria.rssOk !== false ? 0 : 1);
+// The exit code reflects the requested measurements. Only `qualified` is rollout evidence.
+const success = calibrate
+  ? report.criteria.referenceMiBps !== null
+  : report.criteria.measurementsPassed;
+process.exit(success ? 0 : 1);

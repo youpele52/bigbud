@@ -15,7 +15,7 @@ import type {
   ThreadId,
 } from "@bigbud/contracts";
 import type { MobileRecoverySelectedThread } from "@bigbud/contracts/server/mobile.recovery";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Option } from "effect";
 import type { Effect } from "effect";
 
@@ -124,7 +124,7 @@ export interface ProjectionSnapshotQueryShape {
 /**
  * ProjectionSnapshotQuery - Service tag for projection snapshot queries.
  */
-export class ProjectionSnapshotQuery extends ServiceMap.Service<
+export class ProjectionSnapshotQuery extends Context.Service<
   ProjectionSnapshotQuery,
   ProjectionSnapshotQueryShape
 >()("t3/orchestration/Services/ProjectionSnapshotQuery") {}

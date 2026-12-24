@@ -38,11 +38,18 @@ function providerAgent(
 // literal native labels, not arbitrary user-defined process names or title patterns.
 export const TERMINAL_AGENTS: ReadonlyArray<TerminalAgentDescriptor> = [
   // Preserve the detector's existing interpreter-wrapper precedence.
+  providerAgent("ohMyPi", {
+    aliases: ["OMP"],
+    executables: ["omp"],
+    scriptPaths: ["/@oh-my-pi/pi-coding-agent/"],
+  }),
   providerAgent("pi", { executables: ["pi"], scriptPaths: ["/pi-coding-agent/"] }),
+  // Grok Build (kind `cursor`): Grok's installer links grok, agent, gork and cursor-agent to its
+  // agent-host binary; the legacy Cursor CLI still runs as cursor-agent/agent.
   providerAgent("cursor", {
-    aliases: ["Cursor Agent"],
-    executables: ["cursor-agent", "agent"],
-    scriptPaths: ["/cursor-agent/"],
+    aliases: ["Cursor", "Cursor Agent"],
+    executables: ["cursor-agent", "agent", "grok", "gork", "agent-host"],
+    scriptPaths: ["/cursor-agent/", "/.grok/"],
   }),
   providerAgent("claudeAgent", {
     aliases: ["Claude Code"],
@@ -61,6 +68,7 @@ export const TERMINAL_AGENTS: ReadonlyArray<TerminalAgentDescriptor> = [
   // `muse-bin-<version>`; the steady-state process never carries the bare name.
   providerAgent("muse", { executables: ["muse"], executablePrefixes: ["muse-bin-"] }),
   providerAgent("devin", { executables: ["devin", "devin-cli"] }),
+  providerAgent("antigravity", { aliases: ["Antigravity CLI"], executables: ["agy"] }),
   { id: "gemini", names: ["Gemini", "Gemini CLI"], executables: ["gemini"] },
   { id: "aider", names: ["Aider"], executables: ["aider"] },
   { id: "goose", names: ["Goose"], executables: ["goose"] },

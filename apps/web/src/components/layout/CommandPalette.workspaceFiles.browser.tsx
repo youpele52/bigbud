@@ -72,7 +72,7 @@ describe("remote palette file results", () => {
     mocks.searchEntries.mockRejectedValueOnce(transient).mockResolvedValue(result);
     await render(<Harness client={createClient()} />);
     await advance();
-    await expect.element(page.getByRole("status")).toHaveTextContent("Reconnecting to workspace…");
+    await expect.element(page.getByRole("status")).toMatchTextContent("Reconnecting to workspace…");
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(document.body.textContent).not.toContain("No matching files.");
     await advance(1_000);
@@ -195,7 +195,7 @@ describe("whole-machine (/) palette search", () => {
     await render(<Harness client={createClient()} root="/" query="hosts" />);
     await advance();
     await expect.element(page.getByText("hosts", { exact: true })).toBeVisible();
-    await expect.element(page.getByRole("note")).toHaveTextContent(/stops after 20 seconds/);
+    await expect.element(page.getByRole("note")).toMatchTextContent(/stops after 20 seconds/);
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -207,7 +207,7 @@ describe("whole-machine (/) palette search", () => {
     );
     await render(<Harness client={createClient()} root="/" query="hosts" />);
     await advance();
-    await expect.element(page.getByRole("status")).toHaveTextContent(/within 30 seconds/);
+    await expect.element(page.getByRole("status")).toMatchTextContent(/within 30 seconds/);
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(document.body.textContent).not.toContain("Couldn’t load workspace files.");
     mocks.searchEntries.mockResolvedValue(partial);
@@ -221,7 +221,7 @@ describe("whole-machine (/) palette search", () => {
     mocks.searchEntries.mockReturnValue(new Promise((done) => (resolve = done)));
     await render(<Harness client={createClient()} root="/" query="hosts" />);
     await advance(30_000);
-    await expect.element(page.getByRole("status")).toHaveTextContent(/didn’t finish within/);
+    await expect.element(page.getByRole("status")).toMatchTextContent(/didn’t finish within/);
     await expect
       .element(page.getByRole("button", { name: "Waiting for connection…" }))
       .toBeDisabled();

@@ -5,7 +5,7 @@ import {
   type CodexReasoningEffort,
   type CopilotModelOptions,
   type ModelSelection,
-  type PiThinkingLevel,
+  OH_MY_PI_THINKING_LEVEL_OPTIONS,
   type ProviderKind,
   type ProviderModelOptions,
 } from "@bigbud/contracts";
@@ -20,6 +20,13 @@ function normalizeOpaqueEffort(value: unknown): string | undefined {
 
 function normalizeCodexReasoningEffort(value: unknown): CodexReasoningEffort | undefined {
   return typeof value === "string" ? (trimOrNull(value) ?? undefined) : undefined;
+}
+
+function normalizeThinkingOptions<T extends string>(value: unknown, levels: readonly T[]) {
+  const level = normalizeProviderOptionsCandidate(value)?.thinkingLevel;
+  return typeof level === "string" && levels.includes(level as T)
+    ? { thinkingLevel: level as T }
+    : undefined;
 }
 
 function normalizeProviderOptionsCandidate(value: unknown): Record<string, unknown> | null {
@@ -136,13 +143,8 @@ export function normalizeProviderModelOptions(
       ? { reasoningEffort: opencodeReasoningEffort }
       : undefined;
 
-  const piCandidate = normalizeProviderOptionsCandidate(candidate?.pi);
-  const piThinkingLevel: PiThinkingLevel | undefined =
-    typeof piCandidate?.thinkingLevel === "string" &&
-    PI_THINKING_LEVEL_OPTIONS.includes(piCandidate.thinkingLevel as PiThinkingLevel)
-      ? (piCandidate.thinkingLevel as PiThinkingLevel)
-      : undefined;
-  const pi = piThinkingLevel !== undefined ? { thinkingLevel: piThinkingLevel } : undefined;
+  const pi = normalizeThinkingOptions(candidate?.pi, PI_THINKING_LEVEL_OPTIONS);
+  const ohMyPi = normalizeThinkingOptions(candidate?.ohMyPi, OH_MY_PI_THINKING_LEVEL_OPTIONS);
 
   const cursorCandidate = normalizeProviderOptionsCandidate(candidate?.cursor);
   const cursorReasoning =
@@ -210,6 +212,13 @@ export function normalizeProviderModelOptions(
         }
       : undefined;
 
+  const antigravityCandidate = normalizeProviderOptionsCandidate(candidate?.antigravity);
+  const antigravityReasoning =
+    normalizeOpaqueEffort(antigravityCandidate?.reasoning) ??
+    normalizeOpaqueEffort(antigravityCandidate?.reasoningEffort);
+  const antigravity =
+    antigravityReasoning !== undefined ? { reasoning: antigravityReasoning } : undefined;
+
   if (
     !codex &&
     !claude &&
@@ -218,8 +227,10 @@ export function normalizeProviderModelOptions(
     !opencodeV2 &&
     !cliProxy &&
     !pi &&
+    !ohMyPi &&
     !cursor &&
-    !devin
+    !devin &&
+    !antigravity
   ) {
     return null;
   }
@@ -231,8 +242,10 @@ export function normalizeProviderModelOptions(
     ...(opencodeV2 ? { opencodeV2 } : {}),
     ...(cliProxy ? { cliProxy } : {}),
     ...(pi ? { pi } : {}),
+    ...(ohMyPi ? { ohMyPi } : {}),
     ...(cursor ? { cursor } : {}),
     ...(devin ? { devin } : {}),
+    ...(antigravity ? { antigravity } : {}),
   };
 }
 
@@ -270,7 +283,10 @@ export function normalizeModelSelection(
   const options = modelOptions?.[provider];
   const baseSelection = createModelSelection(provider, model, options);
   const rawSubProviderID = candidate?.subProviderID;
-  return (provider === "opencode" || provider === "opencodeV2" || provider === "pi") &&
+  return (provider === "opencode" ||
+    provider === "opencodeV2" ||
+    provider === "pi" ||
+    provider === "ohMyPi") &&
     typeof rawSubProviderID === "string" &&
     rawSubProviderID.length > 0
     ? ({ ...baseSelection, subProviderID: rawSubProviderID } as ModelSelection)

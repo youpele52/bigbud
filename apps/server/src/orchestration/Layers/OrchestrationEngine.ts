@@ -1,24 +1,15 @@
-import type { OrchestrationReadModel, ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import type { OrchestrationReadModel } from "@bigbud/contracts";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { assertWorkspaceCommandAdmission } from "../ProjectWorkspace.engineTransition.ts";
 import { reconcileProjectWorkspaceStartup } from "../ProjectWorkspace.nativeStartup.ts";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  Schema,
-  Semaphore,
-} from "effect";
+import { Deferred, Effect, FileSystem, Layer, Option, Path, Schema, Semaphore } from "effect";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationCommandReceiptRepository } from "../../persistence/Services/OrchestrationCommandReceipts.ts";
 import { OrchestrationCommandInvariantError, type OrchestrationDispatchError } from "../Errors.ts";
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
+import { runUsageBackfillWithRetry } from "./ProjectionPipeline.backfillRetry.ts";
 import { ProjectionOperationalStateQuery } from "../Services/ProjectionOperationalStateQuery.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
 import {
@@ -45,9 +36,7 @@ import { VisibleBrowserControlLive } from "../../browser/Layers/VisibleBrowserCo
 import { makeThreadStateHydrator } from "./OrchestrationEngine.hydration.ts";
 import { makeThreadResidency, ReadModelResidencyConfig } from "./OrchestrationEngine.residency.ts";
 import { makeReadModelResidencyApi } from "./OrchestrationEngine.residencyApi.ts";
-import { enqueueQueuedPromptRecovery } from "./OrchestrationEngine.lifecycleFlush.ts";
-import { RuntimeMaintenanceGate } from "../../command-admission/RuntimeMaintenanceGate.ts";
-import { makeOrphanedPendingTurnStartCommand } from "../PendingTurnStart.logic.ts";
+import { recoverQueuedPromptsAtStartup } from "./OrchestrationEngine.startupQueue.ts";
 import {
   type CommandEnvelope,
   makeCommandProcessor,
@@ -59,7 +48,9 @@ import { readRecoveredQueueDraft } from "./OrchestrationEngine.recoveredQueue.ts
 import { makePrepareCommandState } from "./OrchestrationEngine.prepareCommandState.ts";
 import { makeCommandOutcomeQuery } from "./OrchestrationEngine.commandOutcome.ts";
 import { makeOrchestrationDomainEventDistribution } from "./OrchestrationEngine.domainEvents.ts";
+import { WorkspaceIsolationSelectionLive } from "../../workspace-access/WorkspaceIsolationSelection.ts";
 import { installOrchestrationEngineToolDispatchers } from "./OrchestrationEngine.toolDispatcher.ts";
+import { guardMaintenanceThreadCommand } from "../MaintenanceThreadGuard.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
 import { validateBootstrapSubmissionIdentity } from "./OrchestrationEngine.bootstrapIdentity.ts";
 import { OrchestrationBootstrapRecipeRepository } from "../../persistence/Services/OrchestrationBootstrapRecipes.ts";
@@ -158,44 +149,13 @@ const makeOrchestrationEngine = Effect.gen(function* () {
     : readModel;
   rehydrateThreadTitleLocks([]);
   const startupSequence = readModel.snapshotSequence;
-  const maintenance = yield* Effect.serviceOption(RuntimeMaintenanceGate);
-  const maintenanceHeld = () => Option.isSome(maintenance) && maintenance.value.isClosed();
-  const recoverQueuedPrompts = (threadId: ThreadId) =>
-    enqueueQueuedPromptRecovery({
-      admission: commandAdmission,
-      readModel,
-      threadId,
-      worktreeReservations,
-    });
-  for (const thread of readModel.threads) {
-    // A previous process's turn start is never resumed and may already have reached the
-    // provider, so its gate is settled, not resent; the queue then flushes behind it.
-    const orphanedStart = makeOrphanedPendingTurnStartCommand({
-      thread,
-      createdAt: new Date().toISOString(),
-    });
-    if (orphanedStart) {
-      yield* commandAdmission.offer(
-        {
-          command: orphanedStart,
-          payloadDigest: calculateCommandPayloadDigest(orphanedStart),
-          result: yield* Deferred.make<{ sequence: number }, OrchestrationDispatchError>(),
-          startedAtMs: Date.now(),
-        },
-        "internal",
-      );
-    }
-    if (!maintenanceHeld()) yield* recoverQueuedPrompts(thread.id);
-  }
-  // A restarted runtime on trial holds its queued prompts until admission reopens (WP-4D).
-  if (Option.isSome(maintenance))
-    maintenance.value.onReopen(
-      Effect.suspend(() =>
-        Effect.forEach(readModel.threads, (thread) => recoverQueuedPrompts(thread.id), {
-          discard: true,
-        }),
-      ).pipe(Effect.ignoreCause({ log: true })),
-    );
+  yield* recoverQueuedPromptsAtStartup({
+    admission: commandAdmission,
+    readModel: () => readModel,
+    worktreeReservations,
+    sql: workspaceSql,
+    restoreToolHolds: serverConfig.mode === "desktop",
+  });
   const worker = Effect.forever(
     commandAdmission.take.pipe(
       Effect.flatMap((envelope) =>
@@ -254,13 +214,7 @@ const makeOrchestrationEngine = Effect.gen(function* () {
   );
   yield* Effect.forkScoped(worker);
   yield* Effect.forkScoped(
-    projectionPipeline.backfillUsageContributions.pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("usage contribution backfill failed", {
-          cause: Cause.pretty(cause),
-        }),
-      ),
-    ),
+    runUsageBackfillWithRetry(projectionPipeline.backfillUsageContributions),
   );
   yield* Effect.logDebug("orchestration engine started").pipe(
     Effect.annotateLogs({ sequence: readModel.snapshotSequence }),
@@ -292,6 +246,7 @@ const makeOrchestrationEngine = Effect.gen(function* () {
     eventStore.readByCommandId!(commandId);
   const dispatch: OrchestrationEngineShape["dispatch"] = (command, options) =>
     Effect.gen(function* () {
+      yield* guardMaintenanceThreadCommand(workspaceSql, command);
       if (Option.isSome(bootstrapRecipes)) {
         yield* validateBootstrapSubmissionIdentity({
           command,
@@ -384,6 +339,7 @@ export const OrchestrationEngineLive = Layer.effect(
   OrchestrationEngineService,
   makeOrchestrationEngine,
 ).pipe(
+  Layer.provide(WorkspaceIsolationSelectionLive),
   Layer.provide(BrowserManagerLive),
   Layer.provide(VisibleBrowserControlLive),
   Layer.provide(ThreadDelegationRepositoryLive),

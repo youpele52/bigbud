@@ -31,9 +31,8 @@ export const makeLocalShellProfiles = Effect.fn("makeLocalShellProfiles")(functi
       return Effect.succeed(profiles);
     }),
   );
-  const cache = yield* Cache.makeWith({
+  const cache = yield* Cache.makeWith(() => revalidate, {
     capacity: 1,
-    lookup: () => revalidate,
     // A failed probe is retryable, not an inventory result or a cached empty list.
     timeToLive: (exit) => (exit._tag === "Success" ? LOCAL_SHELL_PROFILE_TTL : "0 millis"),
   });

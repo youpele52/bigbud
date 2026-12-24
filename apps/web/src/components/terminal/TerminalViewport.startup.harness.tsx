@@ -8,7 +8,7 @@ export function TerminalStartupHarness(input: { cwd: string; executionTargetId?:
       {["bottom", "right-panel"].map((terminalId) => (
         <div key={terminalId} style={{ width: 600, height: 300 }}>
           <TerminalViewport
-            threadId={ThreadId.makeUnsafe("draft-startup-browser")}
+            threadId={ThreadId.make("draft-startup-browser")}
             terminalId={terminalId}
             terminalLabel={terminalId}
             cwd={input.cwd}

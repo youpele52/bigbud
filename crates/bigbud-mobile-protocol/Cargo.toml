@@ -1,0 +1,10 @@
+[package]
+name = "bigbud-mobile-protocol"
+description = "Shared mobile endpoint, HTTPS origin and WebSocket limits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

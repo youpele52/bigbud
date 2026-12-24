@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { terminalTurnControlStates } from "../../orchestration/QueuedPromptPolicy.logic.ts";
 import { codexRewindAbsent } from "./ProviderSessionRuntime.rewind.ts";
 

@@ -46,22 +46,6 @@ export interface ProviderSubagentCapability {
   readonly stop?: boolean;
 }
 
-const OPENCODE_V1_CHILDREN: ProviderSubagentCapability = {
-  support: "native",
-  fields: [
-    "status",
-    "subject",
-    "model",
-    "metrics",
-    "recentSteps",
-    "lastToolName",
-    "progressSummary",
-  ],
-  evidence:
-    "@opencode-ai/sdk child sessions: session.children, session.created/updated parentID, child messages (modelID, providerID, tokens, cost) and tool parts.",
-  tests: ["provider/Layers/Opencode/Adapter.stream.children.fields.test.ts"],
-};
-
 const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
   support: "native",
   fields: [
@@ -81,7 +65,7 @@ const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
     "endedAt",
   ],
   evidence:
-    "@anthropic-ai/claude-agent-sdk 0.3.310: task_* system messages, background_tasks_changed, subagent frames (agent_id), Agent tool input and AgentOutput, AgentInfo.model.",
+    "@anthropic-ai/claude-agent-sdk 0.3.352: task_* system messages, background_tasks_changed, subagent frames (agent_id), Agent tool input and AgentOutput, AgentInfo.model.",
   tests: [
     "provider/Layers/Claude/Adapter.stream.subagents.replay.test.ts",
     "provider/Layers/Claude/Adapter.stream.subagents.test.ts",
@@ -93,6 +77,17 @@ const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
 export const PROVIDER_SUBAGENT_CAPABILITIES: {
   readonly [Provider in ProviderKind]: ProviderSubagentCapability;
 } = {
+  antigravity: {
+    support: "gated",
+    fields: [],
+    evidence:
+      "Antigravity CLI (agy 1.6.1) via ACP: Phase 0 qualification observed only the standard ACP session/update kinds plus elicitation/create questions, and no subagent or child-session data (docs/validation/antigravity-acp-qualification-2026-12-21.md). bigbud now opts in with clientCapabilities.subagents and maps ACP v1 subagent_update children, child approvals and questions and child cancel (the shared ACP mapping tests below); entries appear only when the agent reports them. Stays gated until a live capture confirms what agy sends.",
+    tests: [
+      "provider/providerSubagents.antigravity.test.ts",
+      "provider/acp/AcpSubagents.test.ts",
+      "provider/Layers/Antigravity/Adapter.subagents.test.ts",
+    ],
+  },
   claudeAgent: CLAUDE_CODE_SUBAGENTS,
   cliProxy: {
     ...CLAUDE_CODE_SUBAGENTS,
@@ -135,29 +130,62 @@ export const PROVIDER_SUBAGENT_CAPABILITIES: {
       "endedAt",
     ],
     evidence:
-      "@github/copilot-sdk 1.0.7 session-events: subagent.started/completed/failed (agentName, model, totalTokens, totalToolCalls, durationMs, error) and agentId-tagged tool.execution_start/complete.",
+      "@microsoft/copilot-sdk 2.0.16 session-events: subagent.started/completed/failed (agentName, model, totalTokens, totalToolCalls, durationMs, error) and agentId-tagged tool.execution_start/complete.",
     tests: ["provider/Layers/Copilot/Adapter.mapEvent.subagents.test.ts"],
   },
   cursor: {
-    support: "none",
-    fields: [],
+    support: "native",
+    fields: [
+      "status",
+      "subject",
+      "model",
+      "prompt",
+      "depth",
+      "background",
+      "metrics",
+      "recentSteps",
+      "lastToolName",
+      "progressSummary",
+      "resultSummary",
+      "endedAt",
+    ],
     evidence:
-      "Cursor CLI via ACP: session/update kinds are agent/user message and thought chunks, tool_call(_update), plan, usage, mode, config, commands and session info; the only extensions are cursor/ask_question, cursor/create_plan and cursor/update_todos. No subagent or child-session data.",
-    tests: [],
+      "Grok Build 2.0.25 via ACP: _x.ai/session_notification subagent_spawned/subagent_finished, child session/update activity, _x.ai/subagent/cancel and list_running (docs/validation/2026-12-23-grok-build-subagents-capture.md). Grok Build host only: the legacy Cursor CLI shows no subagents.",
+    tests: [
+      "provider/acp/GrokBuildAcpExtension.subagents.test.ts",
+      "provider/Layers/Cursor/Adapter.subagents.test.ts",
+    ],
+    stop: true,
   },
   devin: {
-    support: "none",
-    fields: [],
-    evidence:
-      "Devin CLI via ACP: the same session/update kinds as every ACP agent and no extension methods. No subagent or child-session data.",
-    tests: [],
-  },
-  opencode: OPENCODE_V1_CHILDREN,
-  opencodeV2: {
     support: "gated",
     fields: [],
     evidence:
-      "Repository source implements the pre-execution permission ceiling, exact child routing, durable family Stop/physical-drain authority and cardless SQL-hydrated Stop. The portable v2.0.26 native-family patch supplies authenticated completion admission; stock native lacks that primitive. Source-only checks/review do not qualify a runtime: isolation, release and exact native-family qualification registries remain empty, so production stays gated (docs/validation/opencode-v2-subagent-evidence-2026-10-16.md).",
+      "Devin CLI (3000.18.2) via ACP: its documented update kinds include no subagent kind, and the binary's undocumented cognition.ai/* _meta keys are not mapped. bigbud now opts in with clientCapabilities.subagents and maps ACP v1 subagent_update children, child approvals and questions and child cancel (the mapping tests below). Stays gated until a live capture confirms what Devin sends.",
+    tests: ["provider/acp/AcpSubagents.test.ts", "provider/Layers/Devin/Adapter.subagents.test.ts"],
+  },
+  opencode: {
+    support: "none",
+    fields: [],
+    evidence:
+      "Legacy OpenCode execution was removed; historical sessions retain transcript rendering only.",
+    tests: [],
+  },
+  opencodeV2: {
+    support: "native",
+    fields: [
+      "status",
+      "subject",
+      "model",
+      "effort",
+      "prompt",
+      "depth",
+      "background",
+      "metrics",
+      "endedAt",
+    ],
+    evidence:
+      "OpenCode 2.6.6 recorded sessions (2026-12-20): the subagent tool part (agent, description, prompt, optional sessionID) with metadata { sessionID, status }, child sessions (agent, title, model, tokens, cost, outcome, time) and synthetic subagent reports. Allowed only in local Full access; every other mode and remote work keeps the deny rule (docs/validation/opencode-v2-subagent-evidence-2026-10-16.md).",
     tests: [
       "provider/Layers/OpencodeV2/Runtime.subagents.test.ts",
       "provider/Layers/OpencodeV2/Runtime.subagents.observations.test.ts",
@@ -168,11 +196,35 @@ export const PROVIDER_SUBAGENT_CAPABILITIES: {
     ],
   },
   muse: {
-    support: "gated",
-    fields: [],
+    support: "native",
+    fields: ["status", "subject", "prompt", "depth", "metrics", "resultSummary", "endedAt"],
     evidence:
-      "Muse MSP exposes native subagent items, but bigbud's first Muse milestone does not project or control them; delegated canonical threads remain the supported delegation path.",
-    tests: ["provider/Layers/Muse/Adapter.lifecycle.test.ts"],
+      "@muse-code/sdk 1.4.14 msp.d.ts: subagent items (itemId, subagentId, role, objective, fallbackText, depth, durationMs, usage, result.summary, failureReason, open status enum), approval subagentOrigin and subagent/stop (SubagentOwnerReasonParams).",
+    tests: ["provider/Layers/Muse/Adapter.subagents.test.ts"],
+    stop: true,
+  },
+  ohMyPi: {
+    support: "native",
+    fields: [
+      "status",
+      "subject",
+      "model",
+      "effort",
+      "prompt",
+      "nesting",
+      "background",
+      "metrics",
+      "lastToolName",
+      "progressSummary",
+      "endedAt",
+    ],
+    evidence:
+      "OMP 19.8.9 RPC lifecycle, progress and scoped worker tool events; live snapshots are not terminal history.",
+    tests: [
+      "provider/Layers/OhMyPi/Adapter.events.test.ts",
+      "provider/Layers/OhMyPi/Adapter.lifecycle.test.ts",
+    ],
+    stop: true,
   },
   pi: {
     support: "native",

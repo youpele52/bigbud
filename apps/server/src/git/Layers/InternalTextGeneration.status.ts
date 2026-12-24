@@ -71,10 +71,10 @@ export function recordThreadTextGenerationStatusRequired(
   return engine
     .dispatch({
       type: "thread.activity.append",
-      commandId: CommandId.makeUnsafe(`server:${id}`),
+      commandId: CommandId.make(`server:${id}`),
       threadId,
       activity: {
-        id: EventId.makeUnsafe(id),
+        id: EventId.make(id),
         tone: "info",
         kind: `text-generation.${status === "unchanged" ? "completed" : status}`,
         summary:

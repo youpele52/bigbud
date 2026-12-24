@@ -198,7 +198,9 @@ fn a_running_search_blocks_neither_other_connections_nor_writes_on_its_own() {
         match next(&mut searching) {
             v1::frame::Payload::CancelResponse(response) => cancelled = Some(response.cancelled),
             v1::frame::Payload::WorkspaceSearchCompleted(completed) => break completed,
-            v1::frame::Payload::WorkspaceSearchBatch(_) => {}
+            // The supervisor broadcasts its resource report on a timer, so a slow run can see one.
+            v1::frame::Payload::WorkspaceSearchBatch(_)
+            | v1::frame::Payload::HostResourceReport(_) => {}
             other => panic!("unexpected frame {other:?}"),
         }
     };

@@ -6,6 +6,6 @@ vi.mock("../rpc/wsRpcClient.ts", () => ({
   getWsRpcClient: () => ({ organization: { engagement } }),
 }));
 it("opening grants engagement without dispatching an organisation move", () => {
-  acknowledgeThreadOpen(ThreadId.makeUnsafe("thread-open"));
+  acknowledgeThreadOpen(ThreadId.make("thread-open"));
   expect(engagement).toHaveBeenCalledWith({ threadId: "thread-open", engaged: true });
 });

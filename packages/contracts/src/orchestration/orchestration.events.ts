@@ -100,6 +100,7 @@ export {
   ThreadUserInputResponseRequestedPayload,
 } from "./orchestration.events.thread";
 import { ThreadRecoveryUpdatedPayload } from "./orchestration.recovery";
+import { ThreadProviderModesSetPayload } from "./orchestration.events.providerModes";
 import { ThreadOrganizationUpdatedPayload } from "./orchestration.organization";
 
 export const OrchestrationEventType = Schema.Literals([
@@ -119,6 +120,7 @@ export const OrchestrationEventType = Schema.Literals([
   "thread.meta-updated",
   "thread.runtime-mode-set",
   "thread.interaction-mode-set",
+  "thread.provider-modes-set",
   "thread.message-sent",
   "thread.prompt-queued",
   "thread.queued-prompt-removed",
@@ -252,6 +254,11 @@ export const OrchestrationEvent = Schema.Union([
     ...EventBaseFields,
     type: Schema.Literal("thread.interaction-mode-set"),
     payload: ThreadInteractionModeSetPayload,
+  }),
+  Schema.Struct({
+    ...EventBaseFields,
+    type: Schema.Literal("thread.provider-modes-set"),
+    payload: ThreadProviderModesSetPayload,
   }),
   Schema.Struct({
     ...EventBaseFields,

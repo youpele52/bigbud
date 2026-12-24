@@ -5,9 +5,9 @@ import { copyForkActivities } from "./deciderThreads.fork.logic.ts";
 import { retainProjectionActivitiesAfterRevert } from "./Layers/ProjectionPipeline.helpers.ts";
 import { retainThreadActivitiesAfterRevert } from "./projectorThreadState.ts";
 
-const KEPT_TURN = TurnId.makeUnsafe("turn-1");
+const KEPT_TURN = TurnId.make("turn-1");
 const activity = (id: string, kind: string, turnId: TurnId | null) => ({
-  id: EventId.makeUnsafe(id),
+  id: EventId.make(id),
   tone: "info" as const,
   kind,
   summary: kind,
@@ -30,7 +30,7 @@ describe("prompt suggestion clearing", () => {
     const rows = activities.map(({ id, ...row }) => ({
       ...row,
       activityId: id,
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
     }));
     const kept = retainProjectionActivitiesAfterRevert(
       rows,
@@ -42,12 +42,12 @@ describe("prompt suggestion clearing", () => {
 
   it("never copies a suggestion into a fork", () => {
     const source = {
-      id: ThreadId.makeUnsafe("thread-1"),
+      id: ThreadId.make("thread-1"),
       latestTurn: null,
       messages: [],
       activities,
     } as unknown as OrchestrationThread;
-    const copied = copyForkActivities(ThreadId.makeUnsafe("fork-1"), source, undefined);
+    const copied = copyForkActivities(ThreadId.make("fork-1"), source, undefined);
     expect(copied.map((entry) => entry.kind)).toEqual(["tool.completed"]);
   });
 });

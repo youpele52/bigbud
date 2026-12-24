@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
 import {
@@ -16,7 +16,7 @@ it.layer(SqlitePersistenceMemory)("effective usage query performance regressions
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("indexed-observable");
+        const threadId = ThreadId.make("indexed-observable");
         const date = "2026-11-06T12:00:00.000Z";
         yield* insertProjectionThreadParent({ sql, threadId });
         for (const id of ["linked", "pending", "other-turn", "bad-estimator"]) {
@@ -59,7 +59,7 @@ it.layer(SqlitePersistenceMemory)("effective usage query performance regressions
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("streak-without-attribution");
+        const threadId = ThreadId.make("streak-without-attribution");
         const date = "2026-10-01T12:00:00.000Z";
         yield* insertProjectionThreadParent({ sql, threadId });
         yield* sql`INSERT INTO projection_turns

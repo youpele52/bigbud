@@ -117,12 +117,19 @@ describe("fitMobileBaselineBudget", () => {
     expect(fitMobileBaselineBudget(input, noBounds, 8 * KB)).toBeNull();
   });
 
+  it("refuses a minimum selected thread one byte over budget rather than dropping its newest message", () => {
+    const minimum = baseline({ selected: series("selected", 1, KB), summary: [] });
+    expect(fitMobileBaselineBudget(minimum, noBounds, measure(minimum))).toBe(minimum);
+    expect(fitMobileBaselineBudget(minimum, noBounds, measure(minimum) - 1)).toBeNull();
+  });
+
   it("carries the mobile message on the typed persistence failure", () => {
     const error = mobileBaselineTooLargeError();
 
     expect(error._tag).toBe("PersistenceSqlError");
     expect(error.detail).toBe(MOBILE_BASELINE_TOO_LARGE_MESSAGE);
     expect(error.cause).toBeInstanceOf(MobileRecoveryBaselineError);
+    expect(error.cause).toMatchObject({ retryable: false });
     expect((error.cause as MobileRecoveryBaselineError).message).toBe(
       "Too much recent activity to load on mobile. Open it on the desktop.",
     );

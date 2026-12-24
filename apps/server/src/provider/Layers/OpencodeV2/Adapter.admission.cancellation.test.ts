@@ -9,8 +9,8 @@ it("interruption during the final admission model read creates no new journal re
   await withV2RuntimeFixture(async ({ runtime: base, http, directory }) => {
     const entered = deferred<void>(),
       held = deferred<void>(),
-      threadId = ThreadId.makeUnsafe("cancel-final-admission-model"),
-      requestMessageId = MessageId.makeUnsafe("cancel-before-journal-reservation");
+      threadId = ThreadId.make("cancel-final-admission-model"),
+      requestMessageId = MessageId.make("cancel-before-journal-reservation");
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {

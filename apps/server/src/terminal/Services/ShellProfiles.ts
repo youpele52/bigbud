@@ -5,7 +5,7 @@ import type {
 import type { TerminalWslIdentity } from "@bigbud/contracts/workspace/terminal.wsl.ts";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 export type ShellProfileDiscoveryReason = "probe-failed" | "timed-out" | "unsupported-target";
 
@@ -21,7 +21,7 @@ export function shellProfileDiscoveryReasonText(reason: ShellProfileDiscoveryRea
   }
 }
 
-export class ShellProfileDiscoveryError extends Schema.TaggedErrorClass<ShellProfileDiscoveryError>()(
+export class ShellProfileDiscoveryError extends Schema.TaggedError<ShellProfileDiscoveryError>()(
   "ShellProfileDiscoveryError",
   { reason: Schema.Literals(["probe-failed", "timed-out", "unsupported-target"]) },
 ) {
@@ -55,6 +55,6 @@ export interface ShellProfilesShape {
   ) => Effect.Effect<ShellProfileInventory, ShellProfileDiscoveryError>;
 }
 
-export class ShellProfiles extends ServiceMap.Service<ShellProfiles, ShellProfilesShape>()(
+export class ShellProfiles extends Context.Service<ShellProfiles, ShellProfilesShape>()(
   "bigbud/terminal/ShellProfiles",
 ) {}

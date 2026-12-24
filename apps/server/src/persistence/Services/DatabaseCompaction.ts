@@ -14,7 +14,7 @@ import type {
   DatabaseCompactionStatus,
   ServerDatabaseCompactionError,
 } from "@bigbud/contracts/server/databaseCompaction.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 export interface DatabaseSteadyStateStepInput {
@@ -61,7 +61,7 @@ export interface DatabaseCompactionShape {
   ) => Effect.Effect<DatabaseSteadyStateStepReport>;
 }
 
-export class DatabaseCompaction extends ServiceMap.Service<
+export class DatabaseCompaction extends Context.Service<
   DatabaseCompaction,
   DatabaseCompactionShape
 >()("bigbud/persistence/Services/DatabaseCompaction") {}

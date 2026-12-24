@@ -1,11 +1,16 @@
 import type { ServerConfigStreamEvent } from "@bigbud/contracts/server/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RpcClientError } from "effect/unstable/rpc/RpcClientError";
-import { SocketCloseError } from "effect/unstable/socket/Socket";
+import { RpcClientError } from "effect/rpc/RpcClientError";
+import { SocketCloseError } from "effect/socket/Socket";
 import { Cause, Duration } from "effect";
 
 import { getServerConfigReadiness, retryServerConfigSync } from "./serverConfigReadiness";
-import { getServerConfig, resetServerStateForTests, startServerStateSync } from "./serverState";
+import {
+  getServerConfig,
+  getServerConfigUpdatedNotification,
+  resetServerStateForTests,
+  startServerStateSync,
+} from "./serverState";
 import type { StreamSubscriptionOptions } from "./wsRpcClient.types";
 import { serverConfigFixture } from "./serverConfig.test.fixture";
 
@@ -69,6 +74,171 @@ describe("server config recovery", () => {
     });
     retryServerConfigSync({ onlyIfStopped: true });
     expect(h.client.subscribeConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it("refetches an issues-only legacy update before applying authoritative bindings", async () => {
+    const h = harness();
+    const refreshedBindings: typeof serverConfigFixture.keybindings = [
+      {
+        command: "search.toggle",
+        shortcut: {
+          key: "k",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    h.client.getConfig
+      .mockResolvedValueOnce(serverConfigFixture)
+      .mockResolvedValueOnce({ ...serverConfigFixture, keybindings: refreshedBindings });
+    cleanups.push(startServerStateSync(h.client));
+    h.event({ version: 1, type: "snapshot", config: serverConfigFixture });
+    h.event({
+      version: 1,
+      type: "keybindingsUpdated",
+      payload: { issues: [] },
+    });
+    await vi.waitFor(() => expect(getServerConfig()?.keybindings).toEqual(refreshedBindings));
+    expect(h.client.getConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it("coalesces updates during refetch and applies only the latest authoritative result", async () => {
+    const h = harness();
+    const latestBindings: typeof serverConfigFixture.keybindings = [
+      {
+        command: "notes.toggle",
+        shortcut: {
+          key: "n",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    let resolveFirstRefetch!: (config: typeof serverConfigFixture) => void;
+    h.client.getConfig
+      .mockReturnValueOnce(new Promise<typeof serverConfigFixture>(() => undefined))
+      .mockReturnValueOnce(
+        new Promise<typeof serverConfigFixture>((resolve) => {
+          resolveFirstRefetch = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ ...serverConfigFixture, keybindings: latestBindings });
+    cleanups.push(startServerStateSync(h.client));
+    h.event({ version: 1, type: "snapshot", config: serverConfigFixture });
+    h.event({ version: 1, type: "keybindingsUpdated", payload: { issues: [] } });
+    h.event({ version: 1, type: "keybindingsUpdated", payload: { issues: [] } });
+    resolveFirstRefetch({
+      ...serverConfigFixture,
+      keybindings: [{ ...latestBindings[0]!, command: "search.toggle" }],
+    });
+    await vi.waitFor(() => expect(h.client.getConfig).toHaveBeenCalledTimes(3));
+    expect(getServerConfig()?.keybindings).not.toEqual([
+      { ...latestBindings[0]!, command: "search.toggle" },
+    ]);
+    await vi.waitFor(() => expect(getServerConfig()?.keybindings).toEqual(latestBindings));
+  });
+
+  it("fences an issues-only refetch across a resubscribe snapshot", async () => {
+    const h = harness();
+    let resolveLegacy!: (config: typeof serverConfigFixture) => void;
+    h.client.getConfig
+      .mockReturnValueOnce(new Promise<typeof serverConfigFixture>(() => undefined))
+      .mockReturnValueOnce(
+        new Promise<typeof serverConfigFixture>((resolve) => {
+          resolveLegacy = resolve;
+        }),
+      );
+    cleanups.push(startServerStateSync(h.client));
+    h.event({ version: 1, type: "snapshot", config: serverConfigFixture });
+    h.event({ version: 1, type: "keybindingsUpdated", payload: { issues: [] } });
+    h.policy().onResubscribe?.();
+    const currentBindings: typeof serverConfigFixture.keybindings = [
+      {
+        command: "search.toggle",
+        shortcut: {
+          key: "k",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    h.event({
+      version: 1,
+      type: "snapshot",
+      config: { ...serverConfigFixture, keybindings: currentBindings },
+    });
+    resolveLegacy({ ...serverConfigFixture, keybindings: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getServerConfig()?.keybindings).toEqual(currentBindings);
+  });
+
+  it("refetches gaps and accepts a reset revision from the new stream authority", async () => {
+    const h = harness();
+    const refreshedBindings: typeof serverConfigFixture.keybindings = [
+      {
+        command: "notes.toggle",
+        shortcut: {
+          key: "n",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    h.client.getConfig
+      .mockReturnValueOnce(new Promise<typeof serverConfigFixture>(() => undefined))
+      .mockResolvedValueOnce({
+        ...serverConfigFixture,
+        keybindings: refreshedBindings,
+        keybindingsRevision: 1,
+      });
+    cleanups.push(startServerStateSync(h.client));
+    h.event({
+      version: 1,
+      type: "snapshot",
+      config: { ...serverConfigFixture, keybindingsRevision: 0 },
+    });
+    h.event({
+      version: 1,
+      type: "keybindingsUpdated",
+      payload: {
+        keybindings: [],
+        keybindingsRevision: 2,
+        issues: [],
+      },
+    });
+    await vi.waitFor(() =>
+      expect(getServerConfig()).toMatchObject({
+        keybindings: refreshedBindings,
+        keybindingsRevision: 1,
+      }),
+    );
+    expect(h.client.getConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it("surfaces a recoverable warning when authoritative refetch fails", async () => {
+    const h = harness();
+    h.client.getConfig
+      .mockResolvedValueOnce(serverConfigFixture)
+      .mockRejectedValueOnce(new Error("unavailable"));
+    cleanups.push(startServerStateSync(h.client));
+    h.event({ version: 1, type: "snapshot", config: serverConfigFixture });
+    h.event({ version: 1, type: "keybindingsUpdated", payload: { issues: [] } });
+    await vi.waitFor(() =>
+      expect(getServerConfigUpdatedNotification()?.warning).toContain("Reconnect to retry"),
+    );
+    expect(getServerConfig()?.keybindings).toEqual(serverConfigFixture.keybindings);
   });
 
   it("does not announce a cached delta as live before the stream's initial snapshot applies", async () => {

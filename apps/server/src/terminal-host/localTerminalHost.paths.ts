@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { readdir } from "node:fs/promises";
+import { join, win32 } from "node:path";
 
+import { workspaceAgentBinaryName } from "../../../../scripts/lib/workspace-agent-target.ts";
 import {
   REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY,
   REMOTE_AGENT_TERMINAL_LOCAL_LAUNCH_CAPABILITY,
@@ -90,18 +92,43 @@ export function parseLocalTerminalHostGeneration(name: string): number | undefin
   return match ? Number(match[1]) : undefined;
 }
 
+const PIPE_PREFIX = "\\\\.\\pipe\\bigbud-terminal-";
+
+/** Match Rust canonicalize on the UTF-8 generation directory, preserving case. */
+export function windowsTerminalHostPipe(canonical: string): string {
+  const path = canonical.replace(/^\\\\\?\\/, "");
+  if (!/^[a-z]:\\/i.test(path)) throw new Error("A Windows terminal host requires a local drive.");
+  return PIPE_PREFIX + createHash("sha256").update(path).digest("hex");
+}
+
+export function isWindowsTerminalHostPipe(path: string): boolean {
+  return path.startsWith(PIPE_PREFIX) && /^[a-f0-9]{64}$/.test(path.slice(PIPE_PREFIX.length));
+}
+
+/** Enumerate without connecting: only the owner-checking Rust proxy should open a pipe. */
+export async function windowsTerminalHostPipeExists(path: string): Promise<boolean> {
+  const namespace = "\\\\.\\pipe\\";
+  return (
+    isWindowsTerminalHostPipe(path) &&
+    (await readdir(namespace)).includes(path.slice(namespace.length))
+  );
+}
+
 export function localTerminalHostGenerationPaths(
   root: string,
   generation: number,
+  platform: NodeJS.Platform = process.platform,
 ): LocalTerminalHostGenerationPaths {
   const name = localTerminalHostGenerationName(generation);
-  const statePath = join(root, name);
+  // Staging creates the root before discovery; a fresh generation does not exist yet.
+  const windows = platform === "win32";
+  const statePath = windows ? win32.join(root, name) : join(root, name);
   return {
     generation,
     name,
     statePath,
-    socketPath: join(statePath, "supervisor.sock"),
-    logPath: join(statePath, "host.log"),
+    socketPath: windows ? windowsTerminalHostPipe(statePath) : join(statePath, "supervisor.sock"),
+    logPath: (windows ? win32.join : join)(statePath, "host.log"),
   };
 }
 
@@ -119,11 +146,12 @@ export function localTerminalHostRuntimeSegment(buildDigest: string): string {
 export function localTerminalHostStagedBinaryPath(
   paths: LocalTerminalHostPaths,
   buildDigest: string,
+  platform: NodeJS.Platform = process.platform,
 ): string {
-  return join(
+  return (platform === "win32" ? win32.join : join)(
     paths.runtimesDir,
     localTerminalHostRuntimeSegment(buildDigest),
-    "bigbud-remote-agent",
+    workspaceAgentBinaryName(platform === "win32" ? "win32" : "linux"),
   );
 }
 

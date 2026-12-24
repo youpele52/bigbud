@@ -60,6 +60,7 @@ describe("activateCliProxyRuntime", () => {
       {
         settings,
         lifecycle: {
+          restart: async () => "not_owned" as const,
           isClaudeRunnable: async () => ({ _tag: "available" }) as const,
           activate,
         },
@@ -89,6 +90,7 @@ describe("activateCliProxyRuntime", () => {
       {
         settings,
         lifecycle: {
+          restart: async () => "not_owned" as const,
           isClaudeRunnable: async () => ({ _tag: "available" }) as const,
           activate,
         },
@@ -118,6 +120,7 @@ describe("resolveCliProxyRuntimeConfig", () => {
           Layer.mergeAll(
             ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
             Layer.succeed(CliProxyLifecycle, {
+              restart: async () => "not_owned" as const,
               isClaudeRunnable: async () => ({ _tag: "available" }) as const,
               activate: async () => ({ _tag: "started", reused: false }) as const,
             }),
@@ -144,6 +147,7 @@ describe("resolveCliProxyRuntimeConfig", () => {
       providers: { cliProxy: { configPath: firstPath } },
     });
     const lifecycleLayer = Layer.succeed(CliProxyLifecycle, {
+      restart: async () => "not_owned" as const,
       isClaudeRunnable: async () => ({ _tag: "available" }) as const,
       activate,
     });
@@ -226,6 +230,7 @@ describe("resolveCliProxyRuntimeConfig", () => {
     const layer = Layer.mergeAll(
       ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
       Layer.succeed(CliProxyLifecycle, {
+        restart: async () => "not_owned" as const,
         isClaudeRunnable: async () => ({ _tag: "available" }) as const,
         activate,
       }),
@@ -246,6 +251,7 @@ describe("resolveCliProxyRuntimeConfig", () => {
     const layer = Layer.mergeAll(
       ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
       Layer.succeed(CliProxyLifecycle, {
+        restart: async () => "not_owned" as const,
         isClaudeRunnable: async () => ({ _tag: "available" }) as const,
         activate: async () => ({ _tag: "started", reused: false }) as const,
       }),
@@ -273,6 +279,7 @@ describe("resolveCliProxyRuntimeConfig", () => {
     const layer = Layer.mergeAll(
       ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
       Layer.succeed(CliProxyLifecycle, {
+        restart: async () => "not_owned" as const,
         isClaudeRunnable: async () => ({ _tag: "available" }) as const,
         activate: async () => ({ _tag: "started", reused: false }) as const,
       }),

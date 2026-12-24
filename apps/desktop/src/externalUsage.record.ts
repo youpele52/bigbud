@@ -1,7 +1,15 @@
 export interface ExternalUsageRecord {
   readonly id: string;
   readonly timestamp: string | null;
-  readonly provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "opencode" | "pi";
+  readonly provider:
+    | "claude"
+    | "codex"
+    | "copilot"
+    | "cursor"
+    | "muse"
+    | "opencode"
+    | "ohMyPi"
+    | "pi";
   readonly model: string | null;
   readonly inputTokens: number;
   readonly outputTokens: number;

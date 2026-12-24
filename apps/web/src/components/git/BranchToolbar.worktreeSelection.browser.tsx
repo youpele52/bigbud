@@ -29,8 +29,8 @@ vi.mock("./BranchToolbarProjectMenu", () => ({ default: vi.fn(() => null) }));
 
 import BranchToolbar from "./BranchToolbar";
 
-const threadId = ThreadId.makeUnsafe("draft-worktree-selection"),
-  projectId = ProjectId.makeUnsafe("project");
+const threadId = ThreadId.make("draft-worktree-selection"),
+  projectId = ProjectId.make("project");
 const listing: WorktreeInventory = {
   repository: "/repo/.git",
   checkoutPath: "/repo",
@@ -372,7 +372,7 @@ it("checks the project and reports a broken association even when its old checko
   });
   const mounted = await mount(false);
   try {
-    await expect.element(page.getByRole("alert")).toHaveTextContent("workspace is missing");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("workspace is missing");
     await expect.element(page.getByRole("button", { name: /^Worktree:/ })).not.toBeInTheDocument();
     expect(api.worktrees.list).toHaveBeenCalledWith(expect.objectContaining({ cwd: "/repo" }));
     expect(api.worktrees.select).not.toHaveBeenCalled();

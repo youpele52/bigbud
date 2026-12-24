@@ -43,10 +43,28 @@ function isUnavailable(error: unknown): boolean {
   );
 }
 
-/** Reads only atomically published, marked installations; never follows managed symlinks. */
+/**
+ * Reads only atomically published, marked installations; never follows managed symlinks.
+ * `preferredVersion` is the caller's own pin: a marked installation of that version for the host
+ * target (or, failing that, the `current` target) wins over `current`, so an app keeps the runtime
+ * it speaks to after another app moved or removed the pointer.
+ */
 export function readManagedCopilotRuntime(
   root = copilotRuntimeRoot(),
+  preferredVersion?: string,
+  hostTarget?: string,
 ): ManagedCopilotRuntime | undefined {
+  const current = readCurrentManagedCopilotRuntime(root);
+  if (!preferredVersion || current?.version === preferredVersion) return current;
+  for (const target of new Set([hostTarget, current?.target])) {
+    if (!target) continue;
+    const pinned = readManagedCopilotVersion(root, `${preferredVersion}/${target}`);
+    if (pinned) return pinned;
+  }
+  return current;
+}
+
+function readCurrentManagedCopilotRuntime(root: string): ManagedCopilotRuntime | undefined {
   try {
     if (!lstatSync(root).isDirectory()) return undefined;
     const pointer = Path.join(root, "current");

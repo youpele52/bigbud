@@ -15,7 +15,7 @@ vi.mock("./Sidebar.inyosira.actions", () => ({
   snoozeThread: vi.fn(),
 }));
 
-const threadId = ThreadId.makeUnsafe("snooze-dialog");
+const threadId = ThreadId.make("snooze-dialog");
 
 function openCustomSnooze() {
   const custom = buildInyosiraSnoozeMenuItem(undefined).children!.at(-1)!;

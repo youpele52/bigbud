@@ -32,7 +32,7 @@ export function SearchableMenuList({
   }, []);
 
   return (
-    <div className="flex max-h-(--available-height) flex-col">
+    <div className="flex max-h-[var(--search-list-height,var(--available-height))] flex-col">
       <Searchbar
         sticky
         showSearchIcon={false}

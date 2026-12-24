@@ -56,6 +56,7 @@ describe("orchestration projector — thread lifecycle", () => {
         purpose: "standard",
         runtimeMode: "full-access",
         interactionMode: "default",
+        providerModeSelection: null,
         branch: null,
         worktreePath: null,
         latestTurn: null,

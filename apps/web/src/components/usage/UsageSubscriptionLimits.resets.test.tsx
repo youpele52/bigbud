@@ -3,12 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UsageSubscriptionManualResets } from "./UsageSubscriptionLimits.resets";
 import { limitResetExpiryRows } from "./UsageSubscriptionLimits.resets.logic";
-import { formatSubscriptionTimestamp } from "./UsageSubscriptionLimits.timestamp";
+import { createSubscriptionTimestampFormatter } from "./UsageSubscriptionLimits.timestamp";
 
 const NativeDateTimeFormat = Intl.DateTimeFormat;
 const expiry = "2026-10-29T19:06:00Z";
 const render = (resets: ServerProviderManualResets) =>
-  renderToStaticMarkup(<UsageSubscriptionManualResets resets={resets} />);
+  renderToStaticMarkup(
+    <UsageSubscriptionManualResets
+      resets={resets}
+      formatTimestamp={createSubscriptionTimestampFormatter("12-hour")}
+    />,
+  );
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,7 +37,7 @@ describe("local subscription timestamp formatting", () => {
         .mockImplementation(function (locales, options) {
           return new NativeDateTimeFormat(locales, { ...options, timeZone });
         });
-      expect(formatSubscriptionTimestamp(value)).toBe(expected);
+      expect(createSubscriptionTimestampFormatter("12-hour")(value)).toBe(expected);
       expect(formatter).toHaveBeenCalledWith(
         "en-GB",
         expect.objectContaining({ timeZoneName: "short", month: "long", hour12: true }),
@@ -41,11 +46,45 @@ describe("local subscription timestamp formatting", () => {
     },
   );
 
+  it.each([
+    ["en-GB", "October 29, 2026 at 20:06 CET"],
+    ["en-US", "October 29, 2026 at 8:06 PM CET"],
+  ])("uses the system clock for %s independently of the zone label locale", (locale, expected) => {
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
+      return new NativeDateTimeFormat(locales ?? locale, { ...options, timeZone: "Europe/Paris" });
+    });
+    expect(createSubscriptionTimestampFormatter("locale")(expiry)).toBe(expected);
+  });
+
+  it("falls back to 12-hour time and retains the zone when device probing fails", () => {
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
+      const formatter = new NativeDateTimeFormat(locales, { ...options, timeZone: "Europe/Paris" });
+      formatter.resolvedOptions = () => {
+        throw new Error("Unavailable");
+      };
+      return formatter;
+    });
+    expect(createSubscriptionTimestampFormatter("locale")(expiry)).toBe(
+      "October 29, 2026 at 8:06 PM CET",
+    );
+  });
+
+  it("keeps DST labels in 24-hour time, including local midnight", () => {
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
+      return new NativeDateTimeFormat(locales, { ...options, timeZone: "Europe/Paris" });
+    });
+    const format = createSubscriptionTimestampFormatter("24-hour");
+    expect(format(expiry)).toBe("October 29, 2026 at 20:06 CET");
+    expect(format("2026-07-29T22:06:00Z")).toBe("July 30, 2026 at 00:06 CEST");
+  });
+
   it("uses the real local identifier when every localized zone name is only a GMT offset", () => {
     vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
       return new NativeDateTimeFormat(locales, { ...options, timeZone: "Etc/GMT-9" });
     });
-    expect(formatSubscriptionTimestamp(expiry)).toBe("October 30, 2026 at 4:06 AM Etc/GMT-9");
+    expect(createSubscriptionTimestampFormatter("12-hour")(expiry)).toBe(
+      "October 30, 2026 at 4:06 AM Etc/GMT-9",
+    );
   });
 });
 

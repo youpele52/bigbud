@@ -15,6 +15,7 @@ import { attachV2OwnedFamily } from "./Runtime.family.ts";
 import { isV2AssistantSettled } from "./Projection.ts";
 import { isV2CancelledReservation } from "./Admission.cancelled.ts";
 import { assertV2Model } from "./Runtime.sessions.ts";
+import { v2AllowsNativeSubagents } from "./Runtime.subagents.policy.ts";
 
 /** Read retained identity/history before swapping transport; this path never creates or prompts. */
 export async function reconnectV2BorrowedOwner(
@@ -209,10 +210,13 @@ export async function reconnectV2BorrowedOwner(
   try {
     await runtime.options.threadBridge?.reconnect?.(owner, runtime);
     validate();
+    // Local Full access allows observed native subagents without the qualified family guard;
+    // any other non-deny subagent rule still requires that guard.
     const requiresFamily = Boolean(
       owner.detachSubagentGuard ||
       owner.familyQualification ||
-      owner.toolPolicy?.some((rule) => rule.action === "subagent" && rule.effect !== "deny"),
+      (!v2AllowsNativeSubagents(owner) &&
+        owner.toolPolicy?.some((rule) => rule.action === "subagent" && rule.effect !== "deny")),
     );
     owner.detachFamilyTransport?.();
     owner.detachSubagentGuard = undefined;

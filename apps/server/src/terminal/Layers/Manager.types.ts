@@ -1,5 +1,5 @@
 import type { DirectSshTerminalCwdOwner } from "./Manager.cwd.owner.ts";
-import type { TerminalWorkSink } from "./Manager.workSignals.ts";
+import type { TerminalCommandHistorySink, TerminalWorkSink } from "./Manager.workSignals.ts";
 import type * as Effect from "effect/Effect";
 import type { DirectShellLaunchOwnerStore } from "./DirectShellLaunch.owner";
 import type * as Fiber from "effect/Fiber";
@@ -106,6 +106,8 @@ export interface TerminalSessionState {
   terminalId: string;
   executionTargetId: string;
   dropPathMode: TerminalDropPathMode;
+  /** The launched shell's label (command or profile name), for command suggestions. */
+  shellLabel?: string | undefined;
   cwd: string;
   worktreePath: string | null;
   directoryFallback?: { requestedCwd: string; reason: string } | undefined;
@@ -205,12 +207,16 @@ export interface TerminalManagerOptions {
   terminalHookLifecycle?: TerminalHookLifecycle | undefined;
   /** Terminal recency and finished-work reporting (Enter, OSC 133, poll, agent markers). */
   workSink?: TerminalWorkSink | undefined;
+  /** Commands from tagged bigbud shell markers, for command suggestions. */
+  commandHistorySink?: TerminalCommandHistorySink | undefined;
   /** Extra environment for local POSIX pane shells (bigbud shell integration); never remote. */
   shellIntegrationEnv?:
     | ((base: NodeJS.ProcessEnv) => Record<string, string> | undefined)
     | undefined;
   /** Hook-enabled remote panes: the generated integration files, or undefined when off. */
   remoteAgentHookFiles?: (() => ReadonlyArray<PtyAgentHookFile> | undefined) | undefined;
+  /** Remote panes without hooks: prompt-marker scripts while history suggestions are on. */
+  remoteShellIntegrationFiles?: (() => ReadonlyArray<PtyAgentHookFile> | undefined) | undefined;
   getLocalShellDefault?: (() => ShellSelection | undefined) | undefined;
   listLocalShellProfiles?:
     | (() => Effect.Effect<ShellProfileInventory, ShellProfileDiscoveryError>)

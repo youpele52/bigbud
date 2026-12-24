@@ -187,7 +187,7 @@ describe("file viewers follow the window material", () => {
       await expect.element(page.getByText(/Notebook parse error:/)).toBeVisible();
       await page.getByRole("button", { name: "View raw notebook" }).click();
       await expect.element(page.getByText(contents, { exact: true })).toBeVisible();
-      await expect.element(page.getByRole("status")).toHaveTextContent("Notebook truncated");
+      await expect.element(page.getByRole("status")).toMatchTextContent("Notebook truncated");
     } finally {
       await mounted.unmount();
     }

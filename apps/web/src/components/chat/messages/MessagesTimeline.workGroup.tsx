@@ -19,6 +19,7 @@ interface MessagesTimelineWorkGroupProps {
   isExpanded: boolean;
   onToggleWorkGroup: (groupId: string) => void;
   executionTargetId: ExecutionTargetId | undefined;
+  workspaceRoot?: string | undefined;
   /** Persisted group accordion state; collapsed until the user opens it. */
   accordion?: ActivityAccordionControl | undefined;
   activityAccordionOpenById?: ActivityAccordionOpenById | undefined;
@@ -30,6 +31,7 @@ export function MessagesTimelineWorkGroup({
   isExpanded,
   onToggleWorkGroup,
   executionTargetId,
+  workspaceRoot,
   accordion,
   activityAccordionOpenById,
   onSetActivityAccordionOpen,
@@ -43,6 +45,7 @@ export function MessagesTimelineWorkGroup({
         <SimpleWorkEntryRow
           key={`work-row:${workEntry.id}`}
           workEntry={workEntry}
+          workspaceRoot={workspaceRoot}
           executionTargetId={executionTargetId}
           showActions={!showSingleEntryActionsOutside}
           detailsAccordion={

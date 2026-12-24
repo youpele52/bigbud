@@ -48,10 +48,10 @@ vi.mock("../env/pathResolver", () => ({
   resolveBackendNodeExecutable: () => "/node",
   resolvePackagedBundledAgentsDir: () => null,
   resolvePackagedBundledSkillsDir: () => null,
-  resolvePackagedOpencodeBinaryDir: () => null,
   resolvePackagedWorkspaceAgentBinary: () => null,
   resolvePackagedDesktopSupervisorBinary: () => null,
   resolvePackagedSshOwnerBinary: () => null,
+  resolvePackagedProviderSandboxBinary: () => null,
 }));
 vi.mock("./backendProcess", () => ({ killBackendProcess: mocks.kill }));
 vi.mock("./backendModulesStartup", () => ({

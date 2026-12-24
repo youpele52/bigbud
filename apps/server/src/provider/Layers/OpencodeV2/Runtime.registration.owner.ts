@@ -1,6 +1,7 @@
 import type { OpencodeV2Runtime } from "./Runtime.ts";
 import type { V2RuntimeSession } from "./Runtime.types.ts";
 import { consumeV2RuntimeEvent } from "./Runtime.stream.ts";
+import { requestV2FollowUpRepair } from "./Runtime.repair.ts";
 import { noteV2ChildHint } from "./Runtime.subagents.ts";
 import { logV2SettlementDiagnostic } from "./Runtime.settlement.log.ts";
 
@@ -41,7 +42,7 @@ export function registerV2RuntimeOwner(
       runtime.scheduleRepair(owner);
     },
     onDrained: () => runtime.scheduleRepair(owner, false),
-    onSessionHint: () => runtime.scheduleRepair(owner, false),
+    onSessionHint: () => requestV2FollowUpRepair(runtime, owner),
     onChildHint: () => noteV2ChildHint(runtime, owner),
   });
 }

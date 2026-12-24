@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import type { RemoteBackendMobileDescriptor } from "@bigbud/contracts/server/remoteBackendHandshake";
 
 export interface MobileGatewayRouteInput {
@@ -29,7 +29,7 @@ export interface MobileGatewayRouteOwnerShape {
 }
 
 /** Optional at owner construction; absence keeps externally admitted status unavailable. */
-export class RemoteMobileGatewayRouteOwner extends ServiceMap.Service<
+export class RemoteMobileGatewayRouteOwner extends Context.Service<
   RemoteMobileGatewayRouteOwner,
   MobileGatewayRouteOwnerShape
 >()("bigbud/remote-backend/MobileGatewayRouteOwner") {}

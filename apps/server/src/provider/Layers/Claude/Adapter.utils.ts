@@ -141,7 +141,7 @@ export function asCanonicalTurnId(value: TurnId): TurnId {
 }
 
 export function asRuntimeRequestId(value: ApprovalRequestId): RuntimeRequestId {
-  return RuntimeRequestId.makeUnsafe(value);
+  return RuntimeRequestId.make(value);
 }
 
 export function readClaudeResumeState(resumeCursor: unknown): ClaudeResumeState | undefined {
@@ -159,7 +159,7 @@ export function readClaudeResumeState(resumeCursor: unknown): ClaudeResumeState 
   const threadIdCandidate = typeof cursor.threadId === "string" ? cursor.threadId : undefined;
   const threadId =
     threadIdCandidate && !isSyntheticClaudeThreadId(threadIdCandidate)
-      ? ThreadId.makeUnsafe(threadIdCandidate)
+      ? ThreadId.make(threadIdCandidate)
       : undefined;
   const resumeCandidate =
     typeof cursor.resume === "string"

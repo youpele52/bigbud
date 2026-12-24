@@ -2,9 +2,9 @@ import * as fs from "node:fs/promises";
 import * as net from "node:net";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
-import * as HttpServer from "effect/unstable/http/HttpServer";
-import * as HttpServerResponse from "effect/unstable/http/HttpServerResponse";
+import * as Context from "effect/Context";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { afterEach, expect, it } from "vitest";
 import {
   RemoteCallbackBinding,
@@ -45,7 +45,7 @@ it("keeps concurrent automatic callback listeners reserved until their original 
           { concurrency: "unbounded" },
         );
         const ports = [left, right].map(
-          (context) => ServiceMap.get(context, RemoteCallbackBinding).config.port,
+          (context) => Context.get(context, RemoteCallbackBinding).config.port,
         );
         expect(ports[0]).toBeGreaterThan(0);
         expect(ports[1]).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ it("one runtime captures the actual port and serves through that exact original 
       const bound = yield* RemoteCallbackBinding;
       applicationBuilds++;
       return HttpServer.serve(Effect.succeed(HttpServerResponse.text("callback-only"))).pipe(
-        Layer.provide(Layer.succeedServices(bound.httpServices)),
+        Layer.provide(Layer.succeedContext(bound.httpServices)),
       );
     }),
   );
@@ -93,7 +93,7 @@ it("one runtime captures the actual port and serves through that exact original 
         const context = yield* Layer.build(
           withRemoteCallbackRuntime(application, runtime).pipe(Layer.provideMerge(binding(f))),
         );
-        const bound = ServiceMap.get(context, RemoteCallbackBinding);
+        const bound = Context.get(context, RemoteCallbackBinding);
         const response = yield* Effect.promise(() =>
           fetch(`http://127.0.0.1:${bound.config.port}`),
         );

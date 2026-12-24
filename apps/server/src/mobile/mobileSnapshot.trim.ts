@@ -5,11 +5,10 @@ import type {
   OrchestrationThreadActivity,
   TurnId,
 } from "@bigbud/contracts";
+import { isInteractionLifecycleActivityKind } from "@bigbud/shared/providerApproval";
 
 /** Matches mobile list preview needs; full history loads via getMobileThread. */
 export const MOBILE_SNAPSHOT_MAX_MESSAGES_PER_THREAD = 4;
-
-const MOBILE_SNAPSHOT_ESSENTIAL_ACTIVITY_PREFIXES = ["approval.", "user-input."] as const;
 
 function compareActivitiesByOrder(
   left: OrchestrationThreadActivity,
@@ -30,9 +29,7 @@ function compareActivitiesByOrder(
 }
 
 function isEssentialMobileActivity(activity: OrchestrationThreadActivity): boolean {
-  return MOBILE_SNAPSHOT_ESSENTIAL_ACTIVITY_PREFIXES.some((prefix) =>
-    activity.kind.startsWith(prefix),
-  );
+  return activity.kind.startsWith("approval.") || isInteractionLifecycleActivityKind(activity.kind);
 }
 
 function trimMessagesForMobile(
@@ -52,6 +49,21 @@ function trimActivitiesForMobile(
 
   for (const activity of activities) {
     if (isEssentialMobileActivity(activity)) {
+      if (
+        activity.kind.endsWith(".respond.failed") &&
+        (!latestTurnId || activity.turnId !== latestTurnId)
+      ) {
+        const { payload } = activity;
+        if (
+          payload &&
+          typeof payload === "object" &&
+          "requestId" in payload &&
+          typeof payload.requestId === "string"
+        ) {
+          retained.set(activity.id, { ...activity, payload: { requestId: payload.requestId } });
+        }
+        continue;
+      }
       retained.set(activity.id, activity);
       continue;
     }

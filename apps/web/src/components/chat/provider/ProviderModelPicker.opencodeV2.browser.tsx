@@ -84,7 +84,7 @@ it("shows consent guidance and setup for an empty locked V2 picker without selec
   );
   try {
     await page.getByRole("button").click();
-    await expect.element(page.getByRole("status")).toHaveTextContent(message);
+    await expect.element(page.getByRole("status")).toMatchTextContent(message);
     await page.getByRole("menuitem", { name: /Set up OpenCode/ }).click();
     expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
       href: "/settings/providers?providers=%5B%22opencodeV2%22%5D",
@@ -264,11 +264,11 @@ it("browses grouped full-catalog models with setup guidance, search and exact-su
     await expect.element(page.getByRole("status")).not.toBeInTheDocument();
     await expect
       .element(page.getByRole("menuitemradio").first())
-      .toHaveTextContent("Native availability unverified");
+      .toMatchTextContent("Native availability unverified");
     await page.getByPlaceholder("Search models").fill("OpenAI");
     await expect.element(page.getByText("Recently used", { exact: true })).not.toBeInTheDocument();
     await expect.element(page.getByText("Anthropic", { exact: true })).not.toBeInTheDocument();
-    await expect.element(page.getByRole("menuitemradio")).toHaveTextContent("Friendly Coder");
+    await expect.element(page.getByRole("menuitemradio")).toMatchTextContent("Friendly Coder");
     await page.getByPlaceholder("Search models").fill("friendly");
     expect(await page.getByRole("menuitemradio").all()).toHaveLength(2);
     await page.getByPlaceholder("Search models").fill("");

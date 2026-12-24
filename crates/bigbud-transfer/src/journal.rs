@@ -33,6 +33,30 @@ pub struct TransferJournal {
 }
 
 impl TransferJournal {
+    /// Journals keep entries in index order, so the position is tried before a scan. Callers
+    /// look up every file of a transfer, where a scan each time is quadratic.
+    pub fn entry(&self, index: u32) -> Option<&JournalEntry> {
+        self.position(index)
+            .and_then(|position| self.entries.get(position))
+    }
+
+    pub fn entry_mut(&mut self, index: u32) -> Option<&mut JournalEntry> {
+        self.position(index)
+            .and_then(|position| self.entries.get_mut(position))
+    }
+
+    fn position(&self, index: u32) -> Option<usize> {
+        let direct = index as usize;
+        if self
+            .entries
+            .get(direct)
+            .is_some_and(|entry| entry.index == index)
+        {
+            return Some(direct);
+        }
+        self.entries.iter().position(|entry| entry.index == index)
+    }
+
     pub fn encode(&self) -> Result<Vec<u8>, TransferError> {
         let encoded_len = HEADER_BYTES
             .checked_add(

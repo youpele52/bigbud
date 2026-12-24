@@ -210,6 +210,18 @@ export const threadAttachment = (threadId: string, title = "Attached"): ChatAtta
     title,
   }) as ChatAttachment;
 
+/** A project dropped into the composer: identity only, as the contracts define it. */
+export const projectAttachment = (projectId: string, title = "Dropped"): ChatAttachment =>
+  ({
+    type: "project",
+    id: `attachment-project-${projectId}`,
+    name: title,
+    mimeType: "application/x-bigbud-project-reference",
+    sizeBytes: 0,
+    projectId,
+    title,
+  }) as ChatAttachment;
+
 export const segment = (
   kind: MessageOriginSegment["kind"],
   actor: MessageOriginSegment["actor"],

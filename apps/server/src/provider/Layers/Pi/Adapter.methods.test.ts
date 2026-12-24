@@ -25,8 +25,8 @@ import { makePiAdapterMethods } from "./Adapter.methods.ts";
 import type { ActivePiSession } from "./Adapter.types.ts";
 import { createPiRpcProcess } from "./RpcProcess.ts";
 
-const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
-const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+const asThreadId = (value: string): ThreadId => ThreadId.make(value);
+const asTurnId = (value: string): TurnId => TurnId.make(value);
 
 describe("PiAdapter methods", () => {
   it("starts remote sessions through the shared Pi RPC process launcher", async () => {

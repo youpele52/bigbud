@@ -1,7 +1,7 @@
 import { it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as Statement from "effect/unstable/sql/Statement";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { makeRemoteAgentRuntimeBindings } from "./RemoteAgentRuntimeBindings.ts";
 import { MAX_REMOTE_AGENT_TERMINAL_OWNERS } from "../../remote-agent/remoteAgentInstall.registry.ts";

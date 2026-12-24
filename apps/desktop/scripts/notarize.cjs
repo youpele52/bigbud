@@ -61,6 +61,8 @@ module.exports = async function afterSign(context) {
   const sidecarPaths = [
     "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
     "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+    "Contents/Resources/server/maintenance/bin/bigbud-maintenance",
+    "Contents/Resources/server/delivery/bin/bigbud-delivery",
   ].map((relativePath) => path.join(appPath, relativePath));
 
   for (const sidecarPath of sidecarPaths) {

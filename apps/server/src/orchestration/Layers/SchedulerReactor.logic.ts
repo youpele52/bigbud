@@ -29,15 +29,15 @@ export class AutomationCronError extends Data.TaggedError("AutomationCronError")
 }> {}
 
 export function makeCommandId(): CommandId {
-  return CommandId.makeUnsafe(`server:automation:${crypto.randomUUID()}`);
+  return CommandId.make(`server:automation:${crypto.randomUUID()}`);
 }
 
 export function makeMessageId(): MessageId {
-  return MessageId.makeUnsafe(crypto.randomUUID());
+  return MessageId.make(crypto.randomUUID());
 }
 
 export function makeRunId(): AutomationRunId {
-  return AutomationRunId.makeUnsafe(crypto.randomUUID());
+  return AutomationRunId.make(crypto.randomUUID());
 }
 
 export function buildAutomationExecutionPrompt(prompt: string, now: string): string {

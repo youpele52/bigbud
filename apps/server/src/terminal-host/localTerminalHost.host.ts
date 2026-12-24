@@ -1,4 +1,10 @@
 import * as fs from "node:fs/promises";
+import {
+  retainedWindowsProxy,
+  closeWindowsGeneration,
+} from "./localTerminalHost.windowsRetention.ts";
+import { connectLocalTerminalHostProxy } from "./localTerminalHost.transport.ts";
+import { localTerminalHostGenerationPaths } from "./localTerminalHost.paths.ts";
 
 import type { RemoteAgentRuntimeBinding } from "../remote-agent/remoteAgentConnectionPool.ts";
 import type { RemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
@@ -23,6 +29,10 @@ import {
   removeLocalTerminalHostRecord,
   type LocalTerminalHostRecord,
 } from "./localTerminalHost.registry.ts";
+import {
+  probeUpgradedLocalTerminalHost,
+  type LocalTerminalHostUpgrade,
+} from "./localTerminalHost.upgrade.ts";
 
 const LAUNCH_RETRY_COOLDOWN_MS = 30_000;
 const CLOSE_WAIT_MS = 3_000;
@@ -43,6 +53,8 @@ export interface LocalTerminalHostControllerDeps extends Omit<
     readonly binaryPath: string;
     readonly generation: Parameters<LocalTerminalHostAdoptionDeps["probe"]>[0];
   }) => Promise<{ readonly pid: number }>;
+  /** Asks a running host to become the staged build in place; absent while switched off. */
+  readonly upgrade?: LocalTerminalHostUpgrade;
   readonly prepareGeneration: (
     generation: Parameters<LocalTerminalHostAdoptionDeps["probe"]>[0],
   ) => Promise<void>;
@@ -67,7 +79,7 @@ export interface LocalTerminalHostController {
       readonly admitted: boolean;
     }>
   >;
-  readonly proxyBinary: () => Promise<string>;
+  readonly proxyBinary: (generation?: number) => Promise<string>;
   readonly notices: () => ReadonlyArray<LocalTerminalHostDrainingNotice>;
   /** The persisted notice cursor of one generation (offline notice replay). */
   readonly readNoticeCursor: (
@@ -88,6 +100,7 @@ export function makeLocalTerminalHostController(
 ): LocalTerminalHostController {
   const now = deps.now ?? Date.now;
   let adoption: Promise<LocalTerminalHostAdoption> | undefined;
+  let probing: Promise<unknown> | undefined;
   let staging: Promise<StagedLocalTerminalHostBinary> | undefined;
   let launching: Promise<RemoteAgentRuntimeBinding | undefined> | undefined;
   let admitted: LocalTerminalHostAttachedGeneration | undefined;
@@ -105,11 +118,17 @@ export function makeLocalTerminalHostController(
     return staging;
   };
 
-  const proxyBinary = async (): Promise<string> => {
+  const proxyBinary = async (generation?: number): Promise<string> => {
+    if (process.platform === "win32" && generation !== undefined) {
+      const record = (await deps.registry.read()).find((row) => row.generation === generation);
+      if (record?.buildDigest && record.buildDigest !== (await stage()).check.buildDigest)
+        return retainedWindowsProxy(deps.paths, record);
+    }
     try {
       return (await stage()).path;
     } catch (cause) {
       // Kill-switch adoption may run without a packaged binary; a retained runtime still proxies.
+      if (process.platform === "win32") throw cause;
       for (const record of (await deps.registry.read()).toReversed()) {
         if (!record.binaryPath) continue;
         if (
@@ -124,14 +143,38 @@ export function makeLocalTerminalHostController(
     }
   };
 
+  const adoptRunningHosts = async () => {
+    const proxy = await proxyBinary();
+    return adoptLocalTerminalHosts({
+      ...deps,
+      probe: async (generation) => {
+        if (process.platform !== "win32")
+          return probeUpgradedLocalTerminalHost({
+            generation,
+            probe: () => deps.probe(generation, proxy),
+            upgrade: deps.mode === "enabled" ? deps.upgrade : undefined,
+            stage,
+            verifyStaged: deps.verifyStaged,
+            log: deps.log,
+          });
+        try {
+          return await deps.probe(generation, await proxyBinary(generation.generation));
+        } catch {
+          return {
+            kind: "insecure" as const,
+            reason: "Windows host image could not be verified.",
+          };
+        }
+      },
+      binaryPathFor: (buildDigest) => localTerminalHostStagedBinaryPath(deps.paths, buildDigest),
+    });
+  };
+
   const ready = () => {
     adoption ??= (async () => {
-      const proxy = await proxyBinary();
-      const adopted = await adoptLocalTerminalHosts({
-        ...deps,
-        probe: (generation) => deps.probe(generation, proxy),
-        binaryPathFor: (buildDigest) => localTerminalHostStagedBinaryPath(deps.paths, buildDigest),
-      });
+      const probed = adoptRunningHosts();
+      probing = probed.catch(() => undefined);
+      const adopted = await probed;
       // Adopt only after every managed-SSH lease on the host was retired (acknowledged).
       const result = adoptionGate
         ? withoutUnretiredGenerations(adopted, await adoptionGate(adopted.attached))
@@ -161,9 +204,23 @@ export function makeLocalTerminalHostController(
     return adoption;
   };
 
+  /**
+   * A reopening pane dials the host its owner row names without waiting for adoption. An upgrade
+   * would cut that connection, so none opens before the hosts were probed. The retirement gate
+   * connects after the probes but within adoption, so waiting for all of `ready` would deadlock.
+   */
+  const connectionProxyBinary = async (generation?: number): Promise<string> => {
+    if (deps.mode === "enabled" && deps.upgrade) {
+      void ready().catch(() => undefined);
+      await probing;
+    }
+    return proxyBinary(generation);
+  };
+
   const admittedAlive = async (entry: LocalTerminalHostAttachedGeneration) => {
     try {
-      if (!(await fs.lstat(entry.generation.socketPath)).isSocket()) return false;
+      if (process.platform !== "win32" && !(await fs.lstat(entry.generation.socketPath)).isSocket())
+        return false;
     } catch {
       return false;
     }
@@ -201,7 +258,7 @@ export function makeLocalTerminalHostController(
     gateAdoption: (gate) => {
       adoptionGate = gate;
     },
-    proxyBinary,
+    proxyBinary: connectionProxyBinary,
     notices: () => notices,
     readNoticeCursor: async (generation) =>
       (await deps.registry.read()).find((record) => record.generation === generation)?.noticeCursor,
@@ -261,6 +318,17 @@ export function makeLocalTerminalHostController(
       const record = (await deps.registry.read()).find((entry) => entry.generation === generation);
       if (!record || record.state !== "draining" || record.pid === undefined)
         throw new Error("This terminal host cannot be identified safely; it was left running.");
+      if (process.platform === "win32") {
+        const binary = await proxyBinary(generation);
+        const dir = localTerminalHostGenerationPaths(deps.paths.root, generation).statePath;
+        await closeWindowsGeneration(record, connectLocalTerminalHostProxy(binary, dir));
+        if (!(await deps.processes.waitForExit(record.pid, CLOSE_WAIT_MS)))
+          throw new Error("Terminal host exit unconfirmed.");
+        attached.delete(generation);
+        await deps.registry.update((rows) => removeLocalTerminalHostRecord(rows, generation));
+        notices = notices.filter((notice) => notice.generation !== generation);
+        return;
+      }
       if ((await deps.processes.verify(record.pid, record.pidStartTime)) !== "verified")
         throw new Error("This terminal host's process could not be verified; it was left running.");
       if (!deps.processes.signal(record.pid, "SIGTERM"))

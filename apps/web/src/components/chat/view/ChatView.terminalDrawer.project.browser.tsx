@@ -70,8 +70,8 @@ vi.mock("../../../stores/main", async (original) => {
   };
 });
 
-const projectA = ProjectId.makeUnsafe(projectIdByThread.a);
-const projectB = ProjectId.makeUnsafe(projectIdByThread.b);
+const projectA = ProjectId.make(projectIdByThread.a);
+const projectB = ProjectId.make(projectIdByThread.b);
 
 function lookup(projectId: ProjectId) {
   return {
@@ -94,7 +94,7 @@ beforeEach(() => {
   resetTerminalStore();
   vi.clearAllMocks();
   for (const id of ["a", "b"]) {
-    useTerminalStateStore.getState().setTerminalOpen(ThreadId.makeUnsafe(id), true);
+    useTerminalStateStore.getState().setTerminalOpen(ThreadId.make(id), true);
   }
   // Both projects are lookups only, as after a bounded bootstrap outside the first page.
   useStore.getState().mergeProjectCatalogPage(lookup(projectA));
@@ -167,7 +167,7 @@ it("keeps hidden drawers mounted while the route gate loads the next thread's pr
       projects: state.projects.filter((project) => project.id !== projectA),
     }));
     await screen.rerender(route(projectA, "a"));
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
     expect(screen.container.querySelectorAll(".xterm")).toHaveLength(2);
     expect(disposed).not.toHaveBeenCalled();
 

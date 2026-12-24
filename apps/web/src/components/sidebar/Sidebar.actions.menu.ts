@@ -26,7 +26,7 @@ export function buildSidebarItemMenuItems(input: {
   return [
     ...(id
       ? [
-          { id: "hide", label: `Hide ${SIDEBAR_ACTION_LABELS[id]}` },
+          { id: "hide", label: `Hide ${SIDEBAR_ACTION_LABELS[id].toLowerCase()}` },
           separator(),
           { id: "move-up", label: "Move up", disabled: index <= 0 },
           { id: "move-down", label: "Move down", disabled: index >= visible.length - 1 },
@@ -37,7 +37,7 @@ export function buildSidebarItemMenuItems(input: {
       : []),
     ...hidden.map((entry) => ({
       id: `show:${entry}`,
-      label: `Show ${SIDEBAR_ACTION_LABELS[entry]}`,
+      label: `Show ${SIDEBAR_ACTION_LABELS[entry].toLowerCase()}`,
     })),
     ...(hidden.length > 0 ? [separator()] : []),
     { id: "hide-all", label: "Hide all", disabled: visible.length === 0 },

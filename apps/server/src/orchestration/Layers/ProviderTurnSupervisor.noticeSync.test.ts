@@ -22,7 +22,7 @@ describe("the continuation never runs after the user's own message", () => {
     provided(
       Effect.gen(function* () {
         const h = yield* makeRecoveryHarness();
-        const userMessage = MessageId.makeUnsafe("user-follow-up");
+        const userMessage = MessageId.make("user-follow-up");
         h.setTurnStartInterceptor(() =>
           Effect.gen(function* () {
             // The user's turn start commits first and settles the cut turn's intent; the
@@ -143,7 +143,7 @@ describe("a user's action on a prompt that moved on", () => {
     provided(
       Effect.gen(function* () {
         const h = yield* makeRecoveryHarness();
-        const gone = MessageId.makeUnsafe("pruned-message");
+        const gone = MessageId.make("pruned-message");
         h.patchThread({
           recovery: {
             status: "continuing",

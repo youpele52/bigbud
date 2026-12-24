@@ -5,6 +5,7 @@ import {
 } from "./ThreadOrchestrationToolAuth.ts";
 import {
   CROSS_PROJECT_MESSAGING_LINE_TOOL_NOTE,
+  EXPLICIT_ASSIGNMENT_GUIDANCE,
   CROSS_PROJECT_TARGET_TOOL_NOTE,
 } from "./threadCoordinationGuidance.shared.ts";
 export { renderMcpInvocationIdentitySource } from "./threadOrchestrationBridge.invocationIdentity.ts";
@@ -46,7 +47,7 @@ export const CREATE_THREAD_TOOL_DESCRIPTION =
 export const MODEL_EFFORT_DESCRIPTION =
   "Optional exact native effort ID listed for this model and target; omit to keep its normal effort.";
 
-export const CREATE_THREAD_WITH_MODEL_CHOICE_TOOL_DESCRIPTION = `${CREATE_THREAD_TOOL_DESCRIPTION} Optionally request a provider and model for the new thread with modelSelection, chosen from list_available_models. bigbud uses it only when the user can use that model; otherwise the thread uses this thread's model, and the user may pick another within about 10 seconds. modelSelection never makes this call fail or wait; the result reports the model requested and the model used. Set modelSelection.effort only to an exact ID listed for that model. The result reports the requested and configured effort or why it was not configured; it does not confirm provider execution.`;
+export const CREATE_THREAD_WITH_MODEL_CHOICE_TOOL_DESCRIPTION = `${CREATE_THREAD_TOOL_DESCRIPTION} ${EXPLICIT_ASSIGNMENT_GUIDANCE} Optionally request a provider and model for the new thread with modelSelection, chosen from list_available_models. bigbud uses it only when the user can use that model; otherwise the thread uses this thread's model, and the user may pick another within about 10 seconds. modelSelection never makes this call fail or wait; the result reports the model requested and the model used. Set modelSelection.effort only to an exact ID listed for that model. The result reports the requested and configured effort or why it was not configured; it does not confirm provider execution.`;
 
 export const LIST_AVAILABLE_MODELS_TOOL_DESCRIPTION =
   "List the providers and models the user can use right now for a delegated thread's modelSelection, most recently used first, with this thread's model flagged. Read-only. Each model reports native effort choices, any known default, or unsupported/unknown. Check scope: another project may have different capabilities. When agentModelChoice is parent, omit modelSelection.";

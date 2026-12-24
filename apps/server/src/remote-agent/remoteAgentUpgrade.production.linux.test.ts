@@ -40,7 +40,7 @@ for (const architecture of architectures) {
       let architectureSkipReason: string | undefined;
       let directory: string;
       let local: ReturnType<
-        typeof ManagedRuntime.make<import("effect/unstable/sql/SqlClient").SqlClient, never>
+        typeof ManagedRuntime.make<import("effect/sql/SqlClient").SqlClient, never>
       >;
       let bindings: RemoteAgentOwnerStore;
       let fixture: ReturnType<typeof createLinuxControlFixture>;

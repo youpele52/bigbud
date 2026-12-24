@@ -12,7 +12,7 @@ import {
 } from "@bigbud/shared/commandLineLauncher";
 import { resolveDesktopReleaseIdentity } from "@bigbud/shared/desktopReleaseIdentity";
 import { Effect, Option } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
+import { Command, Flag } from "effect/cli";
 
 /**
  * The bundled server entry. Packaged builds run `dist/bin.mjs`, and every chunk sits beside it;
@@ -43,7 +43,7 @@ export function describeCommandLineLauncherResult(result: CommandLineLauncherRes
  * same implementation.
  */
 const installCommand = Command.make("install", {
-  json: Flag.boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.optional),
+  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.optional),
 }).pipe(
   Command.withDescription("Put a `bigbud` command on PATH that runs this app's bundled CLI."),
   Command.withHandler((options) =>

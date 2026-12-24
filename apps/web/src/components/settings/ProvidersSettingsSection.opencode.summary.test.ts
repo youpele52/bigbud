@@ -113,5 +113,6 @@ it("labels an outdated native service with the update advice instead of a setup 
     tone: "warning",
     message: `${connected} ${advice}`,
   });
-  expect(advice).toContain("opencode upgrade");
+  expect(advice).toContain("original installer");
+  expect(advice).not.toContain("opencode upgrade");
 });

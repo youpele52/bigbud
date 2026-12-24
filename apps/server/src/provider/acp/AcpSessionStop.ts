@@ -1,5 +1,5 @@
 /**
- * Shared session stop for the ACP adapters (Cursor and Devin).
+ * Shared session stop for the ACP adapters (Antigravity, Cursor and Devin).
  *
  * Every step before the session's scope closes is bounded, so a hung cleanup (an orchestration
  * bridge promise, a notification fiber that will not die) can never keep the ACP agent alive: the
@@ -14,14 +14,18 @@ import type { ProviderKind } from "@bigbud/contracts/orchestration/orchestration
 import type { ProviderRuntimeEvent } from "@bigbud/contracts/orchestration/providerRuntime.events.ts";
 import { Deferred, Duration, Effect, Exit, Fiber, Option, Scope } from "effect";
 
-/** Bound for each of the (up to three) cleanup steps that run before the scope close. */
+/**
+ * Bound for each of the (up to three) cleanup steps that run before the scope close, and for
+ * waiting on, then interrupting, a running turn's settlement after it.
+ */
 export const ACP_SESSION_CLEANUP_TIMEOUT = Duration.millis(500);
 /**
  * How long a repeated stop (the adapter finalizer) waits for one in flight.
  *
  * Worst case for one stop: 3 × 500 ms of capped cleanup, then the scope close's bounded agent
  * release (`ACP_CHILD_FORCE_KILL_AFTER`, 2 s of SIGTERM, up to 1 s waiting after SIGKILL, and up
- * to 0.5 s for the SIGKILLed group to clear), about 5 s in all. That exceeds the 3 s per-adapter stop-all timeout
+ * to 0.5 s for the SIGKILLed group to clear), about 5 s in all (up to 1 s more when a running
+ * turn's settlement has to be waited on and interrupted). That exceeds the 3 s per-adapter stop-all timeout
  * (`PROVIDER_STOP_ALL_ADAPTER_TIMEOUT`), which only bounds how long stop-all waits; the stop keeps
  * running in its detached fiber. This wait bounds the finalizer instead and can return just before
  * the last SIGKILL wait ends.
@@ -34,6 +38,8 @@ export interface AcpStoppableSession {
   readonly scope: Scope.Closeable;
   readonly orchestrationBridgeCleanup?: () => Promise<void>;
   notificationFiber: Fiber.Fiber<void, never> | undefined;
+  /** Background prompt settlement (`AcpTurnSettlement`); it must not outlive the session. */
+  turnFiber?: Fiber.Fiber<void, never> | undefined;
   stopped: boolean;
 }
 
@@ -49,7 +55,11 @@ export interface AcpSessionStopDeps<Session extends AcpStoppableSession> {
   }>;
 }
 
-type CleanupStep = "settlePending" | "notificationFiber" | "orchestrationBridgeCleanup";
+type CleanupStep =
+  | "settlePending"
+  | "notificationFiber"
+  | "orchestrationBridgeCleanup"
+  | "turnFiber";
 
 export function makeAcpSessionStop<Session extends AcpStoppableSession>(
   deps: AcpSessionStopDeps<Session>,
@@ -88,7 +98,18 @@ export function makeAcpSessionStop<Session extends AcpStoppableSession>(
         Effect.tryPromise(() => bridgeCleanup()),
       );
     yield* Effect.ignore(Scope.close(session.scope, Exit.void));
-    deps.sessions.delete(session.threadId);
+    // The agent is gone, so a running prompt fails now and its settlement (which sees `stopped`)
+    // publishes `turn.aborted` before `session.exited`. Past the bound the fiber is interrupted.
+    const turnFiber = session.turnFiber;
+    if (turnFiber) {
+      const settled = yield* Effect.interruptible(Fiber.await(turnFiber)).pipe(
+        Effect.timeoutOption(ACP_SESSION_CLEANUP_TIMEOUT),
+      );
+      if (Option.isNone(settled))
+        yield* boundedCleanup(session, "turnFiber", Fiber.interrupt(turnFiber));
+    }
+    // A late stop (the interrupt watchdog) must not drop a session restarted meanwhile.
+    if (deps.sessions.get(session.threadId) === session) deps.sessions.delete(session.threadId);
     yield* deps.offerRuntimeEvent({
       type: "session.exited",
       ...(yield* deps.makeEventStamp()),

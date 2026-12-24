@@ -5,7 +5,7 @@ import { v2RuntimeStatus } from "./Runtime.status.ts";
 
 it("repeated uncertainty and native scheduled retry remain visible without replay or hiding subsequent state transitions", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("retry-owned");
+    const threadId = ThreadId.make("retry-owned");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -21,7 +21,7 @@ it("repeated uncertainty and native scheduled retry remain visible without repla
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("retry"),
+      requestMessageId: MessageId.make("retry"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);
@@ -49,7 +49,7 @@ it("repeated uncertainty and native scheduled retry remain visible without repla
       runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("retry-duplicate"),
+        requestMessageId: MessageId.make("retry-duplicate"),
         input: "new",
       }),
     ).rejects.toThrow();
@@ -84,7 +84,7 @@ it("repeated uncertainty and native scheduled retry remain visible without repla
 
 it("physical process loss during unconfirmed admission never invents an interrupted accepted turn or resends", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("unknown-lost");
+    const threadId = ThreadId.make("unknown-lost");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -103,7 +103,7 @@ it("physical process loss during unconfirmed admission never invents an interrup
       runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("unknown"),
+        requestMessageId: MessageId.make("unknown"),
         input: "synthetic",
       }),
     ).rejects.toThrow();
@@ -126,7 +126,7 @@ it("physical process loss during unconfirmed admission never invents an interrup
 
 it("idle cannot terminalize an unfinished tool; repaired completion and usage remain deduplicated", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("active-tool-idle");
+    const threadId = ThreadId.make("active-tool-idle");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -142,7 +142,7 @@ it("idle cannot terminalize an unfinished tool; repaired completion and usage re
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("tool"),
+      requestMessageId: MessageId.make("tool"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);
@@ -197,7 +197,7 @@ it("idle cannot terminalize an unfinished tool; repaired completion and usage re
 
 it("failed projection reports visible uncertainty without dispatching again and clears only after authoritative repair", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("repair-ux");
+    const threadId = ThreadId.make("repair-ux");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -213,7 +213,7 @@ it("failed projection reports visible uncertainty without dispatching again and 
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("repair"),
+      requestMessageId: MessageId.make("repair"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);

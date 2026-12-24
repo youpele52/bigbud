@@ -18,7 +18,7 @@ import {
   TurnId,
 } from "@bigbud/contracts";
 import { TurnTerminalOutcome } from "@bigbud/contracts/orchestration/orchestration.turnSettled.ts";
-import { Option, Schema, ServiceMap } from "effect";
+import { Option, Schema, Context } from "effect";
 import { UsageAttribution } from "@bigbud/contracts/orchestration/providerRuntime.usage";
 import type { Effect } from "effect";
 
@@ -133,6 +133,14 @@ export const ClearCheckpointTurnConflictInput = Schema.Struct({
 export type ClearCheckpointTurnConflictInput = typeof ClearCheckpointTurnConflictInput.Type;
 
 export interface ProjectionTurnRepositoryShape {
+  /** Remove a failed start only if it still owns the request, never a later placeholder. */
+  readonly failTurnStart: (input: {
+    readonly threadId: ThreadId;
+    readonly messageId: MessageId;
+    readonly createdAt: string;
+    readonly detail: string;
+    readonly failureClass?: string | undefined;
+  }) => Effect.Effect<void, ProjectionRepositoryError>;
   /**
    * Inserts or updates the canonical row for a concrete `{threadId, turnId}` turn lifecycle state.
    */
@@ -190,7 +198,7 @@ export interface ProjectionTurnRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionTurnRepository extends ServiceMap.Service<
+export class ProjectionTurnRepository extends Context.Service<
   ProjectionTurnRepository,
   ProjectionTurnRepositoryShape
 >()("t3/persistence/Services/ProjectionTurns/ProjectionTurnRepository") {}

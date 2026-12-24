@@ -119,11 +119,11 @@ export function makeWsRpcGitTerminalHandlers(context: WsRpcContext, worktreeScop
       ),
     [WS_METHODS.serverVerifyExecutionTarget]: (
       input: Parameters<typeof verifyAndAdmitSshMonitorTarget>[0],
-      options?: { readonly clientId: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.serverVerifyExecutionTarget,
-        verifyAndAdmitSshMonitorTarget(input, context, options?.clientId),
+        verifyAndAdmitSshMonitorTarget(input, context, options?.client.id),
         { "rpc.aggregate": "server" },
       ),
     [WS_METHODS.serverListSshConfigHosts]: () =>
@@ -394,3 +394,4 @@ export function makeWsRpcGitTerminalHandlers(context: WsRpcContext, worktreeScop
   };
 }
 import { runThreadAwareGitAction } from "./wsGitTextGenerationContext.ts";
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";

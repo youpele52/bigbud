@@ -124,7 +124,7 @@ export function DraftOwnershipCoordinator({
     for (const [threadId, draft] of Object.entries(
       useComposerDraftStore.getState().draftThreadsByThreadId,
     )) {
-      drafts.push({ threadId: ThreadId.makeUnsafe(threadId), ...draft });
+      drafts.push({ threadId: ThreadId.make(threadId), ...draft });
     }
     if (drafts.length === 0) return;
 

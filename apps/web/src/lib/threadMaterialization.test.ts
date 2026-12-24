@@ -64,8 +64,8 @@ vi.mock("./orchestrationCommandRecovery.dispatch", () => ({
   ) => api.orchestration.dispatchCommand(command),
 }));
 
-const threadId = ThreadId.makeUnsafe("terminal-draft");
-const projectId = ProjectId.makeUnsafe("creation-project");
+const threadId = ThreadId.make("terminal-draft");
+const projectId = ProjectId.make("creation-project");
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.threads = [];
@@ -130,9 +130,9 @@ describe("normal durable terminal chat ownership", () => {
   });
 
   it("waits for an in-flight first-send bootstrap instead of dispatching a second create", async () => {
-    const sending = await admitThreadCreationForSend(ThreadId.makeUnsafe("send-first-draft"), true);
-    const bottom = ensureThreadMaterialized(ThreadId.makeUnsafe("send-first-draft"));
-    const right = ensureThreadMaterialized(ThreadId.makeUnsafe("send-first-draft"));
+    const sending = await admitThreadCreationForSend(ThreadId.make("send-first-draft"), true);
+    const bottom = ensureThreadMaterialized(ThreadId.make("send-first-draft"));
+    const right = ensureThreadMaterialized(ThreadId.make("send-first-draft"));
     expect(fixture.dispatch).not.toHaveBeenCalled();
     sending.settle(true);
     await Promise.all([bottom, right]);

@@ -5,8 +5,8 @@ import { createMobileDeliveryOwner } from "./MobileThread.delivery.owner";
 
 const command = {
   type: "thread.turn.interrupt" as const,
-  commandId: CommandId.makeUnsafe("owner-command"),
-  threadId: ThreadId.makeUnsafe("owner-thread"),
+  commandId: CommandId.make("owner-command"),
+  threadId: ThreadId.make("owner-thread"),
   createdAt: "2026-11-16T00:00:00.000Z",
 };
 const input = {

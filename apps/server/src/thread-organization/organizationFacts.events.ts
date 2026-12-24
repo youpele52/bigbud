@@ -1,6 +1,6 @@
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { organizationAttentionIds, organizationTimestamp } from "./organizationFacts.build.ts";
 import { readOrganizationRawFacts } from "./organizationFacts.query.ts";
 import { requestOrganizationRecovery } from "./organizationRecovery.ts";

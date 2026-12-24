@@ -81,7 +81,7 @@ fn inspection_capability_probe_preserves_check_identity_without_creating_state()
     let platform_capabilities = if cfg!(windows) {
         "\tinspect-local=1\tlocal-control-pipe=1"
     } else if cfg!(target_os = "linux") {
-        "\tinspect-local=1\tbackend-service=2\tbackend-service-graph=1"
+        "\tinspect-local=1\tbackend-service=2\tbackend-service-graph=1\tterminal-helper=1"
     } else {
         "\tinspect-local=1"
     };

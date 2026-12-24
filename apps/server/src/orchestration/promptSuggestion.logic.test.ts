@@ -6,10 +6,10 @@ import {
   isPromptSuggestionAttachable,
 } from "./promptSuggestion.logic.ts";
 
-const TURN = TurnId.makeUnsafe("turn-2");
+const TURN = TurnId.make("turn-2");
 const at = (second: number) => `2026-10-16T10:00:${String(second).padStart(2, "0")}.000Z`;
 const message = (id: string, role: "user" | "assistant", text: string, second: number) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   role,
   text,
   turnId: TURN,
@@ -21,7 +21,7 @@ const message = (id: string, role: "user" | "assistant", text: string, second: n
 type Thread = Parameters<typeof isPromptSuggestionAttachable>[0];
 const settled = (overrides: Partial<OrchestrationThread> = {}): Thread =>
   ({
-    id: ThreadId.makeUnsafe("thread-1"),
+    id: ThreadId.make("thread-1"),
     latestTurn: {
       turnId: TURN,
       state: "completed",
@@ -49,7 +49,7 @@ const build = (thread: Thread, raw: string, turnId: TurnId | null = TURN) =>
     raw,
     source: "native",
     provider: "claudeAgent",
-    eventId: EventId.makeUnsafe("evt-suggestion"),
+    eventId: EventId.make("evt-suggestion"),
     createdAt: at(10),
   });
 
@@ -78,14 +78,14 @@ describe("prompt suggestion attachment", () => {
   });
 
   it("never attaches to a stale, failed, interrupted or running turn", () => {
-    expect(isPromptSuggestionAttachable(settled(), TurnId.makeUnsafe("turn-1"))).toBe(false);
+    expect(isPromptSuggestionAttachable(settled(), TurnId.make("turn-1"))).toBe(false);
     expect(isPromptSuggestionAttachable(settled(), null)).toBe(false);
     for (const state of ["error", "interrupted"] as const) {
       const thread = settled({ latestTurn: { ...settled().latestTurn!, state } });
       expect(isPromptSuggestionAttachable(thread, TURN)).toBe(false);
     }
     const running = settled({
-      session: { status: "running", activeTurnId: TurnId.makeUnsafe("turn-3") } as never,
+      session: { status: "running", activeTurnId: TurnId.make("turn-3") } as never,
     });
     expect(isPromptSuggestionAttachable(running, TURN)).toBe(false);
   });
@@ -95,7 +95,7 @@ describe("prompt suggestion attachment", () => {
       messages: [...settled().messages, message("u2", "user", "Next question", 11)],
     });
     expect(isPromptSuggestionAttachable(sent, TURN)).toBe(false);
-    const queued = settled({ queuedPrompts: [{ id: MessageId.makeUnsafe("q1") }] as never });
+    const queued = settled({ queuedPrompts: [{ id: MessageId.make("q1") }] as never });
     expect(isPromptSuggestionAttachable(queued, TURN)).toBe(false);
   });
 

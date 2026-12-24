@@ -34,6 +34,7 @@ export interface PiRpcSessionState {
   readonly thinkingLevel?: PiThinkingLevel;
   readonly isStreaming?: boolean;
   readonly isCompacting?: boolean;
+  readonly pendingMessageCount?: number;
   readonly sessionFile?: string;
   readonly sessionId?: string;
   readonly sessionName?: string;

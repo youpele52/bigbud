@@ -190,7 +190,7 @@ export async function initializeOwnershipLedger(input: {
       if (Object.keys(draftsByThreadId).length >= OWNERSHIP_LEDGER_MAX_DRAFTS) {
         throw new OwnershipLedgerOverloadedError("Draft ownership capacity is full.");
       }
-      draftsByThreadId[threadId] = toRecord(ThreadId.makeUnsafe(threadId), draft, nextGeneration);
+      draftsByThreadId[threadId] = toRecord(ThreadId.make(threadId), draft, nextGeneration);
       nextGeneration += 1;
     }
     const projectBindingsByProjectId = Object.fromEntries(
@@ -201,7 +201,7 @@ export async function initializeOwnershipLedger(input: {
               [
                 projectId,
                 {
-                  projectId: ProjectId.makeUnsafe(projectId),
+                  projectId: ProjectId.make(projectId),
                   threadId,
                   generation: draft.generation,
                 },

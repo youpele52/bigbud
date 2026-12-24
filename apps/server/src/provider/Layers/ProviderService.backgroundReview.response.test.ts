@@ -5,11 +5,11 @@ import { makeBackgroundReviewResponse } from "./ProviderService.backgroundReview
 
 let sequence = 0;
 const base = (itemId?: string) => ({
-  eventId: EventId.makeUnsafe(`response-event-${++sequence}`),
+  eventId: EventId.make(`response-event-${++sequence}`),
   provider: "codex" as const,
-  threadId: ThreadId.makeUnsafe("background-review-response"),
+  threadId: ThreadId.make("background-review-response"),
   createdAt: "2026-09-15T00:00:00.000Z",
-  ...(itemId === undefined ? {} : { itemId: RuntimeItemId.makeUnsafe(itemId) }),
+  ...(itemId === undefined ? {} : { itemId: RuntimeItemId.make(itemId) }),
 });
 const delta = (text: string, itemId?: string): ProviderRuntimeEvent => ({
   ...base(itemId),

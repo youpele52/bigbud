@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { directShellOwnerKey } from "../terminal/Layers/DirectShellLaunch.owner";
 
 /** Local PID death / lease expiry never proves a direct execution-host shell has stopped. */

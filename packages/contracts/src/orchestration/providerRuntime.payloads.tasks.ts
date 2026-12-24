@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { NonNegativeInt, RuntimeTaskId, TurnId } from "../core/baseSchemas";
 import {
@@ -56,13 +56,15 @@ export const TaskUpdatedPayload = Schema.Struct({
   usage: Schema.optional(Schema.Unknown),
   terminalReason: Schema.optional(TrimmedNonEmptyStringSchema),
   ...OrchestrationSubagentFields,
-  source: OrchestrationTaskSource.pipe(Schema.withDecodingDefault(() => "lifecycle")),
+  source: OrchestrationTaskSource.pipe(Schema.withDecodingDefault(Effect.sync(() => "lifecycle"))),
   freshness: OrchestrationTaskFreshness.pipe(
-    Schema.withDecodingDefault(() => ({
-      sessionEpoch: "legacy",
-      sourcePriority: 0,
-      observedOrdinal: 0,
-    })),
+    Schema.withDecodingDefault(
+      Effect.sync(() => ({
+        sessionEpoch: "legacy",
+        sourcePriority: 0,
+        observedOrdinal: 0,
+      })),
+    ),
   ),
   createdAt: Schema.optional(Schema.String),
   turnId: Schema.optional(TurnId),

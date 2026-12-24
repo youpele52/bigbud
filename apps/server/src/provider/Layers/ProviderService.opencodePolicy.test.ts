@@ -17,7 +17,7 @@ import type { ProviderAdapterRegistryShape } from "../Services/ProviderAdapterRe
 import type { AnalyticsServiceShape } from "../../telemetry/Services/AnalyticsService.ts";
 
 const binding: ProviderRuntimeBinding = {
-  threadId: ThreadId.makeUnsafe("legacy"),
+  threadId: ThreadId.make("legacy"),
   provider: "opencode",
   resumeCursor: { nativeId: "original" },
   runtimePayload: { modelSelection: { provider: "opencode", model: "original" } },

@@ -6,10 +6,10 @@ import { model, now, prompt, thread, threadId, turnId } from "./QueuedPromptPoli
 
 const command = {
   type: "thread.queued-prompt.flush" as const,
-  commandId: CommandId.makeUnsafe("release"),
+  commandId: CommandId.make("release"),
   threadId,
   messageIds: [prompt("one").id, prompt("two").id],
-  messageId: MessageId.makeUnsafe("combined"),
+  messageId: MessageId.make("combined"),
   userRelease: true,
   expectedTurnId: turnId,
   expectedSessionEpoch: 1,
@@ -41,7 +41,7 @@ describe("authoritative manual queue release", () => {
     await expect(
       decide({
         ...current,
-        session: { ...current.session!, activeTurnId: TurnId.makeUnsafe("new-turn") },
+        session: { ...current.session!, activeTurnId: TurnId.make("new-turn") },
       }),
     ).rejects.toThrow("active turn or session has changed");
     await expect(

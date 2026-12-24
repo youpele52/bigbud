@@ -44,10 +44,10 @@ function StackingHarness(props: { showSidecar: boolean; showTasks: boolean }) {
       <form data-chat-composer-form="true" className="h-28 shrink-0" />
       {props.showSidecar ? (
         <FloatingSideChat
-          mainThreadId={ThreadId.makeUnsafe("stacking-main")}
+          mainThreadId={ThreadId.make("stacking-main")}
           messageCount={0}
           onFocusMainComposer={() => undefined}
-          threadId={ThreadId.makeUnsafe("stacking-sidecar")}
+          threadId={ThreadId.make("stacking-sidecar")}
           workspaceRoot={undefined}
         />
       ) : null}

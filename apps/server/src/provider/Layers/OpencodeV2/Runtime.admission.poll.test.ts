@@ -7,7 +7,7 @@ import { deferred } from "./Test.fixtures.ts";
 it("normal polling does not supersede the admission operation holding the owner queue while awaiting its valid ack", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("admission-poll-owner");
+    const threadId = ThreadId.make("admission-poll-owner");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -30,7 +30,7 @@ it("normal polling does not supersede the admission operation holding the owner 
     try {
       const pending = runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("valid-delayed-ack"),
+        requestMessageId: MessageId.make("valid-delayed-ack"),
         input: "fixture",
       });
       const observed = pending.then(

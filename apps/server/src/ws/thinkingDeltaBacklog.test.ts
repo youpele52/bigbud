@@ -6,8 +6,8 @@ import { THINKING_DELTA_GAP_MARKER, boundThinkingDeltaBacklog } from "./thinking
 
 const delta = (activity: string, text: string): ThinkingActivityDeltaEvent => ({
   type: "delta",
-  threadId: ThreadId.makeUnsafe("thread-1"),
-  activityId: EventId.makeUnsafe(activity),
+  threadId: ThreadId.make("thread-1"),
+  activityId: EventId.make(activity),
   turnId: null,
   provider: "codex",
   streamKind: "reasoning_text",

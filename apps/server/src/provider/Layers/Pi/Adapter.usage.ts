@@ -46,7 +46,7 @@ export function piUsageEvent(
   });
   return {
     ...eventBase({
-      eventId: EventId.makeUnsafe(randomUUID()),
+      eventId: EventId.make(randomUUID()),
       createdAt,
       threadId: session.threadId,
       sessionEpoch: session.sessionEpoch,

@@ -1,6 +1,6 @@
 import { Effect, Layer, FileSystem, Path } from "effect";
 import { chmod } from "node:fs/promises";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { latestMigrationId, runMigrations } from "../Migrations.ts";
 import { assertDatabaseSchemaNotNewer } from "../Migrations.downgradeGuard.ts";
@@ -27,14 +27,17 @@ const defaultSqliteClientLoaders = {
     const { layer } = await import("@effect/sql-sqlite-bun/SqliteClient");
     return {
       layer: (config) =>
-        layer({
-          ...config,
-          // The adapter otherwise defaults both write and create to true, even with readonly.
-          readwrite: !config.readonly,
-          create: !config.readonly,
-          // Only migrateSchema may enable WAL; preflight must never change journal mode.
-          disableWAL: true,
-        }),
+        // Effect 4.2 reports open failures as SqlError; keep them fatal, as before.
+        Layer.orDie(
+          layer({
+            ...config,
+            // The adapter otherwise defaults both write and create to true, even with readonly.
+            readwrite: !config.readonly,
+            create: !config.readonly,
+            // Only migrateSchema may enable WAL; preflight must never change journal mode.
+            disableWAL: true,
+          }),
+        ),
     };
   },
   node: () => import("../NodeSqliteClient.ts"),

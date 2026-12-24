@@ -9,7 +9,7 @@ import {
 } from "@bigbud/contracts";
 import { expect, it } from "vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { asProjectId, createOrchestrationSystem, now } from "./OrchestrationEngine.test.helpers.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
 import { reserveProjectWorkspaceTransition } from "../ProjectWorkspace.nativeReservation.ts";
@@ -29,7 +29,7 @@ it("actual engine restart inspects staged Muse recovery without committing or re
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("create"),
+        commandId: CommandId.make("create"),
         projectId,
         title: "Restart",
         workspaceRoot: source,
@@ -39,9 +39,9 @@ it("actual engine restart inspects staged Muse recovery without committing or re
     await system.run(
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("thread"),
+        commandId: CommandId.make("thread"),
         projectId,
-        threadId: ThreadId.makeUnsafe("cold"),
+        threadId: ThreadId.make("cold"),
         title: "Cold dormant Muse owner",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
         runtimeMode: "approval-required",
@@ -55,7 +55,7 @@ it("actual engine restart inspects staged Muse recovery without committing or re
     const project = before.projects.find((entry) => entry.id === projectId)!;
     const command: OrchestrationCommand = {
       type: "project.reconfigure",
-      commandId: CommandId.makeUnsafe("retry"),
+      commandId: CommandId.make("retry"),
       projectId,
       title: project.title,
       workspaceRoot: destination,
@@ -137,7 +137,7 @@ it("actual engine restart inspects staged Muse recovery without committing or re
     );
     expect(persistedRoot).toEqual([{ workspace_root: source }]);
     if (system.engine.ensureThreadState)
-      await system.run(system.engine.ensureThreadState(ThreadId.makeUnsafe("cold"), "history"));
+      await system.run(system.engine.ensureThreadState(ThreadId.make("cold"), "history"));
     // No adapters or native services exist in this real engine fixture. Startup can only inspect SQL.
     await system.run(
       system.engine.dispatch(command, { nativeWorkspaceOperationId: "restart-operation" }),

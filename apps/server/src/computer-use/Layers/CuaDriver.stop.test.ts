@@ -84,4 +84,24 @@ describe("CuaDriver stopAllActivity", () => {
     expect(after.content).toEqual([{ type: "text", text: "ok" }]);
     await Effect.runPromise(driver.dispose);
   }, 20_000);
+
+  it("retires a candidate daemon on Stop instead of waiting for a restart", async () => {
+    process.env.BIGBUD_CUA_ENDPOINT = join(fake.dir, "daemon.sock");
+    process.env.BIGBUD_CUA_HOST_BUNDLE_ID = "ai.bigbud.test";
+    process.env.BIGBUD_CUA_RELEASE_PROFILE = "0.76.3";
+    const driver = makeCuaDriver();
+
+    await Effect.runPromise(driver.stopAllActivity!("candidate stop"));
+
+    expect(stopCommands()).toHaveLength(1);
+    // No status polling: the desktop never respawns a 0.76.3 daemon at this endpoint.
+    expect(vi.mocked(runProcess).mock.calls.map(([, args]) => (args as string[])[0])).toEqual([
+      "stop",
+    ]);
+    await expect(Effect.runPromise(driver.callTool("list_apps", {}))).rejects.toThrow(
+      "not restarted automatically",
+    );
+    expect(fake.calls()).toEqual([]);
+    await Effect.runPromise(driver.dispose);
+  });
 });

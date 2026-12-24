@@ -1,3 +1,4 @@
+vi.mock("./main.maintenance", () => ({ registerMaintenance: vi.fn() }));
 vi.mock("./commandLine/commandLineTool.ipc", () => ({ registerCommandLineToolIpc: vi.fn() }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,6 +61,7 @@ vi.mock("./backend/cuaDriver", () => ({
   getComputerUsePermissionsStatus: vi.fn(),
   getComputerUseRuntimeStatus: vi.fn(),
   installComputerUseRuntime: vi.fn(),
+  recoverComputerUseInstall: vi.fn(),
   requestComputerUsePermissions: vi.fn(),
   runComputerUseDoctor: vi.fn(),
 }));
@@ -172,6 +174,7 @@ function makeBootstrapOptions(): Parameters<typeof bootstrapDesktop>[0] {
     logHeader: vi.fn(),
     makeWindow: vi.fn() as never,
     prepareForAppQuit: vi.fn(),
+    resumeNormalQuit: vi.fn(),
     runQuitHandshake: vi.fn(async () => undefined),
     registerFloatingAssistantIpc: vi.fn(),
     resolveIconPath: () => null,

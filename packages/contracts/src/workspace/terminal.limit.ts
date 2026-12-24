@@ -31,7 +31,7 @@ export type TerminalLimitCandidate = typeof TerminalLimitCandidate.Type;
  * The host refused a new managed terminal at its live limit. `candidate` is null when every
  * live terminal is visible, so none can be closed for the caller.
  */
-export class TerminalLimitError extends Schema.TaggedErrorClass<TerminalLimitError>()(
+export class TerminalLimitError extends Schema.TaggedError<TerminalLimitError>()(
   "TerminalLimitError",
   {
     limit: PositiveInt,

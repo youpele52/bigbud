@@ -7,7 +7,7 @@ import { V2ResponseSizeError } from "./Client.response.ts";
 
 it("text history survives bounded HTTP pagination and dropped oversized events without duplicate execution", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("maximum-media-http");
+    const threadId = ThreadId.make("maximum-media-http");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -24,7 +24,7 @@ it("text history survives bounded HTTP pagination and dropped oversized events w
     const input = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("max-first"),
+      requestMessageId: MessageId.make("max-first"),
       input: "Retain this text history " + "A".repeat(110000),
     };
     const first = await runtime.send(input);
@@ -35,7 +35,7 @@ it("text history survives bounded HTTP pagination and dropped oversized events w
       .toBeGreaterThan(generation);
     http.complete(owner.native.id, "authoritative maximum output");
     await expect.poll(() => owner.terminalDelivered).toBe(true);
-    await runtime.send({ ...input, requestMessageId: MessageId.makeUnsafe("max-second") });
+    await runtime.send({ ...input, requestMessageId: MessageId.make("max-second") });
     http.complete(owner.native.id, "second authoritative output");
     await expect.poll(() => owner.terminalDelivered).toBe(true);
     const read = vi

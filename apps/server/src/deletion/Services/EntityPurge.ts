@@ -1,5 +1,5 @@
 import type { ProjectId, ThreadId } from "@bigbud/contracts";
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 
 import type { ProjectionRepositoryError } from "../../persistence/Errors.ts";
 import type { PurgeJob } from "../../persistence/Services/PurgeJobRepository.ts";
@@ -18,7 +18,7 @@ export interface EntityPurgeShape {
   readonly auditAndResume: (limit?: number) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class EntityPurge extends ServiceMap.Service<EntityPurge, EntityPurgeShape>()(
+export class EntityPurge extends Context.Service<EntityPurge, EntityPurgeShape>()(
   "t3/deletion/Services/EntityPurge",
 ) {}
 

@@ -3,12 +3,15 @@ import { Effect } from "effect";
 
 import type { ActivePiSession, PiEmitEvents, PiSyntheticEventFn } from "./Adapter.types.ts";
 import { eventBase, isRecord, normalizeString } from "./Adapter.utils.ts";
+import { noteIgnoredPiRunEnd } from "./Adapter.stream.settled.ts";
 
 export const settlePiAgentEnd = Effect.fn("settlePiAgentEnd")(function* (deps: {
   readonly emit: PiEmitEvents;
   readonly makeSyntheticEvent: PiSyntheticEventFn;
   readonly session: ActivePiSession;
 }) {
+  // A steered turn Pi has not accepted yet cannot be the one that ended.
+  if (deps.session.awaitingAcceptanceTurnId) return yield* noteIgnoredPiRunEnd(deps);
   if (
     !deps.session.agentRunning &&
     !deps.session.activeTurnId &&

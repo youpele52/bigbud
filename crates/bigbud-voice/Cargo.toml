@@ -1,0 +1,53 @@
+[package]
+name = "bigbud-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cpal = { version = "=0.18.2", default-features = false }
+global-hotkey = "=0.11.0"
+prost.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVSpeechSynthesis"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+  "NSDate",
+  "NSRunLoop",
+  "NSString",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "=0.62.2", default-features = false, features = [
+  "Foundation",
+  "Media",
+  "Media_Core",
+  "Media_Playback",
+  "Media_SpeechSynthesis",
+  "Storage_Streams",
+  "Win32_System_WinRT",
+] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }
+
+# Carbon must be driven on the process main thread, not a libtest worker.
+[[test]]
+name = "shortcut_macos"
+harness = false
+
+# Link only the delivery state machine into the platform target, not the inference engine.
+[[example]]
+name = "voice_delivery"
+path = "src/delivery.rs"
+crate-type = ["staticlib"]
+test = true
+
+[lints]
+workspace = true

@@ -6,6 +6,7 @@ import { makeThreadMetadataGenerationRepository } from "../../persistence/Layers
 import { ThreadMetadataGenerationRepository } from "../../persistence/Services/ThreadMetadataGeneration.ts";
 import { createRuntime, withDatabase } from "./OrchestrationEngine.test.runtime.ts";
 import { makeMetadataCoordinator } from "./ThreadMetadataGeneration.coordinator.ts";
+import { METADATA_GENERATION_LIMITS } from "./ThreadMetadataGeneration.policy.ts";
 import {
   capturedTitle,
   coordinatorTestLayer,
@@ -26,6 +27,9 @@ it("retains warning counts and acknowledged epoch dedup across reopened persiste
             primaryPath: null,
             threadPath: null,
           });
+          yield* f.coordinator.step(job.jobId);
+          assert.deepStrictEqual(yield* repository.listPendingWarnings(100), []);
+          f.advance(METADATA_GENERATION_LIMITS.jobDeadlineMs);
           yield* f.coordinator.step(job.jobId);
           const [warning] = yield* repository.listPendingWarnings(100);
           assert.strictEqual(warning?.primaryFailures, 0);
@@ -70,6 +74,8 @@ it("retains warning counts and acknowledged epoch dedup across reopened persiste
             transcript: "User: repair metadata",
           });
           yield* f.coordinator.step(summary.jobId);
+          f.advance(METADATA_GENERATION_LIMITS.jobDeadlineMs);
+          yield* f.coordinator.step(summary.jobId);
           assert.deepStrictEqual(yield* repository.listPendingWarnings(100), []);
           assert.strictEqual((yield* repository.listAttempts(original.job.jobId)).length, 0);
           assert.strictEqual((yield* repository.listAttempts(summary.jobId)).length, 0);
@@ -96,6 +102,11 @@ it.layer(coordinatorTestLayer)("unavailable configured metadata warnings", (it) 
         });
         f.control.outcome = "unavailable";
         yield* f.coordinator.step(job.jobId);
+        yield* f.coordinator.step(job.jobId);
+        assert.isFalse(
+          (yield* repository.listPendingWarnings(100)).some((w) => w.threadId === job.threadId),
+        );
+        f.advance(METADATA_GENERATION_LIMITS.jobDeadlineMs);
         yield* f.coordinator.step(job.jobId);
         assert.strictEqual(f.control.calls.length, 0);
         const warnings = (yield* repository.listPendingWarnings(100)).filter(
@@ -166,6 +177,8 @@ it.layer(coordinatorTestLayer)("unavailable configured metadata warnings", (it) 
         });
         yield* resumed.step(job.jobId);
         yield* resumed.step(job.jobId);
+        f.advance(METADATA_GENERATION_LIMITS.jobDeadlineMs);
+        yield* resumed.step(job.jobId);
         const warnings = (yield* repository.listPendingWarnings(100)).filter(
           (w) => w.threadId === job.threadId,
         );
@@ -180,7 +193,33 @@ it.layer(coordinatorTestLayer)("unavailable configured metadata warnings", (it) 
     );
   }
 
-  it.effect("warns and immediately uses an already verified fallback with no primary path", () =>
+  for (const outcome of ["uncertain", "cancelled"] as const) {
+    it.effect(`reports the failed configured model when the fallback ends ${outcome}`, () =>
+      Effect.gen(function* () {
+        const repository = yield* ThreadMetadataGenerationRepository;
+        const f = makeCoordinatorFixture(repository);
+        const job = yield* f.create({ ...capturedTitle(), configEpoch: `fallback-${outcome}` });
+        const pending = repository
+          .listPendingWarnings(100)
+          .pipe(Effect.map((all) => all.filter((w) => w.threadId === job.threadId)));
+        yield* f.coordinator.step(job.jobId);
+        f.advance(2_000);
+        yield* f.coordinator.step(job.jobId);
+        assert.deepStrictEqual(yield* pending, []);
+        f.control.outcome = outcome;
+        yield* f.coordinator.step(job.jobId);
+        yield* f.coordinator.step(job.jobId);
+        yield* f.coordinator.step(job.jobId);
+        assert.deepStrictEqual(f.control.calls, ["configured", "configured", "verified-thread"]);
+        assert.deepStrictEqual(
+          (yield* pending).map((w) => [w.kind, w.primaryFailures]),
+          [["settings", 2]],
+        );
+      }),
+    );
+  }
+
+  it.effect("uses an already verified fallback with no primary path and shows no warning", () =>
     Effect.gen(function* () {
       const repository = yield* ThreadMetadataGenerationRepository;
       const f = makeCoordinatorFixture(repository);
@@ -200,8 +239,7 @@ it.layer(coordinatorTestLayer)("unavailable configured metadata warnings", (it) 
       const warnings = (yield* repository.listPendingWarnings(100)).filter(
         (w) => w.threadId === job.threadId,
       );
-      assert.strictEqual(warnings.length, 1);
-      assert.strictEqual(warnings[0]?.primaryFailures, 0);
+      assert.strictEqual(warnings.length, 0);
       assert.strictEqual(
         Option.getOrThrow(yield* repository.get(job.jobId)).deadlineAt,
         job.deadlineAt,

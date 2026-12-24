@@ -16,8 +16,8 @@ const summary = (
   id: string,
   overrides: Partial<SidebarThreadSummary> = {},
 ): SidebarThreadSummary => ({
-  id: ThreadId.makeUnsafe(id),
-  projectId: ProjectId.makeUnsafe("project-1"),
+  id: ThreadId.make(id),
+  projectId: ProjectId.make("project-1"),
   title: id,
   interactionMode: "default",
   session: null,
@@ -106,7 +106,7 @@ describe("Inyosira grouping", () => {
 });
 
 describe("Inyosira thread previews and navigation", () => {
-  const ids = Array.from({ length: 8 }, (_, index) => ThreadId.makeUnsafe(`thread-${index}`));
+  const ids = Array.from({ length: 8 }, (_, index) => ThreadId.make(`thread-${index}`));
 
   it("limits the default preview to four rows and expands only on demand", () => {
     expect(previewInyosiraThreadIds(ids, false)).toEqual({
@@ -125,9 +125,7 @@ describe("Inyosira thread previews and navigation", () => {
   });
 
   it("does not add missing active threads or duplicate IDs", () => {
-    expect(
-      previewInyosiraThreadIds([...ids, ids[0]!], false, ThreadId.makeUnsafe("other")),
-    ).toEqual({
+    expect(previewInyosiraThreadIds([...ids, ids[0]!], false, ThreadId.make("other"))).toEqual({
       visibleItems: ids.slice(0, 4),
       hiddenCount: 4,
       totalCount: 8,
@@ -139,8 +137,8 @@ describe("Inyosira thread previews and navigation", () => {
     const groups = {
       present: ids,
       "needs-you": [],
-      later: ids.map((id) => ThreadId.makeUnsafe(`later-${id}`)),
-      done: [ThreadId.makeUnsafe("done")],
+      later: ids.map((id) => ThreadId.make(`later-${id}`)),
+      done: [ThreadId.make("done")],
     };
     expect(visibleInyosiraThreadIds(groups, ["done"], [], ids[7])).toEqual([
       ...ids.slice(0, 4),
@@ -157,10 +155,7 @@ describe("Inyosira thread previews and navigation", () => {
 describe("Inyosira location", () => {
   it("names Chat, local projects, and remote workspaces", () => {
     expect(
-      resolveInyosiraLocation(
-        summary("a", { projectId: ProjectId.makeUnsafe("__chats__") }),
-        undefined,
-      ),
+      resolveInyosiraLocation(summary("a", { projectId: ProjectId.make("__chats__") }), undefined),
     ).toEqual({
       kind: "chat",
       label: "Chat",

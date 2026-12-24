@@ -94,6 +94,6 @@ describe("shell inventory error text", () => {
       "Couldn't list the shells on dev-1 (the host did not answer in time).",
     );
     expect(shellInventoryErrorText(new Error("Remote denied"))).toBe("Remote denied");
-    expect(shellInventoryErrorText(undefined)).toMatch(/Open Automatic terminal/);
+    expect(shellInventoryErrorText(undefined)).toMatch(/Open automatic terminal/);
   });
 });

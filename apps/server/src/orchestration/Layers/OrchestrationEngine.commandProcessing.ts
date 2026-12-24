@@ -13,7 +13,7 @@ import {
   commitProjectWorkspaceApplication,
 } from "../ProjectWorkspace.engineTransition.ts";
 import { reconcileCommittedReadModel } from "./OrchestrationEngine.reconcileReadModel.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { metricAttributes, orchestrationCommandAckDuration } from "../../observability/Metrics.ts";
 import {
   orchestrationCommandDigestConflictsTotal,
@@ -37,6 +37,8 @@ import { TerminalManager } from "../../terminal/Services/Manager.ts";
 import { WorkspaceModeGate } from "../../remote-backend/workspaceMode.gate.ts";
 import { enqueueLifecycleFlush } from "./OrchestrationEngine.lifecycleFlush.ts";
 import { RuntimeMaintenanceGate } from "../../command-admission/RuntimeMaintenanceGate.ts";
+import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
+import { noProviderHeld, ProviderHold } from "../ProviderHold.ts";
 import type { BoundedCommandAdmission } from "../../command-admission/CommandAdmission.ts";
 import { persistRejectedCommandReceipt } from "./OrchestrationEngine.rejectionReceipt.ts";
 
@@ -59,6 +61,8 @@ export const makeCommandProcessor = Effect.fn("makeCommandProcessor")(function* 
   // Optional so engine tests need no SSH; the server composition always provides it.
   const workspaceModeGate = yield* Effect.serviceOption(WorkspaceModeGate);
   const maintenance = yield* Effect.serviceOption(RuntimeMaintenanceGate);
+  const toolUpdates = yield* Effect.serviceOption(ToolUpdateGate);
+  const isProviderHeld = Option.isSome(toolUpdates) ? toolUpdates.value.isHeld : noProviderHeld;
 
   return (envelope: CommandEnvelope): Effect.Effect<boolean> => {
     const dispatchStartSequence = input.readModel().snapshotSequence;
@@ -217,7 +221,10 @@ export const makeCommandProcessor = Effect.fn("makeCommandProcessor")(function* 
           dispatchResult: { sequence: committedCommand.lastSequence },
           committedEventCount: committedCommand.committedEvents.length,
         };
-      }).pipe(Effect.withSpan(`orchestration.command.${envelope.command.type}`)),
+      }).pipe(
+        Effect.provideService(ProviderHold, isProviderHeld),
+        Effect.withSpan(`orchestration.command.${envelope.command.type}`),
+      ),
     ).pipe(
       Effect.flatMap((exit) =>
         Effect.gen(function* () {
@@ -247,6 +254,7 @@ export const makeCommandProcessor = Effect.fn("makeCommandProcessor")(function* 
                 envelope.command,
                 input.readModel(),
                 () => Option.isSome(maintenance) && maintenance.value.isClosed(),
+                isProviderHeld,
               );
             }
             return true;

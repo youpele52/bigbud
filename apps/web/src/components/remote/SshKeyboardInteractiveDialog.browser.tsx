@@ -85,7 +85,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     await expect
       .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998" }))
       .toBeVisible();
-    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("bbcred@vm:42998");
+    await expect.element(page.getByTestId("ssh-target-line")).toMatchTextContent("bbcred@vm:42998");
     await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
     await expect
       .element(page.getByText("(used for this connection only, never saved)"))
@@ -112,7 +112,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     // A refused login begins a new one with one attempt fewer; now both steps are known.
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Incorrect answer. 2 attempts left.");
+      .toMatchTextContent("Incorrect answer. 2 attempts left.");
     await expect
       .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998 · Step 1 of 2" }))
       .toBeVisible();
@@ -146,7 +146,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Wrong password. 1 attempt left.");
+      .toMatchTextContent("Wrong password. 1 attempt left.");
     await expect
       .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998" }))
       .toBeVisible();
@@ -186,7 +186,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(
+      .toMatchTextContent(
         "Too many wrong attempts. Disconnect and reconnect to start a new sign-in.",
       );
     await expect.element(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
@@ -229,7 +229,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     // Never an empty dialog: the refusal shows as the login's own error.
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Confirm vm's key to continue.");
+      .toMatchTextContent("Confirm vm's key to continue.");
     expect(onHostTrustRequired).toHaveBeenCalledWith(trustFirst);
   });
 

@@ -127,6 +127,27 @@ fn stop_logging() -> io::Result<()> {
     }
 }
 
+/// Flushes the log and points stderr at /dev/null, so the program that replaces this one can
+/// open the log itself. Dropping the guard (the replacement failed) starts logging again.
+pub(super) struct Suspended<'a> {
+    root: &'a Path,
+}
+
+pub(super) fn suspend(root: &Path) -> io::Result<Suspended<'_>> {
+    let suspended = Suspended { root };
+    stop_logging()?;
+    Ok(suspended)
+}
+
+impl Drop for Suspended<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut logging) = SupervisorLogging::start(self.root) {
+            // The guard held by the supervisor's caller still ends the logging.
+            logging.active = false;
+        }
+    }
+}
+
 struct Running {
     null: File,
     stop: Arc<AtomicBool>,

@@ -8,7 +8,7 @@
  * @module EventLogMaintenance
  */
 import type { EventLogMaintenanceProgress } from "@bigbud/contracts/server/eventLogMaintenance.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type { AttachmentMaintenanceShape } from "../../attachments/Services/AttachmentMaintenance.ts";
@@ -69,7 +69,7 @@ export interface EventLogMaintenanceShape {
   readonly runScheduler: (steps: MaintenanceSchedulerSteps) => Effect.Effect<void>;
 }
 
-export class EventLogMaintenance extends ServiceMap.Service<
+export class EventLogMaintenance extends Context.Service<
   EventLogMaintenance,
   EventLogMaintenanceShape
 >()("bigbud/persistence/Services/EventLogMaintenance") {}

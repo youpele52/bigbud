@@ -3,6 +3,7 @@ export type ProviderIntentEvent = Extract<
   {
     type:
       | "thread.runtime-mode-set"
+      | "thread.provider-modes-set"
       | "thread.turn-start-requested"
       | "thread.message-sent"
       | "thread.activity-appended"

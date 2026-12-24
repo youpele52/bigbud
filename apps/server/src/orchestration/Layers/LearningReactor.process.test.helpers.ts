@@ -41,8 +41,8 @@ export function processorFixture(attemptCount = 1, memoryUserMessageCount: numbe
   const now = "2026-09-13T12:00:00.000Z";
   const job: LearningJob = {
     jobId: "learning:processor",
-    threadId: ThreadId.makeUnsafe("thread-processor"),
-    turnId: TurnId.makeUnsafe("turn-processor"),
+    threadId: ThreadId.make("thread-processor"),
+    turnId: TurnId.make("turn-processor"),
     provider: "codex",
     model: "test-model",
     modelSelection: { provider: "codex", model: "test-model" },
@@ -58,7 +58,7 @@ export function processorFixture(attemptCount = 1, memoryUserMessageCount: numbe
   let leased = false;
   const thread = {
     id: job.threadId,
-    projectId: ProjectId.makeUnsafe("project-processor"),
+    projectId: ProjectId.make("project-processor"),
     worktreePath: null,
     deletedAt: null,
     deletingAt: null,
@@ -66,7 +66,7 @@ export function processorFixture(attemptCount = 1, memoryUserMessageCount: numbe
     modelSelection: job.modelSelection,
   } as unknown as OrchestrationThread;
   const message = {
-    id: MessageId.makeUnsafe("message-processor"),
+    id: MessageId.make("message-processor"),
     turnId: job.turnId,
     role: "user" as const,
     text: "Persisted durable preference",

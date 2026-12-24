@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Scope } from "effect";
 
 export interface ThreadOrganizationReactorShape {
@@ -6,7 +6,7 @@ export interface ThreadOrganizationReactorShape {
 }
 
 /** Applies Inyosira organization reactions to accepted domain events. */
-export class ThreadOrganizationReactor extends ServiceMap.Service<
+export class ThreadOrganizationReactor extends Context.Service<
   ThreadOrganizationReactor,
   ThreadOrganizationReactorShape
 >()("bigbud/orchestration/Services/ThreadOrganizationReactor") {}

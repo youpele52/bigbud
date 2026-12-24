@@ -1,4 +1,6 @@
 import { type OrchestrationEvent } from "@bigbud/contracts";
+import { legacyModeSelectionResetFor } from "@bigbud/shared/providerModes";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 
 import { normalizeModelSlug } from "./mappers.store";
 import { type AppState } from "./main.store";
@@ -168,10 +170,24 @@ export function applyThreadMetaEvent(
       });
     }
 
+    case "thread.provider-modes-set": {
+      return updateThreadState(state, event.payload.threadId, (thread) => ({
+        ...thread,
+        providerModeSelection: event.payload.selection,
+        pendingSelection: event.payload.pendingSelection ?? null,
+        runtimeMode: event.payload.runtimeMode,
+        interactionMode: event.payload.interactionMode,
+        ...accessFollowsParentFor(event.payload.accessSource),
+        updatedAt: event.payload.updatedAt,
+      }));
+    }
+
     case "thread.runtime-mode-set": {
       return updateThreadState(state, event.payload.threadId, (thread) => ({
         ...thread,
+        ...legacyModeSelectionResetFor(thread, { runtimeMode: event.payload.runtimeMode }),
         runtimeMode: event.payload.runtimeMode,
+        ...accessFollowsParentFor(event.payload.accessSource),
         updatedAt: event.payload.updatedAt,
       }));
     }
@@ -179,6 +195,9 @@ export function applyThreadMetaEvent(
     case "thread.interaction-mode-set": {
       return updateThreadState(state, event.payload.threadId, (thread) => ({
         ...thread,
+        ...legacyModeSelectionResetFor(thread, {
+          interactionMode: event.payload.interactionMode,
+        }),
         interactionMode: event.payload.interactionMode,
         updatedAt: event.payload.updatedAt,
       }));
@@ -190,6 +209,10 @@ export function applyThreadMetaEvent(
         ...(event.payload.modelSelection !== undefined
           ? { modelSelection: normalizeModelSlug(event.payload.modelSelection) }
           : {}),
+        ...legacyModeSelectionResetFor(thread, {
+          runtimeMode: event.payload.runtimeMode,
+          interactionMode: event.payload.interactionMode,
+        }),
         runtimeMode: event.payload.runtimeMode,
         interactionMode: event.payload.interactionMode,
         ...(event.payload.releaseEmptyQueueHold ? { queueHold: false } : {}),

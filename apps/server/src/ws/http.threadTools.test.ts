@@ -52,7 +52,7 @@ describe("thread orchestration tools route", () => {
           archive: () => Effect.succeed({ archived: true as const }),
           getStatus: () =>
             Effect.succeed({
-              threadId: ThreadId.makeUnsafe(THREAD_ID),
+              threadId: ThreadId.make(THREAD_ID),
               title: "Thread",
               workflowStatus: "idle",
               isAgentActive: false,
@@ -105,7 +105,7 @@ describe("thread orchestration tools route", () => {
         expect(body.ok).toBe(true);
         expect(body.result?.summary).toContain("Captured");
         expect(computerUse).toHaveBeenCalledWith({
-          threadId: ThreadId.makeUnsafe(THREAD_ID),
+          threadId: ThreadId.make(THREAD_ID),
           action: { action: "capture" },
         });
         expect(getThreadOrchestrationToolDispatcher()?.computerUse).toBe(computerUse);
@@ -134,7 +134,7 @@ describe("thread orchestration tools route", () => {
           archive: () => Effect.succeed({ archived: true as const }),
           getStatus: () =>
             Effect.succeed({
-              threadId: ThreadId.makeUnsafe(THREAD_ID),
+              threadId: ThreadId.make(THREAD_ID),
               title: "Thread",
               workflowStatus: "idle",
               isAgentActive: false,
@@ -271,8 +271,8 @@ describe("thread orchestration tools route", () => {
         expect(body.ok).toBe(true);
         expect(body.status?.threadId).toBe("thread-other");
         expect(getStatus).toHaveBeenCalledWith({
-          callerThreadId: ThreadId.makeUnsafe(THREAD_ID),
-          threadId: ThreadId.makeUnsafe("thread-other"),
+          callerThreadId: ThreadId.make(THREAD_ID),
+          threadId: ThreadId.make("thread-other"),
         });
       }).pipe(Effect.provide(serverHttpTestLayer)),
     );
@@ -299,7 +299,7 @@ describe("thread orchestration tools route", () => {
           archive: () => Effect.succeed({ archived: true as const }),
           getStatus: () =>
             Effect.succeed({
-              threadId: ThreadId.makeUnsafe(THREAD_ID),
+              threadId: ThreadId.make(THREAD_ID),
               title: "Thread",
               workflowStatus: "idle",
               isAgentActive: false,

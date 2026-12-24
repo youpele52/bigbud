@@ -44,11 +44,11 @@ describe("SidebarProjectEditDialog folder selection", () => {
   });
 
   it("reopens a retained edit, shows native status and observes success without a new save", async () => {
-    retainProjectEdit(ProjectId.makeUnsafe("project-1"), {
+    retainProjectEdit(ProjectId.make("project-1"), {
       command: {
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe("retained-edit"),
-        projectId: ProjectId.makeUnsafe("project-1"),
+        commandId: CommandId.make("retained-edit"),
+        projectId: ProjectId.make("project-1"),
         title: "Project",
         workspaceRoot: "/tmp/destination",
         expectedUpdatedAt: "2026-11-05T12:00:00.000Z",
@@ -94,23 +94,29 @@ describe("SidebarProjectEditDialog folder selection", () => {
     await using _ = await mount();
     expect(document.querySelectorAll('input[type="text"], input:not([type])')).toHaveLength(1);
     await page.getByRole("button", { name: "Browse" }).click();
-    await expect.element(page.getByLabelText("Selected folder")).toHaveTextContent("/tmp/selected");
+    await expect
+      .element(page.getByLabelText("Selected folder"))
+      .toMatchTextContent("/tmp/selected");
     await page.getByRole("button", { name: "Reset folder" }).click();
-    await expect.element(page.getByLabelText("Selected folder")).toHaveTextContent("/tmp/original");
+    await expect
+      .element(page.getByLabelText("Selected folder"))
+      .toMatchTextContent("/tmp/original");
   });
 
   it("keeps the original folder when browsing is cancelled", async () => {
     state.pickFolder.mockResolvedValue(null);
     await using _ = await mount();
     await page.getByRole("button", { name: "Browse" }).click();
-    await expect.element(page.getByLabelText("Selected folder")).toHaveTextContent("/tmp/original");
+    await expect
+      .element(page.getByLabelText("Selected folder"))
+      .toMatchTextContent("/tmp/original");
   });
 
   it("shows picker errors without discarding the project", async () => {
     state.pickFolder.mockRejectedValue(new Error("Picker failed"));
     await using _ = await mount();
     await page.getByRole("button", { name: "Browse" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Picker failed");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Picker failed");
     expect(state.close).not.toHaveBeenCalled();
   });
 
@@ -171,7 +177,7 @@ describe("SidebarProjectEditDialog folder selection", () => {
       .toBeVisible();
     await checkbox.click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("retained for recovery");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("retained for recovery");
     expect(state.save.mock.calls[1]?.[0].nativeContextReset).toBe(true);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await vi.waitFor(() => expect(state.save).toHaveBeenCalledTimes(3));

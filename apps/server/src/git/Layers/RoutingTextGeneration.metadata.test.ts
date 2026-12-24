@@ -10,7 +10,6 @@ import type {
   TextGenerationShape,
 } from "../Services/TextGeneration.ts";
 import type { ServerSettingsService } from "../../ws/serverSettings.ts";
-import type { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
 
 function fixture(provider: "codex" | "claudeAgent" | "cursor", fail = false) {
   const beforeDispatch = vi.fn(() => Effect.void);
@@ -62,7 +61,6 @@ function fixture(provider: "codex" | "claudeAgent" | "cursor", fail = false) {
     serverSettingsService: {
       getSettings: Effect.sync(readSettings),
     } as unknown as typeof ServerSettingsService.Service,
-    opencodeServerManager: {} as typeof OpencodeServerManager.Service,
   });
   const input = {
     cwd: "/fixture",

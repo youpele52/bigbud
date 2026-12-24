@@ -8,7 +8,7 @@ import { terminalPaneOpenOptions } from "./terminal.store.paneOrigin";
 import { terminalPersistenceOptions } from "./terminal.store.persistence";
 import { resetTerminalStore, THREAD_ID } from "./terminal.store.test.helpers";
 
-const OTHER_THREAD = ThreadId.makeUnsafe("thread-2");
+const OTHER_THREAD = ThreadId.make("thread-2");
 const drawer = (threadId = THREAD_ID) =>
   selectThreadTerminalState(useTerminalStateStore.getState().terminalStateByThreadId, threadId);
 const inventory = (

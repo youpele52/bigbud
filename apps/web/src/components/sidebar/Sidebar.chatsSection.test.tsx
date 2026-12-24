@@ -67,7 +67,7 @@ function renderChatsSection(input: {
 
 describe("SidebarChatsSection", () => {
   const orderedThreadIds = Array.from({ length: 6 }, (_, index) =>
-    ThreadId.makeUnsafe(`chat-${index + 1}`),
+    ThreadId.make(`chat-${index + 1}`),
   );
   const renderedChats = orderedThreadIds.map((threadId) => ({
     threadId,

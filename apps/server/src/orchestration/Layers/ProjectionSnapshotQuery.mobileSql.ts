@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { ThreadId } from "@bigbud/contracts";
 import { THREAD_DETAIL_CHECKPOINT_DEFAULT_LIMIT } from "@bigbud/contracts/orchestration/orchestration.detail.ts";
@@ -71,6 +71,9 @@ export function makeMobileProjectionSnapshotQuerySql(sql: SqlClient.SqlClient) {
           model_selection_json AS "modelSelection",
           runtime_mode AS "runtimeMode",
           interaction_mode AS "interactionMode",
+          provider_mode_selection_json AS "providerModeSelection",
+          pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           queued_prompts_json AS "queuedPrompts",
@@ -120,6 +123,9 @@ export function makeMobileProjectionSnapshotQuerySql(sql: SqlClient.SqlClient) {
           model_selection_json AS "modelSelection",
           runtime_mode AS "runtimeMode",
           interaction_mode AS "interactionMode",
+          provider_mode_selection_json AS "providerModeSelection",
+          pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           queued_prompts_json AS "queuedPrompts",

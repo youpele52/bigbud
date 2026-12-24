@@ -10,7 +10,7 @@ vi.mock("../ui/toast.manager", () => ({
   toastManager: { add: vi.fn(), update: vi.fn(), close: vi.fn() },
 }));
 
-const threadId = ThreadId.makeUnsafe("terminal-toast-thread");
+const threadId = ThreadId.make("terminal-toast-thread");
 function state(overrides: Partial<TerminalViewportToastState> = {}): TerminalViewportToastState {
   return {
     inputEnabled: true,

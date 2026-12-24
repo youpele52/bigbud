@@ -47,7 +47,7 @@ export function makeWsRpcCommandDispatch(input: {
   ) => Effect.Effect<void, ProviderValidationError>;
 }) {
   const serverCommandId = (parentOrTag: CommandId | string, tag?: string) =>
-    CommandId.makeUnsafe(
+    CommandId.make(
       tag ? `server:${parentOrTag}:${tag}` : `server:${parentOrTag}:${crypto.randomUUID()}`,
     );
 
@@ -68,7 +68,7 @@ export function makeWsRpcCommandDispatch(input: {
       ),
       threadId: activity.threadId,
       activity: {
-        id: EventId.makeUnsafe(crypto.randomUUID()),
+        id: EventId.make(crypto.randomUUID()),
         tone: activity.tone,
         kind: activity.kind,
         summary: activity.summary,

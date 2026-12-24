@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 
 use bigbud_protocol::v1;
-use bigbud_transfer::{Entry, JournalEntry, TransferJournal};
+use bigbud_transfer::{Entry, TransferJournal};
 use sha2::Sha256;
 use std::os::unix::fs::PermissionsExt;
 
@@ -141,15 +141,6 @@ pub(super) fn transfer_file_result(
     }
 }
 
-pub(super) fn journal_entry_mut(
-    journal_entries: &mut [JournalEntry],
-    index: u32,
-) -> Option<&mut JournalEntry> {
-    journal_entries
-        .iter_mut()
-        .find(|entry| entry.index == index)
-}
-
 fn fail_file(
     transfer_id: [u8; 16],
     index: u32,
@@ -189,8 +180,9 @@ fn mark_file_state(
         .journal
         .as_mut()
         .ok_or(SessionError::UnexpectedMessage)?;
-    let entry =
-        journal_entry_mut(&mut journal.entries, index).ok_or(SessionError::UnexpectedMessage)?;
+    let entry = journal
+        .entry_mut(index)
+        .ok_or(SessionError::UnexpectedMessage)?;
     entry.state = state;
     entry.verified_bytes = verified_bytes;
     Ok(())

@@ -15,7 +15,7 @@ const OTHER_TARGET = "ssh:host=build&user=ci&port=22&auth=ssh-key";
 
 function project(id: string, name: string, target: string): Project {
   return {
-    id: ProjectId.makeUnsafe(id),
+    id: ProjectId.make(id),
     name,
     cwd: `/srv/${id}`,
     workspaceExecutionTargetId: target as NonNullable<Project["workspaceExecutionTargetId"]>,
@@ -32,8 +32,8 @@ function thread(
   options: { running?: boolean; target?: string; runtimeTarget?: string } = {},
 ): ConnectionActivityThread {
   return {
-    id: ThreadId.makeUnsafe(id),
-    projectId: ProjectId.makeUnsafe(projectId),
+    id: ThreadId.make(id),
+    projectId: ProjectId.make(projectId),
     ...(options.target ? { workspaceExecutionTargetId: options.target as TargetId } : {}),
     ...(options.runtimeTarget
       ? {
@@ -65,7 +65,7 @@ describe("summarizeExecutionTargetActivity", () => {
     };
     const activity = summarizeExecutionTargetActivity({
       executionTargetId: TARGET,
-      projectId: ProjectId.makeUnsafe("app"),
+      projectId: ProjectId.make("app"),
       projects,
       threads: [
         thread("app-running", "app", { running: true }),
@@ -89,7 +89,7 @@ describe("summarizeExecutionTargetActivity", () => {
   it("disconnects immediately when nothing is running on the target", () => {
     const activity = summarizeExecutionTargetActivity({
       executionTargetId: OTHER_TARGET,
-      projectId: ProjectId.makeUnsafe("ci"),
+      projectId: ProjectId.make("ci"),
       projects,
       threads: [thread("ci-idle", "ci"), thread("app-running", "app", { running: true })],
       runningTerminalIds: () => [],
@@ -117,7 +117,7 @@ describe("summarizeExecutionTargetActivity", () => {
 describe("describeDisconnectConfirmation", () => {
   it("names the running work and how many other workspaces share the connection", () => {
     const copy = describeDisconnectConfirmation({
-      projectId: ProjectId.makeUnsafe("app"),
+      projectId: ProjectId.make("app"),
       projectName: "App",
       executionTargetId: TARGET,
       activeTurnCount: 1,
@@ -134,7 +134,7 @@ describe("describeDisconnectConfirmation", () => {
 
   it("warns that direct SSH terminals close and their remote commands end", () => {
     const copy = describeDisconnectConfirmation({
-      projectId: ProjectId.makeUnsafe("ci"),
+      projectId: ProjectId.make("ci"),
       projectName: "CI",
       executionTargetId: `${OTHER_TARGET}&transport=direct-ssh`,
       activeTurnCount: 0,
@@ -150,7 +150,7 @@ describe("describeDisconnectConfirmation", () => {
 
   it("omits the shared-connection note for a single workspace", () => {
     const copy = describeDisconnectConfirmation({
-      projectId: ProjectId.makeUnsafe("app"),
+      projectId: ProjectId.make("app"),
       projectName: "App",
       executionTargetId: TARGET,
       activeTurnCount: 0,

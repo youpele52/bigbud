@@ -74,7 +74,7 @@ it("a persisted protected summary claim prevents replay after backend restart, i
     requestTextGenerationRetry(f.services.orchestrationEngine, {
       threadId: f.thread.id,
       operation: "summary",
-      sourceActivityId: EventId.makeUnsafe("any-old-failure"),
+      sourceActivityId: EventId.make("any-old-failure"),
     }).pipe(Effect.flip),
   );
   expect(error.kind).toBe("uncertain");

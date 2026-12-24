@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   IsoDateTime,
   NonNegativeInt,
@@ -31,22 +31,22 @@ export type OrchestrationTaskKind = typeof OrchestrationTaskKind.Type;
 
 /** Additive ordering data; legacy snapshots decode into the deterministic legacy epoch. */
 export const OrchestrationTaskFreshness = Schema.Struct({
-  sessionEpoch: Schema.String.pipe(Schema.withDecodingDefault(() => "legacy")),
-  sourcePriority: NonNegativeInt.pipe(Schema.withDecodingDefault(() => 0)),
+  sessionEpoch: Schema.String.pipe(Schema.withDecodingDefault(Effect.sync(() => "legacy"))),
+  sourcePriority: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.sync(() => 0))),
   snapshotGeneration: Schema.optional(NonNegativeInt),
   providerRevision: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
   providerMessageId: Schema.optional(TrimmedNonEmptyString),
   providerTimestamp: Schema.optional(IsoDateTime),
-  observedOrdinal: NonNegativeInt.pipe(Schema.withDecodingDefault(() => 0)),
+  observedOrdinal: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.sync(() => 0))),
 });
 export type OrchestrationTaskFreshness = typeof OrchestrationTaskFreshness.Type;
 
 /** Provider-neutral durable task state, including optional subagent relationships. */
 export const OrchestrationTaskMembership = Schema.Struct({
-  taskList: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  background: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  observed: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  legacy: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  taskList: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  background: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  observed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  legacy: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
 });
 export type OrchestrationTaskMembership = typeof OrchestrationTaskMembership.Type;
 
@@ -117,13 +117,15 @@ export const OrchestrationTask = Schema.Struct({
   turnId: Schema.optional(TurnId),
   order: Schema.optional(NonNegativeInt),
   membership: Schema.optional(OrchestrationTaskMembership),
-  source: OrchestrationTaskSource.pipe(Schema.withDecodingDefault(() => "lifecycle")),
+  source: OrchestrationTaskSource.pipe(Schema.withDecodingDefault(Effect.sync(() => "lifecycle"))),
   freshness: OrchestrationTaskFreshness.pipe(
-    Schema.withDecodingDefault(() => ({
-      sessionEpoch: "legacy",
-      sourcePriority: 0,
-      observedOrdinal: 0,
-    })),
+    Schema.withDecodingDefault(
+      Effect.sync(() => ({
+        sessionEpoch: "legacy",
+        sourcePriority: 0,
+        observedOrdinal: 0,
+      })),
+    ),
   ),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,

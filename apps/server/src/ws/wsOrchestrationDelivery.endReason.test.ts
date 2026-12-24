@@ -18,12 +18,12 @@ import {
   makeDeliveryEndReasonTracker,
 } from "./wsOrchestrationDelivery.endReason.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-delivery-end-reason");
+const THREAD_ID = ThreadId.make("thread-delivery-end-reason");
 
 function event(sequence: number): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-end-reason-${sequence}`),
+    eventId: EventId.make(`event-end-reason-${sequence}`),
     aggregateKind: "thread",
     aggregateId: THREAD_ID,
     occurredAt: "2026-10-21T00:00:00.000Z",

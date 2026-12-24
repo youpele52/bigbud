@@ -20,6 +20,8 @@ const RUNTIME_COMMANDS = new Set<string>([
   "thread.user-input.respond",
   "thread.runtime-mode.set",
   "thread.interaction-mode.set",
+  "thread.provider-modes.set",
+  "thread.access.follow-parent",
   "thread.shell.run",
   "thread.checkpoint.revert",
   "thread.path-checkpoint.capture",

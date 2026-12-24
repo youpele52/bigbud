@@ -5,7 +5,7 @@ import {
   ProjectId,
 } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { createHash } from "node:crypto";
 
 import { discoverProjectDeletionFiles } from "../../deletion/Layers/ProjectDeletion.files.ts";
@@ -158,9 +158,7 @@ export const makeProcessProjectDeletionRequested = Effect.gen(function* () {
         return;
       }
 
-      const finalizeCommandId = CommandId.makeUnsafe(
-        `server:project-delete-finalize:${event.eventId}`,
-      );
+      const finalizeCommandId = CommandId.make(`server:project-delete-finalize:${event.eventId}`);
       const proposedFinalizeCommand = {
         type: "project.delete.finalize",
         commandId: finalizeCommandId,

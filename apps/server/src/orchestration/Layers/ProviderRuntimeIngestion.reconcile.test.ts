@@ -13,7 +13,7 @@ import {
 
 const occurredAt = "2026-08-04T00:00:00.000Z";
 
-const deletingThreadId = ThreadId.makeUnsafe("startup-deleting-thread");
+const deletingThreadId = ThreadId.make("startup-deleting-thread");
 const deletingThread = {
   id: deletingThreadId,
   deletingAt: occurredAt,
@@ -24,8 +24,8 @@ const deletingThread = {
 
 describe("provider startup reconciliation", () => {
   it("preserves stalled supervisor health while the provider still reports the turn", () => {
-    const threadId = ThreadId.makeUnsafe("stalled-projection-thread");
-    const turnId = TurnId.makeUnsafe("stalled-projection-turn");
+    const threadId = ThreadId.make("stalled-projection-thread");
+    const turnId = TurnId.make("stalled-projection-turn");
     const thread = {
       id: threadId,
       deletedAt: null,
@@ -60,8 +60,8 @@ describe("provider startup reconciliation", () => {
   });
 
   it("heals a legacy checking projection from a matching running provider session", () => {
-    const threadId = ThreadId.makeUnsafe("checking-projection-thread");
-    const turnId = TurnId.makeUnsafe("checking-projection-turn");
+    const threadId = ThreadId.make("checking-projection-thread");
+    const turnId = TurnId.make("checking-projection-turn");
     const command = buildThreadReconciliationCommand({
       thread: {
         id: threadId,
@@ -98,8 +98,8 @@ describe("provider startup reconciliation", () => {
   });
 
   it("contains one dispatch failure so later reconciliation commands still run", async () => {
-    const firstThreadId = ThreadId.makeUnsafe("dispatch-failure-first");
-    const secondThreadId = ThreadId.makeUnsafe("dispatch-failure-second");
+    const firstThreadId = ThreadId.make("dispatch-failure-first");
+    const secondThreadId = ThreadId.make("dispatch-failure-second");
     const commands = [firstThreadId, secondThreadId].map((threadId) =>
       buildThreadReconciliationCommand({
         thread: {
@@ -112,7 +112,7 @@ describe("provider startup reconciliation", () => {
             status: "running",
             providerName: "codex",
             runtimeMode: "full-access",
-            activeTurnId: TurnId.makeUnsafe(`stale-${threadId}`),
+            activeTurnId: TurnId.make(`stale-${threadId}`),
             reason: null,
             lastError: null,
             updatedAt: occurredAt,
@@ -153,16 +153,16 @@ describe("provider startup reconciliation", () => {
 
   it("reconciles a stale running projection to the live idle session", () => {
     const thread = {
-      id: ThreadId.makeUnsafe("thread-live-idle"),
+      id: ThreadId.make("thread-live-idle"),
       deletedAt: null,
       deletingAt: null,
       runtimeMode: "full-access",
       session: {
-        threadId: ThreadId.makeUnsafe("thread-live-idle"),
+        threadId: ThreadId.make("thread-live-idle"),
         status: "running",
         providerName: "codex",
         runtimeMode: "full-access",
-        activeTurnId: TurnId.makeUnsafe("turn-stale"),
+        activeTurnId: TurnId.make("turn-stale"),
         reason: null,
         lastError: null,
         updatedAt: occurredAt,
@@ -201,7 +201,7 @@ describe("provider startup reconciliation", () => {
   it("caps stale deletion retries so startup cannot stampede", () => {
     const threads = Array.from({ length: STARTUP_STALE_DELETE_RETRY_LIMIT + 3 }, (_, index) => ({
       ...deletingThread,
-      id: ThreadId.makeUnsafe(`startup-deleting-thread-${index}`),
+      id: ThreadId.make(`startup-deleting-thread-${index}`),
     })) as import("@bigbud/contracts").OrchestrationThread[];
 
     expect(

@@ -106,6 +106,13 @@ export function remoteAgentHookFiles(): ReadonlyArray<{
   );
 }
 
+/** The prompt-marker scripts only (zsh, bash, fish): remote panes without agent hooks. */
+export function remoteShellIntegrationFiles(): ReturnType<typeof remoteAgentHookFiles> {
+  return remoteAgentHookFiles().filter(({ relativePath }) =>
+    ["zsh/", "bash/", "fish/"].some((prefix) => relativePath.startsWith(prefix)),
+  );
+}
+
 /** Writes the integration under `<root>/<content hash>/`, atomically and only when missing. */
 export async function installShellIntegration(root: string): Promise<ShellIntegrationFiles> {
   const probe = integrationFiles("<dir>");

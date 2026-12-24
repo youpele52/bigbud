@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { isDeliberateOrganizationChange } from "../../orchestration/threadOrganization.aging.ts";
 
 export const ORGANIZATION_AGE_PAGE_SIZE = 100;

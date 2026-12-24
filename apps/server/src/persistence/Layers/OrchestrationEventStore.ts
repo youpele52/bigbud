@@ -1,6 +1,6 @@
 import { OrchestrationEvent, ProjectId, ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Effect, Layer, Schema, Stream } from "effect";
 
 import { toPersistenceDecodeError, type OrchestrationEventStoreError } from "../Errors.ts";
@@ -10,6 +10,7 @@ import {
   type OrchestrationEventStoreShape,
 } from "../Services/OrchestrationEventStore.ts";
 import { makeCompactVerifiedPrefix } from "./OrchestrationEventStore.compaction.ts";
+import { recordAcceptedHumanModelSelection } from "./OrchestrationEventStore.maintenance.ts";
 import { makeReadByCommandId } from "./OrchestrationEventStore.commandEvents.ts";
 import { makeThreadProofEventQueries } from "./OrchestrationEventStore.threadEvents.ts";
 import { makeThreadIdentityQueries } from "./OrchestrationEventStore.threadIdentity.ts";
@@ -165,6 +166,8 @@ const makeEventStore = Effect.gen(function* () {
           last_stream_version = excluded.last_stream_version,
           updated_at = excluded.updated_at
       `;
+          const decoded = yield* decodeEventCompat(persisted);
+          yield* recordAcceptedHumanModelSelection(sql, decoded);
           if (persisted.type === "thread.deleted" || persisted.type === "project.deleted") {
             yield* sql`
           INSERT INTO orchestration_deletion_markers (
@@ -207,7 +210,7 @@ const makeEventStore = Effect.gen(function* () {
               { discard: true },
             );
           }
-          return persisted;
+          return decoded;
         }),
       )
       .pipe(
@@ -215,11 +218,6 @@ const makeEventStore = Effect.gen(function* () {
           toPersistenceSqlOrDecodeError(
             "OrchestrationEventStore.append:insert",
             "OrchestrationEventStore.append:decodeRow",
-          ),
-        ),
-        Effect.flatMap((row) =>
-          decodeEventCompat(row).pipe(
-            Effect.mapError(toPersistenceDecodeError("OrchestrationEventStore.append:rowToEvent")),
           ),
         ),
       );

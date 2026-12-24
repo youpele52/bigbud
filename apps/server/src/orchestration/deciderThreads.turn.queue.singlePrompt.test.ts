@@ -16,17 +16,17 @@ const origin = {
 };
 
 const queued = (id: string, text: string) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   text,
   createdAt: now,
 });
 
 const flush = (messageIds: ReadonlyArray<string>) => ({
   type: "thread.queued-prompt.flush" as const,
-  commandId: CommandId.makeUnsafe("flush"),
+  commandId: CommandId.make("flush"),
   threadId,
-  messageIds: messageIds.map((id) => MessageId.makeUnsafe(id)),
-  messageId: MessageId.makeUnsafe("queue-message:digest"),
+  messageIds: messageIds.map((id) => MessageId.make(id)),
+  messageId: MessageId.make("queue-message:digest"),
   createdAt: now,
 });
 
@@ -71,9 +71,9 @@ describe("single-prompt queue flush", () => {
       decideThreadQueueCommand({
         command: {
           type: "thread.message.submit",
-          commandId: CommandId.makeUnsafe("submit"),
+          commandId: CommandId.make("submit"),
           threadId,
-          message: { messageId: MessageId.makeUnsafe("with-file"), text: "See file" },
+          message: { messageId: MessageId.make("with-file"), text: "See file" },
           titleSeed: "Seeded",
           delivery: "auto",
           createdAt: now,

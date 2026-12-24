@@ -1,4 +1,6 @@
 import { type ComponentProps, type ReactNode, forwardRef } from "react";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
+import type { ComposerProviderModeDraftChange } from "../common/CompactComposerControlsMenu.types";
 import {
   type ExecutionTargetId,
   type ProviderInteractionMode,
@@ -39,6 +41,11 @@ interface ComposerFooterLeadingProps {
   onToggleInteractionMode: () => void;
   onTogglePlanCard: () => void;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  applyingModes?: boolean | undefined;
+  providerModeSelection?: ProviderModeSelection | null | undefined;
+  onProviderModeSelectionChange?:
+    | ((change: ComposerProviderModeDraftChange | null) => void)
+    | undefined;
 }
 
 export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLeadingProps>(
@@ -67,6 +74,9 @@ export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLe
       onToggleInteractionMode,
       onTogglePlanCard,
       onRuntimeModeChange,
+      applyingModes,
+      providerModeSelection,
+      onProviderModeSelectionChange,
     }: ComposerFooterLeadingProps,
     ref,
   ) {
@@ -115,6 +125,7 @@ export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLe
               ...(snapshot?.unsupportedModeReason
                 ? { unsupportedModeReason: snapshot.unsupportedModeReason }
                 : {}),
+              ...(snapshot?.modeGroups ? { modeGroups: snapshot.modeGroups } : {}),
             };
           })()}
           compact={compact}
@@ -128,6 +139,9 @@ export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLe
           onToggleInteractionMode={onToggleInteractionMode}
           onTogglePlanCard={onTogglePlanCard}
           onRuntimeModeChange={onRuntimeModeChange}
+          applyingModes={applyingModes}
+          providerModeSelection={providerModeSelection}
+          onProviderModeSelectionChange={onProviderModeSelectionChange}
         />
       </div>
     );

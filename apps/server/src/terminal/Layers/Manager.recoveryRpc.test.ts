@@ -26,7 +26,7 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("recovery RPC cuts",
         const rpc = makeWsRpcTerminalSessionHandlers({ terminalManager: manager } as WsRpcContext)[
           WS_METHODS.terminalRecovery
         ];
-        const run = Effect.runPromiseWith(yield* Effect.services());
+        const run = Effect.runPromiseWith(yield* Effect.context());
         const process = ptyAdapter.processes[0]!;
         process.emitData("before");
         const cut = yield* Effect.promise(async () => {

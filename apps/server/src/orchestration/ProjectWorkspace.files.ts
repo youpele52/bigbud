@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { TerminalManagerShape } from "../terminal/Services/Manager.ts";
 import {
   BUILT_IN_CHATS_PROJECT_ID,

@@ -78,7 +78,9 @@ export function resolveThreadStatusPill(input: {
   if (thread.session?.orchestrationStatus === "error" || thread.latestTurn?.state === "error") {
     return status("Failed", "text-destructive", "bg-destructive");
   }
-  if (thread.hasPendingApprovals) return status("Pending Approval");
+  if (thread.hasPendingApprovals) {
+    return status("Pending Approval", "text-warning", "bg-warning");
+  }
   if (thread.hasPendingUserInput) return status("Awaiting Input", "text-warning", "bg-warning");
   if (thread.session?.orchestrationStatus === "running" || hasActiveProviderProgress(thread)) {
     return isSessionCompacting(thread.session)

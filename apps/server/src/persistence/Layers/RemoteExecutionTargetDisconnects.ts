@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   configureSshTargetDisconnects,
@@ -14,7 +14,7 @@ import { createRemoteExecutionTargetDisconnectsTable } from "../RemoteExecutionT
  */
 export const makeRemoteExecutionTargetDisconnects = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+  const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
   const store: SshTargetDisconnectStore = {
     persist: (targetId, disconnectedAt) =>
       run(

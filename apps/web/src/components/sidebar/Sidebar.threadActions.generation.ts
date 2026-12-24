@@ -18,7 +18,7 @@ export async function requestNewThreadTitle(threadId: ThreadId) {
     await api.server.retryTextGeneration({
       threadId,
       operation: "title",
-      newRequestId: EventId.makeUnsafe(randomUUID()),
+      newRequestId: EventId.make(randomUUID()),
       acknowledgeHistoricalUncertainty: "authorize-new-budget-with-unresolved-history",
     });
     toastManager.add({

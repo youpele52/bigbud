@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { AttachmentMaintenance } from "../Services/AttachmentMaintenance.ts";

@@ -10,9 +10,16 @@ import { CUA_DRIVER_POLICY_SHA256 } from "@bigbud/shared/cua-driver/policy";
 
 import { runCommand } from "./cuaDriver.process";
 
-export function validateCuaDriverPolicy(policyPath: string): void {
-  const digest = Crypto.createHash("sha256").update(FS.readFileSync(policyPath)).digest("hex");
-  if (digest !== CUA_DRIVER_POLICY_SHA256) {
+export function cuaDriverPolicyDigest(policyPath: string): string {
+  return Crypto.createHash("sha256").update(FS.readFileSync(policyPath)).digest("hex");
+}
+
+/** Exact bytes: the legacy v1 digest unless a release profile names another. */
+export function validateCuaDriverPolicy(
+  policyPath: string,
+  expectedSha256: string = CUA_DRIVER_POLICY_SHA256,
+): void {
+  if (cuaDriverPolicyDigest(policyPath) !== expectedSha256) {
     throw new Error("Computer Use runtime policy does not match the pinned policy digest.");
   }
 }

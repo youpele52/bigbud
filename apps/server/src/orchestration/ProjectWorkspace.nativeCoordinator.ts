@@ -1,6 +1,6 @@
 import { isLocalExecutionTargetId, type OrchestrationCommand } from "@bigbud/contracts";
 import { Effect, Option, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { ProviderAdapterRegistryShape } from "../provider/Services/ProviderAdapterRegistry.ts";
 import type { OrchestrationEngineShape } from "./Services/OrchestrationEngine.ts";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
@@ -16,6 +16,7 @@ import { prepareIdleProjectWorkspaceSessions } from "./ProjectWorkspace.nativeSe
 import { stageLocalProjectWorkspace } from "./ProjectWorkspace.files.ts";
 import type { OrchestrationCommandReceiptRepositoryShape } from "../persistence/Services/OrchestrationCommandReceipts.ts";
 import { recordWorkspacePreflightRefusal } from "./ProjectWorkspace.preflightReceipt.ts";
+import { toErrorWithSqlCause } from "../persistence/Errors.ts";
 
 type V2Step = Extract<ProjectWorkspaceNativeStep, { provider: "opencodeV2" }>;
 export interface QualifiedWorkspaceNativeAccess {
@@ -211,7 +212,7 @@ export function makeProjectWorkspaceNativeCoordinator(input: {
                 return yield* fail(
                   "Native dispatch intent could not be durably confirmed. Nothing was sent.",
                 );
-            }).pipe(Effect.mapError((cause) => new Error(String(cause)))),
+            }).pipe(Effect.mapError(toErrorWithSqlCause)),
           );
         }
         const verified = yield* reconcileProjectWorkspaceTransition(

@@ -6,7 +6,7 @@
  *
  * @module WorkspaceFileSystem
  */
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 import type {
@@ -23,7 +23,7 @@ import { WorkspacePathOutsideRootError } from "./WorkspacePaths.ts";
 import { ProjectWriteFileDisposition } from "@bigbud/contracts/workspace/project.ts";
 import { ProjectWriteFileRefusal } from "@bigbud/contracts/workspace/projectWritePatch.ts";
 
-export class WorkspaceFileSystemError extends Schema.TaggedErrorClass<WorkspaceFileSystemError>()(
+export class WorkspaceFileSystemError extends Schema.TaggedError<WorkspaceFileSystemError>()(
   "WorkspaceFileSystemError",
   {
     cwd: Schema.String,
@@ -38,7 +38,7 @@ export class WorkspaceFileSystemError extends Schema.TaggedErrorClass<WorkspaceF
     currentSha256: Schema.optional(Schema.String),
     /** E4c: the host refused the save before writing anything, and why. */
     refusal: Schema.optional(ProjectWriteFileRefusal),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -122,7 +122,7 @@ export interface WorkspaceFileSystemShape {
 /**
  * WorkspaceFileSystem - Service tag for workspace file operations.
  */
-export class WorkspaceFileSystem extends ServiceMap.Service<
+export class WorkspaceFileSystem extends Context.Service<
   WorkspaceFileSystem,
   WorkspaceFileSystemShape
 >()("t3/workspace/Services/WorkspaceFileSystem") {}

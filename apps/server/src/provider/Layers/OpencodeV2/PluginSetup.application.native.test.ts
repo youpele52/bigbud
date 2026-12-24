@@ -19,7 +19,7 @@ const selection = {
   model: "synthetic-model",
 };
 const start = (thread: string, cwd: string) => ({
-  threadId: ThreadId.makeUnsafe(thread),
+  threadId: ThreadId.make(thread),
   cwd,
   runtimeMode: "full-access" as const,
   modelSelection: selection,

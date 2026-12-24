@@ -13,12 +13,12 @@ import { useProviderFailureNoticeStore } from "../../../stores/ui/providerFailur
 import { useThreadNoticeDismissalStore } from "../../../stores/ui/threadNoticeDismissal.store";
 import { ThreadErrorBanner } from "./ThreadErrorBanner";
 
-const threadId = ThreadId.makeUnsafe("failure-notice-thread");
+const threadId = ThreadId.make("failure-notice-thread");
 const message = "OpenCode Console API key has expired. Create a new API key.";
 
 function activity(serverRunId: string, detail = message): OrchestrationThreadActivity {
   return {
-    id: EventId.makeUnsafe(`${serverRunId}-${detail}`),
+    id: EventId.make(`${serverRunId}-${detail}`),
     createdAt: "2026-10-17T21:27:53.000Z",
     tone: "error",
     kind: PROVIDER_TURN_FAILURE_NOTICE_KIND,

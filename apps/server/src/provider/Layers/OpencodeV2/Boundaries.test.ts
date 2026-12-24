@@ -39,7 +39,7 @@ describe("dormant V2 capability and composition boundaries", () => {
   });
   it("rejects lifecycle mutations and absent identity before any dispatch", async () => {
     const adapter = makeDormantOpencodeV2Adapter();
-    const thread = ThreadId.makeUnsafe("fixture");
+    const thread = ThreadId.make("fixture");
     for (const operation of [
       adapter
         .startSession({

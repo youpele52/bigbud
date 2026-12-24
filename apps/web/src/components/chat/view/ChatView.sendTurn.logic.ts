@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { isolationMatches } from "./ChatView.workspaceIsolation";
 import { ownSendInput } from "./ChatView.sendTurn.lifetime";
 import { useThreadSurfaceLifetime } from "./ChatView.threadLifetime";
 import { providerAttachmentIssue } from "@bigbud/shared/providerAttachments";
@@ -70,6 +71,21 @@ export function useOnSend(input: UseOnSendInput) {
         } = submittedInput;
 
         if (!api || !thread) return;
+        if (
+          !isolationMatches(
+            thread.id,
+            submittedInput.selectedModelSelection.provider,
+            submittedInput.runtimeMode === "approval-required" &&
+              !isComposerShellMode &&
+              !submittedInput.bootstrapSourceThreadId,
+          )
+        ) {
+          submittedInput.setThreadError(
+            thread.id,
+            "Check the isolated provider in the attachment menu before sending. Your draft is safe.",
+          );
+          return;
+        }
         const attachmentIssue = providerAttachmentIssue(submittedInput.selectedProvider, [
           ...submittedInput.composerImages,
           ...submittedInput.composerFiles,

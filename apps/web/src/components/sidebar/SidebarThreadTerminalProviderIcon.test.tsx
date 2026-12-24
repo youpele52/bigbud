@@ -90,4 +90,16 @@ describe("SidebarThreadTerminalProviderIcon", () => {
     expect(markup).toContain("text-info-foreground");
     expect(markup).toContain("animate-breathe");
   });
+
+  it("renders the Antigravity CLI with its provider icon", () => {
+    useTerminalStateStore.getState().applyTerminalEvent(
+      makeTerminalEvent("agentIdentity", {
+        provider: "antigravity",
+        agent: { id: "antigravity", names: ["Antigravity", "Antigravity CLI"] },
+      }),
+    );
+    const markup = render();
+    expect(markup).toContain('aria-label="Terminal provider: Antigravity"');
+    expect(markup).toContain('viewBox="10.5 12 90 90"');
+  });
 });

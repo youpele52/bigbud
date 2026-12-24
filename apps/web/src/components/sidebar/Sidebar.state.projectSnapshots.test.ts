@@ -6,7 +6,7 @@ import { buildSidebarProjectSnapshots } from "./Sidebar.state.projectSnapshots";
 
 describe("buildSidebarProjectSnapshots", () => {
   it("forces disconnected remote workspaces closed until verified", () => {
-    const remoteWorkspaceId = ProjectId.makeUnsafe("project-remote");
+    const remoteWorkspaceId = ProjectId.make("project-remote");
 
     const snapshots = buildSidebarProjectSnapshots({
       orderedProjects: [
@@ -27,7 +27,7 @@ describe("buildSidebarProjectSnapshots", () => {
   });
 
   it("preserves stored expansion for verified remote workspaces", () => {
-    const remoteWorkspaceId = ProjectId.makeUnsafe("project-remote");
+    const remoteWorkspaceId = ProjectId.make("project-remote");
     const executionTargetId = "ssh:host=devbox&user=root&port=22&auth=ssh-key";
 
     const snapshots = buildSidebarProjectSnapshots({

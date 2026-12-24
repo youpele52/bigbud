@@ -199,9 +199,8 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
     );
   });
 
-  const statusRemoteRefreshCache = yield* Cache.makeWith({
+  const statusRemoteRefreshCache = yield* Cache.makeWith(refreshStatusRemoteCacheEntry, {
     capacity: STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY,
-    lookup: refreshStatusRemoteCacheEntry,
     timeToLive: (exit) =>
       Exit.isSuccess(exit)
         ? exit.value === "refused"

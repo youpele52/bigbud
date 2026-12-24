@@ -17,7 +17,7 @@ import type {
   DesktopQuitHint,
   DesktopQuitReason,
 } from "@bigbud/contracts/server/desktopLifecycleHint.ts";
-import { Effect, Layer, Option, ServiceMap } from "effect";
+import { Effect, Layer, Option, Context } from "effect";
 import type { Scope } from "effect";
 
 export interface AppQuitIntentRecord {
@@ -38,7 +38,7 @@ export interface AppQuitIntentShape {
   readonly resolve: Effect.Effect<Option.Option<AppQuitIntentRecord>>;
 }
 
-export class AppQuitIntent extends ServiceMap.Service<AppQuitIntent, AppQuitIntentShape>()(
+export class AppQuitIntent extends Context.Service<AppQuitIntent, AppQuitIntentShape>()(
   "bigbud/lifecycle/AppQuitIntent",
 ) {}
 

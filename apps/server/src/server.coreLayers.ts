@@ -17,6 +17,7 @@ import { ProviderCommandReactorLive } from "./orchestration/Layers/ProviderComma
 import { CheckpointReactorLive } from "./orchestration/Layers/CheckpointReactor";
 import { ThreadWatchReactorLive } from "./orchestration/Layers/ThreadWatchReactor";
 import { ThreadOrganizationReactorLive } from "./orchestration/Layers/ThreadOrganizationReactor.ts";
+import { ChildAccessSyncReactorLive } from "./orchestration/Layers/ChildAccessSyncReactor.ts";
 import { OrchestrationProjectionPipelineLive } from "./orchestration/Layers/ProjectionPipeline";
 import { OrchestrationEventStoreLive } from "./persistence/Layers/OrchestrationEventStore";
 import { OrchestrationCommandReceiptRepositoryLive } from "./persistence/Layers/OrchestrationCommandReceipts";
@@ -47,6 +48,7 @@ export const ReactorLayerLive = Layer.empty.pipe(
     OrchestrationReactorLive.pipe(
       Layer.provide(LearningReactorLive),
       Layer.provide(ThreadOrganizationReactorLive),
+      Layer.provide(ChildAccessSyncReactorLive),
     ),
   ),
   Layer.provideMerge(ProviderRuntimeIngestionLive),

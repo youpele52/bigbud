@@ -3,12 +3,13 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } fro
 
 import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
 
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "../ui/chart";
 import type { BreakdownPieEntry } from "./UsageBreakdownCard.pie.logic";
 import { breakdownSeriesKey, type UsageTrendRow } from "./UsagePage.buckets.logic";
 import {
-  formatBucketAxisLabel,
   formatBucketTooltipLabel,
+  useBucketAxisLabel,
   formatCompactNumber,
 } from "./UsagePage.format";
 
@@ -26,6 +27,8 @@ export function UsageBreakdownAreas({
   readonly series: ReadonlyArray<BreakdownPieEntry>;
   readonly range: ServerUsageRange;
 }) {
+  const timestampFormat = useTimestampFormat();
+  const formatBucketAxisLabel = useBucketAxisLabel(range, timestampFormat);
   // Gradient ids must be unique per chart and safe inside `url(#…)`.
   const gradientPrefix = `usage-fill-${useId().replace(/[^\w-]/g, "")}`;
   const config = Object.fromEntries(
@@ -66,7 +69,7 @@ export function UsageBreakdownAreas({
             axisLine={false}
             dataKey="bucketStart"
             minTickGap={24}
-            tickFormatter={(value) => formatBucketAxisLabel(value, range)}
+            tickFormatter={formatBucketAxisLabel}
             tickLine={false}
             tickMargin={8}
           />
@@ -80,7 +83,7 @@ export function UsageBreakdownAreas({
             cursor={false}
             content={
               <ChartTooltipContent
-                labelFormatter={(value) => formatBucketTooltipLabel(value, range)}
+                labelFormatter={(value) => formatBucketTooltipLabel(value, range, timestampFormat)}
               />
             }
           />

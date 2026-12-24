@@ -28,7 +28,7 @@ export function createSharedFileActionItems(
   input: CreateSharedFileActionItemsInput,
 ): ReadonlyArray<ContextMenuItem<SharedFileActionId>> {
   return [
-    ...(input.canSelectAll ? [{ id: "select-all" as const, label: "Select All" }] : []),
+    ...(input.canSelectAll ? [{ id: "select-all" as const, label: "Select all" }] : []),
     ...(input.canOpenExternally
       ? [{ id: "open-externally" as const, label: "Open externally" }]
       : []),

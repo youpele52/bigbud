@@ -88,4 +88,6 @@ export interface UseOnSendInput {
   /** Queues a full composer submission while a turn runs; rejects when the server refuses it. */
   submitQueuedComposerPrompt: (submission: QueuedPromptSubmission) => Promise<QueuePromptResult>;
   transformPromptForSend?: ((prompt: string) => string) | undefined;
+  /** Opens Copilot provider settings from the incompatible-runtime warning; omitted without a settings route. */
+  openCopilotSettings?: (() => void) | undefined;
 }

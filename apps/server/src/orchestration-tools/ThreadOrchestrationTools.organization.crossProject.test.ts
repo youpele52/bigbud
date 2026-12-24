@@ -19,9 +19,9 @@ import {
   snoozeThreadViaOrchestration,
 } from "./ThreadOrchestrationTools.organization.ts";
 
-const caller = ThreadId.makeUnsafe("organize-caller");
-const target = ThreadId.makeUnsafe("organize-foreign-target");
-const foreignProject = ProjectId.makeUnsafe("organize-foreign-project");
+const caller = ThreadId.make("organize-caller");
+const target = ThreadId.make("organize-foreign-target");
+const foreignProject = ProjectId.make("organize-foreign-project");
 const notDelegated = {
   findDirectByChild: () => Effect.succeed(Option.none()),
 } as unknown as ThreadDelegationRepositoryShape;
@@ -32,7 +32,7 @@ it("moves and snoozes a foreign thread only after confirmation, and replays afte
     try {
       const engine = await engineFor(first);
       for (const command of [
-        ...createCommands(ProjectId.makeUnsafe("organize-home"), [caller]),
+        ...createCommands(ProjectId.make("organize-home"), [caller]),
         ...createCommands(foreignProject, [target]),
       ]) {
         await first.runPromise(engine.dispatch(command));

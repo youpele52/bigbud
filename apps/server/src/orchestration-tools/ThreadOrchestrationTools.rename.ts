@@ -18,7 +18,7 @@ export function canonicalRenameThreadCommandId(input: {
   readonly sourceMessageId: MessageId;
   readonly invocationId: string;
 }): CommandId {
-  return CommandId.makeUnsafe(
+  return CommandId.make(
     stableThreadToolId(
       "command",
       JSON.stringify([input.threadId, input.sourceMessageId, input.invocationId, "rename"]),
@@ -83,7 +83,7 @@ export const renameThreadViaOrchestration = Effect.fn("renameThreadViaOrchestrat
     });
 
     // Existing engine receipts replay identical commands and reject changed material.
-    const commandId = CommandId.makeUnsafe(
+    const commandId = CommandId.make(
       input.invocationId && input.sourceMessageId
         ? canonicalRenameThreadCommandId({
             threadId: input.threadId,

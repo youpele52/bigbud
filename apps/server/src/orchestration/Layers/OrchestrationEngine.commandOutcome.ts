@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 
 import type { OrchestrationCommandReceiptRepositoryShape } from "../../persistence/Services/OrchestrationCommandReceipts.ts";
 import type { OrchestrationCommandReceiptRepositoryError } from "../../persistence/Errors.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { readProjectWorkspaceStatus } from "../ProjectWorkspace.status.ts";
 import { WORKSPACE_PREFLIGHT_DETAIL_PREFIX } from "../ProjectWorkspace.preflightReceipt.ts";
 

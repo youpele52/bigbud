@@ -28,7 +28,7 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
         const eventStore = yield* OrchestrationEventStore;
         const { attachmentsDir } = yield* ServerConfig;
         const now = new Date().toISOString();
-        const threadId = ThreadId.makeUnsafe("Thread Delete.Files");
+        const threadId = ThreadId.make("Thread Delete.Files");
         const attachmentId = "thread-delete-files-00000000-0000-4000-8000-000000000001";
         const otherThreadAttachmentId =
           "thread-delete-files-extra-00000000-0000-4000-8000-000000000002";
@@ -40,16 +40,16 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
 
         yield* appendAndProject({
           type: "project.created",
-          eventId: EventId.makeUnsafe("evt-delete-files-1"),
+          eventId: EventId.make("evt-delete-files-1"),
           aggregateKind: "project",
-          aggregateId: ProjectId.makeUnsafe("project-delete-files"),
+          aggregateId: ProjectId.make("project-delete-files"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-delete-files-1"),
+          commandId: CommandId.make("cmd-delete-files-1"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-delete-files-1"),
+          correlationId: CorrelationId.make("cmd-delete-files-1"),
           metadata: {},
           payload: {
-            projectId: ProjectId.makeUnsafe("project-delete-files"),
+            projectId: ProjectId.make("project-delete-files"),
             title: "Project Delete Files",
             workspaceRoot: "/tmp/project-delete-files",
             defaultModelSelection: null,
@@ -61,17 +61,17 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
 
         yield* appendAndProject({
           type: "thread.created",
-          eventId: EventId.makeUnsafe("evt-delete-files-2"),
+          eventId: EventId.make("evt-delete-files-2"),
           aggregateKind: "thread",
           aggregateId: threadId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-delete-files-2"),
+          commandId: CommandId.make("cmd-delete-files-2"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-delete-files-2"),
+          correlationId: CorrelationId.make("cmd-delete-files-2"),
           metadata: {},
           payload: {
             threadId,
-            projectId: ProjectId.makeUnsafe("project-delete-files"),
+            projectId: ProjectId.make("project-delete-files"),
             title: "Thread Delete Files",
             modelSelection: {
               provider: "codex",
@@ -87,17 +87,17 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
 
         yield* appendAndProject({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-delete-files-3"),
+          eventId: EventId.make("evt-delete-files-3"),
           aggregateKind: "thread",
           aggregateId: threadId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-delete-files-3"),
+          commandId: CommandId.make("cmd-delete-files-3"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-delete-files-3"),
+          correlationId: CorrelationId.make("cmd-delete-files-3"),
           metadata: {},
           payload: {
             threadId,
-            messageId: MessageId.makeUnsafe("message-delete-files"),
+            messageId: MessageId.make("message-delete-files"),
             role: "user",
             text: "Delete",
             attachments: [
@@ -129,13 +129,13 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
 
         yield* appendAndProject({
           type: "thread.deleted",
-          eventId: EventId.makeUnsafe("evt-delete-files-4"),
+          eventId: EventId.make("evt-delete-files-4"),
           aggregateKind: "thread",
           aggregateId: threadId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-delete-files-4"),
+          commandId: CommandId.make("cmd-delete-files-4"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-delete-files-4"),
+          correlationId: CorrelationId.make("cmd-delete-files-4"),
           metadata: {},
           payload: {
             threadId,
@@ -169,16 +169,16 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("t3-projection-atta
 
         yield* eventStore.append({
           type: "thread.deleted",
-          eventId: EventId.makeUnsafe("evt-unsafe-thread-delete"),
+          eventId: EventId.make("evt-unsafe-thread-delete"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe(".."),
+          aggregateId: ThreadId.make(".."),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-unsafe-thread-delete"),
+          commandId: CommandId.make("cmd-unsafe-thread-delete"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-unsafe-thread-delete"),
+          correlationId: CorrelationId.make("cmd-unsafe-thread-delete"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe(".."),
+            threadId: ThreadId.make(".."),
             deletedAt: now,
           },
         });

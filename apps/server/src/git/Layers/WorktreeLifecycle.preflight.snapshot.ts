@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { canonicalWorktreePath, type WorktreePathResolver } from "./WorktreeReferences.ts";
 import type { WorktreeOperationRow } from "./WorktreeReservations.ts";
 import { preflightWorktreeOperation } from "./WorktreeLifecycle.preflight.ts";

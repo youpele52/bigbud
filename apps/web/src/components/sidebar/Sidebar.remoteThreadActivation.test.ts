@@ -3,7 +3,7 @@ import { ThreadId } from "@bigbud/contracts";
 import { resolveRemoteThreadActivation } from "./Sidebar.remoteThreadActivation";
 
 function makeThreadId(value: string): ThreadId {
-  return ThreadId.makeUnsafe(value);
+  return ThreadId.make(value);
 }
 
 describe("resolveRemoteThreadActivation", () => {

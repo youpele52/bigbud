@@ -1,3 +1,4 @@
+import { readValidProviderModeDraft } from "~/stores/composer/providerModeDraft.store";
 import { Equal } from "effect";
 
 import type { QueuedPromptSubmission } from "./ChatView.promptQueue.logic";
@@ -42,8 +43,17 @@ export function canQueueComposerPrompt(input: ComposerQueueInput): boolean {
 export function changedQueuedPromptSettings(
   input: Pick<UseOnSendInput, "selectedModelSelection" | "runtimeMode" | "interactionMode">,
   thread: NonNullable<UseOnSendInput["activeThread"]>,
-): Pick<QueuedPromptSubmission, "modelSelection" | "runtimeMode" | "interactionMode"> {
+): Pick<
+  QueuedPromptSubmission,
+  "modelSelection" | "runtimeMode" | "interactionMode" | "providerModeSelection"
+> {
+  const native = readValidProviderModeDraft(thread.id, {
+    provider: input.selectedModelSelection.provider,
+    runtimeMode: input.runtimeMode,
+    interactionMode: input.interactionMode,
+  });
   return {
+    ...(native ? { providerModeSelection: native.selection } : {}),
     ...(!Equal.equals(input.selectedModelSelection, thread.modelSelection)
       ? { modelSelection: input.selectedModelSelection }
       : {}),

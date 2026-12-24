@@ -1,4 +1,4 @@
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { organizationEngagedUntil } from "./organizationEngagement.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

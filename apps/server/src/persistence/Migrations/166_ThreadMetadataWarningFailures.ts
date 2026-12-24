@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Existing warnings represent three failures; new unavailable warnings retain the actual count. */
 export default Effect.gen(function* () {

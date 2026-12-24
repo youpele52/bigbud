@@ -13,6 +13,7 @@ export const LocalTerminalHostRecordSchema = Schema.Struct({
   generation: Schema.Number,
   state: Schema.Literals(["launching", "running", "draining"]),
   binaryPath: Schema.String,
+  binarySha256: Schema.optional(Schema.String),
   agentVersion: Schema.optional(Schema.String),
   buildDigest: Schema.optional(Schema.String),
   protocolMajor: Schema.optional(Schema.Number),
@@ -23,6 +24,17 @@ export const LocalTerminalHostRecordSchema = Schema.Struct({
   /** Unix milliseconds, from the hello (R4) or `LC_ALL=C ps -o lstart=`. */
   pidStartTime: Schema.optional(Schema.Number),
   launchedAt: Schema.Number,
+  /**
+   * Set once an in-place upgrade changed the running build: what the host was launched with.
+   * Durable terminal owners name that build, so the host's binding keeps it for its lifetime.
+   */
+  launchedAs: Schema.optional(
+    Schema.Struct({
+      agentVersion: Schema.String,
+      buildDigest: Schema.String,
+      binaryPath: Schema.String,
+    }),
+  ),
   /** The one-time amber "Close them" notice was already raised for this generation. */
   drainingNoticeRaised: Schema.optional(Schema.Boolean),
   /**
@@ -84,6 +96,10 @@ export function makeLocalTerminalHostRegistry(
   const readUnlocked = async (): Promise<ReadonlyArray<LocalTerminalHostRecord>> => {
     let text: string;
     try {
+      if (process.platform === "win32") {
+        const stat = await fs.lstat(paths.hostsFile);
+        if (!stat.isFile() || stat.nlink !== 1) throw new Error("Unsafe terminal host registry.");
+      }
       text = await fs.readFile(paths.hostsFile, "utf8");
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") return [];

@@ -6,8 +6,8 @@ import { useStore } from "~/stores/main";
 
 import { waitForThreadCompletion } from "./orchestra.runner";
 
-const THREAD_ID = ThreadId.makeUnsafe("orchestra-thread");
-const TURN_ID = TurnId.makeUnsafe("assignment-turn");
+const THREAD_ID = ThreadId.make("orchestra-thread");
+const TURN_ID = TurnId.make("assignment-turn");
 const REQUESTED_AT = "2026-07-13T19:44:08.908Z";
 const COMPLETED_AT = "2026-07-13T19:44:20.494Z";
 

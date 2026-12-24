@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   reconcile: vi.fn(),
   applyStickyState: vi.fn(),
 }));
-vi.mock("../lib/utils", () => ({ newThreadId: () => ThreadId.makeUnsafe("independent") }));
+vi.mock("../lib/utils", () => ({ newThreadId: () => ThreadId.make("independent") }));
 vi.mock("../stores/composer", () => ({
   useComposerDraftStore: { getState: () => ({ applyStickyState: mocks.applyStickyState }) },
 }));

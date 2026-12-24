@@ -2,7 +2,7 @@ import { LOCAL_EXECUTION_TARGET_ID, ProjectId, ThreadId } from "@bigbud/contract
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { ProjectionProjectRepositoryLive } from "./ProjectionProjects.ts";
@@ -80,7 +80,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const sql = yield* SqlClient.SqlClient;
 
       yield* projects.upsert({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Null options project",
         providerRuntimeExecutionTargetId: LOCAL_EXECUTION_TARGET_ID,
         workspaceExecutionTargetId: LOCAL_EXECUTION_TARGET_ID,
@@ -118,7 +118,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       );
 
       const persisted = yield* projects.getById({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
       });
       assert.deepStrictEqual(Option.getOrNull(persisted)?.defaultModelSelection, {
         provider: "codex",
@@ -133,8 +133,8 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const sql = yield* SqlClient.SqlClient;
 
       yield* threads.upsert({
-        threadId: ThreadId.makeUnsafe("thread-null-options"),
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        threadId: ThreadId.make("thread-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Null options thread",
         purpose: "standard",
         elevatorSummary: "Null options thread",
@@ -182,7 +182,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       );
 
       const persisted = yield* threads.getById({
-        threadId: ThreadId.makeUnsafe("thread-null-options"),
+        threadId: ThreadId.make("thread-null-options"),
       });
       assert.deepStrictEqual(Option.getOrNull(persisted)?.modelSelection, {
         provider: "claudeAgent",
@@ -196,8 +196,8 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const threads = yield* ProjectionThreadRepository;
 
       yield* threads.upsert({
-        threadId: ThreadId.makeUnsafe("thread-child-project"),
-        projectId: ProjectId.makeUnsafe("project-child"),
+        threadId: ThreadId.make("thread-child-project"),
+        projectId: ProjectId.make("project-child"),
         title: "Child",
         purpose: "standard",
         elevatorSummary: "Child",
@@ -211,9 +211,9 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-parent-project"),
+          threadId: ThreadId.make("thread-parent-project"),
           title: "Parent",
-          projectId: ProjectId.makeUnsafe("project-parent"),
+          projectId: ProjectId.make("project-parent"),
         },
         latestTurnId: null,
         queuedPrompts: [],
@@ -227,12 +227,12 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       });
 
       const persisted = yield* threads.getById({
-        threadId: ThreadId.makeUnsafe("thread-child-project"),
+        threadId: ThreadId.make("thread-child-project"),
       });
       assert.deepStrictEqual(Option.getOrNull(persisted)?.parentThread, {
-        threadId: ThreadId.makeUnsafe("thread-parent-project"),
+        threadId: ThreadId.make("thread-parent-project"),
         title: "Parent",
-        projectId: ProjectId.makeUnsafe("project-parent"),
+        projectId: ProjectId.make("project-parent"),
       });
     }),
   );
@@ -242,7 +242,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const notes = yield* ProjectionNoteRepository;
 
       yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Project note",
         content: "# Project note\n\nproject body",
         createdAt: "2026-03-24T00:00:00.000Z",
@@ -257,11 +257,11 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       });
 
       const projectNotes = yield* notes.list({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         scope: "project",
       });
       const allNotes = yield* notes.list({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         scope: "global",
       });
 
@@ -281,7 +281,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const notes = yield* ProjectionNoteRepository;
 
       const created = yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "My Note Title",
         content: "# My Note Title\n\nbody",
         createdAt: "2026-03-24T00:00:00.000Z",
@@ -299,7 +299,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const notes = yield* ProjectionNoteRepository;
 
       const created = yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Original Title",
         content: "# Original Title\n\nbody",
         createdAt: "2026-03-24T00:00:00.000Z",
@@ -319,7 +319,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       assert.strictEqual(updated.title, "New Title");
 
       const listed = yield* notes.list({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         scope: "project",
       });
       const found = listed.find((n) => n.noteId === originalNoteId);
@@ -333,14 +333,14 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       const notes = yield* ProjectionNoteRepository;
 
       const created1 = yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "First",
         content: "first",
         createdAt: "2026-03-24T00:00:00.000Z",
         updatedAt: "2026-03-24T00:00:00.000Z",
       });
       const created2 = yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Second",
         content: "second",
         createdAt: "2026-03-24T00:00:00.000Z",
@@ -369,7 +369,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
       `;
 
       const result = yield* projects.getById({
-        projectId: ProjectId.makeUnsafe("project-legacy-provider"),
+        projectId: ProjectId.make("project-legacy-provider"),
       });
       assert.deepStrictEqual(Option.getOrNull(result)?.defaultModelSelection, {
         provider: "cliProxy",
@@ -382,7 +382,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
     Effect.gen(function* () {
       const notes = yield* ProjectionNoteRepository;
       const created = yield* notes.create({
-        projectId: ProjectId.makeUnsafe("project-null-options"),
+        projectId: ProjectId.make("project-null-options"),
         title: "Ignored Title",
         content: "# Real Title\n\nbody",
         createdAt: "2026-03-24T00:00:00.000Z",

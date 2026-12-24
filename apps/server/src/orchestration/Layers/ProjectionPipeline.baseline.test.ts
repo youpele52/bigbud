@@ -2,8 +2,9 @@ import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
+import { PROJECTION_REPLAY_VERSION } from "../../persistence/ProjectionBaselineRows.ts";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ProjectionBaselineRepository } from "../../persistence/Services/ProjectionBaselines.ts";
 import { ProjectionBaselineRepositoryLive } from "../../persistence/Layers/ProjectionBaselines.ts";
@@ -34,15 +35,15 @@ layer("projection baseline compaction", (it) => {
         const eventStore = yield* OrchestrationEventStore;
         const sql = yield* SqlClient.SqlClient;
         const now = new Date().toISOString();
-        const projectId = ProjectId.makeUnsafe("project-baseline");
+        const projectId = ProjectId.make("project-baseline");
 
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe("event-baseline-created"),
+          eventId: EventId.make("event-baseline-created"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("command-baseline-created"),
+          commandId: CommandId.make("command-baseline-created"),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -62,11 +63,11 @@ layer("projection baseline compaction", (it) => {
 
         const deleted = yield* eventStore.append({
           type: "project.deleted",
-          eventId: EventId.makeUnsafe("event-baseline-deleted"),
+          eventId: EventId.make("event-baseline-deleted"),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("command-baseline-deleted"),
+          commandId: CommandId.make("command-baseline-deleted"),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -149,11 +150,11 @@ baselineRepositoryLayer("ProjectionBaselineRepository", (it) => {
 
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("watcher-baseline"),
+        threadId: ThreadId.make("watcher-baseline"),
       });
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("watched-baseline"),
+        threadId: ThreadId.make("watched-baseline"),
       });
 
       yield* sql`
@@ -212,7 +213,9 @@ it.layer(
         sequence: 0,
         status: "candidate",
         createdAt: "2026-08-03T00:00:00.000Z",
+        replayVersion: PROJECTION_REPLAY_VERSION,
       });
+      yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
       yield* sql`DROP TABLE projection_usage_contributions`;
 
       const existing = yield* baselines.createCandidate([]);

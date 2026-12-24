@@ -1,10 +1,12 @@
 import { CheckIcon } from "lucide-react";
+import type { RuntimeMode } from "@bigbud/contracts";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
-import { useUpdateSettings } from "../../hooks/useSettings";
+import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { useWelcomeTourStore, type WelcomeTourMode } from "../../stores/ui/welcomeTour.store";
+import { AgentAccessLevelChoice } from "../agent-access/AgentAccessLevelChoice";
 import { FileAccessLevelChoice } from "../file-access/FileAccessLevelChoice";
 import {
   applyFileAccessChoice,
@@ -69,15 +71,18 @@ function WelcomeTourContent({
   mode: WelcomeTourMode;
   skipRef: MutableRefObject<(() => void) | null>;
 }) {
-  const steps = welcomeTourSteps(mode);
+  const steps = welcomeTourSteps(mode, Boolean(window.desktopBridge?.voice));
   const [index, setIndex] = useState(0);
   const step = steps[index] ?? "file-access";
   const isTour = mode === "tour";
   const { updateSettings } = useUpdateSettings();
   const greetingName = useGreetingNameDraft();
   const [level, setLevel] = useState<FileAccessPromptLevel>("unrestricted");
+  const savedAgentAccess = useSettings((settings) => settings.defaultAgentAccess);
+  const [agentAccess, setAgentAccess] = useState<RuntimeMode>(savedAgentAccess);
   const [busy, setBusy] = useState(false);
   const [openProvidersAfterTour, setOpenProvidersAfterTour] = useState(false);
+  const [openVoiceAfterTour, setOpenVoiceAfterTour] = useState(false);
   const closeTour = useWelcomeTourStore((state) => state.closeTour);
   const requestWelcomeGreeting = useWelcomeTourStore((state) => state.requestWelcomeGreeting);
   const navigate = useNavigate();
@@ -107,16 +112,29 @@ function WelcomeTourContent({
     if (!close() || !isTour) return;
     if (openProvidersAfterTour) {
       await navigate({ to: "/settings/providers", search: { providers: [] } });
+    } else if (openVoiceAfterTour) {
+      await navigate({ to: "/settings/voice" });
     } else {
       await handleNewChats();
     }
     requestWelcomeGreeting();
-  }, [close, handleNewChats, isTour, navigate, openProvidersAfterTour, requestWelcomeGreeting]);
+  }, [
+    close,
+    handleNewChats,
+    isTour,
+    navigate,
+    openProvidersAfterTour,
+    openVoiceAfterTour,
+    requestWelcomeGreeting,
+  ]);
 
   const next = useCallback(async () => {
     if (step === "name" && !(await greetingName.save(greetingName.draft))) return;
+    if (step === "agent-access") {
+      updateSettings({ defaultAgentAccess: agentAccess, hasSeenAgentAccessPrompt: true });
+    }
     setIndex((current) => Math.min(current + 1, steps.length - 1));
-  }, [greetingName, step, steps.length]);
+  }, [agentAccess, greetingName, step, steps.length, updateSettings]);
 
   const allowFileAccess = useCallback(async () => {
     setBusy(true);
@@ -152,12 +170,42 @@ function WelcomeTourContent({
             }}
           />
         ) : null}
+        {step === "voice" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Voice setup is optional. It guides you through choosing a model, checking the
+              microphone, and trying a safe practice recording.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setOpenVoiceAfterTour(true);
+                void next();
+              }}
+            >
+              Set up voice after this tour
+            </Button>
+          </div>
+        ) : null}
+        {step === "agent-access" ? (
+          <AgentAccessLevelChoice
+            value={agentAccess}
+            onChange={setAgentAccess}
+            disabled={disabled}
+          />
+        ) : null}
         {step === "file-access" ? (
           <>
             <FileAccessLevelChoice value={level} onChange={setLevel} disabled={disabled} />
             {openProvidersAfterTour ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 Settings → Providers opens when you finish.
+              </p>
+            ) : null}
+            {openVoiceAfterTour ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Settings → Voice opens when you finish.
               </p>
             ) : null}
           </>

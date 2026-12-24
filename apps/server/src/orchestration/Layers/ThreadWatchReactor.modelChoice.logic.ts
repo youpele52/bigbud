@@ -74,7 +74,7 @@ export function expireModelChoiceCommand(input: {
   const choiceId = input.choice.request.choiceId;
   return {
     type: "thread.delegation.model-choice.expire",
-    commandId: CommandId.makeUnsafe(
+    commandId: CommandId.make(
       input.resolvedBy === "timeout"
         ? `model-choice-expire:${choiceId}`
         : `model-choice-sweep:${choiceId}:${input.createdAt}`,

@@ -157,6 +157,9 @@ it.live("reverts to an earlier checkpoint and trims checkpoint projections + git
           THREAD_ID,
           (entry) =>
             entry.latestTurn?.turnId === "turn-2" &&
+            // The checkpoint can land before the turn settles, and a running turn refuses a revert.
+            entry.latestTurn.state !== "running" &&
+            entry.session?.status !== "running" &&
             entry.checkpoints.length === 2 &&
             entry.activities.some((activity) => activity.turnId === "turn-2"),
           8000,
@@ -164,7 +167,7 @@ it.live("reverts to an earlier checkpoint and trims checkpoint projections + git
 
         yield* harness.engine.dispatch({
           type: "thread.checkpoint.revert",
-          commandId: CommandId.makeUnsafe("cmd-checkpoint-revert"),
+          commandId: CommandId.make("cmd-checkpoint-revert"),
           threadId: THREAD_ID,
           turnCount: 1,
           createdAt: nowIso(),
@@ -228,7 +231,7 @@ it.live(
 
         yield* harness.engine.dispatch({
           type: "thread.checkpoint.revert",
-          commandId: CommandId.makeUnsafe("cmd-checkpoint-revert-no-session"),
+          commandId: CommandId.make("cmd-checkpoint-revert-no-session"),
           threadId: THREAD_ID,
           turnCount: 0,
           createdAt: nowIso(),

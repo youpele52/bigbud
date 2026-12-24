@@ -158,10 +158,10 @@ export function recordTitleStage(
     .dispatch({
       type: "thread.activity.append",
       threadId: thread.id,
-      commandId: CommandId.makeUnsafe(`server:${id}`),
+      commandId: CommandId.make(`server:${id}`),
       createdAt,
       activity: {
-        id: EventId.makeUnsafe(id),
+        id: EventId.make(id),
         kind: "text-generation.title-stage",
         tone: "info",
         summary: `Thread title stage ${stage} ${state}`,

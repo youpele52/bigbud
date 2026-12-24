@@ -35,7 +35,7 @@ describe("Claude final SDK decision settlement", () => {
             : harness.canUseTool(toolName, {}, options);
         for (let attempt = 0; attempt < 20 && harness.events.length === 0; attempt++)
           yield* Effect.yieldNow;
-        const id = ApprovalRequestId.makeUnsafe("late-abort");
+        const id = ApprovalRequestId.make("late-abort");
         const duplicateOptions = { ...options, signal: new AbortController().signal };
         const duplicate =
           toolName === "elicitation"
@@ -105,7 +105,7 @@ describe("Claude final SDK decision settlement", () => {
             : harness.canUseTool(toolName, {}, options);
         for (let attempt = 0; attempt < 20 && harness.events.length === 0; attempt++)
           yield* Effect.yieldNow;
-        const id = ApprovalRequestId.makeUnsafe("stop-race");
+        const id = ApprovalRequestId.make("stop-race");
         if (toolName === "Bash")
           yield* Deferred.succeed(
             harness.context.pendingApprovals.get(id)!.decision,
@@ -188,7 +188,7 @@ describe("Claude final SDK decision settlement", () => {
             : harness.canUseTool(toolName, {}, options);
         for (let attempt = 0; attempt < 20 && harness.events.length === 0; attempt++)
           yield* Effect.yieldNow;
-        const id = ApprovalRequestId.makeUnsafe(options.requestId);
+        const id = ApprovalRequestId.make(options.requestId);
         if (toolName === "Bash")
           yield* Deferred.succeed(
             harness.context.pendingApprovals.get(id)!.decision,
@@ -257,7 +257,7 @@ describe("Claude final SDK decision settlement", () => {
       );
       for (let attempt = 0; attempt < 20 && harness.events.length === 0; attempt++)
         yield* Effect.yieldNow;
-      const id = ApprovalRequestId.makeUnsafe(options.requestId);
+      const id = ApprovalRequestId.make(options.requestId);
       yield* Deferred.succeed(
         harness.context.pendingApprovals.get(id)!.decision,
         "acceptForSession",

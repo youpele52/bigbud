@@ -25,8 +25,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-1"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-1"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-1"),
           role: "user",
@@ -44,7 +44,7 @@ describe("ProviderCommandReactor", () => {
     expect(harness.sendTurn.mock.calls[0]?.[0]).toMatchObject({
       requestMessageId: "user-message-1",
     });
-    expect(harness.startSession.mock.calls[0]?.[0]).toEqual(ThreadId.makeUnsafe("thread-1"));
+    expect(harness.startSession.mock.calls[0]?.[0]).toEqual(ThreadId.make("thread-1"));
     expect(harness.startSession.mock.calls[0]?.[1]).toMatchObject({
       cwd: workspaceRoot,
       modelSelection: {
@@ -57,12 +57,12 @@ describe("ProviderCommandReactor", () => {
     await waitFor(async () => {
       const readModel = await Effect.runPromise(harness.engine.getReadModel());
       return (
-        readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"))?.session
+        readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"))?.session
           ?.status === "running"
       );
     });
     const readModel = await Effect.runPromise(harness.engine.getReadModel());
-    const thread = readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+    const thread = readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
     expect(thread?.session?.threadId).toBe("thread-1");
     expect(thread?.session?.status).toBe("running");
     expect(thread?.session?.runtimeMode).toBe("approval-required");
@@ -85,8 +85,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-failure"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-failure"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-failure"),
           role: "user",
@@ -129,8 +129,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-attachment-metadata"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-attachment-metadata"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-attachment-metadata"),
           role: "user",
@@ -171,8 +171,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-path-ref-metadata"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-path-ref-metadata"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-path-ref-metadata"),
           role: "user",
@@ -212,8 +212,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-parent"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-parent"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-parent"),
           role: "user",
@@ -233,8 +233,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-reply"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-reply"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-reply"),
           role: "user",
@@ -272,8 +272,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-pi-attachment-metadata"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-pi-attachment-metadata"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-pi-attachment-metadata"),
           role: "user",
@@ -310,8 +310,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-context"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-context"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-context"),
           role: "user",
@@ -344,8 +344,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-thread-reference"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-thread-reference"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-thread-reference"),
           role: "user",
@@ -357,7 +357,7 @@ describe("ProviderCommandReactor", () => {
               name: "Referenced thread",
               mimeType: "application/x-bigbud-thread-reference",
               sizeBytes: 0,
-              threadId: ThreadId.makeUnsafe("thread-2"),
+              threadId: ThreadId.make("thread-2"),
               title: "Referenced thread",
             },
           ],

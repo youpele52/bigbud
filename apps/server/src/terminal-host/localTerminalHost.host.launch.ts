@@ -16,7 +16,7 @@ import { localTerminalHostBinding } from "./localTerminalHost.transport.ts";
 /**
  * Starts a fresh host in `state-<n>`: provisional record, private directory, verified staged
  * binary, detached launch, socket poll, hello, then the final record. A fresh host that fails
- * any check holds no terminals, so it is stopped by its spawn PID. Returns `undefined` when no
+ * any check is stopped by its direct spawn PID on Unix only. Returns `undefined` when no
  * host can be started; new terminals then use the in-process fallback.
  */
 export async function launchLocalTerminalHostGeneration(
@@ -49,6 +49,7 @@ export async function launchLocalTerminalHostGeneration(
     generation: input.generationNumber,
     state: "launching",
     binaryPath: staged.path,
+    ...(process.platform === "win32" ? { binarySha256: staged.sha256 } : {}),
     agentVersion: staged.check.version,
     buildDigest: staged.check.buildDigest,
     protocolMajor: staged.check.protocolMajor,
@@ -69,8 +70,17 @@ export async function launchLocalTerminalHostGeneration(
     const probe = await deps.probe(generation, staged.path);
     if (probe.kind !== "hello") throw new Error(`Fresh terminal host probe: ${probe.kind}`);
     const hello = probe.hello;
-    if (hello.processId !== undefined && hello.processId !== pid)
+    if ((process.platform === "win32" || hello.processId !== undefined) && hello.processId !== pid)
       throw new Error("Fresh terminal host reported another process identity.");
+    if (
+      process.platform === "win32" &&
+      (hello.os !== "windows" ||
+        !hello.processStartTimeMs ||
+        hello.buildDigest !== staged.check.buildDigest ||
+        hello.agentVersion !== staged.check.version ||
+        hello.architecture !== staged.check.architecture)
+    )
+      throw new Error("Fresh Windows host identity mismatch.");
     if (!supportsLocalTerminalHostCapabilities(hello, deps.requiredCapabilities))
       throw new Error("Fresh terminal host lacks required capabilities.");
     const pidStartTime = hello.processStartTimeMs ?? (await deps.processes.startTime(pid));
@@ -99,7 +109,7 @@ export async function launchLocalTerminalHostGeneration(
       generation: generation.name,
       cause: cause instanceof Error ? cause.message : String(cause),
     });
-    if (pid !== undefined) {
+    if (process.platform !== "win32" && pid !== undefined) {
       deps.processes.signal(pid, "SIGTERM");
       await deps.processes.waitForExit(pid, 3_000);
     }

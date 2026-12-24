@@ -50,6 +50,18 @@ export function describeThreadBackgroundWork(
   };
 }
 
+/**
+ * Background work makes a composer send queue only while the root turn is active. With the
+ * root idle, the user keeps chatting with the parent while its subagents run.
+ */
+export function backgroundWorkQueuesPrompts(
+  thread: Pick<Thread, "session" | "providerAgents"> | undefined,
+): boolean {
+  return (
+    thread?.session?.activeTurnId != null && describeThreadBackgroundWork(thread).hasBackgroundWork
+  );
+}
+
 export function getThreadInterruptTurnId(
   thread: Pick<Thread, "session" | "providerAgents"> & {
     readonly latestTurn?: { readonly turnId?: TurnId | undefined } | null | undefined;

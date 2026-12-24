@@ -17,8 +17,47 @@ impl AgentSession {
 
         self.ready = true;
         let (process_id, process_start_time_ms) = process_identity::current();
-        let mut capabilities = self.base_capabilities();
-        capabilities.extend(self.lifecycle_capabilities());
+        let capabilities = if self.is_terminal_helper() {
+            // Detach is added at the supervisor connection boundary.
+            [
+                "terminal.workspace-bind",
+                "terminal.pty",
+                "terminal.pty-inventory",
+                "terminal.screen",
+                "terminal.query-responder",
+                "terminal.pty-input-reconcile",
+            ]
+            .into_iter()
+            .map(|name| v1::Capability {
+                name: name.to_owned(),
+                major: 1,
+                minor: 0,
+            })
+            .collect()
+        } else {
+            let mut capabilities = self.base_capabilities();
+            capabilities.extend(self.lifecycle_capabilities());
+            // The local desktop host never offers shell integration, on any OS (Windows keeps
+            // every `terminal.*` capability above); `pty_create` also ignores it for local launches.
+            if self
+                .terminal_host
+                .as_ref()
+                .is_some_and(|host| host.local_desktop_host())
+            {
+                capabilities.retain(|cap| cap.name != crate::SHELL_INTEGRATION_CAPABILITY);
+            }
+            #[cfg(windows)]
+            if self.terminal_host.is_some() {
+                capabilities.retain(|cap| {
+                    cap.name.starts_with("terminal.")
+                        || matches!(cap.name.as_str(), "workspace.files" | "supervisor.shutdown")
+                });
+            }
+            if !cfg!(windows) || self.terminal_host.is_none() {
+                self.scoped_files.negotiate(&hello, &mut capabilities);
+            }
+            capabilities
+        };
         Ok(v1::Frame {
             payload: Some(v1::frame::Payload::AgentHello(v1::AgentHello {
                 protocol_major: PROTOCOL_MAJOR,
@@ -70,10 +109,15 @@ impl AgentSession {
             ("service.lease", 1),
             // Agent hooks for this host's PTYs (terminal agent hooks plan, Phase 3).
             (crate::AGENT_STATUS_CAPABILITY, 1),
+            // Markers without hooks (terminal command suggestions plan, Phase 6b).
+            (crate::SHELL_INTEGRATION_CAPABILITY, 1),
         ]
         .into_iter()
         .filter(|(name, _)| {
             (cfg!(unix)
+                || (cfg!(windows)
+                    && *name == "terminal.pty-input-reconcile"
+                    && self.terminal_host.is_some())
                 || !matches!(
                     *name,
                     "terminal.pty-input-reconcile"
@@ -81,6 +125,7 @@ impl AgentSession {
                         | "transfer.delta"
                         | "transfer.exact-tree-cleanup"
                         | crate::AGENT_STATUS_CAPABILITY
+                        | crate::SHELL_INTEGRATION_CAPABILITY
                 ))
                 && (*name != "terminal.paste-staging" || self.has_paste_staging())
                 && (*name != "os-index.search" || self.has_os_index())
@@ -107,7 +152,7 @@ impl AgentSession {
     fn lifecycle_capabilities(&self) -> Vec<v1::Capability> {
         use bigbud_protocol::pty_lifecycle::{
             LIFECYCLE_CAPABILITY, LOCAL_LAUNCH_CAPABILITY, QUERY_RESPONDER_CAPABILITY,
-            SCREEN_CAPABILITY, SPOOL_CAPABILITY,
+            SCREEN_CAPABILITY, SPOOL_CAPABILITY, UPGRADE_CAPABILITY,
         };
         let Some(host) = &self.terminal_host else {
             return Vec::new();
@@ -118,6 +163,7 @@ impl AgentSession {
             (QUERY_RESPONDER_CAPABILITY, true),
             (SPOOL_CAPABILITY, host.spool().is_some()),
             (LOCAL_LAUNCH_CAPABILITY, host.local_desktop_host()),
+            (UPGRADE_CAPABILITY, cfg!(unix) && host.local_desktop_host()),
             (
                 super::terminal_host::HOST_RETIREMENT_CAPABILITY,
                 host.local_desktop_host(),
@@ -133,3 +179,7 @@ impl AgentSession {
         .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "hello.tests.rs"]
+mod tests;

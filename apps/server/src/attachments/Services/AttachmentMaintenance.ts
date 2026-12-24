@@ -15,7 +15,7 @@
  */
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 export class AttachmentMaintenanceError extends Data.TaggedError("AttachmentMaintenanceError")<{
   readonly operation: string;
@@ -75,7 +75,7 @@ export interface AttachmentMaintenanceShape {
   ) => Effect.Effect<AttachmentMaintenanceTickResult, AttachmentMaintenanceError>;
 }
 
-export class AttachmentMaintenance extends ServiceMap.Service<
+export class AttachmentMaintenance extends Context.Service<
   AttachmentMaintenance,
   AttachmentMaintenanceShape
 >()("bigbud/attachments/Services/AttachmentMaintenance") {}

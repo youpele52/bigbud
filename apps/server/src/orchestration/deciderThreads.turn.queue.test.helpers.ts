@@ -7,7 +7,7 @@ import {
 
 /** One idle thread for queue decider tests; override any thread field. */
 export const now = "2026-08-01T00:00:00.000Z";
-export const threadId = ThreadId.makeUnsafe("thread-queue");
+export const threadId = ThreadId.make("thread-queue");
 
 export function readModel(overrides: Partial<OrchestrationReadModel["threads"][number]> = {}) {
   return {
@@ -17,7 +17,7 @@ export function readModel(overrides: Partial<OrchestrationReadModel["threads"][n
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Queue",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,

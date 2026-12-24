@@ -12,7 +12,6 @@ src/git/Layers/OpencodeV2TextGeneration.live.test.ts
 src/git/Layers/OpencodeV2TextGeneration.test.ts
 src/git/Layers/OpencodeV2TextGeneration.uncertainty.test.ts
 src/git/Layers/ProviderNativeThreadTitleGeneration.pi.test.ts
-src/git/Layers/ProviderNativeThreadTitleGeneration.test.ts
 src/git/Layers/RemoteGitStatusInvalidation.test.ts
 src/git/Layers/RoutingTextGeneration.policy.test.ts
 src/git/Layers/TextGeneration.dispatch.test.ts

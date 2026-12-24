@@ -11,6 +11,7 @@ import {
 
 const COMPOSER_EDITOR_HMR_KEY = `composer-editor-${Math.random().toString(36).slice(2)}`;
 export type {
+  ComposerPromptEditorDictationSnapshot,
   ComposerPromptEditorHandle,
   ComposerPromptEditorProps,
 } from "./ComposerPromptEditor.shared";
@@ -33,6 +34,7 @@ export const ComposerPromptEditor = forwardRef<
     onChange,
     onCommandKeyDown,
     onPaste,
+    onFocusChange,
   },
   ref,
 ) {
@@ -71,6 +73,7 @@ export const ComposerPromptEditor = forwardRef<
         onRemoveTerminalContext={onRemoveTerminalContext}
         onChange={onChange}
         onPaste={onPaste}
+        onFocusChange={onFocusChange}
         editorRef={ref}
         {...(onCommandKeyDown ? { onCommandKeyDown } : {})}
         {...(className ? { className } : {})}

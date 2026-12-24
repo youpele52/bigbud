@@ -7,8 +7,8 @@ describe("orchestration command payload digest", () => {
   it("is stable across command ids and changes when semantic payload changes", () => {
     const base = {
       type: "project.create" as const,
-      commandId: CommandId.makeUnsafe("cmd-a"),
-      projectId: ProjectId.makeUnsafe("project-digest"),
+      commandId: CommandId.make("cmd-a"),
+      projectId: ProjectId.make("project-digest"),
       title: "Digest",
       workspaceRoot: null,
       defaultModelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
@@ -18,7 +18,7 @@ describe("orchestration command payload digest", () => {
     expect(calculateCommandPayloadDigest(base)).toEqual(
       calculateCommandPayloadDigest({
         ...base,
-        commandId: CommandId.makeUnsafe("cmd-b"),
+        commandId: CommandId.make("cmd-b"),
       }),
     );
     expect(calculateCommandPayloadDigest(base).digest).not.toBe(

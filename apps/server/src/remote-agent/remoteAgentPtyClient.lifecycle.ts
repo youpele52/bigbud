@@ -11,6 +11,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import {
+  REMOTE_AGENT_SHELL_INTEGRATION_CAPABILITY,
   REMOTE_AGENT_STATUS_CAPABILITY,
   type RemoteAgentTerminalAgentHookFile,
 } from "./remoteAgentProtocol.terminalAgent.ts";
@@ -43,13 +44,21 @@ type Connection = Pick<RemoteAgentConnection, "supportsCapability" | "request" |
 
 export const REMOTE_AGENT_LIFECYCLE_REQUEST_TIMEOUT_MS = 15_000;
 
+function usesTerminalHelper(connection: Pick<RemoteAgentConnection, "supportsCapability">) {
+  return (
+    connection.supportsCapability?.("terminal.workspace-bind") === true &&
+    !connection.supportsCapability("workspace.files")
+  );
+}
+
 export function remoteAgentHostCapabilities(
   connection: Pick<RemoteAgentConnection, "supportsCapability">,
 ): PtyHostCapabilities {
   const has = (name: string) => connection.supportsCapability?.(name) === true;
   return {
     screen: has(REMOTE_AGENT_TERMINAL_SCREEN_CAPABILITY),
-    lifecycle: has(REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY),
+    // The restricted helper supports individual view/keep requests, never host-wide policy.
+    lifecycle: has(REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY) || usesTerminalHelper(connection),
     spool: has(REMOTE_AGENT_TERMINAL_SPOOL_CAPABILITY),
     queryResponder: has(REMOTE_AGENT_TERMINAL_QUERY_RESPONDER_CAPABILITY),
     localLaunch: has(REMOTE_AGENT_TERMINAL_LOCAL_LAUNCH_CAPABILITY),
@@ -91,6 +100,8 @@ export interface RemoteAgentPtyCreateDefaults extends PtySpawnHostLifecycle {
   readonly screenScrollbackRows?: number;
   /** Generated hook integration; sent only to hosts with terminal.agent-status v1. */
   readonly agentHookFiles?: ReadonlyArray<RemoteAgentTerminalAgentHookFile> | undefined;
+  /** Prompt-marker scripts; sent only to hosts with terminal.shell-integration v1, never with hooks. */
+  readonly shellIntegrationFiles?: ReadonlyArray<RemoteAgentTerminalAgentHookFile> | undefined;
 }
 
 /** Additive create fields, each sent only when the host advertises its capability. */
@@ -107,11 +118,26 @@ export function remoteAgentPtyCreateLifecycleFields(
     ...(capabilities.localLaunch && requested.localLaunch ? { localLaunch: true } : {}),
     ...(capabilities.spool && requested.spool ? { spool: true } : {}),
     ...(capabilities.screen && screenScrollbackRows !== undefined ? { screenScrollbackRows } : {}),
-    ...(requested.agentHookFiles?.length &&
-    connection.supportsCapability(REMOTE_AGENT_STATUS_CAPABILITY)
-      ? { agentHooks: { files: requested.agentHookFiles } }
-      : {}),
+    ...remoteAgentIntegrationField(connection, requested),
   };
+}
+
+/** Agent hooks when the host runs them; otherwise prompt markers alone, if it supports them. */
+function remoteAgentIntegrationField(
+  connection: Pick<RemoteAgentConnection, "supportsCapability">,
+  requested: RemoteAgentPtyCreateDefaults,
+): Pick<RemoteAgentPtyCreateLifecycleFields, "agentHooks" | "shellIntegration"> {
+  if (
+    requested.agentHookFiles?.length &&
+    connection.supportsCapability(REMOTE_AGENT_STATUS_CAPABILITY)
+  )
+    return { agentHooks: { files: requested.agentHookFiles } };
+  if (
+    requested.shellIntegrationFiles?.length &&
+    connection.supportsCapability(REMOTE_AGENT_SHELL_INTEGRATION_CAPABILITY)
+  )
+    return { shellIntegration: { files: requested.shellIntegrationFiles } };
+  return {};
 }
 
 /** Consumes every unsolicited lifecycle frame on one connection and fans it out. */
@@ -162,7 +188,11 @@ export async function requestRemoteAgentLifecycle<T extends RemoteAgentFrame["ty
   responseType: T,
   signal?: AbortSignal,
 ): Promise<ResponseOf<T>["value"]> {
-  if (!connection.supportsCapability?.(capability))
+  const perPaneHelper =
+    capability === REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY &&
+    (frame.type === "ptyKeepOpenRequest" || frame.type === "ptyViewStateRequest") &&
+    usesTerminalHelper(connection);
+  if (!perPaneHelper && !connection.supportsCapability?.(capability))
     throw new RemoteAgentPtyError(
       REMOTE_AGENT_LIFECYCLE_UNSUPPORTED,
       `This terminal host does not support ${capability}.`,

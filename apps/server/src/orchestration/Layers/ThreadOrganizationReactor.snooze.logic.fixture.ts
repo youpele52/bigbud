@@ -53,7 +53,7 @@ export function expireSnoozeCommand(
 ): Extract<OrchestrationCommand, { type: "thread.organization.snooze.expire" }> {
   return {
     type: "thread.organization.snooze.expire",
-    commandId: CommandId.makeUnsafe(
+    commandId: CommandId.make(
       stableThreadToolId("inyosira-snooze-expire", JSON.stringify([snooze.snoozeId, createdAt])),
     ),
     threadId: snooze.threadId,

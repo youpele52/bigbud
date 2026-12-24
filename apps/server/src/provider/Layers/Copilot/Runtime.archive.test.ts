@@ -50,7 +50,7 @@ describe("strict Copilot archive extraction", () => {
     const fixture = runtimeFixture({ members: [{ name, bytes: Buffer.from("bad") }] });
     await expect(
       extractCopilotRuntime({ ...(await storage(fixture.bytes)), release: fixture.release }),
-    ).rejects.toThrow("Unsafe or unsupported");
+    ).rejects.toThrow(`Unexpected Copilot archive member ${JSON.stringify(name)}.`);
   });
 
   it.each(["1", "2", "3", "4", "5", "6", "x", "g", "L"])(

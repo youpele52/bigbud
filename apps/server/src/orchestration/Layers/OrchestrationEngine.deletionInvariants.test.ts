@@ -13,7 +13,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("create-deleted-project"),
+        commandId: CommandId.make("create-deleted-project"),
         projectId,
         title: "Deleted",
         workspaceRoot: "/tmp/deleted-project",
@@ -24,14 +24,14 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("delete-project"),
+        commandId: CommandId.make("delete-project"),
         projectId,
       }),
     );
     await system.run(
       system.engine.dispatch({
         type: "project.delete.finalize",
-        commandId: CommandId.makeUnsafe("finalize-project"),
+        commandId: CommandId.make("finalize-project"),
         projectId,
         createdAt,
       }),
@@ -41,8 +41,8 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
       system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("create-under-deleted-project"),
-          threadId: ThreadId.makeUnsafe("blocked-thread"),
+          commandId: CommandId.make("create-under-deleted-project"),
+          threadId: ThreadId.make("blocked-thread"),
           projectId,
           title: "Blocked",
           modelSelection,
@@ -58,7 +58,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
       system.run(
         system.engine.dispatch({
           type: "project.delete",
-          commandId: CommandId.makeUnsafe("duplicate-project-delete"),
+          commandId: CommandId.make("duplicate-project-delete"),
           projectId,
         }),
       ),
@@ -67,7 +67,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("resurrect-project"),
+        commandId: CommandId.make("resurrect-project"),
         projectId,
         title: "Resurrected",
         workspaceRoot: "/tmp/deleted-project",
@@ -86,12 +86,12 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
   it("guards deleted thread controls and allows explicit thread resurrection", async () => {
     const system = await createOrchestrationSystem();
     const projectId = asProjectId("thread-resurrection-project");
-    const threadId = ThreadId.makeUnsafe("deleted-thread");
+    const threadId = ThreadId.make("deleted-thread");
     const createdAt = now();
     await system.run(
       system.engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("create-thread-project"),
+        commandId: CommandId.make("create-thread-project"),
         projectId,
         title: "Project",
         workspaceRoot: "/tmp/thread-resurrection",
@@ -102,7 +102,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
     const createThread = (commandId: string) =>
       system.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(commandId),
+        commandId: CommandId.make(commandId),
         threadId,
         projectId,
         title: commandId,
@@ -117,14 +117,14 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
     await system.run(
       system.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("delete-thread"),
+        commandId: CommandId.make("delete-thread"),
         threadId,
       }),
     );
     await system.run(
       system.engine.dispatch({
         type: "thread.delete.finalize",
-        commandId: CommandId.makeUnsafe("finalize-thread"),
+        commandId: CommandId.make("finalize-thread"),
         threadId,
         createdAt,
       }),
@@ -139,12 +139,12 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
         command.type === "thread.delete"
           ? system.engine.dispatch({
               type: command.type,
-              commandId: CommandId.makeUnsafe(command.commandId),
+              commandId: CommandId.make(command.commandId),
               threadId,
             })
           : system.engine.dispatch({
               type: command.type,
-              commandId: CommandId.makeUnsafe(command.commandId),
+              commandId: CommandId.make(command.commandId),
               threadId,
               createdAt,
             });
@@ -163,13 +163,13 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
   it("retries delete after a stuck deletingAt once the fence is released", async () => {
     const system = await createOrchestrationSystem();
     const projectId = asProjectId("stuck-delete-project");
-    const threadId = ThreadId.makeUnsafe("stuck-delete-thread");
+    const threadId = ThreadId.make("stuck-delete-thread");
     const createdAt = now();
     try {
       await system.run(
         system.engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("create-stuck-delete-project"),
+          commandId: CommandId.make("create-stuck-delete-project"),
           projectId,
           title: "Project",
           workspaceRoot: "/tmp/stuck-delete",
@@ -180,7 +180,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("create-stuck-delete-thread"),
+          commandId: CommandId.make("create-stuck-delete-thread"),
           threadId,
           projectId,
           title: "Stuck",
@@ -195,7 +195,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.delete",
-          commandId: CommandId.makeUnsafe("first-stuck-delete"),
+          commandId: CommandId.make("first-stuck-delete"),
           threadId,
         }),
       );
@@ -209,7 +209,7 @@ describe("OrchestrationEngine deletion lifecycle invariants", () => {
         system.run(
           system.engine.dispatch({
             type: "thread.delete",
-            commandId: CommandId.makeUnsafe("retry-stuck-delete"),
+            commandId: CommandId.make("retry-stuck-delete"),
             threadId,
           }),
         ),
