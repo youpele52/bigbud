@@ -36,7 +36,7 @@ message TerminalAgentStatus {
   // Opaque per-PTY launch identity; a new launch restarts revisions.
   uint64 launch = 2;
   uint64 revision = 3;
-  // "unknown" | "idle" | "working" | "needs-approval" | "finished" | "error"
+  // "unknown" | "idle" | "working" | "needs-approval" | "needs-input" | "finished" | "error"
   string state = 4;
   // Non-zero only on the live edge that completed this turn.
   uint64 completed_turn = 5;
