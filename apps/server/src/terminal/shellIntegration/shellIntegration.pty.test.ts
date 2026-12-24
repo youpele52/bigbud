@@ -9,7 +9,11 @@ import { decodeCutTerminalValue } from "../activity/terminalWorkSignalReader.ts"
 import { installShellIntegration, shellIntegrationEnv } from "./shellIntegration.ts";
 
 /** Interactive shells driven through the production integration files in disposable homes. */
-const SHELLS = { zsh: "/bin/zsh", bash: "/bin/bash", fish: findFish() } as const;
+const SHELLS = {
+  zsh: ["/bin/zsh"].find(existsSync),
+  bash: "/bin/bash",
+  fish: findFish(),
+} as const;
 
 function findFish(): string | undefined {
   return ["/opt/homebrew/bin/fish", "/usr/local/bin/fish", "/usr/bin/fish"].find(existsSync);
@@ -86,46 +90,49 @@ async function startShell(shell: keyof typeof SHELLS, rc = "") {
 const tagged = (marks: Mark[], kind: string) =>
   marks.filter((mark) => mark.kind === kind && mark.params.get("bb") === "1");
 
-describe.each(["zsh", "bash"] as const)("%s tagged markers", (shell) => {
-  it("marks the first prompt before any command and reports the first command once", async () => {
-    const session = await startShell(shell);
-    const first = await session.waitFor((all) => tagged(all, "A").length === 1);
-    expect(first.map((mark) => mark.kind)).toEqual(["A"]);
-    expect(tagged(first, "A")[0]?.params.get("native")).toBe("none");
-    expect(decodeURIComponent(tagged(first, "A")[0]?.params.get("cwd_url") ?? "")).toContain(
-      "bigbud-si-pty-",
-    );
-    expect(tagged(first, "A")[0]?.params.get("cwd_full")).toBe("1");
-    const after = await session.run("echo one");
-    expect(after.map((mark) => mark.kind)).toEqual(["A", "C", "D", "A"]);
-    expect(after.filter((mark) => mark.kind === "C")).toHaveLength(1);
-  });
+describe.each((["zsh", "bash"] as const).filter((shell) => SHELLS[shell]))(
+  "%s tagged markers",
+  (shell) => {
+    it("marks the first prompt before any command and reports the first command once", async () => {
+      const session = await startShell(shell);
+      const first = await session.waitFor((all) => tagged(all, "A").length === 1);
+      expect(first.map((mark) => mark.kind)).toEqual(["A"]);
+      expect(tagged(first, "A")[0]?.params.get("native")).toBe("none");
+      expect(decodeURIComponent(tagged(first, "A")[0]?.params.get("cwd_url") ?? "")).toContain(
+        "bigbud-si-pty-",
+      );
+      expect(tagged(first, "A")[0]?.params.get("cwd_full")).toBe("1");
+      const after = await session.run("echo one");
+      expect(after.map((mark) => mark.kind)).toEqual(["A", "C", "D", "A"]);
+      expect(after.filter((mark) => mark.kind === "C")).toHaveLength(1);
+    });
 
-  it("sends the full command uncut and keeps notifications' 240-byte text", async () => {
-    const session = await startShell(shell);
-    await session.waitFor((all) => tagged(all, "A").length === 1);
-    const marks = await session.run("echo   two  spaces");
-    const started = tagged(marks, "C")[0];
-    const key = shell === "bash" ? "history_url" : "cmdline_url";
-    expect(decodeURIComponent(started?.params.get(key) ?? "")).toBe("echo   two  spaces");
-    expect(started?.params.get(shell === "bash" ? "history_full" : "cmdline_full")).toBe("1");
-  });
+    it("sends the full command uncut and keeps notifications' 240-byte text", async () => {
+      const session = await startShell(shell);
+      await session.waitFor((all) => tagged(all, "A").length === 1);
+      const marks = await session.run("echo   two  spaces");
+      const started = tagged(marks, "C")[0];
+      const key = shell === "bash" ? "history_url" : "cmdline_url";
+      expect(decodeURIComponent(started?.params.get(key) ?? "")).toBe("echo   two  spaces");
+      expect(started?.params.get(shell === "bash" ? "history_full" : "cmdline_full")).toBe("1");
+    });
 
-  it("drops the full flag for a long non-ASCII command but stays under the reader's limit", async () => {
-    const session = await startShell(shell);
-    await session.waitFor((all) => tagged(all, "A").length === 1);
-    const line = `echo ${"é".repeat(700)}`;
-    const marks = await session.run(line);
-    const started = tagged(marks, "C")[0];
-    expect(started).toBeDefined();
-    expect(started?.bytes).toBeLessThan(4096);
-    expect(started?.params.get("cmdline_full")).toBeUndefined();
-    expect(started?.params.get("history_full")).toBeUndefined();
-    // Valid UTF-8 percent-encoding (bash 3.2 used to sign-extend bytes over 0x7f).
-    expect(decodeCutTerminalValue(started?.params.get("cmdline_url") ?? "")).toMatch(/^echo é+$/);
-    expect(marks.at(-2)?.kind).toBe("D");
-  });
-});
+    it("drops the full flag for a long non-ASCII command but stays under the reader's limit", async () => {
+      const session = await startShell(shell);
+      await session.waitFor((all) => tagged(all, "A").length === 1);
+      const line = `echo ${"é".repeat(700)}`;
+      const marks = await session.run(line);
+      const started = tagged(marks, "C")[0];
+      expect(started).toBeDefined();
+      expect(started?.bytes).toBeLessThan(4096);
+      expect(started?.params.get("cmdline_full")).toBeUndefined();
+      expect(started?.params.get("history_full")).toBeUndefined();
+      // Valid UTF-8 percent-encoding (bash 3.2 used to sign-extend bytes over 0x7f).
+      expect(decodeCutTerminalValue(started?.params.get("cmdline_url") ?? "")).toMatch(/^echo é+$/);
+      expect(marks.at(-2)?.kind).toBe("D");
+    });
+  },
+);
 
 describe("bash history rules", () => {
   it("sends no history line for commands the user's history rules drop", async () => {
@@ -151,7 +158,7 @@ describe("bash history rules", () => {
   });
 });
 
-describe.runIf(AUTOSUGGESTIONS)("zsh with zsh-autosuggestions", () => {
+describe.runIf(SHELLS.zsh && AUTOSUGGESTIONS)("zsh with zsh-autosuggestions", () => {
   it("reports the plugin, and none after it is disabled", async () => {
     const session = await startShell("zsh", `source ${AUTOSUGGESTIONS}`);
     const first = await session.waitFor((all) => tagged(all, "A").length === 1);
@@ -173,6 +180,7 @@ describe.runIf(SHELLS.fish)("fish tagged markers", () => {
   });
 });
 
+if (!SHELLS.zsh) console.info("shellIntegration.pty: zsh not installed; skipped");
 if (!AUTOSUGGESTIONS)
   console.info("shellIntegration.pty: zsh-autosuggestions not installed; skipped");
 if (!SHELLS.fish) console.info("shellIntegration.pty: fish not installed; skipped");

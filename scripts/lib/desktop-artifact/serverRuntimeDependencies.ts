@@ -1,8 +1,7 @@
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/process";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 import { BuildArch, BuildPlatform, commandOutputOptions, runCommand } from "./shared.ts";
-import { shellOptionForPlatform } from "./platform.ts";
 import { stagedServerNpmInstallArgs } from "./crossArch.ts";
 import type { CopilotPackagingMode } from "../../../apps/desktop/scripts/copilotRuntimePackaging.cjs";
 
@@ -76,13 +75,12 @@ export const installStagedServerDependencies = Effect.fn("installStagedServerDep
     // symlinking them, for the same electron-builder reason. Cross builds select
     // the target's optional platform packages (see stagedServerNpmInstallArgs).
     yield* runCommand(
-      ChildProcess.make(
+      makeShellSafeCommand(
         "npm",
         stagedServerNpmInstallArgs({ platform: input.platform, arch: input.arch }),
         {
           cwd: input.stageServerDir,
           ...commandOutputOptions(input.verbose),
-          shell: shellOptionForPlatform(input.platform),
         },
       ),
     );
@@ -97,7 +95,7 @@ export const installStagedServerDependencies = Effect.fn("installStagedServerDep
         JSON.stringify({ name: "bigbud-copilot-bridge", private: true }),
       );
       yield* runCommand(
-        ChildProcess.make(
+        makeShellSafeCommand(
           "npm",
           [
             "install",
@@ -112,7 +110,6 @@ export const installStagedServerDependencies = Effect.fn("installStagedServerDep
             // Isolate --force: applying it to the full tree can pull every OS's optional binaries.
             cwd: isolated,
             ...commandOutputOptions(input.verbose),
-            shell: shellOptionForPlatform(input.platform),
           },
         ),
       );

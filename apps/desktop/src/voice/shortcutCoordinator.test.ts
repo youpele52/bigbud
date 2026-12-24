@@ -140,7 +140,7 @@ describe("device shortcut registration", () => {
   });
   it("keeps stock conflicts after an empty context and navigation", async () => {
     const { coordinator, brokers, save } = fixture();
-    const stockConflict = { ...enabled, shortcut: "Command+B" };
+    const stockConflict = { ...enabled, shortcut: "CmdOrCtrl+B" };
     coordinator.context([], 1);
     await expect(coordinator.configure(stockConflict, save)).rejects.toThrow("sidebar.toggle");
     coordinator.navigate();
