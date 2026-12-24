@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./appIcon": "./src/appIcon.ts",
+    "./changelog": "./src/changelog.ts",
     "./clock": "./src/clock.ts",
     "./voiceReadback": "./src/voiceReadback.ts",
     "./voiceLevel": "./src/voiceLevel.ts",

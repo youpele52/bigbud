@@ -29,6 +29,8 @@ import { useStore } from "../stores/main";
 import { ServerStateBootstrap } from "./-__root.bootstrap";
 import { EventRouter } from "./-__root.logic";
 import { WelcomeTourDialog } from "../components/welcome-tour/WelcomeTourDialog";
+import { WhatsNewCoordinator } from "../components/whats-new/WhatsNewCoordinator";
+import { WhatsNewDialog } from "../components/whats-new/WhatsNewDialog";
 import { ComputerUseStartupRepairCoordinator } from "../components/computer-use/ComputerUseStartupRepairCoordinator";
 import { DatabaseCompactionCoordinator } from "../components/settings/DatabaseCompactionCoordinator";
 import { MaintenanceCoordinator } from "../components/maintenance/MaintenanceCoordinator";
@@ -163,6 +165,8 @@ export function RootRouteView() {
             </div>
 
             <WelcomeTourDialog />
+            <WhatsNewDialog />
+            {hasLoadedServerConfig ? <WhatsNewCoordinator /> : null}
             {hasLoadedServerConfig ? <ComputerUseStartupRepairCoordinator /> : null}
             {hasLoadedServerConfig ? <DatabaseCompactionCoordinator /> : null}
           </>

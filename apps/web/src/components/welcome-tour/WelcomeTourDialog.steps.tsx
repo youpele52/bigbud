@@ -1,5 +1,3 @@
-import { GREETING_NAME_MAX_LENGTH } from "@bigbud/contracts/core/settings.greeting.ts";
-
 import {
   AGENT_ACCESS_PROMPT_DESCRIPTION,
   AGENT_ACCESS_PROMPT_TITLE,
@@ -8,12 +6,9 @@ import {
   FILE_ACCESS_PROMPT_DESCRIPTION,
   FILE_ACCESS_PROMPT_TITLE,
 } from "../file-access/FileAccessLevelChoice";
-import {
-  GREETING_NAME_DESCRIPTION,
-  GREETING_NAME_TITLE,
-} from "../settings/GeneralSettingsGreetingName";
+import { GREETING_NAME_DESCRIPTION } from "../settings/GeneralSettingsGreetingName";
 import type { useGreetingNameDraft } from "../settings/GeneralSettingsGreetingName.hooks";
-import { Input } from "../ui/input";
+import { GREETING_NAME_TITLE, GreetingNameInput } from "../settings/GreetingNameInput";
 import type { WelcomeTourStep } from "./WelcomeTourDialog.logic";
 
 export const WELCOME_TOUR_STEP_COPY: Record<
@@ -47,21 +42,6 @@ export function WelcomeTourNameStep({
   onSubmit: () => void;
 }) {
   return (
-    <Input
-      aria-label={GREETING_NAME_TITLE}
-      data-welcome-autofocus
-      placeholder="Name or nickname"
-      maxLength={GREETING_NAME_MAX_LENGTH}
-      value={greetingName.draft}
-      disabled={greetingName.saving}
-      aria-busy={greetingName.saving}
-      onChange={(event) => greetingName.setDraft(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          onSubmit();
-        }
-      }}
-    />
+    <GreetingNameInput greetingName={greetingName} onSubmit={onSubmit} data-welcome-autofocus />
   );
 }

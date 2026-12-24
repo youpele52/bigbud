@@ -2,6 +2,10 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      // The build embeds release notes extracted from the changelog.
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/CHANGELOG.md"],
+    },
     "dev": {
       "persistent": true,
     },
