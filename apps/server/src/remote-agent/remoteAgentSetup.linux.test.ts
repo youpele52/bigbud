@@ -121,7 +121,7 @@ describe.runIf(enabled)("real Linux remote agent setup with production registry 
               return next;
             });
           await expect(
-            coordinator.prepareForAdmission(target, "after-preparation"),
+            coordinator.prepareManualForAdmission(target, "after-preparation"),
           ).rejects.toThrow("Invalid registry transition revision.");
           const interrupted = await control.registry.read();
           expect(interrupted.launches[0]?.phase).toBe("spawn-uncertain");
@@ -132,7 +132,10 @@ describe.runIf(enabled)("real Linux remote agent setup with production registry 
           previousEpoch = (await fixture.run(`cat '${runtime.statePath}/epoch'`)).trim();
         }
         // The real store still enforces exactly one revision for every successful publication.
-        await coordinator.prepareForAdmission(target, "after-preparation");
+        const preparation = await coordinator.prepareManualForAdmission(
+          target,
+          "after-preparation",
+        );
         expect(metadataLoads).toBe(scenario === "fresh" ? 1 : 2);
         expect(launches).toBe(1);
         const ready = await control.registry.read();
@@ -142,7 +145,7 @@ describe.runIf(enabled)("real Linux remote agent setup with production registry 
         expect(ready.updates[0]?.phase).toBe("ready-for-reconnect");
         const preparedEpoch = ready.launches[0]?.epoch;
         if (previousEpoch) expect(preparedEpoch).toBe(previousEpoch);
-        const result = await admission.fresh(target, "after-preparation");
+        const result = await admission.fresh(target, "after-preparation", preparation);
         expect(result.state.current).toBe(ready.pending);
         const binding = await admission.resolveBinding(target);
         expect(binding?.expectedEpoch).toBe(preparedEpoch);
