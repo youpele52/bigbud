@@ -58,29 +58,41 @@ Press `Cmd + W` / `Ctrl + W` to close the active right-panel tab.
 
 **Search** — Find anything fast:
 
-- `Cmd + F` / `Ctrl + F` — Search across your threads
+- `Cmd + F` / `Ctrl + F` — Search threads, projects, terminal output and files
 - `Cmd + P` / `Ctrl + P` — Search files, folders, and commands
 
 ### 6. Keyboard shortcuts
 
-| macOS                                 | Windows/Linux                           | action                         |
-| ------------------------------------- | --------------------------------------- | ------------------------------ |
-| `Cmd + B`                             | `Ctrl + B`                              | toggle sidebar                 |
-| `Cmd + T`                             | `Ctrl + T`                              | open right side panel switcher |
-| `Cmd + N`                             | `Ctrl + N`                              | new thread                     |
-| `Cmd + ,`                             | `Ctrl + ,`                              | open settings                  |
-| `Cmd + F`                             | `Ctrl + F`                              | search threads                 |
-| `Cmd + P`                             | `Ctrl + P`                              | search files & commands        |
-| `Cmd + J`                             | `Ctrl + J`                              | toggle terminal                |
-| `Cmd + Shift + G`                     | `Ctrl + Shift + G`                      | toggle diff bar                |
-| `Cmd + Shift + B`                     | `Ctrl + Shift + B`                      | toggle browser panel           |
-| `Cmd + Shift + E`                     | `Ctrl + Shift + E`                      | toggle files panel             |
-| `Cmd + Alt + N`                       | `Ctrl + Alt + N`                        | new local thread               |
-| `Cmd + Shift + N`                     | `Ctrl + Shift + N`                      | toggle notes                   |
-| `Cmd + O`                             | `Ctrl + O`                              | open project picker            |
-| `Cmd + Shift + O`                     | `Ctrl + Shift + O`                      | open in favorite editor        |
-| `Cmd + W`                             | `Ctrl + W`                              | close active right panel tab   |
-| `Cmd + Shift + [` / `Cmd + Shift + ]` | `Ctrl + Shift + [` / `Ctrl + Shift + ]` | previous / next thread         |
+| macOS                                 | Windows/Linux                           | action                                              |
+| ------------------------------------- | --------------------------------------- | --------------------------------------------------- |
+| `Cmd + N`                             | `Ctrl + N`                              | new thread                                          |
+| `Cmd + Option + N`                    | `Ctrl + Alt + N`                        | new local thread                                    |
+| `Cmd + L`                             | `Ctrl + L`                              | focus the chat box                                  |
+| `Esc` twice                           | `Esc` twice                             | stop the running chat                               |
+| `Option + V`                          | `Alt + V`                               | voice dictation (once enabled)                      |
+| `Cmd + Shift + [` / `Cmd + Shift + ]` | `Ctrl + Shift + [` / `Ctrl + Shift + ]` | previous / next thread                              |
+| `Cmd + 1` … `Cmd + 9`                 | `Ctrl + 1` … `Ctrl + 9`                 | jump to one of the first 9 threads                  |
+| `Cmd + F`                             | `Ctrl + F`                              | search threads, projects, terminal output and files |
+| `Cmd + P`                             | `Ctrl + P`                              | search files & commands                             |
+| `Cmd + B`                             | `Ctrl + B`                              | toggle sidebar                                      |
+| `Cmd + Option + B`                    | `Ctrl + Alt + B`                        | toggle right side panel                             |
+| `Cmd + T`                             | `Ctrl + T`                              | open right side panel switcher                      |
+| `Cmd + W`                             | `Ctrl + W`                              | close active right panel tab                        |
+| `Cmd + G`                             | `Ctrl + G`                              | toggle Git panel                                    |
+| `Cmd + Shift + G`                     | `Ctrl + Shift + G`                      | toggle diff bar                                     |
+| `Cmd + Shift + B`                     | `Ctrl + Shift + B`                      | toggle browser panel                                |
+| `Cmd + Shift + E`                     | `Ctrl + Shift + E`                      | toggle files panel                                  |
+| `Cmd + Shift + N`                     | `Ctrl + Shift + N`                      | toggle notes                                        |
+| `Cmd + Shift + S`                     | `Ctrl + Shift + S`                      | toggle Sidecar                                      |
+| `Cmd + Shift + T`                     | `Ctrl + Shift + T`                      | toggle Tasks                                        |
+| `Cmd + J`                             | `Ctrl + J`                              | toggle terminal                                     |
+| `Cmd + Shift + J`                     | `Ctrl + Shift + J`                      | toggle terminal panel                               |
+| `Cmd + D`                             | `Ctrl + D`                              | split terminal right (terminal focused)             |
+| `Cmd + Shift + D`                     | `Ctrl + Shift + D`                      | split terminal down (terminal focused)              |
+| `→` or `Tab`                          | `→` or `Tab`                            | accept the suggested terminal command               |
+| `Cmd + O`                             | `Ctrl + O`                              | open project picker                                 |
+| `Cmd + Shift + O`                     | `Ctrl + Shift + O`                      | open in favorite editor                             |
+| `Cmd + ,`                             | `Ctrl + ,`                              | open settings                                       |
 
 Defaults depend on focus: inside a terminal, `Cmd/Ctrl + N` creates a terminal tab, `Cmd/Ctrl + F` searches terminal output, and `Cmd/Ctrl + W` closes the terminal. Existing custom keybindings may differ. See the [full keybinding configuration reference](https://github.com/youpele52/bigbud/blob/main/docs/KEYBINDINGS.md).
 

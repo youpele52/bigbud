@@ -137,27 +137,35 @@ Key server files:
 
 ## Keybindings
 
-Default keybindings (defined in `apps/server/src/keybindings/keybindings.ts`):
+Default keybindings (defined in `packages/shared/src/keybindings.defaults.ts`):
 
-| Shortcut                      | Action                                                                 |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `mod+j`                       | Toggle terminal                                                        |
-| `mod+b`                       | Toggle sidebar                                                         |
-| `mod+,`                       | Toggle settings                                                        |
-| `mod+f`                       | Toggle search                                                          |
-| `mod+shift+g`                 | Toggle diff bar (when terminal is not focused)                         |
-| `mod+d`                       | Split terminal right (when terminal is focused)                        |
-| `mod+shift+d`                 | Split terminal bottom (when terminal is focused)                       |
-| `mod+shift+b`                 | Toggle browser panel (when terminal is not focused)                    |
-| `mod+shift+e`                 | Toggle files panel (when terminal is not focused)                      |
-| `mod+p`                       | Toggle command palette                                                 |
-| `mod+n`                       | New chat (when terminal not focused) / new terminal tab (when focused) |
-| `mod+alt+n`                   | New local chat (when terminal is not focused)                          |
-| `mod+shift+n`                 | Toggle notes (when terminal is not focused)                            |
-| `mod+o`                       | Open project picker (when terminal is not focused)                     |
-| `mod+shift+o`                 | Open in favorite editor (when terminal is not focused)                 |
-| `mod+shift+[` / `mod+shift+]` | Navigate previous/next thread                                          |
-| `mod+1` ... `mod+9`           | Jump to the first 9 visible thread slots in the sidebar                |
+| Shortcut                      | Action                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `mod+j`                       | Toggle terminal (outside the terminal, or on macOS)                          |
+| `mod+shift+j`                 | Toggle terminal panel                                                        |
+| `mod+b`                       | Toggle sidebar (outside the terminal, or on macOS)                           |
+| `mod+,`                       | Toggle settings                                                              |
+| `mod+f`                       | Toggle search (outside the terminal) / find in terminal (when focused)       |
+| `mod+d`                       | Split terminal right (when terminal is focused)                              |
+| `mod+shift+d`                 | Split terminal bottom (when terminal is focused)                             |
+| `mod+w`                       | Close right-panel tab (outside the terminal) / close terminal (when focused) |
+| `mod+g`                       | Toggle Git panel (outside the terminal, or on macOS)                         |
+| `mod+shift+g`                 | Toggle diff bar                                                              |
+| `mod+shift+b`                 | Toggle browser panel                                                         |
+| `mod+shift+e`                 | Toggle files panel                                                           |
+| `alt+mod+b`                   | Toggle right panel (outside the terminal, or on macOS)                       |
+| `mod+t`                       | Open right-panel switcher (outside the terminal, or on macOS)                |
+| `mod+p`                       | Toggle command palette (outside the terminal, or on macOS)                   |
+| `mod+l`                       | Focus chat composer (outside the terminal, or on macOS)                      |
+| `mod+n`                       | New chat (outside the terminal) / new terminal tab (when focused)            |
+| `mod+alt+n`                   | New local chat (outside the terminal)                                        |
+| `mod+shift+n`                 | Toggle notes                                                                 |
+| `mod+shift+s`                 | Toggle Sidecar                                                               |
+| `mod+shift+t`                 | Toggle Tasks/Plan card                                                       |
+| `mod+o`                       | Open project picker (outside the terminal, or on macOS)                      |
+| `mod+shift+o`                 | Open in favorite editor                                                      |
+| `mod+shift+[` / `mod+shift+]` | Navigate previous/next thread                                                |
+| `mod+1` ... `mod+9`           | Jump to the first 9 visible thread slots in the sidebar                      |
 
 `mod` resolves to `Cmd` on macOS and `Ctrl` on Windows/Linux. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md) for the complete current defaults and configuration rules.
 

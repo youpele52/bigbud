@@ -63,6 +63,29 @@ Global Hold requires reliable release evidence. macOS and Windows use native reg
 
 The authoritative defaults are [`DEFAULT_KEYBINDINGS`](../packages/shared/src/keybindings.defaults.ts). Existing user overrides can differ from these defaults.
 
+## Built-in keys
+
+These keys are fixed and cannot be changed through `keybindings.json`.
+
+| Where                 | Keys                                                                       | Action                                                                       |
+| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Terminal              | `→` or `Tab`                                                               | Accept the shown command suggestion. Without one, the key goes to the shell. |
+| Terminal              | `Ctrl+L`; also `Cmd+K` on macOS                                            | Clear the terminal                                                           |
+| Terminal              | `Shift+Enter`                                                              | Insert a new line                                                            |
+| Terminal              | `Option+←` / `Option+→` on macOS; `Ctrl` or `Alt` with `←` / `→` elsewhere | Move by word                                                                 |
+| Terminal              | `Cmd+←` / `Cmd+→` (macOS only)                                             | Move to the start or end of the line                                         |
+| Terminal              | `Cmd+Backspace` (macOS only)                                               | Delete to the start of the line                                              |
+| Chat composer         | `Enter`                                                                    | Send, or choose the highlighted menu item                                    |
+| Chat composer         | `Shift+Enter`                                                              | Insert a new line                                                            |
+| Chat composer         | `Shift+Tab`                                                                | Toggle plan mode                                                             |
+| Desktop browser panel | `mod+r`                                                                    | Reload the page                                                              |
+| Desktop browser panel | `mod+shift+r`                                                              | Reload and ignore the cache                                                  |
+| Desktop browser panel | `mod+shift+c`                                                              | Toggle the browser menu                                                      |
+| Browser annotation    | `mod+enter`                                                                | Send the annotation                                                          |
+| Browser annotation    | `Esc`                                                                      | Cancel the annotation                                                        |
+| Desktop window        | `mod+=` / `mod+-` / `mod+0`                                                | Zoom in, zoom out, or return to actual size                                  |
+| Sidebar threads       | `mod`-click / `Shift`-click                                                | Select several threads, or a range                                           |
+
 ## Double Escape to stop
 
 While the main chat, a side chat, or the compact assistant window shows its Stop button, pressing `Esc` twice within 500 ms stops the thread exactly like clicking Stop, including the confirmation when background subagents are running. A hint appears, and is announced to screen readers, after the first press. This gesture is built in and not configurable through `keybindings.json`; Automations composers and settings do not use it.
