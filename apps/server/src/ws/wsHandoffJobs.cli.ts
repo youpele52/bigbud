@@ -15,7 +15,7 @@ import {
   safeUnlink,
   writeTempFile,
 } from "../git/Layers/CodexTextGeneration.helpers.ts";
-import { normalizeCliError, toJsonSchemaObject } from "../git/Utils.ts";
+import { closeJsonSchemaObjects, normalizeCliError, toJsonSchemaObject } from "../git/Utils.ts";
 import { getClaudeModelCapabilities } from "../provider/Layers/Claude/Provider.ts";
 import { shouldEnableCodexCliFastMode } from "../provider/Layers/Codex/Provider.cliOptions.ts";
 import type { ProjectionSnapshotQueryShape } from "../orchestration/Services/ProjectionSnapshotQuery.ts";
@@ -179,7 +179,8 @@ export function generateCodexHandoff(
         deps.fileSystem,
         "generateThreadHandoff",
         "codex-handoff-schema",
-        JSON.stringify(toJsonSchemaObject(HandoffOutputSchema)),
+        // OpenAI strict output refuses an open object schema.
+        JSON.stringify(closeJsonSchemaObjects(toJsonSchemaObject(HandoffOutputSchema))),
       );
       const outputPath = yield* writeTempFile(
         deps.fileSystem,

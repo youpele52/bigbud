@@ -37,6 +37,12 @@ function makeFakeCodexBinary(
         "    shift",
         "    continue",
         "  fi",
+        '  if [ "$1" = "--output-schema" ]; then',
+        "    shift",
+        `    cp "$1" "${dir}/schema.json"`,
+        "    shift",
+        "    continue",
+        "  fi",
         '  if [ "$1" = "--output-last-message" ]; then',
         "    shift",
         '    output_path="$1"',
@@ -110,6 +116,9 @@ it.layer(HandoffCliTestLayer)("generateCodexHandoff", (it) => {
         );
 
         expect(markdown).toBe("# Handoff\n\nBody");
+        // Codex strict structured output needs a closed object schema.
+        const schema = JSON.parse(yield* fileSystem.readFileString(`${tempDir}/schema.json`));
+        expect(schema.additionalProperties).toBe(false);
       }),
     ),
   );
