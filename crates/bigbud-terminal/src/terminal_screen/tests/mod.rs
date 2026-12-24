@@ -13,5 +13,6 @@ mod goldens;
 mod model;
 mod random;
 mod scanner;
+mod shell_marks;
 
 pub(super) use dump::{Dump, dump};

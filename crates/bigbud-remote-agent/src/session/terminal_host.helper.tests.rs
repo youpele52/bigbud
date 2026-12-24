@@ -171,6 +171,10 @@ fn exact_binding_managed_create_and_denied_eviction_preserve_first_shell() {
             ..second.clone()
         },
         v1::PtyCreateRequest {
+            shell_integration: Some(Default::default()),
+            ..second.clone()
+        },
+        v1::PtyCreateRequest {
             lifecycle_managed: false,
             ..second.clone()
         },

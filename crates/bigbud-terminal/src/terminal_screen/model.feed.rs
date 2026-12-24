@@ -287,6 +287,7 @@ impl Feeder<'_> {
     }
 
     fn osc(&mut self, payload: &[u8], truncated: bool) {
+        self.tracker.shell_marks.observe(payload, truncated);
         let Some(link) = payload.strip_prefix(b"8;") else {
             query::color_queries(payload, &mut self.queries);
             return;

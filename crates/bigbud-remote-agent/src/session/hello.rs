@@ -37,6 +37,15 @@ impl AgentSession {
         } else {
             let mut capabilities = self.base_capabilities();
             capabilities.extend(self.lifecycle_capabilities());
+            // The local desktop host never offers shell integration, on any OS (Windows keeps
+            // every `terminal.*` capability above); `pty_create` also ignores it for local launches.
+            if self
+                .terminal_host
+                .as_ref()
+                .is_some_and(|host| host.local_desktop_host())
+            {
+                capabilities.retain(|cap| cap.name != crate::SHELL_INTEGRATION_CAPABILITY);
+            }
             #[cfg(windows)]
             if self.terminal_host.is_some() {
                 capabilities.retain(|cap| {
@@ -100,6 +109,8 @@ impl AgentSession {
             ("service.lease", 1),
             // Agent hooks for this host's PTYs (terminal agent hooks plan, Phase 3).
             (crate::AGENT_STATUS_CAPABILITY, 1),
+            // Markers without hooks (terminal command suggestions plan, Phase 6b).
+            (crate::SHELL_INTEGRATION_CAPABILITY, 1),
         ]
         .into_iter()
         .filter(|(name, _)| {
@@ -114,6 +125,7 @@ impl AgentSession {
                         | "transfer.delta"
                         | "transfer.exact-tree-cleanup"
                         | crate::AGENT_STATUS_CAPABILITY
+                        | crate::SHELL_INTEGRATION_CAPABILITY
                 ))
                 && (*name != "terminal.paste-staging" || self.has_paste_staging())
                 && (*name != "os-index.search" || self.has_os_index())
@@ -167,3 +179,7 @@ impl AgentSession {
         .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "hello.tests.rs"]
+mod tests;

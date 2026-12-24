@@ -4,6 +4,9 @@
 //! owner (reducer and authenticated ingress), a private launch broker for the shell wrappers,
 //! and a poll thread that turns reduced snapshots into `TerminalAgentStatus` frames for the
 //! PTY's subscribers. Observation failures never affect the PTY itself.
+//!
+//! A marker-only PTY (`terminal.shell-integration` 1.0) shares the private directory for its
+//! files but never starts or touches this runtime.
 #[path = "terminal_hook_remote.broker.rs"]
 mod broker;
 #[path = "terminal_hook_remote.files.rs"]
@@ -37,6 +40,7 @@ pub(crate) struct Runtime {
     next: u64,
 }
 
+static PRIVATE_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
 static RUNTIME: OnceLock<Option<Arc<Mutex<Runtime>>>> = OnceLock::new();
 static SINK: Mutex<Option<StatusSink>> = Mutex::new(None);
 
@@ -66,10 +70,15 @@ fn runtime_dir() -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
+/// This process's owner-only directory, created once for hook and marker-only panes alike.
+fn private_dir() -> Option<&'static PathBuf> {
+    PRIVATE_DIR.get_or_init(|| runtime_dir().ok()).as_ref()
+}
+
 fn runtime() -> Option<Arc<Mutex<Runtime>>> {
     RUNTIME
         .get_or_init(|| {
-            let dir = runtime_dir().ok()?;
+            let dir = private_dir()?.clone();
             let owner = HookOwner::bind(&dir.join("c")).ok()?;
             let runtime = Arc::new(Mutex::new(Runtime {
                 dir: dir.clone(),
@@ -124,6 +133,17 @@ pub fn prepare_pane(
         },
     );
     Some(env)
+}
+
+/// Extra environment for a marker-only PTY, or `None` to launch it uninstrumented. Installs the
+/// files and sets only the marker variables: no hook owner, broker, launch token or pane slot,
+/// so there is nothing to release and no upgrade to inhibit.
+pub fn prepare_markers(
+    integration: &v1::TerminalShellIntegration,
+    base: &HashMap<String, String>,
+) -> Option<Vec<(String, String)>> {
+    let dir = files::install(private_dir()?, &integration.files).ok()?;
+    files::marker_environment(&dir, base)
 }
 
 /// The upgrading supervisor holds the frozen session through exec, excluding PTY creation.

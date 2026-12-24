@@ -16,6 +16,9 @@ pub mod terminal_hook_relay;
 pub mod terminal_hook_remote;
 /// Agent hooks for this host's PTYs; also named on non-Unix hosts, where it is never advertised.
 pub const AGENT_STATUS_CAPABILITY: &str = "terminal.agent-status";
+/// bigbud shell markers without agent hooks (`PtyCreateRequest.shell_integration`). Advertised
+/// only by managed Unix remote agents: never by the terminal helper or the local desktop host.
+pub const SHELL_INTEGRATION_CAPABILITY: &str = "terminal.shell-integration";
 pub use bigbud_terminal::terminal_policy;
 
 pub use bigbud_terminal::terminal_screen;

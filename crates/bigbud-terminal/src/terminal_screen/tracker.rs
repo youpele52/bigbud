@@ -10,10 +10,13 @@ use super::marks::{MarkKind, Marks, Window};
 mod charsets;
 #[path = "tracker.sgr.rs"]
 mod sgr;
+#[path = "tracker.shell_marks.rs"]
+mod shell_marks;
 #[path = "tracker.tabs.rs"]
 mod tabs;
 pub(crate) use charsets::{Charset, Charsets};
 pub(crate) use sgr::{apply_sgr, extras_codes};
+pub(crate) use shell_marks::ShellMarks;
 
 /// Kitty keyboard stacks are bounded; the oldest entry is evicted when full.
 const KITTY_STACK_CAP: usize = 32;
@@ -67,6 +70,8 @@ pub(crate) struct Tracker {
     /// Per-screen tab stops once HTS or TBC changed them (see `tracker.tabs.rs`).
     pub(crate) tab_stops: [Option<Vec<bool>>; 2],
     pub(crate) marks: Marks,
+    /// The last tagged bigbud shell marker and prompt folder (see `tracker.shell_marks.rs`).
+    pub(crate) shell_marks: ShellMarks,
     /// The model was rebuilt from a ring that did not start at a reset boundary.
     pub(crate) partial: bool,
 }
@@ -90,6 +95,7 @@ impl Default for Tracker {
             saved: [SavedState::default(); 2],
             tab_stops: [None, None],
             marks: Marks::default(),
+            shell_marks: ShellMarks::default(),
             partial: false,
         }
     }

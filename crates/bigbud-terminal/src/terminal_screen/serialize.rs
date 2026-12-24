@@ -170,6 +170,8 @@ pub(crate) fn serialize(
         );
     }
     state::write_active(&mut suffix, &active, &tracker, cols, &mut charsets);
+    // xterm.js ignores OSC 133, so restored pixels are unchanged; bigbud's view reads it.
+    tracker.shell_marks.write_restored(&mut suffix);
 
     // Drop the oldest scrollback rows until both caps hold; never the visible rows.
     let fixed_bytes = prefix.len() + suffix.len();

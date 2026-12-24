@@ -131,7 +131,7 @@ impl ScreenModel {
 
     /// Heap held by the lines, their joined characters and unfinished sequences.
     pub fn estimated_bytes(&self) -> usize {
-        self.screen.heap_bytes() + self.scanner.held_bytes()
+        self.screen.heap_bytes() + self.scanner.held_bytes() + self.tracker.shell_marks.heap_bytes()
     }
 
     pub fn query_reply(&self, query: &DetectedQuery, context: &ReplyContext) -> Option<Vec<u8>> {

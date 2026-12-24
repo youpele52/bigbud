@@ -48,6 +48,30 @@ pub(super) fn corpus() -> Vec<Fixture> {
             },
         },
         Fixture {
+            name: "bigbud_shell_marks",
+            cols: 30,
+            rows: 3,
+            scrollback: 100,
+            steps: vec![feed(concat!(
+                "\x1b]133;A;bb=1;native=none;cwd_url=/work/my%20app;cwd_full=1\x07$ ls\r\n",
+                "\x1b]133;C;bb=1;cmdline_url=ls;cmdline_full=1\x07a.txt\r\n",
+                "\x1b]133;D;0\x07\x1b]133;A;bb=1;native=none\x07$ ",
+            ))],
+            exclusions: &[],
+            expect: |dump, model, out| {
+                check_text(dump, 0, "$ ls", out);
+                check_text(dump, 1, "a.txt", out);
+                check_text(dump, 2, "$", out);
+                let mut restored = String::new();
+                model.tracker.shell_marks.write_restored(&mut restored);
+                check(
+                    restored == "\x1b]133;A;bb=1;restored=1\x07",
+                    "prompt without a full folder restores without one",
+                    out,
+                );
+            },
+        },
+        Fixture {
             name: "dec2026_synchronized_output",
             cols: 20,
             rows: 2,

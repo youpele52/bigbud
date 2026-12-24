@@ -77,6 +77,7 @@ pub(super) fn helper_create_allowed(request: &v1::PtyCreateRequest) -> bool {
         && request.request_digest.len() == 32
         && !request.local_launch
         && request.agent_hooks.is_none()
+        && request.shell_integration.is_none()
         && request.evict_pty_id.is_empty()
         && !request.spool
 }
@@ -95,6 +96,7 @@ impl HostLifecycle {
                     && request.lifecycle_managed
                     && !request.spool
                     && request.agent_hooks.is_none()
+                    && request.shell_integration.is_none()
                     && !request.pty_id.is_empty()
                     && request.pty_id.len() <= 256
                     && request.pty_id.bytes().all(|b| (b' '..=b'~').contains(&b))
@@ -330,6 +332,14 @@ fn windows_terminal_desktop_role_rejects_nonlocal_creates_and_general_commands()
     }));
     assert!(!create(v1::PtyCreateRequest {
         profile_launch: false,
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        agent_hooks: Some(Default::default()),
+        ..local.clone()
+    }));
+    assert!(!create(v1::PtyCreateRequest {
+        shell_integration: Some(Default::default()),
         ..local.clone()
     }));
     assert!(!create(v1::PtyCreateRequest {

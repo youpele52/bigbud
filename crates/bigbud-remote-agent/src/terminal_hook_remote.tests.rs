@@ -194,3 +194,49 @@ fn same_pid_upgrade_gets_a_fresh_socket_directory() -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn a_marker_only_pane_never_starts_or_registers_with_the_hook_runtime() -> std::io::Result<()> {
+    let _serial = SINK_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let panes = |runtime: Option<&Option<Arc<Mutex<Runtime>>>>| {
+        runtime
+            .cloned()
+            .flatten()
+            .and_then(|runtime| runtime.lock().ok().map(|r| (r.panes.len(), r.by_pty.len())))
+    };
+    let before = panes(RUNTIME.get());
+    let integration = v1::TerminalShellIntegration {
+        files: hooks().files,
+    };
+    let env: HashMap<_, _> = prepare_markers(&integration, &HashMap::new())
+        .ok_or_else(|| std::io::Error::other("markers not prepared"))?
+        .into_iter()
+        .collect();
+    let dir = env
+        .get("BIGBUD_SHELL_INTEGRATION_DIR")
+        .map(PathBuf::from)
+        .ok_or_else(|| std::io::Error::other("missing integration directory"))?;
+    if std::fs::read_to_string(dir.join("bash/bigbud.bash"))? != format!("# {}", dir.display()) {
+        return Err(std::io::Error::other(
+            "files not installed with the directory",
+        ));
+    }
+    if dir.parent() != private_dir().map(PathBuf::as_path) {
+        return Err(std::io::Error::other(
+            "installed outside the private directory",
+        ));
+    }
+    if env.keys().any(|name| name.starts_with("BIGBUD_TERMINAL_")) {
+        return Err(std::io::Error::other(
+            "marker pane got hook or launch variables",
+        ));
+    }
+    if panes(RUNTIME.get()) != before {
+        return Err(std::io::Error::other(
+            "marker pane touched the hook runtime",
+        ));
+    }
+    Ok(())
+}
