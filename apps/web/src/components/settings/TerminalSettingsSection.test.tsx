@@ -12,7 +12,7 @@ vi.mock("../../hooks/useSettings", () => ({
 import { TerminalSettingsSection } from "./TerminalSettingsSection";
 
 describe("terminal settings order", () => {
-  it("groups the Terminal page into appearance, shell, running terminals, scrolling, paste and agent activity", () => {
+  it("groups the Terminal page into appearance, shell, command suggestions, running terminals, scrolling, paste and agent activity", () => {
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <TerminalSettingsSection />
@@ -24,6 +24,7 @@ describe("terminal settings order", () => {
     expect(sectionTitles).toEqual([
       "Appearance",
       "Shell",
+      "Command suggestions",
       "Running terminals",
       "Scrolling",
       "Paste",
@@ -39,7 +40,9 @@ describe("terminal settings order", () => {
       "Predictive typing",
       "Terminal GPU rendering",
       "Default shell profile",
-      "Terminal history suggestions",
+      "Command suggestions from history",
+      "When your shell shows its own suggestions",
+      "AI command suggestions",
       "Run terminals in the background host (preview)",
       "Keep terminals running after quitting",
       "Terminal scroll speed",

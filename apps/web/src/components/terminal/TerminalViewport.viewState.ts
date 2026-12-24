@@ -90,10 +90,31 @@ export function useTerminalViewSettings(
     terminalLigatures,
     terminalInlineImages,
     terminalPredictiveTyping,
+    terminalCommandHistorySuggestions,
+    terminalCommandSuggestionsWithShellSuggestions,
+    terminalCommandAiSuggestions,
+    textGenerationProvider,
+    textGenerationModel,
   } = settings;
   useEffect(() => {
     viewRef.current?.prediction.setEnabled(terminalPredictiveTyping);
   }, [viewRef, terminalPredictiveTyping]);
+  useEffect(() => {
+    viewRef.current?.suggestion.setSettings({
+      terminalCommandHistorySuggestions,
+      terminalCommandSuggestionsWithShellSuggestions,
+      terminalCommandAiSuggestions,
+      textGenerationProvider,
+      textGenerationModel,
+    });
+  }, [
+    viewRef,
+    terminalCommandHistorySuggestions,
+    terminalCommandSuggestionsWithShellSuggestions,
+    terminalCommandAiSuggestions,
+    textGenerationProvider,
+    textGenerationModel,
+  ]);
   useEffect(() => {
     viewRef.current?.renderer.update(terminalGpuAcceleration, visible);
   }, [viewRef, terminalGpuAcceleration, visible]);

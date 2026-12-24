@@ -107,6 +107,10 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     keepOpen: vi.fn(),
     retrySetup: vi.fn(),
     closeDrainingHosts: vi.fn(),
+    commandHistoryList: vi.fn(),
+    commandHistoryRecord: vi.fn(),
+    commandHistoryClear: vi.fn(),
+    commandSuggestionAi: vi.fn(),
   },
   browser: {
     completeCommand: vi.fn(),

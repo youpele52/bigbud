@@ -7,6 +7,8 @@ import {
 } from "./terminalThemes";
 import type { TerminalThemePreference } from "./terminalThemes";
 import { attachTerminalPrediction } from "./TerminalPrediction";
+import { attachTerminalSuggestion, type TerminalSuggestionSettings } from "./TerminalSuggestion";
+import { composeInputObservers } from "./TerminalViewport.inputObservers";
 import { attachTerminalRenderer } from "./TerminalViewport.rendering";
 import { attachTerminalViewportInstrumentation } from "./TerminalViewport.instrumentation";
 import { attachTerminalAddons, type TerminalInteractionSettings } from "./TerminalViewport.addons";
@@ -18,7 +20,11 @@ import type { TerminalRendererState } from "./TerminalRendererController";
 import type { TerminalGpuAcceleration } from "@bigbud/contracts/core/settings.ts";
 
 export interface TerminalViewSettings
-  extends TerminalTypographySettings, TerminalThemePreference, TerminalInteractionSettings {
+  extends
+    TerminalTypographySettings,
+    TerminalThemePreference,
+    TerminalInteractionSettings,
+    TerminalSuggestionSettings {
   readonly terminalGpuAcceleration: TerminalGpuAcceleration;
   readonly visible: boolean;
 }
@@ -89,6 +95,14 @@ export function createTerminalView(input: {
     const prediction = attachTerminalPrediction(terminal);
     created.push(() => prediction.dispose());
     prediction.setEnabled(settings.terminalPredictiveTyping);
+    const suggestion = attachTerminalSuggestion(terminal, {
+      threadId: input.threadId,
+      terminalId: input.terminalId,
+      prediction,
+    });
+    created.push(() => suggestion.dispose());
+    suggestion.setSettings(settings);
+    const inputObservers = composeInputObservers(prediction, suggestion);
     const pipeline = createTerminalOutputPipeline({
       terminal,
       executionTargetId: input.executionTargetId,
@@ -104,7 +118,10 @@ export function createTerminalView(input: {
       fontController,
       pipeline,
       prediction,
+      suggestion,
+      inputObservers,
       dispose() {
+        suggestion.dispose();
         prediction.dispose();
         pipeline.dispose();
         addons.dispose();

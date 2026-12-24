@@ -181,7 +181,7 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
         tuiWheelMultiplier: view.addons.tuiWheelMultiplier,
         onFind: () => openFind(),
         dropPathModeRef: input.dropPathModeRef,
-        prediction: view.prediction,
+        observers: view.inputObservers,
       });
       partialCleanups.add(() => viewInput.dispose());
       const disposeSelection = attachTerminalSelection({

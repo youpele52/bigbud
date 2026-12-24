@@ -15,6 +15,8 @@ export interface TerminalPrediction {
   /** The screen or the delivery path changed: drop every guess. */
   reset(): void;
   setEnabled(enabled: boolean): void;
+  /** Guesses are pending or shown (read-only; command suggestions stay hidden meanwhile). */
+  hasPending(): boolean;
   dispose(): void;
 }
 
@@ -107,6 +109,7 @@ export function attachTerminalPrediction(
     },
     interrupt: () => update(() => engine.interrupt()),
     reset,
+    hasPending: () => engine.pendingCount > 0 || overlay.visible,
     setEnabled(next) {
       if (enabled === next) return;
       enabled = next;

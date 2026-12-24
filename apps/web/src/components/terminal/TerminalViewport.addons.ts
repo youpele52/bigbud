@@ -1,6 +1,7 @@
 import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import type { ITerminalAddon, Terminal } from "@xterm/xterm";
+import type { ProviderKind } from "@bigbud/contracts";
 import type { TerminalLigatures } from "@bigbud/contracts/core/settings.terminal.ts";
 import {
   imageAddonLoader,
@@ -11,6 +12,7 @@ import type { LazyAddonLoader } from "./terminalLazyAddons";
 import { resolveTerminalLigaturesEnabled } from "./terminalLigatures";
 import { activateTerminalUnicodeProvider } from "./terminalUnicodeProvider";
 import { normalizeTerminalTuiMouseWheelMultiplier } from "./terminalTuiWheel";
+import type { TerminalSuggestionSettings } from "./TerminalSuggestion";
 
 /** Interaction preferences applied live, without recreating the emulator or its PTY. */
 export interface TerminalInteractionSettings {
@@ -32,6 +34,24 @@ export function pickTerminalInteractionSettings(
     terminalLigatures: settings.terminalLigatures,
     terminalInlineImages: settings.terminalInlineImages,
     terminalPredictiveTyping: settings.terminalPredictiveTyping,
+  };
+}
+
+export function pickTerminalSuggestionSettings(
+  settings: Omit<TerminalSuggestionSettings, "textGenerationProvider" | "textGenerationModel"> & {
+    readonly textGenerationModelSelection: {
+      readonly provider: ProviderKind;
+      readonly model: string;
+    } | null;
+  },
+): TerminalSuggestionSettings {
+  return {
+    terminalCommandHistorySuggestions: settings.terminalCommandHistorySuggestions,
+    terminalCommandSuggestionsWithShellSuggestions:
+      settings.terminalCommandSuggestionsWithShellSuggestions,
+    terminalCommandAiSuggestions: settings.terminalCommandAiSuggestions,
+    textGenerationProvider: settings.textGenerationModelSelection?.provider ?? null,
+    textGenerationModel: settings.textGenerationModelSelection?.model ?? null,
   };
 }
 

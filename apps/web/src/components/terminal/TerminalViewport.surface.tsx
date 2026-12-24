@@ -13,7 +13,10 @@ import {
 } from "./terminalTypography";
 import { useTerminalKeybindings } from "./TerminalViewport.keybindings";
 import { useTerminalViewportSession } from "./TerminalViewport.session";
-import { pickTerminalInteractionSettings } from "./TerminalViewport.addons";
+import {
+  pickTerminalInteractionSettings,
+  pickTerminalSuggestionSettings,
+} from "./TerminalViewport.addons";
 import { TerminalFindBar } from "./TerminalFindBar";
 import { TerminalViewportStatus } from "./TerminalViewportStatus";
 import { useTerminalResizeRequest } from "./TerminalViewport.resize";
@@ -184,6 +187,7 @@ export function TerminalViewportSurface({
     terminalThemeDark: settings.terminalThemeDark,
     terminalThemeLight: settings.terminalThemeLight,
     ...pickTerminalInteractionSettings(settings),
+    ...pickTerminalSuggestionSettings(settings),
     onSessionExited: handleSessionExited,
     onAddTerminalContext: handleAddTerminalContext,
     onRestorableChange: handleRestorableChange,

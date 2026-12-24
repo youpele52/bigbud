@@ -5,6 +5,7 @@
  * The remote sections live on Settings › Remote; the others on Settings › AI.
  */
 export const SETTINGS_ANCHORS = {
+  textGenerationModel: "text-generation-model",
   searchThisComputer: "search-this-computer",
   fileAccessPermissionLevel: "file-access-permission-level",
   remoteAgents: "remote-agents",

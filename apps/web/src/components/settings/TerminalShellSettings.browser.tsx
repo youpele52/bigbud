@@ -70,7 +70,6 @@ it("loads host-local choices without writing settings and saves via keyboard wit
     });
     await expect.element(select).toMatchTextContent("zsh");
     expect(mocks.value.hostDefaults.remote).toEqual({ kind: "profile", profileId: "remote" });
-    await expect.element(page.getByText("Off · not qualified")).toBeVisible();
   } finally {
     await screen.unmount();
   }

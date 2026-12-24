@@ -77,6 +77,7 @@ describe("GeneralSettingsPanel terminal group", () => {
     expect(terminalSections.map(({ title }) => title)).toEqual([
       "Appearance",
       "Shell",
+      "Command suggestions",
       "Running terminals",
       "Scrolling",
       "Paste",
@@ -104,7 +105,12 @@ describe("GeneralSettingsPanel terminal group", () => {
         "Predictive typing",
         "Terminal GPU rendering",
       ],
-      ["Default shell profile", "Terminal history suggestions"],
+      ["Default shell profile"],
+      [
+        "Command suggestions from history",
+        "When your shell shows its own suggestions",
+        "AI command suggestions",
+      ],
       ["Run terminals in the background host (preview)", "Keep terminals running after quitting"],
       ["Terminal scroll speed", "Terminal fast scroll speed", "Full-screen app scroll speed"],
       ["Largest pasted file", "Clipboard requests from terminal programs"],

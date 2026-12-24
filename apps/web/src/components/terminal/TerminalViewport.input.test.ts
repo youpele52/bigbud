@@ -2,6 +2,7 @@ import type { NativeApi } from "@bigbud/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_BINDINGS } from "../../models/keybindings/keybindings.models.test.helpers";
 import { attachTerminalViewportInput } from "./TerminalViewport.input";
+import type { TerminalSuggestionConnection } from "./TerminalSuggestion";
 import { forgetTerminalLaunch, recordTerminalLaunch } from "../../lib/terminalLaunchBinding";
 import * as launchBindings from "../../lib/terminalLaunchBinding";
 import { useTerminalStateStore } from "../../stores/terminal/terminal.store";
@@ -34,7 +35,15 @@ function keyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
 }
 
 function fixture(acceptsInput = () => true, failWheel = false) {
-  const prediction = { input: vi.fn(), interrupt: vi.fn(), reset: vi.fn() };
+  const disconnect = vi.fn();
+  const prediction = {
+    input: vi.fn(),
+    interrupt: vi.fn(),
+    reset: vi.fn(),
+    tryAccept: vi.fn((_event: KeyboardEvent) => false),
+    connect: vi.fn((_connection: TerminalSuggestionConnection) => disconnect),
+    disconnect,
+  };
   let onData: ((data: string) => void) | undefined;
   let onKey: ((event: KeyboardEvent) => boolean) | undefined;
   const wheel = vi.fn(() => {
@@ -80,7 +89,7 @@ function fixture(acceptsInput = () => true, failWheel = false) {
     tuiWheelMultiplier: () => 1,
     onFind,
     dropPathModeRef: { current: "posix" },
-    prediction,
+    observers: prediction,
   });
   const settle = async () => {
     pending.shift()?.();
@@ -265,6 +274,21 @@ describe("attachTerminalViewportInput", () => {
     await f.settle();
     expect(f.prediction.reset).toHaveBeenCalledOnce();
     f.attached.dispose();
+  });
+
+  it("connects suggestions to the ordered input path and lets an accepted key stop there", () => {
+    const f = fixture();
+    expect(f.prediction.connect).toHaveBeenCalledOnce();
+    const connection = f.prediction.connect.mock.calls[0]![0];
+    expect(connection.queueIdle()).toBe(true);
+    connection.send("status");
+    expect(sent(f.write)).toEqual(["status"]);
+    expect(connection.queueIdle()).toBe(false);
+    f.prediction.tryAccept.mockReturnValueOnce(true);
+    expect(f.key(keyEvent({ key: "ArrowRight" }))).toBe(false);
+    expect(f.key(keyEvent({ key: "a" }))).toBe(true);
+    f.attached.dispose();
+    expect(f.prediction.disconnect).toHaveBeenCalledOnce();
   });
 
   it("opens find on the terminal find shortcut and attaches the TUI wheel handler", () => {

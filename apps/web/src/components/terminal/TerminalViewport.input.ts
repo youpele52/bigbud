@@ -2,7 +2,7 @@ import type { Terminal } from "@xterm/xterm";
 import type { MutableRefObject } from "react";
 import type { NativeApi, ResolvedKeybindingsConfig, TerminalDropPathMode } from "@bigbud/contracts";
 import { useTerminalStateStore } from "../../stores/terminal/terminal.store";
-import type { TerminalPrediction } from "./TerminalPrediction";
+import type { TerminalInputObservers } from "./TerminalViewport.inputObservers";
 import { TerminalInputQueue } from "./TerminalInputQueue";
 import { TerminalSetupCleanup } from "./TerminalSetupCleanup";
 import { attachTerminalKeybindings } from "./TerminalViewport.keybindings";
@@ -31,8 +31,8 @@ export interface AttachTerminalViewportInputOptions {
   readonly onFind: () => void;
   /** Shell family of the running pane, for pasted and dropped paths. */
   readonly dropPathModeRef: MutableRefObject<TerminalDropPathMode>;
-  /** Local echo for slow links; it only observes what the queue was given. */
-  readonly prediction?: Pick<TerminalPrediction, "input" | "interrupt" | "reset">;
+  /** Predictive typing and command suggestions; they observe what the queue was given. */
+  readonly observers?: TerminalInputObservers;
 }
 
 /**
@@ -40,7 +40,7 @@ export interface AttachTerminalViewportInputOptions {
  * flows through one ordered queue: one write in flight, the rest coalesced (Orca's input path).
  */
 export function attachTerminalViewportInput(options: AttachTerminalViewportInputOptions) {
-  const { terminal, api, threadId, terminalId, prediction } = options;
+  const { terminal, api, threadId, terminalId, observers } = options;
   let generation = readTerminalLaunch(threadId, terminalId)?.runtimeGeneration;
   const queue = new TerminalInputQueue(
     (data) =>
@@ -51,7 +51,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
         ...(generation ? { expectedGeneration: generation } : {}),
       }),
     (error) => {
-      prediction?.reset();
+      observers?.reset();
       if (options.acceptsInput())
         options.writeNotice(
           terminal,
@@ -67,7 +67,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
     if (current === generation) return;
     // An external restart can replace the shell without a local lifecycle operation.
     queue.clear();
-    prediction?.reset();
+    observers?.reset();
     resetClipboardProtocol?.();
     generation = current;
   };
@@ -77,7 +77,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
       useTerminalLifecycleStore.subscribe(() => {
         if (!readTerminalLifecycle(threadId, terminalId)) return;
         queue.clear();
-        prediction?.reset();
+        observers?.reset();
       }),
     );
     const admit = (hasData: boolean) => {
@@ -91,8 +91,9 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
     const send = (data: string) => {
       if (!admit(data.length > 0)) return;
       queue.enqueue(data);
-      if (data.length > 0) prediction?.input(data);
+      if (data.length > 0) observers?.input(data);
     };
+    if (observers) resources.add(observers.connect({ api, send, queueIdle: () => queue.idle }));
     const dataDisposable = terminal.onData(send);
     resources.add(() => dataDisposable.dispose());
     attachTerminalMouseWheelMultiplier(terminal, {
@@ -105,7 +106,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
         syncGeneration();
         if (!options.acceptsInput() || readTerminalLifecycle(threadId, terminalId)) return;
         queue.enqueue(data);
-        prediction?.reset();
+        observers?.reset();
       },
     });
     resources.add(() => clipboardProtocol.dispose());
@@ -117,7 +118,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
         threadId,
         terminalId,
         enqueueDeferred: (data, timeoutMs) => {
-          prediction?.interrupt();
+          observers?.interrupt();
           queue.enqueueDeferred(data, timeoutMs);
         },
         admitInput,
@@ -137,6 +138,7 @@ export function attachTerminalViewportInput(options: AttachTerminalViewportInput
       acceptsInput: options.acceptsInput,
       writeNotice: options.writeNotice,
       sendInput: send,
+      ...(observers ? { onSuggestionKey: observers.tryAccept } : {}),
       onFind: options.onFind,
     });
     return { dispose: () => resources.dispose() };

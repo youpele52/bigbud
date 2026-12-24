@@ -5,7 +5,7 @@ import type { PredictionScreen } from "./TerminalPrediction.engine";
 const MAX_WRAPPED_ROWS = 8;
 
 /** Autosuggestion colours: dim, bright black, the grey ramp, or a mid grey RGB. */
-function isSuggestion(cell: IBufferCell): boolean {
+export function isSuggestion(cell: IBufferCell): boolean {
   if (cell.isDim()) return true;
   const color = cell.getFgColor();
   if (cell.isFgPalette()) return color === 8 || color >= 232;
