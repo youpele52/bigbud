@@ -52,7 +52,7 @@ describe("Claude adapter real transport smoke", () => {
                 tools: [],
                 allowedTools: [],
                 maxTurns: 1,
-                maxBudgetUsd: 0.075,
+                maxBudgetUsd: 0.15,
                 ...(safety.canUseTool ? { canUseTool: safety.canUseTool } : {}),
                 abortController,
               },

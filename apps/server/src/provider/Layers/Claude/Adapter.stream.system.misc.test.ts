@@ -64,6 +64,30 @@ describe("Claude SDK 0.3.301 system and misc messages", () => {
   );
 
   it.effect(
+    "ignores queue and repository notices from newer CLIs but still reports unknown ones",
+    () =>
+      Effect.gen(function* () {
+        const lifecycle = (state: string, n: number) =>
+          ({
+            type: "command_lifecycle",
+            command_uuid: "00000000-0000-4000-8000-0000000000aa",
+            state,
+            uuid: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+            session_id: SESSION,
+          }) as unknown as SDKMessage;
+        const events = yield* run([
+          lifecycle("queued", 1),
+          lifecycle("completed", 2),
+          system("ui_invalidate", {}, 3),
+          system("vcs_state_changed", {}, 4),
+          system("brand_new_kind", {}, 5),
+        ]);
+        assert.equal(warnings(events).length, 1);
+        assert.match(warnings(events)[0] ?? "", /brand_new_kind/);
+      }),
+  );
+
+  it.effect(
     "surfaces permission denials as an activity and failed plugin installs as warnings",
     () =>
       Effect.gen(function* () {
