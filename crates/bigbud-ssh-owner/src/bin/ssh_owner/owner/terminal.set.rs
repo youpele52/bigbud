@@ -10,7 +10,7 @@
 use std::time::Instant;
 
 use super::{LiveTerminal, TerminalPreparation};
-use crate::v1::ErrorCode;
+use crate::{Token, owner::targets::LeaseScope, v1::ErrorCode};
 
 /// Live terminals plus unexpired reservations per target.
 pub(crate) const MAX_TERMINALS: usize = 16;
@@ -87,6 +87,17 @@ impl Terminals {
 
     pub(super) fn insert(&mut self, terminal: LiveTerminal) {
         self.live.push(terminal);
+    }
+
+    /// A pinned target takes a new generation at each writer rebind. Its terminals
+    /// survive that rebind, so exactly those of the replaced generation follow it.
+    /// Requests that still name the old generation stay refused at admission.
+    pub(crate) fn carry_over(&mut self, target: &str, replaced: Token, generation: Token) {
+        for terminal in &mut self.live {
+            if terminal.scope.admits(target, replaced) {
+                terminal.scope = LeaseScope::new(target, generation);
+            }
+        }
     }
 
     /// Confirmed teardown of one terminal. A terminal whose reap is not

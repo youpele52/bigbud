@@ -190,7 +190,7 @@ it.skipIf(!sshOwnerClientOptedIn)(
                 Effect.runPromise(
                   retainedAdapter.spawn({ ...recover, expectedRemoteResourceId: "wrong-lease" }),
                 ),
-              ).rejects.toThrow("no matching recoverable");
+              ).rejects.toThrow("cannot be safely reattached");
               expect(status).not.toHaveBeenCalled();
               replay.mockClear();
               const recoveredInput = { ...recover, expectedRemoteResourceId: binding.leaseId };
@@ -264,14 +264,14 @@ it.skipIf(!sshOwnerClientOptedIn)(
               replay.mockClear();
               await expect(
                 Effect.runPromise(retainedAdapter.spawn(recoveredInput)),
-              ).rejects.toThrow("no replacement was started");
+              ).rejects.toThrow("no second terminal was started");
               expect(replay).toHaveBeenCalledExactlyOnceWith(nativeLease, 0);
               await expect(replay.mock.results[0]?.value).resolves.toMatchObject({ gap: true });
               expect(await independent.get(routeKey)).toEqual(route);
               await expect(lifecycle.status(route)).resolves.toBe("live");
               await expect(
                 lifecycle.close({ ...route, resourceId: "wrong-lease" }),
-              ).rejects.toThrow("stays reserved");
+              ).rejects.toThrow("the pane is kept");
               expect(close).not.toHaveBeenCalled();
               await lifecycle.close(route);
               expect(close).toHaveBeenCalledExactlyOnceWith(nativeLease);
@@ -284,10 +284,10 @@ it.skipIf(!sshOwnerClientOptedIn)(
                 code: "operationDenied",
               });
               await expect(Effect.runPromise(retainedAdapter.spawn(recover))).rejects.toThrow(
-                "no matching recoverable",
+                "cannot be safely reattached",
               );
               await expect(Effect.runPromise(retainedAdapter.spawn(input))).rejects.toThrow(
-                "no matching recoverable",
+                "can no longer be restored",
               );
               expect(prepare).toHaveBeenCalledTimes(1);
               expect(open).toHaveBeenCalledTimes(1);

@@ -99,24 +99,47 @@ fn closed_hook_and_transfer_leases_release_their_budget_but_keep_their_receipts(
         runtime: Some(runtime.clone()),
         registry_sha256: "a".repeat(64),
     };
-    for (normal, dedicated) in [
-        (None, None),
-        (Some(runtime.clone()), Some(scoped.clone())),
-        (None, Some(crate::v1::AgentScopedWorkspace::default())),
+    let helper = Box::new(crate::v1::AgentTerminalHelper {
+        ensure_running: true,
+        runtime: Some(runtime.clone()),
+    });
+    for (normal, dedicated, terminal_helper) in [
+        (None, None, None),
+        (Some(runtime.clone()), Some(scoped.clone()), None),
+        (None, Some(crate::v1::AgentScopedWorkspace::default()), None),
+        (None, None, Some(Box::default())),
+        (Some(runtime.clone()), None, Some(helper.clone())),
+        (None, Some(scoped.clone()), Some(helper.clone())),
+        (
+            Some(runtime.clone()),
+            Some(scoped.clone()),
+            Some(helper.clone()),
+        ),
     ] {
         assert!(matches!(
             owner.open_agent_proxy_lease(AgentProxyLeaseOpen {
                 lease: vec![9; 32],
                 runtime: normal,
-                scoped_workspace: dedicated
+                scoped_workspace: dedicated,
+                terminal_helper,
             }),
             Err(crate::v1::ErrorCode::InvalidOperands)
         ));
     }
     owner
         .open_agent_proxy_lease(AgentProxyLeaseOpen {
+            lease: vec![10; 32],
+            terminal_helper: Some(helper),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(owner.master_sessions_in_use(), 3);
+    owner.observe_agent_proxy_lease(&[10; 32], true).unwrap();
+    owner
+        .open_agent_proxy_lease(AgentProxyLeaseOpen {
             lease: vec![9; 32],
             runtime: None,
+            terminal_helper: None,
             scoped_workspace: Some(scoped),
         })
         .unwrap();
@@ -127,6 +150,7 @@ fn closed_hook_and_transfer_leases_release_their_budget_but_keep_their_receipts(
             lease: vec![8; 32],
             runtime: Some(runtime),
             scoped_workspace: None,
+            terminal_helper: None,
         })
         .unwrap();
     assert_eq!(owner.master_sessions_in_use(), 3);

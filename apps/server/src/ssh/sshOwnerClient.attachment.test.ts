@@ -64,9 +64,13 @@ it.skipIf(!sshOwnerClientOptedIn).each(["acknowledged", "lost receipt"] as const
               "BIGBUD_SSH_OWNER_PROOF_PTY_ECHO:literal ; proof",
             );
           });
-          await expect(owner.openSshOwnerTerminal()).rejects.toMatchObject({
-            code: "operationDenied",
+          // A target holds several terminals; closing one never touches another.
+          const second = await openReadyTerminal(owner);
+          expect(second.lease).not.toEqual(terminal.lease);
+          await expect(owner.closeSshOwnerTerminal(second.lease)).resolves.toMatchObject({
+            live: false,
           });
+          expect(isFixtureChildAlive(second.pid)).toBe(false);
           expect(isFixtureChildAlive(terminal.pid)).toBe(true);
           if (receiptMode === "acknowledged") {
             await owner.disconnect();

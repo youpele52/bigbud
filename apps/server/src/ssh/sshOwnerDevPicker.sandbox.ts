@@ -68,6 +68,11 @@ export async function installDevSshOwnerSandbox({
         : []),
       "(deny process-exec)",
       `(allow process-exec (literal ${JSON.stringify(binary)}) (literal "/usr/bin/ssh") (literal "/usr/bin/ssh-keyscan") (literal "/usr/bin/ssh-keygen"))`,
+      // The owner's watchdog for each master (`owner_death.rs`) is a small `/bin/sh`, which macOS
+      // re-executes as the shell selected by `/private/var/select/sh` (bash by default).
+      ...(allowPosixPickerMaster
+        ? ['(allow process-exec (literal "/bin/sh") (literal "/bin/bash"))']
+        : []),
       ...connectorExec.map((entry) => `(allow process-exec (literal ${JSON.stringify(entry)}))`),
     ].join("\n"),
   );

@@ -104,7 +104,7 @@ it.skipIf(!sshOwnerClientOptedIn)(
                 );
                 await expect(
                   first.runtimeForTarget(targetId)!.localSshClient!.close(route),
-                ).rejects.toThrow("stays reserved");
+                ).rejects.toThrow("the pane is kept");
                 expect((await store.get(route.ownerKey))?.resourceId).toBe(
                   replacement.remoteResourceId,
                 );

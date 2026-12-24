@@ -89,7 +89,9 @@ it.skipIf(!sshOwnerClientOptedIn)(
             await expect(list()).resolves.toEqual(listing);
             await vi.waitFor(() => expect(fixture.acceptedPublicKeys()).toBe(1));
             await fixture.stop();
-            await expect(list()).rejects.toMatchObject({ cause: { code: "transportLost" } });
+            await expect(list()).rejects.toMatchObject({
+              cause: { code: "targetUnreachableRefused" },
+            });
             await fixture.start();
             await expect(list()).resolves.toEqual(listing);
             await owner.disconnect();
