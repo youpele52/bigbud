@@ -4,10 +4,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 
 import { BaseMarkdown } from "~/components/common/BaseMarkdown";
+import { MarkdownTextarea } from "../common/MarkdownTextarea";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "~/components/ui/solidSurface";
-import { Textarea } from "~/components/ui/textarea";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 
@@ -132,7 +132,7 @@ export function KanbanEditorOverlay({
                   />
                 </div>
               ) : (
-                <Textarea
+                <MarkdownTextarea
                   value={content}
                   onChange={(event) => onContentChange(event.target.value)}
                   className="h-full min-h-full min-w-0 !bg-background [&_textarea]:h-full [&_textarea]:min-h-full [&_textarea]:overflow-wrap-anywhere [&_textarea]:overflow-y-auto [&_textarea]:break-words [&_textarea]:whitespace-pre-wrap [&_textarea]:[field-sizing:fixed]"

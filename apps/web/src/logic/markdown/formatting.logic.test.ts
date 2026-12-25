@@ -56,10 +56,15 @@ describe("formatMarkdownText", () => {
     ["- o[]ne", "bullets", "o[]ne"],
     ["[one\n\ntwo]", "numbers", "1. [one\n\n2. two]"],
     ["- o[]ne", "numbers", "1. o[]ne"],
+    ["[- a\n  - b\n  - c\n- d]", "numbers", "1. [a\n   1. b\n   2. c\n2. d]"],
+    ["[a\n b\nc]", "numbers", "1. [a\n 2. b\n3. c]"],
+    ["- a[]\n  - b\n\n    text\n- c", "numbers", "1. a[]\n   - b\n\n     text\n- c"],
+    ["a[]\n  b", "numbers", "1. a[]\n  b"],
     ["o[]ne", "heading-3", "### o[]ne"],
     ["# o[]ne", "heading-3", "### o[]ne"],
     ["### o[]ne", "heading-3", "o[]ne"],
     ["[]", "heading-1", "# []"],
+    ["[]\nnext", "heading-1", "# []\nnext"],
     ["[one\n]two", "bullets", "- [one\n]two"],
   ])("changes the lines of %j with %s", (before, action, after) => {
     expect(format(before, action)).toBe(after);

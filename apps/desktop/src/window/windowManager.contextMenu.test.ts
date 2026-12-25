@@ -81,6 +81,43 @@ describe("bindEditContextMenu", () => {
     expect(popup).toHaveBeenCalledOnce();
   });
 
+  it("offers the longer menu in a document", () => {
+    const { reply, rightClick, send } = setup();
+    rightClick();
+    reply({ disabled: ["link"], document: { taskToggle: "untick", canAnnotate: true } });
+    expect(labels()).toEqual([
+      ...EDIT_LABELS,
+      "Annotate selection",
+      "Bold",
+      "Italic",
+      "Strikethrough",
+      "Inline code",
+      "Link",
+      "Clear formatting",
+      "Heading",
+      "Bulleted list",
+      "Numbered list",
+      "Checklist",
+      "Untick",
+      "Quote",
+      "Code block",
+      "Insert",
+    ]);
+    expect(template().find((item) => item.label === "Link")?.enabled).toBe(false);
+    const insert = template().at(-1)?.submenu as MenuItemConstructorOptions[];
+    expect(insert.map((item) => item.label)).toEqual(["Table", "Image link", "Horizontal line"]);
+    insert[0]?.click?.({} as never, undefined, {} as never);
+    expect(send).toHaveBeenLastCalledWith(desktopIpcChannels.markdownFormatApply, "table");
+  });
+
+  it("leaves out annotating and ticking where they do not apply", () => {
+    const { reply, rightClick } = setup();
+    rightClick();
+    reply({ disabled: [], document: { taskToggle: null, canAnnotate: false } });
+    expect(labels()).not.toContain("Annotate selection");
+    expect(labels()).not.toContain("Tick");
+  });
+
   it("disables the actions the page cannot apply", () => {
     const { reply, rightClick } = setup();
     rightClick();
@@ -98,7 +135,7 @@ describe("bindEditContextMenu", () => {
     expect(popup).toHaveBeenCalledOnce();
   });
 
-  it.each([null, "yes", { disabled: ["shout"] }])(
+  it.each([null, "yes", { disabled: ["shout"] }, { disabled: [], document: {} }])(
     "shows the plain menu for the answer %j",
     (answer) => {
       const { reply, rightClick } = setup();

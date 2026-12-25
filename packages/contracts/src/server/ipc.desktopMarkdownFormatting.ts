@@ -1,9 +1,19 @@
 export type MarkdownFormatAction =
   | "bold"
   | "italic"
+  | "strikethrough"
   | "code"
+  | "link"
+  | "clear"
   | "bullets"
   | "numbers"
+  | "tasks"
+  | "toggle-tasks-done"
+  | "quote"
+  | "code-block"
+  | "rule"
+  | "table"
+  | "image"
   | "heading-1"
   | "heading-2"
   | "heading-3"
@@ -11,10 +21,19 @@ export type MarkdownFormatAction =
   | "heading-5"
   | "heading-6";
 
+/** Everything the native menu can send back. Annotating is not formatting: it leaves the text alone. */
+export type MarkdownMenuAction = MarkdownFormatAction | "annotate";
+
 /** What a right-clicked Markdown editor can format. */
 export interface MarkdownFormatTarget {
   /** Actions that would do nothing here, such as bold beside a chip. */
   readonly disabled: ReadonlyArray<MarkdownFormatAction>;
+  /** Set by notes, Kanban tasks and files, which get the longer menu. */
+  readonly document?: {
+    /** What ticking the selected tasks would do. Null when no task is selected. */
+    readonly taskToggle: "tick" | "untick" | null;
+    readonly canAnnotate: boolean;
+  };
 }
 
 export interface DesktopMarkdownFormattingBridge {
@@ -25,7 +44,7 @@ export interface DesktopMarkdownFormattingBridge {
      */
     register: (editor: {
       getTarget: () => MarkdownFormatTarget | null;
-      apply: (action: MarkdownFormatAction) => void;
+      apply: (action: MarkdownMenuAction) => void;
     }) => () => void;
   };
 }

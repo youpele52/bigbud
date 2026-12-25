@@ -1,7 +1,7 @@
 # Sent Message Markdown And Composer Formatting Plan
 
 **Date:** 25 December, 2026
-**Status:** In progress (Phases 1 to 3 built, Phases 4 to 6 in progress)
+**Status:** Implemented
 **Owner:** implementer
 
 ## Summary
@@ -165,9 +165,13 @@ the existing file editing and note tests still pass.
 - `mod+b` toggles the sidebar, so no bold shortcut is included.
 - Formatting a file edits the user's document. It changes only the affected range, and does nothing if
   the text changed while the menu was open.
-- `document.execCommand("insertText")` is deprecated but is the only way to edit a textarea and keep
-  its undo history. If it is refused, the text is left unchanged.
-- Phases 4 to 6 are committed only after the user has tried them.
+- `document.execCommand` is deprecated but is the only way to edit a textarea and keep its undo history.
+  Several lines go in as escaped HTML, because `insertText` took 57 seconds on a 240 KB note. The result
+  is compared with the expected text, and `insertText` is used if it differs.
+- `@pierre/diffs-edit` merges an insertion with typing beside it. Each action carries an extra empty edit,
+  so one undo never removes typed text. Check this again when upgrading the package.
+- Selecting all of a 240 KB Markdown file and formatting it took about 0.7 seconds in headless Chromium.
+- The new menus were not clicked through in the packaged app, or on Windows or Linux.
 
 Rollback for Phase 1 is to render `UserMessageMentionText` directly again. No data migration is involved.
 

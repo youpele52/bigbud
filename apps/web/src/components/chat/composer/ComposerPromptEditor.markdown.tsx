@@ -10,6 +10,7 @@ import {
 } from "lexical";
 import { useEffect, useEffectEvent } from "react";
 
+import { registerMarkdownEditor, type MarkdownSelection } from "../../../lib/markdownEditors";
 import { type TerminalContextDraft } from "../../../lib/terminalContext";
 import { collapseExpandedComposerCursor } from "../../../logic/composer";
 import { formatComposerText } from "../../../logic/composer/formatting.logic";
@@ -23,7 +24,7 @@ import {
 
 const INLINE_ACTIONS = ["bold", "italic", "code"] as const;
 
-function $readComposerRange(): { text: string; start: number; end: number } | null {
+function $readComposerRange(): MarkdownSelection | null {
   const range = getSelectionRangeForExpandedComposerOffsets($getSelection());
   return range ? { text: $getRoot().getTextContent(), ...range } : null;
 }
@@ -71,52 +72,25 @@ export function ComposerMarkdownPlugin(props: {
     [editor],
   );
 
-  useEffect(() => {
-    const bridge = window.desktopBridge?.markdownFormatting;
-    if (!bridge) return;
-    let isTarget = false;
-    // The live selection can move while the native menu is open, so format what was clicked.
-    let clicked: ReturnType<typeof $readComposerRange> = null;
-    const onContextMenu = (event: MouseEvent) => {
-      clicked = null;
-      isTarget = Boolean(
-        event.target instanceof Node && editor.getRootElement()?.contains(event.target),
-      );
-    };
-    window.addEventListener("contextmenu", onContextMenu, true);
-    const unregister = bridge.register({
-      getTarget: () => {
-        if (!isTarget || isDisabled()) return null;
-        const range = editor.getEditorState().read($readComposerRange);
-        clicked = range;
-        return range
-          ? {
-              disabled: INLINE_ACTIONS.filter(
-                (action) => !formatComposerText(range.text, range.start, range.end, action),
-              ),
-            }
-          : null;
-      },
-      apply: (action) => {
-        const range = clicked;
-        clicked = null;
-        if (!range || isDisabled()) return;
-        editor.update(
-          () => {
-            if ($getRoot().getTextContent() !== range.text) return;
-            const change = formatComposerText(range.text, range.start, range.end, action);
-            if (change) $applyChange(change);
-          },
-          { tag: HISTORY_PUSH_TAG },
-        );
-        editor.focus();
-      },
-    });
-    return () => {
-      window.removeEventListener("contextmenu", onContextMenu, true);
-      unregister();
-    };
-  }, [editor]);
+  useEffect(
+    () =>
+      registerMarkdownEditor({
+        contains: (event) =>
+          event.target instanceof Node && Boolean(editor.getRootElement()?.contains(event.target)),
+        read: () => (isDisabled() ? null : editor.getEditorState().read($readComposerRange)),
+        describe: ({ text, start, end }) => ({
+          disabled: INLINE_ACTIONS.filter(
+            (action) => !formatComposerText(text, start, end, action),
+          ),
+        }),
+        apply: ({ text, start, end }, action) => {
+          const change = action !== "annotate" && formatComposerText(text, start, end, action);
+          if (change) editor.update(() => $applyChange(change), { tag: HISTORY_PUSH_TAG });
+          editor.focus();
+        },
+      }),
+    [editor],
+  );
 
   return null;
 }

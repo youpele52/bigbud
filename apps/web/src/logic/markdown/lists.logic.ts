@@ -54,8 +54,8 @@ export function continueMarkdownList(text: string, cursor: number): MarkdownText
 
   const [marker, indent = "", bullet, digits, delimiter = "", spacing = " ", task] = match;
   if (!line.slice(marker.length).trim()) {
-    const next = applyTextEdits(text, [{ from: lineStart, to: lineEnd, insert: "" }]);
-    return { text: next, start: lineStart, end: lineStart };
+    const edits = [{ from: lineStart, to: lineEnd, insert: "" }];
+    return { edits, text: applyTextEdits(text, edits), start: lineStart, end: lineStart };
   }
 
   const number = Number(digits) + 1;
@@ -68,5 +68,5 @@ export function continueMarkdownList(text: string, cursor: number): MarkdownText
     );
   }
   const nextCursor = cursor + insert.length;
-  return { text: applyTextEdits(text, edits), start: nextCursor, end: nextCursor };
+  return { edits, text: applyTextEdits(text, edits), start: nextCursor, end: nextCursor };
 }

@@ -1,43 +1,12 @@
 import { Menu } from "electron";
 import type { BrowserWindow, ContextMenuParams, MenuItemConstructorOptions } from "electron";
-import type {
-  MarkdownFormatAction,
-  MarkdownFormatTarget,
-} from "@bigbud/contracts/server/ipc.desktopMarkdownFormatting.ts";
+import type { MarkdownFormatTarget } from "@bigbud/contracts/server/ipc.desktopMarkdownFormatting.ts";
 import { desktopIpcChannels } from "../main.channels";
-import { MARKDOWN_FORMAT_LABELS, isMarkdownFormatTarget } from "./markdownFormatting.validation";
+import { buildMarkdownFormattingItems } from "./markdownFormatting.menu";
+import { isMarkdownFormatTarget } from "./markdownFormatting.validation";
 
 /** A busy page must not hold the menu back, so it opens without formatting after this long. */
 export const MARKDOWN_FORMAT_TARGET_TIMEOUT_MS = 150;
-
-const INLINE_ACTIONS = ["bold", "italic", "code"] as const;
-const LIST_ACTIONS = ["bullets", "numbers"] as const;
-const HEADING_ACTIONS = [
-  "heading-1",
-  "heading-2",
-  "heading-3",
-  "heading-4",
-  "heading-5",
-  "heading-6",
-] as const;
-
-function buildFormattingItems(
-  target: MarkdownFormatTarget,
-  apply: (action: MarkdownFormatAction) => void,
-): MenuItemConstructorOptions[] {
-  const toItem = (action: MarkdownFormatAction): MenuItemConstructorOptions => ({
-    label: MARKDOWN_FORMAT_LABELS[action],
-    enabled: !target.disabled.includes(action),
-    click: () => apply(action),
-  });
-  return [
-    { type: "separator" },
-    ...INLINE_ACTIONS.map(toItem),
-    { type: "separator" },
-    ...LIST_ACTIONS.map(toItem),
-    { label: "Heading", submenu: HEADING_ACTIONS.map(toItem) },
-  ];
-}
 
 function buildEditItems(
   window: BrowserWindow,
@@ -92,7 +61,7 @@ export function bindEditContextMenu(window: BrowserWindow): void {
     const template = buildEditItems(window, params);
     if (target) {
       template.push(
-        ...buildFormattingItems(target, (action) =>
+        ...buildMarkdownFormattingItems(target, (action) =>
           contents.send(desktopIpcChannels.markdownFormatApply, action),
         ),
       );

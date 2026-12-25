@@ -1,5 +1,15 @@
 import type { MarkdownFormatAction } from "@bigbud/contracts/server/ipc.desktopMarkdownFormatting.ts";
 
+import {
+  insertReference,
+  insertRule,
+  insertTable,
+  toggleCodeBlock,
+  toggleQuote,
+  toggleTasksDone,
+} from "./formatting.blocks.logic";
+import { clearFormatting } from "./formatting.clear.logic";
+import { numberLines } from "./formatting.numbers.logic";
 import { LINE_MARKER_PATTERN, selectedLines, type TextRange } from "./lines.logic";
 import {
   applyTextEdits,
@@ -8,14 +18,18 @@ import {
   type TextEdit,
 } from "./textEdits.logic";
 
-type InlineAction = Extract<MarkdownFormatAction, "bold" | "italic" | "code">;
-type LineAction = Exclude<MarkdownFormatAction, InlineAction>;
+type InlineAction = Extract<MarkdownFormatAction, "bold" | "italic" | "strikethrough" | "code">;
+type LineAction = Extract<
+  MarkdownFormatAction,
+  "bullets" | "numbers" | "tasks" | `heading-${string}`
+>;
 
-const INLINE_MARKERS: Record<InlineAction, string> = { bold: "**", italic: "*", code: "`" };
-
-function isInlineAction(action: MarkdownFormatAction): action is InlineAction {
-  return action in INLINE_MARKERS;
-}
+const INLINE_MARKERS: Record<InlineAction, string> = {
+  bold: "**",
+  italic: "*",
+  strikethrough: "~~",
+  code: "`",
+};
 
 interface InlineSegment extends TextRange {
   /** Where the line's own text starts, after any list or heading marker. */
@@ -41,6 +55,7 @@ function inlineSegments(text: string, start: number, end: number, char: string):
 function runHasMarker(length: number, action: InlineAction): boolean {
   if (action === "bold") return length >= 2;
   if (action === "italic") return length % 2 === 1;
+  if (action === "strikethrough") return length === 2;
   return length === 1;
 }
 
@@ -107,8 +122,9 @@ function formatInline(
 ): MarkdownTextChange | null {
   const marker = INLINE_MARKERS[action];
   if (start === end) {
-    const next = applyTextEdits(text, [{ from: start, to: end, insert: marker + marker }]);
-    return { text: next, start: start + marker.length, end: start + marker.length };
+    const edits = [{ from: start, to: end, insert: marker + marker }];
+    const cursor = start + marker.length;
+    return { edits, text: applyTextEdits(text, edits), start: cursor, end: cursor };
   }
   const segments = inlineSegments(text, start, end, marker[0]!);
   const toggles = segments.flatMap((segment) => toggleSegment(text, segment, action) ?? []);
@@ -118,22 +134,29 @@ function formatInline(
   const remove = toggles.every((toggle) => toggle.isFormatted);
   const edits = toggles.flatMap((toggle) => (remove || !toggle.isFormatted ? toggle.edits : []));
   return {
+    edits,
     text: applyTextEdits(text, edits),
     start: mapTextOffset(first.start, edits, "after"),
     end: mapTextOffset(last.end, edits, "before"),
   };
 }
 
-function lineMarker(action: LineAction, index: number): string {
+function lineMarker(action: LineAction): string {
   if (action === "bullets") return "- ";
-  if (action === "numbers") return `${index + 1}. `;
+  if (action === "tasks") return "- [ ] ";
   return `${"#".repeat(Number(action.slice("heading-".length)))} `;
 }
 
 function hasLineMarker(marker: string, action: LineAction): boolean {
   if (action === "bullets") return /^[-*+][ \t]+$/.test(marker);
   if (action === "numbers") return /^\d/.test(marker);
-  return marker.trimEnd() === lineMarker(action, 0).trimEnd();
+  if (action === "tasks") return /\[[ xX]\]/.test(marker);
+  return marker.trimEnd() === lineMarker(action).trimEnd();
+}
+
+/** The marker for a line. A ticked task stays ticked when the lines around it join the checklist. */
+function nextMarker(marker: string, action: LineAction): string {
+  return action === "tasks" && hasLineMarker(marker, action) ? marker : lineMarker(action);
 }
 
 function formatLines(
@@ -146,29 +169,55 @@ function formatLines(
   const written = allLines.filter((line) => text.slice(line.start, line.end).trim());
   const lines = (written.length > 0 ? written : allLines.slice(0, 1)).map((line) => {
     const match = LINE_MARKER_PATTERN.exec(text.slice(line.start, line.end));
-    return { from: line.start + (match?.[1]?.length ?? 0), marker: match?.[2] ?? "" };
+    const indentation = match?.[1] ?? "";
+    return { from: line.start + indentation.length, indentation, marker: match?.[2] ?? "" };
   });
   const remove = lines.every((line) => hasLineMarker(line.marker, action));
-  const edits = lines.map((line, index) => ({
-    from: line.from,
-    to: line.from + line.marker.length,
-    insert: remove ? "" : lineMarker(action, index),
-  }));
+  const edits =
+    action === "numbers" && !remove
+      ? numberLines(text, lines)
+      : lines.map((line) => ({
+          from: line.from,
+          to: line.from + line.marker.length,
+          insert: remove ? "" : nextMarker(line.marker, action),
+        }));
   return {
+    edits,
     text: applyTextEdits(text, edits),
     start: mapTextOffset(start, edits, "after"),
     end: mapTextOffset(end, edits, "after"),
   };
 }
 
-/** Toggles formatting on a selection of Markdown source. Null when there is nothing to format. */
+/** Formats a selection of Markdown source. Null when there is nothing to change. */
 export function formatMarkdownText(
   text: string,
   start: number,
   end: number,
   action: MarkdownFormatAction,
 ): MarkdownTextChange | null {
-  return isInlineAction(action)
-    ? formatInline(text, start, end, action)
-    : formatLines(text, start, end, action);
+  switch (action) {
+    case "bold":
+    case "italic":
+    case "strikethrough":
+    case "code":
+      return formatInline(text, start, end, action);
+    case "clear":
+      return clearFormatting(text, start, end);
+    case "link":
+    case "image":
+      return insertReference(text, start, end, action);
+    case "toggle-tasks-done":
+      return toggleTasksDone(text, start, end);
+    case "quote":
+      return toggleQuote(text, start, end);
+    case "code-block":
+      return toggleCodeBlock(text, start, end);
+    case "rule":
+      return insertRule(text, start, end);
+    case "table":
+      return insertTable(text, start, end);
+    default:
+      return formatLines(text, start, end, action);
+  }
 }

@@ -11,7 +11,8 @@ export const LINE_MARKER_PATTERN =
 export function selectedLines(text: string, start: number, end: number): TextRange[] {
   const lastOffset = end > start && text[end - 1] === "\n" ? end - 1 : end;
   const lines: TextRange[] = [];
-  let lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  // A negative position would search from 0 and find a line break that comes after the start.
+  let lineStart = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1;
   while (lineStart <= lastOffset) {
     const nextBreak = text.indexOf("\n", lineStart);
     const lineEnd = nextBreak === -1 ? text.length : nextBreak;

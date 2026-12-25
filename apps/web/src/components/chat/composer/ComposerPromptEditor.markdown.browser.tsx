@@ -1,34 +1,20 @@
 import "../../../index.css";
 
-import type {
-  MarkdownFormatAction,
-  DesktopMarkdownFormattingBridge,
-} from "@bigbud/contracts/server/ipc.desktopMarkdownFormatting.ts";
 import { useState } from "react";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { stubMarkdownFormattingBridge } from "../../../lib/markdownEditors.browser-helpers";
 import { ComposerPromptEditor } from "./ComposerPromptEditor";
 
-type Bridge = NonNullable<DesktopMarkdownFormattingBridge["markdownFormatting"]>;
-const composers = new Set<Parameters<Bridge["register"]>[0]>();
+let menu: ReturnType<typeof stubMarkdownFormattingBridge>;
 let latest = "";
 
 beforeEach(() => {
-  composers.clear();
-  vi.stubGlobal("desktopBridge", {
-    markdownFormatting: {
-      register: (composer: Parameters<Bridge["register"]>[0]) => {
-        composers.add(composer);
-        return () => composers.delete(composer);
-      },
-    },
-  });
+  menu = stubMarkdownFormattingBridge();
 });
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 function Harness({ initial, onEnter }: { initial: string; onEnter: () => boolean }) {
   const [draft, setDraft] = useState({ value: initial, cursor: initial.length });
@@ -55,13 +41,6 @@ async function mountComposer(initial = "") {
   await editor.click();
   return { editor, onEnter, view };
 }
-
-const rightClick = (element: Element) =>
-  element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-const target = () => [...composers].map((composer) => composer.getTarget()).find(Boolean) ?? null;
-const apply = (action: MarkdownFormatAction) => {
-  for (const composer of composers) composer.apply(action);
-};
 
 it("numbers the next line, then ends the list on an empty item", async () => {
   await mountComposer();
@@ -92,13 +71,11 @@ it("undoes a continued item in one step and keeps chips", async () => {
 it("formats the selection from the desktop menu and undoes it in one step", async () => {
   const { editor } = await mountComposer("word");
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
-  rightClick(editor.element());
-  expect(target()).toEqual({ disabled: [] });
-  apply("bold");
+  expect(menu.rightClick(editor.element())).toEqual({ disabled: [] });
+  menu.choose("bold");
   await vi.waitFor(() => expect(latest).toBe("**word**"));
-  rightClick(editor.element());
-  expect(target()).toEqual({ disabled: [] });
-  apply("heading-2");
+  expect(menu.rightClick(editor.element())).toEqual({ disabled: [] });
+  menu.choose("heading-2");
   await vi.waitFor(() => expect(latest).toBe("## **word**"));
   await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
   await vi.waitFor(() => expect(latest).toBe("**word**"));
@@ -107,33 +84,30 @@ it("formats the selection from the desktop menu and undoes it in one step", asyn
 it("formats the clicked selection even if it moved while the menu was open", async () => {
   const { editor } = await mountComposer("word");
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
-  rightClick(editor.element());
-  target();
+  menu.rightClick(editor.element());
   await userEvent.keyboard("{ArrowRight}");
-  apply("bold");
+  menu.choose("bold");
   await vi.waitFor(() => expect(latest).toBe("**word**"));
 });
 
 it("ignores the menu when the right-click was elsewhere", async () => {
   await mountComposer("word");
-  rightClick(document.body);
-  expect(target()).toBeNull();
-  apply("bold");
+  expect(menu.rightClick(document.body)).toBeNull();
+  menu.choose("bold");
   expect(latest).toBe("word");
 });
 
 it("offers no inline formatting for a selected chip", async () => {
   const { editor } = await mountComposer("@src/main.ts now");
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
-  rightClick(editor.element());
-  expect(target()).toEqual({ disabled: ["bold", "italic", "code"] });
-  apply("bullets");
+  expect(menu.rightClick(editor.element())).toEqual({ disabled: ["bold", "italic", "code"] });
+  menu.choose("bullets");
   await vi.waitFor(() => expect(latest).toBe("- @src/main.ts now"));
 });
 
 it("unregisters when the composer closes", async () => {
   const { view } = await mountComposer();
-  expect(composers.size).toBe(1);
+  expect(menu.editors.size).toBe(1);
   await view.unmount();
-  expect(composers.size).toBe(0);
+  expect(menu.editors.size).toBe(0);
 });
