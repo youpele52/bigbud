@@ -108,7 +108,11 @@ export function composerMorphClassNames({
     input: collapsed ? cn("static before:block", compact ? "before:h-9" : "before:h-17.5") : "",
     editor: collapsed
       ? cn(
-          "visible absolute top-1/2 z-10 -translate-y-1/2 [left:var(--pill-left)] [width:var(--pill-width)] [&_[data-lexical-editor]]:min-h-0 [&_[data-lexical-editor]+div]:truncate",
+          "visible absolute top-1/2 z-10 -translate-y-1/2 [left:var(--pill-left)] [width:var(--pill-width)] [&_[data-lexical-editor]]:min-h-0",
+          // Lexical puts an empty div of its own before the visible placeholder, so match them all.
+          "[&_[data-lexical-editor]~div]:truncate",
+          // A suggestion shortens beside its key hint instead of pushing the hint out of the pill.
+          "[&_[data-prompt-suggestion]]:flex [&_[data-prompt-suggestion]]:items-center [&_[data-prompt-suggestion]>span]:truncate",
           idle && "opacity-0 focus-within:opacity-100",
         )
       : "contents",
