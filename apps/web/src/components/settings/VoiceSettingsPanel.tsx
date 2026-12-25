@@ -10,6 +10,8 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { runVoiceCommand } from "../voice/voiceCommands";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
+import { MacPermissionsSummary } from "./MacPermissionsSettingsSection";
 import { VoiceReadbackSettings } from "./VoiceReadbackSettings";
 
 const tabIcons: Record<string, IconSvgElement> = {
@@ -102,6 +104,15 @@ export function VoiceSettingsPanel() {
             </Button>
           }
         />
+        {isMacDesktopApp() ? (
+          <SettingsRow
+            macOnly
+            title="Permissions"
+            description="Dictation needs Microphone access, and Accessibility to paste into other apps."
+            searchTerms={["privacy", "system settings"]}
+            status={<MacPermissionsSummary permissions={["microphone", "accessibility"]} />}
+          />
+        ) : null}
         <SettingsRow
           title="Older desktop versions"
           description={

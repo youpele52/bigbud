@@ -39,7 +39,7 @@ export function getComputerUsePermissionsTitle(platform: string): string {
 
 export function getComputerUsePermissionsDescription(platform: string): string {
   if (isMacComputerUsePlatform(platform)) {
-    return "Desktop automation requires Accessibility and Screen Recording access. Grant them in System Settings, then check access here.";
+    return "Desktop automation needs Accessibility and Screen Recording access.";
   }
   return "Desktop automation may require additional operating system permissions depending on your platform. Grant them in your system settings, then check access here.";
 }

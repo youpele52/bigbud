@@ -2,12 +2,14 @@
 /**
  * Deep-link targets reached as `/settings/<page>#<id>` like the existing
  * `#text-generation-model` link (`AiSettingsSection`, `MetadataWarningToastCoordinator`).
- * The remote sections live on Settings › Remote; the others on Settings › AI.
+ * Search lives on Settings › General and the remote sections on Settings › Remote; the others on
+ * Settings › AI or Maintenance.
  */
 export const SETTINGS_ANCHORS = {
   textGenerationModel: "text-generation-model",
   searchThisComputer: "search-this-computer",
   fileAccessPermissionLevel: "file-access-permission-level",
+  macPermissions: "macos-permissions",
   remoteAgents: "remote-agents",
   remoteBackend: "remote-backend",
   maintenanceSchedule: "maintenance-schedule",

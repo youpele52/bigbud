@@ -3,22 +3,20 @@ import { AiSettingsSection } from "./AiSettingsSection";
 import { ComputerUseAccessSettingsSection } from "./ComputerUseAccessSettingsSection";
 import { AgentAccessSettingsSection } from "./AgentAccessSettingsSection";
 import { FileAccessSettingsSection } from "./FileAccessSettingsSection";
-import { SearchSettingsSection } from "./SearchSettingsSection";
 import { FloatingAssistantSettingsSection } from "./FloatingAssistantSettingsSection";
 import { DelegatedThreadsSettingsSection } from "./DelegatedThreadsSettingsSection";
-import { VoiceSettingsShortcutLink } from "./VoiceSettingsShortcutLink";
+import { MacPermissionsSettingsSection } from "./MacPermissionsSettingsSection";
 
 export function AiSettingsPanel() {
   return (
     <SettingsPageContainer>
-      <AgentAccessSettingsSection />
-      <FileAccessSettingsSection />
-      <SearchSettingsSection />
+      <AiSettingsSection />
       <FloatingAssistantSettingsSection />
       <ComputerUseAccessSettingsSection />
+      <AgentAccessSettingsSection />
+      <FileAccessSettingsSection />
+      <MacPermissionsSettingsSection />
       <DelegatedThreadsSettingsSection />
-      <AiSettingsSection />
-      <VoiceSettingsShortcutLink />
     </SettingsPageContainer>
   );
 }

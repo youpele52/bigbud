@@ -298,6 +298,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         installCommandLineTool: () => ipcRenderer.invoke(desktopIpcChannels.installCommandLineTool),
       }
     : {}),
+  ...(process.platform === "darwin"
+    ? {
+        getSystemPermissions: () => ipcRenderer.invoke(desktopIpcChannels.getSystemPermissions),
+        openSystemPermission: (permission: unknown) =>
+          ipcRenderer.invoke(desktopIpcChannels.openSystemPermission, permission),
+      }
+    : {}),
   runComputerUseDoctor: () => ipcRenderer.invoke(RUN_COMPUTER_USE_DOCTOR_CHANNEL),
   getTailscaleRemoteAccessStatus: () =>
     ipcRenderer.invoke(GET_TAILSCALE_REMOTE_ACCESS_STATUS_CHANNEL),

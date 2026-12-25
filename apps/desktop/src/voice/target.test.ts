@@ -7,6 +7,7 @@ import {
   currentVoiceTargetAvailability,
   getVoiceTargetAvailability,
   getVoiceTargetPath,
+  missingTargetDelivery,
 } from "./target";
 const trusted = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({ systemPreferences: { isTrustedAccessibilityClient: trusted } }));
@@ -193,4 +194,20 @@ it("ordinary target loss does not trigger secure-field cancellation", async () =
   expect(await target.insert("test")).toBe("lost");
   expect(lost).toHaveBeenCalledOnce();
   expect(secure).not.toHaveBeenCalled();
+});
+
+it("names the missing macOS permission instead of a generic copy-only reason", () => {
+  const platform = vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+  try {
+    trusted.mockReturnValue(false);
+    expect(missingTargetDelivery("copy")).toBe("permission");
+    trusted.mockReturnValue(true);
+    expect(missingTargetDelivery("copy")).toBe("copy-only");
+    expect(missingTargetDelivery("automatic")).toBe("unavailable");
+    trusted.mockReturnValue(false);
+    platform.mockReturnValue("linux");
+    expect(missingTargetDelivery("copy")).toBe("copy-only");
+  } finally {
+    platform.mockRestore();
+  }
 });

@@ -1,5 +1,6 @@
 import { FolderOpenIcon } from "lucide-react";
 
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
 import type { FileAccessPromptLevel } from "./FileAccessLevelChoice.logic";
 
 export const FILE_ACCESS_PROMPT_TITLE = "Allow bigbud to access your files";
@@ -78,8 +79,10 @@ export function FileAccessLevelChoice({
       <div className="mt-8 flex items-start gap-2 px-7 py-1">
         <FolderOpenIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <p className="text-[11px] text-muted-foreground">
-          You can change this anytime in Settings → AI → File Access. macOS asks you to confirm each
-          protected folder now, so search never asks later.
+          You can change this anytime in Settings → AI → File Access.
+          {isMacDesktopApp()
+            ? " macOS asks you to confirm each protected folder now, so search never asks later."
+            : null}
         </p>
       </div>
     </div>

@@ -7,7 +7,7 @@ const recoveryLabel: Record<Exclude<VoiceDelivery, "posted">, string> = {
   uncertain: "Check if text was pasted",
   lost: "Original focus lost",
   unavailable: "No text field detected",
-  permission: "Check Accessibility access",
+  permission: "Allow Accessibility to paste",
   modifiers: "Shortcut keys still held",
   clipboard: "Clipboard unavailable",
   blocked: "App blocked insertion",

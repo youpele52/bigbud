@@ -60,7 +60,7 @@ describe("Search ↔ File Access cross-links", () => {
     const screen = await render(<Sections />);
     await screen.getByRole("button", { name: "Go to Search this computer" }).click();
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/settings/ai",
+      to: "/settings/general",
       hash: SETTINGS_ANCHORS.searchThisComputer,
     });
   });

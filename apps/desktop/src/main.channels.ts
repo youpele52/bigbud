@@ -39,6 +39,8 @@ export const desktopIpcChannels = {
   getComputerUsePermissionsStatus: "desktop:get-computer-use-permissions-status",
   requestComputerUsePermissions: "desktop:request-computer-use-permissions",
   installComputerUseRuntime: "desktop:install-computer-use-runtime",
+  getSystemPermissions: "desktop:get-system-permissions",
+  openSystemPermission: "desktop:open-system-permission",
   installCommandLineTool: "desktop:install-command-line-tool",
   runComputerUseDoctor: "desktop:run-computer-use-doctor",
   getTailscaleRemoteAccessStatus: "desktop:get-tailscale-remote-access-status",

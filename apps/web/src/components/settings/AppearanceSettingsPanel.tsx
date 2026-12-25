@@ -65,6 +65,7 @@ function WindowMaterialRow() {
   const { updateSettings } = useUpdateSettings();
   return (
     <SettingsRow
+      macOnly
       title="Window Material"
       description="Automatic follows your Mac’s transparency and contrast preferences on macOS 26 or later, and uses Solid on older versions. Applies to the whole window, including the chat, panels, and settings, without changing your light or dark theme."
       resetAction={

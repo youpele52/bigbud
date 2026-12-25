@@ -11,7 +11,7 @@ const mockSearch = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  useLocation: () => ({ pathname: "/settings/ai", hash: "" }),
+  useLocation: () => ({ pathname: "/settings/general", hash: "" }),
   useNavigate: () => vi.fn(),
 }));
 vi.mock("../../hooks/useSettings", () => ({
@@ -46,7 +46,7 @@ describe("SearchSettingsSection", () => {
     expect(switchFor(markup, "Search this computer")).toMatch(
       /aria-disabled="true"|data-disabled=""/,
     );
-    expect(markup).toContain("Turn on File Access above");
+    expect(markup).toContain("Turn on File Access in AI settings");
     expect(markup).toContain("Follows the File Access permission level");
     expect(markup).toContain("Go to File Access");
     expect(switchFor(markup, "Search connected remote backends")).toContain('aria-checked="true"');
@@ -66,9 +66,13 @@ describe("SearchSettingsSection", () => {
     expect(markup).toContain("Desktop, Documents, Downloads, Music and Pictures");
   });
 
-  it("is reachable from settings search on Settings › AI", () => {
+  it("is reachable from settings search on Settings › General", () => {
     for (const label of ["Search this computer", "Search connected remote backends"]) {
-      expect(SETTINGS_SEARCH_ITEMS).toContainEqual({ label, section: "AI", to: "/settings/ai" });
+      expect(SETTINGS_SEARCH_ITEMS).toContainEqual({
+        label,
+        section: "Search",
+        to: "/settings/general",
+      });
     }
   });
 });

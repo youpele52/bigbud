@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { canOpenVoiceSettings } from "../voice/voiceAvailability";
 import { readMaintenanceBridge } from "../maintenance/maintenance.client";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
 import { cn } from "~/lib/utils";
 import { compactDropdownClassName } from "../ui/compactDropdown";
 import { Input } from "../ui/input";
@@ -34,6 +35,7 @@ export function SettingsSearch({
       globalThis.window?.desktopBridge?.getFloatingAssistantCaller &&
       globalThis.window?.desktopBridge?.setFloatingAssistantCaller,
     ),
+    isMacDesktopApp(),
   ).slice(0, MAX_RESULTS);
 
   const selectResult = (result: (typeof SETTINGS_SEARCH_ITEMS)[number]) => {

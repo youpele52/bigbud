@@ -6,7 +6,7 @@ import { VOICE_WARMING_LABEL } from "@bigbud/shared/voiceLevel";
 import type { VoiceWorker } from "./worker";
 import type { VoiceCleanup } from "./cleanup";
 import { Indicator } from "./indicator";
-import { captureTarget, currentVoiceTargetAvailability } from "./target";
+import { captureTarget, currentVoiceTargetAvailability, missingTargetDelivery } from "./target";
 import { captureAppTarget } from "./appTarget";
 import { sendVoice, type KeyboardGesture, type Session } from "./session.types";
 
@@ -376,8 +376,7 @@ export class VoiceSessions {
     if (this.active !== s) return;
     if (result !== "posted") {
       delete s.indicator;
-      const missing = this.state.externalDelivery === "copy" ? "copy-only" : "unavailable";
-      indicator.recover(text, result ?? missing);
+      indicator.recover(text, result ?? missingTargetDelivery(this.state.externalDelivery));
       this.discard = () => indicator.close();
     }
     this.clear();

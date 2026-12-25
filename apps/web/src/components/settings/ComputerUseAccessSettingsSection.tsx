@@ -1,6 +1,5 @@
-import { useCallback } from "react";
-import { MACOS_SCREEN_RECORDING_SETTINGS_URL } from "@bigbud/shared/screenRecording";
-import { ArrowUpRightIcon, InfoIcon } from "lucide-react";
+import { useCallback, useEffect } from "react";
+import { InfoIcon } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
@@ -23,6 +22,8 @@ import { ComputerUseLimitSettingsRows } from "./ComputerUseAccessSettingsSection
 import { PermissionStatusGrid } from "./ComputerUseAccessSettingsSection.permissions";
 import { ComputerUseSupervisedSettings } from "./ComputerUseSupervisedSettings";
 import { ComputerUseDeliverySettingsRow } from "./ComputerUseDeliverySettingsRow";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
+import { MacPermissionsSummary } from "./MacPermissionsSettingsSection";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsAiIcon } from "./SettingsAiIcon";
 import {
@@ -41,8 +42,10 @@ import {
 
 export function ComputerUseAccessSettingsSection() {
   const isDesktop = Boolean(readNativeApi());
-  const platform = typeof navigator === "undefined" ? "" : navigator.platform;
-  const isMac = isMacComputerUsePlatform(platform);
+  const isMac = isMacDesktopApp();
+  const browserPlatform = typeof navigator === "undefined" ? "" : navigator.platform;
+  // A Mac browser may show a bigbud on another computer, so it gets the generic wording.
+  const platform = !isMac && isMacComputerUsePlatform(browserPlatform) ? "" : browserPlatform;
   const settings = useSettings();
   const { updateSettings } = useUpdateSettings();
   const queryClient = useQueryClient();
@@ -89,30 +92,13 @@ export function ComputerUseAccessSettingsSection() {
     },
   });
 
-  const refreshOnReturn = useCallback(() => {
-    // Passive refresh once the user returns from System Settings; never prompts.
-    window.addEventListener("focus", () => invalidateDesktopComputerUseQueries(queryClient), {
-      once: true,
-    });
-  }, [queryClient]);
-
-  const handleOpenAccessibilitySettings = useCallback(() => {
-    const api = readNativeApi();
-    if (api) {
-      refreshOnReturn();
-      void api.shell.openExternal(
-        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-      );
-    }
-  }, [refreshOnReturn]);
-
-  const handleOpenScreenRecordingSettings = useCallback(() => {
-    const api = readNativeApi();
-    if (api) {
-      refreshOnReturn();
-      void api.shell.openExternal(MACOS_SCREEN_RECORDING_SETTINGS_URL);
-    }
-  }, [refreshOnReturn]);
+  useEffect(() => {
+    if (!isMac) return;
+    // Passive re-check once the user returns from System Settings; never prompts.
+    const refresh = () => void invalidateDesktopComputerUseQueries(queryClient);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [isMac, queryClient]);
 
   const handleComputerUseEnabledChange = useCallback(
     (checked: boolean) => {
@@ -164,31 +150,35 @@ export function ComputerUseAccessSettingsSection() {
         title={getComputerUsePermissionsTitle(platform)}
         description={getComputerUsePermissionsDescription(platform)}
         status={
-          permissionsQuery.isLoading
-            ? "Checking permission status."
-            : !permissions
-              ? "Permission status unavailable."
-              : undefined
+          isMac ? (
+            <MacPermissionsSummary permissions={["accessibility", "screen-recording"]} />
+          ) : permissionsQuery.isLoading ? (
+            "Checking permission status."
+          ) : !permissions ? (
+            "Permission status unavailable."
+          ) : undefined
         }
         control={
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={
-              !settings.computerUseEnabled ||
-              requestPermissionsMutation.isPending ||
-              pendingOperation !== null ||
-              !decision.offerAccessCheck
-            }
-            onClick={() => requestPermissionsMutation.mutate()}
-          >
-            Check access
-          </Button>
+          isMac && !decision.offerAccessCheck ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={
+                !settings.computerUseEnabled ||
+                requestPermissionsMutation.isPending ||
+                pendingOperation !== null ||
+                !decision.offerAccessCheck
+              }
+              onClick={() => requestPermissionsMutation.mutate()}
+            >
+              Check access
+            </Button>
+          )
         }
       >
-        {permissions ? (
+        {permissions && !(isMac && permissions.granted) ? (
           <div className="mt-3 space-y-3">
-            <PermissionStatusGrid permissions={permissions.permissions} />
+            {isMac ? null : <PermissionStatusGrid permissions={permissions.permissions} />}
 
             {!permissions.granted &&
             (permissions.message || permissions.pendingHostAccessibilityApproval) ? (
@@ -206,25 +196,6 @@ export function ComputerUseAccessSettingsSection() {
                 </div>
               </div>
             ) : null}
-
-            {permissions.source?.attribution || permissions.source?.hostBundleId ? (
-              <dl className="space-y-1 border-t border-border/60 pt-3 text-xs">
-                {permissions.source.attribution ? (
-                  <div className="flex gap-1.5">
-                    <dt className="text-muted-foreground">Permission attribution:</dt>
-                    <dd className="text-foreground">{permissions.source.attribution}</dd>
-                  </div>
-                ) : null}
-                {permissions.source.hostBundleId ? (
-                  <div className="flex min-w-0 gap-1.5">
-                    <dt className="shrink-0 text-muted-foreground">Host bundle:</dt>
-                    <dd className="break-all text-sm font-light text-foreground">
-                      {permissions.source.hostBundleId}
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            ) : null}
           </div>
         ) : null}
       </SettingsRow>
@@ -235,35 +206,6 @@ export function ComputerUseAccessSettingsSection() {
         loading={statusQuery.isLoading}
         enabled={settings.computerUseEnabled}
       />
-
-      {isMac ? (
-        <SettingsRow
-          title="System Settings"
-          description="Manage Accessibility and Screen Recording permissions in macOS System Settings."
-          control={
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 text-xs"
-                onClick={handleOpenAccessibilitySettings}
-              >
-                Accessibility
-                <ArrowUpRightIcon className="size-3" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 text-xs"
-                onClick={handleOpenScreenRecordingSettings}
-              >
-                Screen Recording
-                <ArrowUpRightIcon className="size-3" />
-              </Button>
-            </div>
-          }
-        />
-      ) : null}
     </SettingsSection>
   );
 }

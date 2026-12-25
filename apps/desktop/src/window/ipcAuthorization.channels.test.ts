@@ -28,6 +28,7 @@ vi.mock("electron", () => {
     clipboard: { writeText: fail },
     dialog: { showOpenDialog: fail },
     nativeTheme: { themeSource: "system" },
+    systemPreferences: { isTrustedAccessibilityClient: fail, getMediaAccessStatus: fail },
     shell: { openExternal: fail, openPath: fail, showItemInFolder: fail },
     Menu: { buildFromTemplate: fail },
     Notification: Object.assign(fail, { isSupported: fail }),
@@ -45,6 +46,7 @@ import { registerIpcHandlers } from "./ipcHandlers";
 import { registerOwnershipRecoveryIpc } from "./ipcHandlers.ownershipRecovery";
 import { registerRemoteBackendWindowIpc } from "./remoteBackendWindow";
 import { registerShellPathIpc } from "./shellPathHandlers";
+import { registerSystemPermissionsIpc } from "./systemPermissions";
 import { transferIpcChannels } from "../transfer/transferChannels";
 import { authorizeFakeSenders, fakeIpcSender } from "./ipcAuthorization.testSupport";
 
@@ -85,6 +87,7 @@ function registerEverything(): void {
   });
   registerRemoteBackendWindowIpc({ channels: desktopIpcChannels, windows: detector });
   registerShellPathIpc();
+  registerSystemPermissionsIpc(desktopIpcChannels, "darwin");
 }
 
 const safety = fakeIpcSender(1);
@@ -114,7 +117,7 @@ describe("every-handler IPC authorization", () => {
 
   it("registers the audited production channel set", () => {
     // Includes the window-material snapshot and floating-assistant helper channels.
-    expect(registered.handle.size).toBe(69);
+    expect(registered.handle.size).toBe(71);
     expect(registered.handle.has("voice:command")).toBe(true);
     expect(registered.handle.has("voice:state")).toBe(true);
     expect(registered.on.size).toBe(6);
@@ -135,6 +138,7 @@ describe("every-handler IPC authorization", () => {
       desktopIpcChannels.openRemoteBackendWindow,
       desktopIpcChannels.bindRemoteBackendAssets,
       desktopIpcChannels.openPath,
+      desktopIpcChannels.openSystemPermission,
       desktopIpcChannels.showItemInFolder,
       transferIpcChannels.grantSources,
       transferIpcChannels.grantDroppedSources,

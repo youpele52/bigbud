@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import type { SettingsAnchorId } from "./settingsAnchor.ids";
+import type { SettingsSectionPath } from "./SettingsSidebarNav.items";
 
 /** How long a linked-to row stays highlighted. */
 export const SETTINGS_ANCHOR_HIGHLIGHT_MS = 1_600;
@@ -45,12 +46,14 @@ export function useSettingsAnchorTarget(anchorId: SettingsAnchorId): boolean {
   return targeted;
 }
 
-/** An inline, keyboard-accessible link to another setting on Settings › AI. */
+/** An inline, keyboard-accessible link to another setting, on Settings › AI unless `to` says otherwise. */
 export function SettingsAnchorLink({
   anchorId,
+  to = "/settings/ai",
   children,
 }: {
   anchorId: SettingsAnchorId;
+  to?: SettingsSectionPath;
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
@@ -58,7 +61,7 @@ export function SettingsAnchorLink({
     <button
       type="button"
       className="text-xs text-foreground underline underline-offset-2 hover:text-foreground/80 focus-visible:outline-2 focus-visible:outline-ring"
-      onClick={() => void navigate({ to: "/settings/ai", hash: anchorId })}
+      onClick={() => void navigate({ to, hash: anchorId })}
     >
       {children}
     </button>
