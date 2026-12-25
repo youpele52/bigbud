@@ -1,6 +1,9 @@
 import type { V2SharedConnection } from "./SharedService.descriptor.ts";
 import type { OpencodeV2Client } from "./Client.ts";
-import { retainedV2TextGenerationSessions } from "./TextGeneration.inventory.ts";
+import {
+  retainedV2TextGenerationSessions,
+  type V2TextGenerationInventory,
+} from "./TextGeneration.inventory.ts";
 
 interface Job {
   owner: { scope?: string } | undefined;
@@ -13,7 +16,7 @@ export function makeV2TextGenerationAdmission(maximum: number) {
   if (!Number.isSafeInteger(maximum) || maximum < 1)
     throw new Error("Invalid V2 auxiliary capacity.");
   const jobs = new Map<string, Job>();
-  const inventories = new Map<string, Promise<ReadonlyArray<string>>>();
+  const inventories = new Map<string, Promise<V2TextGenerationInventory>>();
   const settledDuringInventory = new Map<string, Set<string>>();
   let readers = 0;
   return {
@@ -68,13 +71,15 @@ export function makeV2TextGenerationAdmission(maximum: number) {
         throw new Error("V2 auxiliary reservation owner/connection changed.");
       owner.scope = key;
       let pending = inventories.get(key);
+      const initiator = !pending;
       if (!pending) {
         pending = retainedV2TextGenerationSessions(connection.client, signal);
         inventories.set(key, pending);
       }
       readers++;
       try {
-        for (const id of await pending) {
+        const inventory = await pending;
+        for (const id of inventory.retained) {
           if (settledDuringInventory.get(id)?.has(key)) continue;
           const job = jobs.get(id) ?? { owner: undefined, observed: new Set<string>() };
           if (job.observed.size >= 32 && !job.observed.has(key))
@@ -86,6 +91,8 @@ export function makeV2TextGenerationAdmission(maximum: number) {
         }
         if (jobs.size > maximum)
           throw new Error("V2 auxiliary generation capacity retained by unresolved native work.");
+        // Only the reader that listed them sweeps stale disposable sessions.
+        return initiator ? inventory.staleDisposable : [];
       } finally {
         if (inventories.get(key) === pending) inventories.delete(key);
         if (--readers === 0) settledDuringInventory.clear();

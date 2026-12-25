@@ -32,10 +32,12 @@ Date: 2026-12-25. Status: approved with decisions below. Branch: `dev`.
   runs add `CODEX_TOOL_FREE_ARGS` (no shell, user config, apps, plugins, hooks, memories, web
   search or skills); Cursor implements both voice operations (read-only "ask" mode, empty
   folder); a set model that only exceeds `fallbackAfterMs` no longer triggers the toast.
-- Withdrawn: OpenCode V2 voice operations. A capped or cancelled V2 call after dispatch leaves
-  a retained native session that counts against V2's shared capacity of 4 and keeps the text,
-  so a few slow dictations could block all V2 text generation. Needs a voice-safe session
-  cleanup path first.
+- OpenCode V2 voice (restored with disposable sessions): voice sessions carry
+  `bigbud_disposable: "true"`. When the caller gives up after dispatch, bigbud interrupts the
+  session, reads it back to prove ownership and removes it on a fresh 5 s deadline, then frees
+  the capacity; if removal fails it is retained as before. Disposable sessions older than
+  10 minutes (crash or failed removal) are not counted and are swept on the next V2 request.
+  Durable operations (titles, summaries, Git text) keep the retain-on-uncertainty rule.
 - Remaining limits: Codex still loads a global `$CODEX_HOME/AGENTS.md` if present (no
   per-run switch); Cursor cannot disable its built-in read-only tools and ignores a failed
   switch to "ask" mode; Codex older than 0.150 rejects the tool-free flags, so voice falls back

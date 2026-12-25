@@ -10,6 +10,7 @@ import {
   type StructuredRequest,
   type StructuredRunner,
 } from "./TextGeneration.structured.ts";
+import { makeGenerateDictationCleanup, makeGenerateSpokenSummary } from "./TextGeneration.voice.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { ThreadToolsActivation } from "../../provider/Services/OpencodeV2/ThreadToolsActivation.ts";
 import { connectV2TextGeneration } from "../../provider/Layers/OpencodeV2/TextGeneration.connection.ts";
@@ -77,8 +78,19 @@ export function makeV2StructuredTextRunner(
     });
 }
 
+/** Voice results are worthless once the caller gives up, so their sessions are disposable. */
+const DISPOSABLE_OPERATIONS = new Set<string>([
+  "generateSpokenSummary",
+  "generateDictationCleanup",
+]);
+
 export function makeOpencodeV2TextGeneration(run: Runner): TextGenerationShape {
-  return makeStructuredTextGeneration("opencodeV2", run);
+  return {
+    ...makeStructuredTextGeneration("opencodeV2", run),
+    // Sessions deny every tool (`V2_TEXT_GENERATION_PERMISSIONS`) and run in the empty folder.
+    generateSpokenSummary: makeGenerateSpokenSummary("opencodeV2", run),
+    generateDictationCleanup: makeGenerateDictationCleanup("opencodeV2", run),
+  };
 }
 
 const makeLive = Effect.gen(function* () {
@@ -119,6 +131,7 @@ const makeLive = Effect.gen(function* () {
               selection: input.modelSelection,
               signal,
               prompt: input.prompt,
+              disposable: DISPOSABLE_OPERATIONS.has(input.operation),
               ...(input.metadataAttempt
                 ? {
                     beforeDispatch: async () => {
