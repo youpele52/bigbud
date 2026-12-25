@@ -4,12 +4,11 @@ import { type MessageId } from "@bigbud/contracts";
 import { type ChatReaderPosition } from "../scroller/chatScroll.constants";
 import { isScrollContainerNearBottom } from "../../../utils/scroll";
 import { useChatScrollExtensions } from "./ChatView.scrollBehavior.extensions";
-
-/** Sub-pixel layout and scroll rounding, not a real distance from the bottom. */
-const AT_BOTTOM_TOLERANCE_PX = 2;
-
-const distanceFromBottom = (element: HTMLElement) =>
-  element.scrollHeight - element.clientHeight - element.scrollTop;
+import {
+  AT_BOTTOM_TOLERANCE_PX,
+  distanceFromBottom,
+  useStickToBottomOnOpen,
+} from "./ChatView.scrollBehavior.open";
 
 interface UseScrollBehaviorInput {
   activeThreadId: string | null;
@@ -263,21 +262,17 @@ export function useScrollBehavior({
     };
   }, [cancelPendingInteractionAnchorAdjustment, cancelPendingStickToBottom]);
 
-  useLayoutEffect(() => {
-    if (!activeThreadId) return;
-    shouldAutoScrollRef.current = true;
-    setShowScrollToBottom(false);
-    scheduleStickToBottom();
-    const timeout = window.setTimeout(() => {
-      const scrollContainer = messagesScrollRef.current;
-      if (!scrollContainer) return;
-      if (isScrollContainerNearBottom(scrollContainer)) return;
-      scheduleStickToBottom();
-    }, 96);
-    return () => {
-      window.clearTimeout(timeout);
-    };
-  }, [activeThreadId, scheduleStickToBottom]);
+  useStickToBottomOnOpen({
+    activeThreadId,
+    hasMessages: messageCount > 0,
+    messagesScrollElement,
+    messagesScrollRef,
+    readingInPlaceRef,
+    scheduleStickToBottom,
+    scrollMessagesToBottom,
+    setShowScrollToBottom,
+    shouldAutoScrollRef,
+  });
 
   useLayoutEffect(() => {
     void composerFooterActionLayoutKey;
