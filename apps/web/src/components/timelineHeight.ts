@@ -22,8 +22,10 @@ const USER_BUBBLE_WIDTH_RATIO = 0.8;
 // px-4 plus the bubble's two 1px borders.
 const USER_BUBBLE_HORIZONTAL_PADDING_PX = 34;
 const ASSISTANT_MESSAGE_HORIZONTAL_PADDING_PX = 8;
-// UserMessageBody inherits proportional DM Sans, not the code/log monospace font.
-const USER_AVG_CHAR_WIDTH_PX = 7.2;
+// UserMessageBody inherits proportional DM Sans, not the code/log monospace font. This is the
+// measured width of "x" in the bundled font at 14px. Prose averages less (about 6.4px), but word
+// wrapping leaves line ends unused, which roughly cancels that out.
+const USER_AVG_CHAR_WIDTH_PX = 6.95;
 const ASSISTANT_AVG_CHAR_WIDTH_PX = 7.2;
 const MIN_USER_CHARS_PER_LINE = 4;
 const MIN_ASSISTANT_CHARS_PER_LINE = 20;
