@@ -7,25 +7,32 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Meet bigbud voice](#introducing-bigbud-voice):** Talk through your work with your agent. Ask for what you need, hear what it did, and keep going. It's free and runs locally, with no API key needed, and you can use it in other apps too.
 - **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
 - **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
-- **[Let bigbud handle the small writing](#writing-help-that-just-works):** Chat titles, commit messages, and handoffs now work more reliably, with no model to set up first. If the model you picked fails, bigbud can use one that worked recently and lets you know.
+- **[Let bigbud handle the small writing](#writing-help-that-just-works):** Chat titles, commit messages, and handoffs now work more reliably, usually with no model to set up first. If the model you picked fails, bigbud can use one that worked recently and lets you know.
 - **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
 ## v0.5.2 (25 December, 2026)
 
+### Write Beautifully in bigbud
+
+- **Write with the right tools built in:** Notes, Kanban tasks, and Markdown files now have formatting tools baked right into bigbud. In the desktop app, right-click as you edit to add headings, bold text, links, checklists, quotes, code, or a starter table. Press **Enter** in a list, and the next item is ready for you.
+- **See your messages beautifully formatted:** Headings, lists, bold text, tables, links, and code in the messages you send now look as polished as the replies, on desktop, web, and mobile. Your older messages get the same treatment, and your agent still receives exactly what you typed.
+- **Enjoy it in the composer too:** Press **Shift+Enter** to continue a bulleted list, numbered list, or checklist, and press it again on an empty item to finish. In the desktop app, right-click for bold, italic, code, lists, and headings. You'll see the Markdown symbols as you type, and the finished look once you send.
+
 ### Writing Help That Just Works
 
-- **Skip the setup:** Chat titles, summaries, commit messages, pull requests, handoffs, and suggested prompts no longer need you to choose a text generation model first. Leave it on **Automatic**, and bigbud uses the Codex, Claude, or oh-my-pi model that last worked in any of your chats. **Settings → AI** shows which one.
-- **Keep going when a model fails:** If the model you chose stops working, bigbud can use one that worked recently instead. It tells you which model it used, and **Update model** takes you to the setting. Your own choice stays as it was.
+- **Skip the setup:** Chat titles, summaries, commit messages, pull requests, handoffs, and suggested prompts usually work without choosing a model first. **Automatic** uses the Codex, Claude, or oh-my-pi model that last finished a reply on your computer. With other agents, you may still need to choose one in **Settings → AI**.
+- **Keep going when a model fails:** If the model you chose fails, bigbud can use one that worked recently instead. A notice tells you, with a button to update your choice. Your setting stays as it was.
 
-### Clearer Choices for Claude
+### Clearer Modes and Permissions
 
-- **Plan without losing your permissions:** **Plan** now has its own **Mode** list, next to **Permissions**. You can see what Claude may do once planning ends, and change it without leaving Plan.
-- **Use the default Claude model with a larger context:** Choosing Claude's default model with the 1M context option no longer causes an error.
+- **Plan without losing your permissions:** Claude's **Plan** now has its own **Mode** list, next to **Permissions**. You can see what Claude may do once planning ends, and change it without leaving Plan.
+- **Use Claude's default model without an error:** Choosing the 1M context option with Claude's default model no longer stops your message. Claude decides how much context that model gets.
+- **Spot the new names:** **Access** is now called **Permissions** for every agent, and OpenCode's **Agent** list is now **Mode**.
 
 ### Reading Aloud, Your Way
 
-- **Hear summaries with the AI you already use:** Spoken summaries of longer replies now work with Codex, Claude, Grok Build, OpenCode, and oh-my-pi, with no Ollama or separate API key needed. Only the reply and bigbud's instructions are sent, and it counts toward your usual usage. The optional check for repeated phrases in dictation works the same way.
+- **Hear summaries with the AI you already use:** Spoken summaries of longer replies now work with Codex, Claude, Grok Build, OpenCode, and oh-my-pi, with no separate API key. bigbud sends the reply to your text generation model, which may be from a different provider than your chat, and it counts toward your usage. Local Ollama summaries are no longer available.
 - **Hear the whole reply by default:** Reading aloud now starts with **Full response**, so nothing is sent to a model for a summary unless you ask. If you were using **Summary**, choose it again in **Settings → Voice**.
 - **Stop it from the keyboard:** In a chat, press **Esc** twice or hold it to stop reading aloud.
 
@@ -36,14 +43,19 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 ### Voice Models Made Simple
 
-- **Free up space whenever you like:** A red **Delete** button removes any model you downloaded, even the one you're using or a download that didn't finish. bigbud asks first and tells you what will change.
-- **Switch models with one click:** Every downloaded voice model now has a clear **Select** or **Deselect** button in **Settings → Voice**.
+- **Free up space whenever you like:** A red **Delete** button removes any voice model you downloaded in bigbud, even the one you're using. bigbud asks first, and tells you what will change if the model is in use.
+- **Switch models with one click:** Downloaded voice models now have a clear **Select** or **Deselect** button in **Settings → Voice**.
 - **Follow your downloads:** Voice model downloads now show a clear progress bar with the percentage and size, matching the rest of the app.
 
 ### Settings That Are Easier to Get Around
 
 - **Go back and forward:** New arrow buttons step through the settings pages you've visited, just like in a browser.
-- **Find things where you'd expect them:** Search settings now live in **Settings → General**, and **Settings → AI** starts with your text generation model.
+- **Find things where you'd expect them:** Search settings now live in **Settings → General**, and your text generation settings are near the top of **Settings → AI**.
+
+### Know How Much You Have Left
+
+- **Check your limits without leaving chat:** Open **Help → Subscription limits** at the bottom of the sidebar to see how much you have left with each supported provider and when your limits reset. It checks when you open it. Use the refresh icon to check again, or choose **View full usage** for the details.
+- **See up-to-date usage:** The Usage page and side panel refresh when you open them, then every five minutes while you can see them.
 
 ## v0.5.1 (25 December, 2026)
 
