@@ -20,8 +20,8 @@ export function VoiceCleanupSettings() {
         title="Check repeated phrases with a text model"
         description={
           label
-            ? `Send final English text to ${label} only when local rules find a possible repeat. Audio stays on this device. Your provider may retain the text and charge for usage.`
-            : "Model cleanup requires an explicit Codex text generation model backed by a local Ollama installation. Other providers use offline rules only."
+            ? `Send final English text to ${label}, your text generation model, only when local rules find a possible repeat. Only that text is sent; audio stays on this device. Your provider may retain the text and charge for usage.`
+            : "Uses your text generation model. Finish a chat turn or choose one in Settings → AI; until then, offline rules are used."
         }
         control={
           <Switch

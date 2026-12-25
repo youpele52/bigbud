@@ -42,6 +42,8 @@ export interface MetadataCaptureDependencies {
     cwd?: string,
   ) => Effect.Effect<MetadataCapturedPath | null, MetadataCoordinatorFailure>;
   readonly now: MetadataCoordinatorHost["now"];
+  /** The model most recently successful in any thread; preferred over the thread's own. */
+  readonly recentModel?: Effect.Effect<typeof ModelSelection.Type | null> | undefined;
 }
 
 /** Capture immutable full-history inputs once. A duplicate event never replenishes a budget. */
@@ -153,9 +155,17 @@ export function makeMetadataRequestHandlers(input: MetadataCaptureDependencies) 
                 state.successfulModelJson,
               ).pipe(Effect.orElseSucceed(() => null))
             : null;
-          const threadPath = verified
-            ? yield* input.capturePath(verified, target, context.workspace.cwd)
-            : null;
+          // The fallback stage: the recent success in any thread (not a repeat of the set
+          // model), else this thread's own. Each is captured only with proven identity.
+          const recent = input.recentModel ? yield* input.recentModel : null;
+          const recentPath =
+            recent &&
+            (!configured || metadataFingerprint(recent) !== metadataFingerprint(configured))
+              ? yield* input.capturePath(recent, target, context.workspace.cwd)
+              : null;
+          const threadPath =
+            recentPath ??
+            (verified ? yield* input.capturePath(verified, target, context.workspace.cwd) : null);
           const captured = {
             ...context,
             ...(request.legacyRecoveryRequestId !== undefined

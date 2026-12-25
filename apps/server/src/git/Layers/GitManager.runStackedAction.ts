@@ -1,5 +1,6 @@
 import { Effect, Option, Ref } from "effect";
 
+import { effectiveTextGenerationModel } from "./InternalTextGeneration.effective.ts";
 import type {
   GitActionProgressPhase,
   GitRunStackedActionResult,
@@ -104,9 +105,11 @@ export function makeRunStackedActionStep(input: {
         let preResolvedCommitSuggestion: CommitAndBranchSuggestion | undefined = undefined;
 
         const modelSelection = yield* serverSettingsService.getSettings.pipe(
-          Effect.map(
-            (settings) =>
-              settings.textGenerationModelSelection ?? options?.successfulModelSelection ?? null,
+          Effect.flatMap((settings) =>
+            effectiveTextGenerationModel(
+              settings.textGenerationModelSelection,
+              options?.successfulModelSelection,
+            ),
           ),
           Effect.mapError((cause) =>
             gitManagerError("runStackedAction", "Failed to get server settings.", cause),

@@ -8,12 +8,15 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/** `grok` answers like Grok Build 2.x: it lists only Grok models and rejects any other. */
-export type FakeCursorAgentMode = "ok" | "invalid-output" | "hang" | "grok";
+/**
+ * `grok` answers like Grok Build 2.x: it lists only Grok models and rejects any other. `voice`
+ * answers both voice operations' schemas.
+ */
+export type FakeCursorAgentMode = "ok" | "invalid-output" | "hang" | "grok" | "voice";
 
 const AGENT_SOURCE = String.raw`
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const [mode, pidFile] = process.argv.slice(2);
@@ -46,6 +49,7 @@ const results = {
 createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
   if (message.id === undefined) return;
+  appendFileSync(pidFile + ".requests", JSON.stringify({ method: message.method, params: message.params }) + "\n");
   const value = message.params?.value;
   if (mode === "grok" && message.method === "session/set_config_option" && value !== "grok-4.7-medium") {
     send({ id: message.id, error: { code: -32602, message: "Cannot use this model: " + value } });
@@ -56,7 +60,12 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (mode === "hang") return;
-  const text = mode === "ok" || mode === "grok" ? JSON.stringify({ title: "Fake title" }) : "not json";
+  const text =
+    mode === "voice"
+      ? JSON.stringify({ summary: " Fake summary. ", dropIds: [2] })
+      : mode === "ok" || mode === "grok"
+        ? JSON.stringify({ title: "Fake title" })
+        : "not json";
   send({
     method: "session/update",
     params: {
@@ -73,6 +82,8 @@ export interface FakeCursorAgent {
   readonly binaryPath: string;
   /** Reads "<agent pid> <grandchild pid>" once the agent has started. */
   readonly readPids: () => { readonly agentPid: number; readonly grandchildPid: number };
+  /** Every ACP request the agent received, in order. */
+  readonly readRequests: () => ReadonlyArray<{ readonly method: string; readonly params: any }>;
 }
 
 export function writeFakeCursorAgent(dir: string, mode: FakeCursorAgentMode): FakeCursorAgent {
@@ -92,5 +103,11 @@ export function writeFakeCursorAgent(dir: string, mode: FakeCursorAgentMode): Fa
       const [agentPid, grandchildPid] = fs.readFileSync(pidFile, "utf8").split(" ").map(Number);
       return { agentPid: agentPid!, grandchildPid: grandchildPid! };
     },
+    readRequests: () =>
+      fs
+        .readFileSync(`${pidFile}.requests`, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
   };
 }

@@ -118,7 +118,7 @@ describe("voice cleanup privacy", () => {
       mock.request.mockReturnValue(deferred.promise);
       controller.begin(input);
       await vi.advanceTimersByTimeAsync(1);
-      if (action === "timeout") await vi.advanceTimersByTimeAsync(2000);
+      if (action === "timeout") await vi.advanceTimersByTimeAsync(8000);
       else if (action === "cancel") controller.cancel();
       else if (action === "original") controller.original();
       else await controller.consent("chat", false);
@@ -147,7 +147,7 @@ describe("voice cleanup privacy", () => {
       if (action === "target invalidation") focused = false;
       else if (action === "use original") controller.original();
       else if (action === "scope revocation") await controller.consent("external", false);
-      else await vi.advanceTimersByTimeAsync(2000);
+      else await vi.advanceTimersByTimeAsync(8000);
       controller.cleaned("one", "model-changed text");
       expect(finish).toHaveBeenCalledExactlyOnceWith(
         action === "use original" ? input.raw : input.text,

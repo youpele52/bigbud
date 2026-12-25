@@ -1,9 +1,10 @@
+import { effectiveTextGenerationModel } from "../../git/Layers/InternalTextGeneration.effective.ts";
 import { isRoutableProviderSelection } from "../../provider/providerSelectionCompatibility.ts";
 /**
  * Generated prompt suggestions (Phase 7) for providers without native ones. After a turn
- * completes successfully it asks bigbud's text generation, with the thread's model (falling back
- * to the text-generation model), for the logical next user message, then attaches it like a
- * native suggestion.
+ * completes successfully it asks bigbud's text generation (the text generation model chain:
+ * set model, recent success in any thread, then the thread's last success) for the logical
+ * next user message, then attaches it like a native suggestion.
  *
  * Bounds: one in-flight generation per thread (a new turn, user message, queue, revert,
  * archive or deletion interrupts it), a global concurrency cap and a timeout. It never blocks a
@@ -54,6 +55,8 @@ import { uncertainTextGenerationError } from "../../git/Layers/InternalTextGener
 import { makeTextGenerationDispatchClaim } from "../../git/Layers/InternalTextGeneration.dispatch.ts";
 
 export const PROMPT_SUGGESTION_TIMEOUT = Duration.seconds(15);
+/** A model silent this long gives way to the next in the chain. */
+const PROMPT_SUGGESTION_FALLBACK_AFTER_MS = 8_000;
 export const PROMPT_SUGGESTION_MAX_CONCURRENT = 2;
 
 export interface PromptSuggestionReactorDeps {
@@ -112,7 +115,10 @@ export const startPromptSuggestionReactor = Effect.fn("startPromptSuggestionReac
         return;
       }
       const successfulModelSelection = lastSuccessfulThreadModel(thread);
-      const modelSelection = settings.textGenerationModelSelection ?? successfulModelSelection;
+      const modelSelection = yield* effectiveTextGenerationModel(
+        settings.textGenerationModelSelection,
+        successfulModelSelection,
+      );
       if (!modelSelection) return;
       const cwd = yield* deps.resolveCwd(thread);
       const claim = makeTextGenerationDispatchClaim(
@@ -129,6 +135,7 @@ export const startPromptSuggestionReactor = Effect.fn("startPromptSuggestionReac
             modelSelection,
             successfulModelSelection,
             beforeV2Dispatch: claim.beforeV2Dispatch,
+            fallbackAfterMs: PROMPT_SUGGESTION_FALLBACK_AFTER_MS,
           })
           .pipe(Effect.timeout(deps.timeout ?? PROMPT_SUGGESTION_TIMEOUT)),
       );

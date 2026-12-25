@@ -2,6 +2,7 @@ import type { ReadbackState, VoiceState } from "@bigbud/contracts/voice";
 import { randomUUID } from "node:crypto";
 import type { TtsWorker } from "./ttsWorker";
 import { localSummaryOwner, type SummaryLease } from "../backend/voiceSummary";
+import { cleanupFailureReason, CleanupOperationError } from "../backend/backendCleanupChannel";
 import type { WebContents } from "electron";
 import { isShortReply, readbackTurnKey, type ReadbackUpdate } from "./readback.input";
 
@@ -22,7 +23,7 @@ export type Job = {
   summary: boolean;
   recovering: boolean;
   abort: AbortController;
-  lease: Promise<SummaryLease | null> | undefined;
+  lease: Promise<SummaryLease | "no-model" | null> | undefined;
   boundary?: { promise: Promise<void>; resolve: () => void } | undefined;
 };
 
@@ -124,14 +125,27 @@ export function showPlayback(view: ReadbackState, { input, summary }: Job) {
   });
 }
 
+/** Narrow a pinned lease, keeping a "no route" refusal diagnosable. */
+export function requireSummaryLease(lease: SummaryLease | "no-model" | null | undefined) {
+  if (lease && lease !== "no-model") return lease;
+  throw new CleanupOperationError(lease || undefined);
+}
+
 export type FailedSummary = Pick<Job, "owner" | "turnKey" | "valid"> & { paged: boolean };
 
-export function playbackError(view: ReadbackState, job: Job): FailedSummary | undefined {
+export function playbackError(
+  view: ReadbackState,
+  job: Job,
+  cause?: unknown,
+): FailedSummary | undefined {
   if (!job.summary) {
     view.error ??= "Readback unavailable. Check your local voice and audio output.";
     return;
   }
   if (job.input.summaryOverflow) view.error = "Reply too long to summarize.";
+  else if (cleanupFailureReason(cause) === "no-model")
+    view.error =
+      "No text generation model is available yet. Finish a chat turn first, or choose one in Settings → AI.";
   view.error = `Summary unavailable. ${view.error ?? "Could not generate a summary."}`;
   if (!job.input.messageId) return;
   view.replayMessageId = job.input.messageId;

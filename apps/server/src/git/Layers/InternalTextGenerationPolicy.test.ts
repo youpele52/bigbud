@@ -3,8 +3,10 @@ import { Effect } from "effect";
 import { TextGenerationError, type ModelSelection } from "@bigbud/contracts";
 import {
   internalTextGenerationCandidates,
+  isNotModelFault,
   runInternalTextGeneration,
 } from "./InternalTextGenerationPolicy.ts";
+import { NO_TEXT_GENERATION_MODEL } from "./InternalTextGeneration.effective.ts";
 
 const preference: ModelSelection = { provider: "codex", model: "explicit-model" };
 const successful: ModelSelection = { provider: "claudeAgent", model: "successful-model" };
@@ -54,7 +56,7 @@ describe("internal text generation policy", () => {
       successful,
     ]);
   });
-  it("has no global default for new threads or threadless jobs", () => {
+  it("has no candidate before any model succeeds", () => {
     expect(internalTextGenerationCandidates(null, null)).toEqual([]);
     expect(internalTextGenerationCandidates(null, successful)).toEqual([successful]);
   });
@@ -164,7 +166,87 @@ describe("internal text generation policy", () => {
         },
       }).pipe(Effect.flip),
     );
-    expect(error.detail).toContain("No explicit");
+    expect(error.detail).toBe(NO_TEXT_GENERATION_MODEL);
     expect(calls).toBe(0);
+  });
+  it("uses the recent success in any thread when no model is set, then the thread's", () => {
+    const recent: ModelSelection = { provider: "cursor", model: "recent-model" };
+    expect(internalTextGenerationCandidates(null, successful, recent)).toEqual([
+      recent,
+      successful,
+    ]);
+    expect(internalTextGenerationCandidates(preference, successful, recent)).toEqual([
+      preference,
+      recent,
+      successful,
+    ]);
+    expect(internalTextGenerationCandidates(preference, preference, preference)).toEqual([
+      preference,
+    ]);
+  });
+  it("reports only a recovered failure of the set model", async () => {
+    const recent: ModelSelection = { provider: "cursor", model: "recent-model" };
+    const reports: unknown[] = [];
+    const run = (
+      fail: (selection: ModelSelection) => boolean,
+      set: ModelSelection | null = preference,
+    ) =>
+      Effect.runPromise(
+        runInternalTextGeneration({
+          operation: "fixture",
+          preference: set,
+          successful,
+          recent,
+          generate: (selection) =>
+            fail(selection) ? Effect.fail(failure()) : Effect.succeed(selection.model),
+          onPreferenceFallback: (report) => Effect.sync(() => reports.push(report)),
+        }).pipe(Effect.orElseSucceed(() => "failed")),
+      );
+    await expect(run((selection) => selection === preference)).resolves.toBe("recent-model");
+    await expect(run(() => false)).resolves.toBe("explicit-model");
+    await expect(run(() => true)).resolves.toBe("failed");
+    await expect(run((selection) => selection !== successful, null)).resolves.toBe(
+      "successful-model",
+    );
+    expect(reports).toEqual([{ failed: preference, used: recent, failure: failure() }]);
+  });
+  it("moves on from a model that hangs, leaving the last one uncapped", async () => {
+    const calls: string[] = [];
+    const result = await Effect.runPromise(
+      runInternalTextGeneration({
+        operation: "fixture",
+        preference,
+        successful,
+        fallbackAfterMs: 20,
+        generate: (selection) =>
+          Effect.sync(() => calls.push(selection.model)).pipe(
+            Effect.andThen(
+              selection === preference
+                ? Effect.never
+                : Effect.sleep("40 millis").pipe(Effect.as(selection.model)),
+            ),
+          ),
+      }),
+    );
+    expect(result).toBe("successful-model");
+    expect(calls).toEqual(["explicit-model", "successful-model"]);
+  });
+  it("does not report a set model that was only slower than the fallback cap", async () => {
+    const reports: unknown[] = [];
+    const result = await Effect.runPromise(
+      runInternalTextGeneration({
+        operation: "fixture",
+        preference,
+        successful,
+        fallbackAfterMs: 10,
+        generate: (selection) =>
+          selection === preference ? Effect.never : Effect.succeed(selection.model),
+        onPreferenceFallback: (report) => Effect.sync(() => void reports.push(report)),
+      }),
+    );
+    expect(result).toBe("successful-model");
+    // The router skips reporting these; the policy still passes the failure through.
+    expect(reports).toHaveLength(1);
+    expect(isNotModelFault((reports[0] as { failure: TextGenerationError }).failure)).toBe(true);
   });
 });

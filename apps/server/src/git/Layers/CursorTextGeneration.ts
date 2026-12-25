@@ -44,6 +44,7 @@ import {
   mapCursorTextGenerationError,
 } from "./CursorTextGeneration.helpers.ts";
 import { makeGeneratePromptSuggestion } from "./TextGeneration.promptSuggestion.ts";
+import { makeGenerateDictationCleanup, makeGenerateSpokenSummary } from "./TextGeneration.voice.ts";
 
 export interface CursorTextGenerationOptions {
   /** Bound on one request, agent spawn through output; tests shorten it. */
@@ -375,6 +376,18 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
           });
         }),
     }),
+    // Same limits as every Cursor generation: "ask" (read-only) mode, no client fs/terminal, no
+    // permission handler, in the caller's empty private folder.
+    generateSpokenSummary: makeGenerateSpokenSummary("cursor", ({ outputSchema, ...args }) =>
+      Effect.flatMap(loadCursorSettings, (cursorSettings) =>
+        runCursorJson({ ...args, outputSchemaJson: outputSchema, cursorSettings }),
+      ),
+    ),
+    generateDictationCleanup: makeGenerateDictationCleanup("cursor", ({ outputSchema, ...args }) =>
+      Effect.flatMap(loadCursorSettings, (cursorSettings) =>
+        runCursorJson({ ...args, outputSchemaJson: outputSchema, cursorSettings }),
+      ),
+    ),
   } satisfies TextGenerationShape;
 });
 

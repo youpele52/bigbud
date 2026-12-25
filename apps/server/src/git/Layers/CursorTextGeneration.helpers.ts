@@ -16,7 +16,9 @@ export type CursorTextGenerationOperation =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateThreadElevatorSummary"
-  | "generatePromptSuggestion";
+  | "generatePromptSuggestion"
+  | "generateSpokenSummary"
+  | "generateDictationCleanup";
 
 export const CURSOR_TIMEOUT_MS = 180_000;
 export const DEFAULT_CURSOR_SETTINGS: CursorSettings = {

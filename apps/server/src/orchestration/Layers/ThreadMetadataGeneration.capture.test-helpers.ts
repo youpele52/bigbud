@@ -1,4 +1,5 @@
 import { CommandId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
+import type { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -70,6 +71,7 @@ export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
     calls: [] as string[],
     captures: 0,
     outcome: "success" as "success" | "failed" | "uncertain",
+    recent: null as ModelSelection | null,
   };
   const now = () => new Date(control.time).toISOString();
   const generate = Effect.fn("captureFixture.generate")(function* (
@@ -111,7 +113,14 @@ export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
     withExecutionIdentity: (_context, _path, _snapshot, claim) => claim,
   };
   const compose = () =>
-    makeThreadMetadataGeneration({ engine, settings, textGeneration, executionIdentity, now });
+    makeThreadMetadataGeneration({
+      engine,
+      settings,
+      textGeneration,
+      executionIdentity,
+      now,
+      recentModel: Effect.sync(() => control.recent),
+    });
   const service = yield* compose();
   const repository = yield* makeThreadMetadataGenerationRepository();
   const request = (retryKey?: string) =>

@@ -3,6 +3,8 @@ import type { VoiceState } from "@bigbud/contracts/voice";
 import { getCleanupDestination, requestCleanup } from "./cleanupTransport";
 import type { VoiceWorker } from "./worker";
 
+const CLEANUP_WAIT_MS = 8_000;
+
 type Destination = { label: string; fingerprint: string };
 type Span = { id: number; start: number; end: number };
 type Pending = {
@@ -123,7 +125,8 @@ export class VoiceCleanup {
     )
       return false;
     const controller = new AbortController();
-    const timer = setTimeout(() => this.resolve(text, true), 2000);
+    // Model cleanup runs a provider CLI; past 8 s the locally cleaned text is used.
+    const timer = setTimeout(() => this.resolve(text, true), CLEANUP_WAIT_MS);
     const pending: Pending = {
       id,
       raw,

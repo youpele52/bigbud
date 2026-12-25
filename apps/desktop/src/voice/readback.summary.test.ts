@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
+import { CleanupOperationError } from "../backend/backendCleanupChannel";
 import { fixture, input, tick } from "./readback.fixture";
 
 const long = { ...input, text: "word ".repeat(51), final: true };
+const noModel =
+  "No text generation model is available yet. Finish a chat turn first, or choose one in Settings → AI.";
 
 it.each(["Café, 世界! مرحبا", "слово ".repeat(50), "`code` https://example.com /tmp/file"])(
   "reads complete short replies directly without a usable lease: %s",
@@ -42,39 +45,16 @@ it("rejects a short final page missing its prefix", async () => {
   expect(generate).not.toHaveBeenCalled();
 });
 
-it.each([true, false])(
-  "binds the lease to the exact turn and fallback permission %s",
-  async (enabled) => {
-    const { send, begin, generate } = fixture(true);
-    if (!enabled)
-      await send({ type: "readback-configure", preferences: { useChatModelFallback: false } });
-    await send(long);
-    await tick();
-    expect(begin.mock.calls[0]?.[3]).toEqual({
-      threadId: input.threadId,
-      turnId: input.turnId,
-      sessionEpoch: input.sessionEpoch,
-      useChatModelFallback: enabled,
-    });
-    expect(generate).toHaveBeenCalledOnce();
-  },
-);
-
-it("aborts a pending summary when fallback permission is withdrawn", async () => {
-  const { send, generate, worker } = fixture(true);
-  let finish!: (value: string) => void;
-  generate.mockReturnValueOnce(
-    new Promise<string>((resolve) => {
-      finish = resolve;
-    }),
-  );
+it("binds the lease to the exact turn, whose model is the last fallback", async () => {
+  const { send, begin, generate } = fixture(true);
   await send(long);
   await tick();
-  await send({ type: "readback-configure", preferences: { useChatModelFallback: false } });
-  expect(generate.mock.calls[0]?.[1].aborted).toBe(true);
-  finish("Late summary");
-  await tick();
-  expect(worker.phrase).not.toHaveBeenCalled();
+  expect(begin.mock.calls[0]?.[3]).toEqual({
+    threadId: input.threadId,
+    turnId: input.turnId,
+    sessionEpoch: input.sessionEpoch,
+  });
+  expect(generate).toHaveBeenCalledOnce();
 });
 
 it("allows one explicit full replay only for the owner and failed message", async () => {
@@ -129,3 +109,21 @@ it("binds paged recovery to its original window, document, turn and message", as
   expect(generate).not.toHaveBeenCalled();
   expect(worker.phrase).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["registration", "no-model", noModel],
+  ["generation", "no-model", noModel],
+  ["generation", undefined, "Could not generate a summary."],
+] as const)(
+  "explains a %s refusal (%s) without hiding the full reply",
+  async (stage, reason, message) => {
+    const { send, begin, generate, controller, owner } = fixture(true);
+    if (stage === "registration") begin.mockResolvedValue("no-model");
+    else generate.mockRejectedValueOnce(new CleanupOperationError(reason));
+    await send(long);
+    await tick();
+    const readback = controller.stateFor(owner).readback;
+    expect(readback?.error).toBe(`Summary unavailable. ${message}`);
+    expect(readback?.summaryRecovery).toBe(true);
+  },
+);

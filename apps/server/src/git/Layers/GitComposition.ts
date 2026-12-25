@@ -8,7 +8,9 @@ import { GitHubCliLive } from "./GitHubCli.ts";
 import { GitManagerLive } from "./GitManager.ts";
 import { GitStatusBroadcasterLive } from "./GitStatusBroadcaster.ts";
 import { RemoteGitStatusInvalidationLive } from "./RemoteGitStatusInvalidation.ts";
+import { RecentSuccessfulModelLive } from "./RecentSuccessfulModel.ts";
 import { RoutingTextGenerationLive } from "./RoutingTextGeneration.ts";
+import { TextGenerationFallbackNoticesLive } from "./TextGenerationFallbackNotices.ts";
 
 export function makeGitCoreLayerLive<E, R>(
   remoteAgentLayer: Layer.Layer<RemoteAgentGitExecutorService, E, R>,
@@ -30,6 +32,10 @@ export function makeGitLayerLive<E, R>(
         Layer.provideMerge(GitHubCliLive),
         Layer.provideMerge(RoutingTextGenerationLive),
       ),
+    ),
+    // Shared by text generation, turn ingestion (records successes) and the notice RPC.
+    Layer.provideMerge(
+      Layer.mergeAll(RecentSuccessfulModelLive, TextGenerationFallbackNoticesLive),
     ),
     Layer.provideMerge(GitStatusBroadcasterLive.pipe(Layer.provideMerge(gitCoreLive))),
     Layer.provideMerge(gitCoreLive),

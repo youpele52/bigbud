@@ -3,6 +3,7 @@
  * terminals, spaced by a second per terminal, cached, and bounded by a timeout. Every failure is
  * `null`; nothing reaches the user as an error.
  */
+import { recentSuccessfulModel } from "../../git/Layers/InternalTextGeneration.effective.ts";
 import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -64,10 +65,20 @@ export interface CommandSuggestionAiDeps {
 
 const ALLOWED = new Set<string>(TERMINAL_COMMAND_AI_PROVIDERS);
 
-/** The chosen text generation model, when it may serve terminal suggestions. */
-export function terminalSuggestionModel(settings: ServerSettings): ModelSelection | null {
-  const selection = settings.textGenerationModelSelection;
-  return selection && ALLOWED.has(selection.provider) ? selection : null;
+/**
+ * The first model of the text generation chain that may serve terminal suggestions: the set
+ * model, else the model most recently successful in any thread. The router still falls back
+ * from the set model to the recent one if it fails.
+ */
+export function terminalSuggestionModel(
+  settings: ServerSettings,
+  recent?: ModelSelection | null,
+): ModelSelection | null {
+  return (
+    [settings.textGenerationModelSelection, recent].find(
+      (selection): selection is ModelSelection => !!selection && ALLOWED.has(selection.provider),
+    ) ?? null
+  );
 }
 
 const privateEmptyFolder = Effect.acquireRelease(
@@ -151,7 +162,7 @@ export const makeCommandSuggestionAi = Effect.fn("makeCommandSuggestionAi")(func
     // Taken on arrival, before the settings, pane and history lookups.
     const arrivedAt = now();
     const settings = yield* deps.settings;
-    const model = terminalSuggestionModel(settings);
+    const model = terminalSuggestionModel(settings, yield* recentSuccessfulModel);
     const run = deps.textGeneration.generateTerminalCommandSuggestion;
     if (!settings.terminalCommandAiSuggestions || !model || !run) return null;
     if (!isLongEnoughForAiSuggestion(input.line)) return null;
@@ -163,7 +174,14 @@ export const makeCommandSuggestionAi = Effect.fn("makeCommandSuggestionAi")(func
     if (!spaced(JSON.stringify([input.threadId, input.terminalId]), arrivedAt)) return null;
     const result = yield* permits.withPermits(1)(
       Effect.scoped(
-        Effect.flatMap(emptyFolder, (cwd) => run({ cwd, context, modelSelection: model })),
+        Effect.flatMap(emptyFolder, (cwd) =>
+          run({
+            cwd,
+            context,
+            modelSelection: model,
+            fallbackAfterMs: Math.round((deps.timeoutMs ?? 10_000) * 0.55),
+          }),
+        ),
       ),
     );
     const suffix = commandSuggestionSuffix(input.line, result.command);

@@ -1,5 +1,8 @@
+import type { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
+import { RecentSuccessfulModel } from "../../git/Services/RecentSuccessfulModel.ts";
 import type { TextGenerationShape } from "../../git/Services/TextGeneration.ts";
 import { makeThreadMetadataGenerationRepository } from "../../persistence/Layers/ThreadMetadataGeneration.ts";
 import type { ServerSettingsShape } from "../../ws/serverSettings.ts";
@@ -25,6 +28,8 @@ export const makeThreadMetadataGeneration = Effect.fn("makeThreadMetadataGenerat
     readonly textGeneration: TextGenerationShape;
     readonly executionIdentity?: MetadataExecutionIdentity;
     readonly now?: () => string;
+    /** Defaults to the provided RecentSuccessfulModel service, when there is one. */
+    readonly recentModel?: Effect.Effect<ModelSelection | null>;
   }) {
     const repository = yield* makeThreadMetadataGenerationRepository();
     const configuration = yield* makeMetadataConfiguration(input.settings);
@@ -56,6 +61,9 @@ export const makeThreadMetadataGeneration = Effect.fn("makeThreadMetadataGenerat
       now,
       epochFor: configuration.epochFor,
       capturePath: identity.capture,
+      recentModel:
+        input.recentModel ??
+        Option.getOrUndefined(yield* Effect.serviceOption(RecentSuccessfulModel))?.get,
     });
     const requestsWithLifecycle: ThreadMetadataGenerationRequests = {
       ...requests,
