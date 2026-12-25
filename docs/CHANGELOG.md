@@ -33,6 +33,15 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **Keep your place:** Messages move together with the message box as it changes size. If you've scrolled up to read, you stay where you are.
 - **Lose the empty gap:** When the message box shrinks during a chat, the blank strip above it is gone, so you see more of the conversation.
 - **Click without a miss:** The message box stays open while you press a button in it, so controls no longer move from under your pointer.
+- **Start at the latest message:** Opening a chat now lands right at the bottom, instead of stopping slightly short.
+
+### Faster Search and Clearer Warnings
+
+- **Find chats in a project faster:** Searching a project's chats could take a couple of seconds and hold up the rest of the app. Results now appear almost at once, and a search stops when you type something new.
+- **See warnings only when something is slow:** bigbud no longer says requests are slow when everything is fine. When something really is taking a while, the message tells you what it is, such as checking Git status.
+- **Fix access problems where you see them:** If bigbud can't check which projects a chat can use, it tries again by itself first. If that doesn't work, a notification offers **Check again**, and a change that didn't go through is always reported.
+- **Keep working when a Git server is out of reach:** On Mac and Linux, background Git checks now give up after a few seconds. Before, they could hang for more than a minute.
+- **Stop remote sessions reliably:** The part of bigbud that runs your terminals on a remote computer could sometimes ignore a request to stop. That is fixed.
 
 ## v0.5.0 (24 December, 2026)
 
