@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, readdir, rename, rmdir, statfs, unlink, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, readdir, rename, rmdir, statfs, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -64,10 +65,74 @@ export async function removeRuntime(root: string) {
   await clear(root, false);
 }
 
+// Reads one pinned library from another bigbud build's runtime and writes it
+// only when its size and SHA-256 match. Nothing outside our own folder is loaded.
+async function copyVerified(
+  source: string,
+  target: string,
+  file: (typeof runtimeFiles)[number],
+  signal: AbortSignal,
+) {
+  const handle = await open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size !== file.bytes) return false;
+    const data = Buffer.alloc(file.bytes);
+    for (let offset = 0; offset < file.bytes; ) {
+      const { bytesRead } = await handle.read(data, offset, file.bytes - offset, offset);
+      if (!bytesRead) return false;
+      offset += bytesRead;
+    }
+    if (createHash("sha256").update(data).digest("hex") !== file.sha256) return false;
+    await writeFile(target, data, {
+      flag: "wx",
+      mode: process.platform === "win32" ? 0o600 : 0o500,
+      signal,
+    });
+    return true;
+  } finally {
+    await handle.close();
+  }
+}
+
+// A write that fails midway leaves a partial library that is not known to be
+// ours, so every pinned name is cleared before the next source or download.
+async function clearLibraries(staging: string) {
+  for (const name of libraryNames)
+    await unlink(join(staging, name)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+}
+
+async function copyFromSibling(staging: string, sources: readonly string[], signal: AbortSignal) {
+  for (const source of sources) {
+    signal.throwIfAborted();
+    try {
+      let copied = true;
+      for (const file of runtimeFiles) {
+        copied = await copyVerified(
+          join(source, file.name),
+          join(staging, file.name),
+          file,
+          signal,
+        );
+        if (!copied) break;
+      }
+      if (copied && (await complete(staging, signal))) return true;
+    } catch {
+      /* Missing or unreadable sibling runtimes fall back to the next source. */
+    }
+    await clearLibraries(staging);
+  }
+  signal.throwIfAborted();
+  return false;
+}
+
 export async function installRuntime(
   root: string,
   signal: AbortSignal,
   progress: (received: number) => void,
+  siblings: readonly string[] = [],
 ) {
   signal.throwIfAborted();
   if (!supportedVoiceRuntime || !runtimeMemberDirectory)
@@ -83,6 +148,12 @@ export async function installRuntime(
   }
   signal.throwIfAborted();
   for (const name of existing) if (libraryNames.includes(name)) await unlink(join(staging, name));
+  // A half-downloaded archive would be renamed into the runtime with the copy.
+  const noArchive = existing.every((name) => libraryNames.includes(name));
+  if (noArchive && (await copyFromSibling(staging, siblings, signal))) {
+    progress(runtimeArchive.bytes);
+    return activate(root, staging, signal);
+  }
   await downloadAsset(staging, runtimeArchive, signal, progress);
   const disk = await statfs(staging);
   const required = runtimeFiles.reduce((sum, file) => sum + file.bytes, downloadReserve);

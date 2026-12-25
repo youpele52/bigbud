@@ -1,0 +1,22 @@
+# Built-in moment shipped inside the app. Built-in moments must end (`window.to`).
+id = "christmas-holidays-2026"
+weight = 5
+slot = "home"
+
+[window]
+from = "2026-12-20T00:00:00"
+to = "2026-12-30T23:59:59"
+timezone = "local"
+
+[message]
+title = "Happy holidays from bigbud"
+body = "Merry Christmas to you and yours. Take a breather — your threads will be right here when you're back."
+
+[effect]
+preset = "snow"
+intensity = "low"
+palette = ["#e8eef5", "#ffffff"]
+
+[ornament]
+preset = "santa-hat"
+anchor = "logo"

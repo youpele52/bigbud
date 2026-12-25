@@ -1,0 +1,69 @@
+/*
+ * Marketing placement for a moment: a quiet pill above the hero brand. The shared presets draw the
+ * effect inside the pill; the banner joins the normal flow here instead of floating above the
+ * app's greeting logo. Ornaments anchor to the app logo, so the site leaves them out.
+ */
+.home-moment {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: min(100%, 34rem);
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: var(--fg-dim);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.home-moment .bigbud-moment-ornament {
+  display: none;
+}
+
+.home-moment .bigbud-moment-banner {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  translate: none;
+  width: auto;
+  max-width: none;
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  row-gap: 0.125rem;
+  padding: 0.4rem 0.9rem;
+  text-align: left;
+  animation: home-moment-in 600ms ease-out both;
+}
+
+.home-moment .bigbud-moment-title {
+  color: color-mix(in srgb, var(--fg) 86%, transparent);
+  font-weight: 500;
+}
+
+.home-moment .bigbud-moment-actions {
+  margin-top: 0;
+}
+
+.home-moment .bigbud-moment-link {
+  color: var(--fg-muted);
+  font-size: inherit;
+  text-decoration-color: rgba(113, 113, 122, 0.4);
+  transition: color 0.3s ease;
+}
+
+.home-moment .bigbud-moment-link:hover {
+  color: var(--fg);
+}
+
+@keyframes home-moment-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

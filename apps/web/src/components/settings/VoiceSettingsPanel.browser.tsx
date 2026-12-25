@@ -64,10 +64,10 @@ it("makes model preloading opt-in without starting dictation or downloading anyt
   await view.getByRole("tab", { name: "Text To Speech — Read aloud" }).click();
   await expect.element(view.getByRole("heading", { name: "Reading options" })).toBeVisible();
   await expect
-    .element(view.getByRole("heading", { name: "Dictation models" }))
+    .element(view.getByRole("heading", { name: "Speech to text models" }))
     .not.toBeInTheDocument();
   await view.getByRole("tab", { name: "Speech To Text — Dictation" }).click();
-  await expect.element(view.getByRole("heading", { name: "Dictation models" })).toBeVisible();
+  await expect.element(view.getByRole("heading", { name: "Speech to text models" })).toBeVisible();
   await view.rerender(panel("Speaking rate"));
   await expect.element(view.getByText("Speaking rate")).toBeVisible();
   await view.rerender(panel(""));

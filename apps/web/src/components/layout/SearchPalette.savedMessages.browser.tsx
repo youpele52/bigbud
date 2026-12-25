@@ -156,6 +156,8 @@ async function renderPalette(input: { focusOldMessage?: boolean; query?: string 
   return { queryClient, router };
 }
 
+const CANCELLABLE = { signal: expect.any(AbortSignal) };
+
 describe("saved-message palette search", () => {
   beforeEach(() => {
     searchMessages.mockReset();
@@ -203,7 +205,10 @@ describe("saved-message palette search", () => {
 
     await page.getByRole("button", { name: "See more" }).click();
     await expect.element(page.getByText("needle result 6")).toBeVisible();
-    expect(searchMessages).toHaveBeenLastCalledWith({ query: QUERY, limit: 30, cursor: 42 });
+    expect(searchMessages).toHaveBeenLastCalledWith(
+      { query: QUERY, limit: 30, cursor: 42 },
+      CANCELLABLE,
+    );
   });
 
   it("keeps thread search while explaining the saved-message length limit", async () => {
@@ -233,7 +238,9 @@ describe("saved-message palette search", () => {
     searchMessages.mockResolvedValueOnce(pageResult([]));
     await renderPalette({ query });
 
-    await vi.waitFor(() => expect(searchMessages).toHaveBeenCalledWith({ query, limit: 30 }));
+    await vi.waitFor(() =>
+      expect(searchMessages).toHaveBeenCalledWith({ query, limit: 30 }, CANCELLABLE),
+    );
     expect(
       page.getByText("Shorten your query to 160 characters to search saved messages.").query(),
     ).toBeNull();
@@ -248,11 +255,14 @@ describe("saved-message palette search", () => {
 
     await expect.element(page.getByText("In this thread", { exact: true })).toBeVisible();
     await expect.element(page.getByText("needle result 1")).toBeVisible();
-    expect(searchMessages).toHaveBeenCalledWith({
-      query: "ne",
-      limit: 30,
-      currentThreadId: THREAD_ID,
-    });
+    expect(searchMessages).toHaveBeenCalledWith(
+      {
+        query: "ne",
+        limit: 30,
+        currentThreadId: THREAD_ID,
+      },
+      CANCELLABLE,
+    );
   });
 
   it("loads an old selected hit by anchor before focusing it", async () => {

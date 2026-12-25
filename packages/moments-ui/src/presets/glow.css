@@ -1,0 +1,35 @@
+/* Glow: a soft halo behind the logo that slowly breathes. Still: the same halo, steady. */
+.bigbud-moment-effect--glow::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--moment-color) 26%, transparent) 0%,
+    transparent 65%
+  );
+  opacity: 0.75;
+  transform: translate(-50%, -50%);
+  animation: bigbud-moment-glow 6s ease-in-out infinite;
+}
+
+.bigbud-moment-effect--glow[data-moment-intensity="medium"]::before {
+  width: 320px;
+  height: 320px;
+}
+
+@keyframes bigbud-moment-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}

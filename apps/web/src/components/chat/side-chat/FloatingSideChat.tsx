@@ -11,6 +11,7 @@ import {
   threadActivityLabel,
 } from "~/components/chat/common/threadActivityIndicator";
 import { useChatFloatingPanelLayer } from "~/components/chat/common/chatFloatingPanel.order";
+import { MomentsSuppressedContext } from "~/components/moments/MomentsSuppressedContext";
 import { ChatViewComposer } from "~/components/chat/view/chat-view/ChatViewComposer";
 import { ChatViewPendingRequestCards } from "~/components/chat/view/chat-view/ChatViewPendingRequestCards";
 import { pendingRequestScrollKey } from "~/components/chat/view/chat-view/ChatViewPendingRequestCards.logic";
@@ -93,7 +94,7 @@ export function CompactThreadConversation({
     : undefined;
 
   return (
-    <>
+    <MomentsSuppressedContext value>
       <div className="relative min-h-0 flex-1">
         <div
           ref={setScrollContainer}
@@ -187,7 +188,7 @@ export function CompactThreadConversation({
           <div className="mx-auto w-full max-w-[calc(52rem*2/3)] ps-3">{projectPicker}</div>
         </div>
       ) : null}
-    </>
+    </MomentsSuppressedContext>
   );
 }
 

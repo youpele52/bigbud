@@ -356,6 +356,7 @@ export function ChatViewChatBody({
 
             {!retainedHistory ? (
               <ChatViewMainComposer
+                isEmptyChat={timeline.isEmptyChat}
                 base={base}
                 composer={composer}
                 thread={thread}

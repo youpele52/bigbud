@@ -190,7 +190,7 @@ export function makeManager(input?: {
   setupScriptRunner?: ProjectSetupScriptRunnerShape;
   gitCore?: GitCoreShape;
 }) {
-  const { service: gitHubCli, ghCalls } = createGitHubCliWithFakeGh(input?.ghScenario);
+  const { service: gitHubCli, ghCalls, ghTimeouts } = createGitHubCliWithFakeGh(input?.ghScenario);
   const textGeneration = createTextGeneration(input?.textGeneration);
   const ServerConfigLayer = ServerConfig.layerTest(process.cwd(), {
     prefix: "t3-git-manager-test-",
@@ -222,7 +222,7 @@ export function makeManager(input?: {
 
   return makeGitManager().pipe(
     Effect.provide(managerLayer),
-    Effect.map((manager) => ({ manager, ghCalls })),
+    Effect.map((manager) => ({ manager, ghCalls, ghTimeouts })),
   );
 }
 

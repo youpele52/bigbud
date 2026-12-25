@@ -1,0 +1,22 @@
+/* A small star badge at the logo's top-right corner, twinkling gently. Still: lit and steady. */
+.bigbud-moment-ornament--sparkle-badge {
+  width: 10px;
+  height: 10px;
+  margin: -24px 0 0 10px;
+  background: #fde68a;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0.85;
+  animation: bigbud-moment-badge-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes bigbud-moment-badge-twinkle {
+  0%,
+  100% {
+    opacity: 0.85;
+    scale: 1;
+  }
+  50% {
+    opacity: 0.35;
+    scale: 0.7;
+  }
+}

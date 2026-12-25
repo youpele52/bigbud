@@ -188,7 +188,8 @@ describe("maintenance evidence storage", () => {
     ).toThrow(/unavailable/);
   });
 
-  it("keeps at most 100 closed records per owner", async () => {
+  // Hundreds of real file writes: a busy disk needs more than the default 5 seconds.
+  it("keeps at most 100 closed records per owner", { timeout: 30_000 }, async () => {
     const { root, store } = makeStore();
     for (let index = 0; index < 101; index++) {
       store.put({

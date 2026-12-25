@@ -41,6 +41,7 @@ import { StateDirLockLive } from "./startup/backendInstance";
 import { withOwnershipShutdown } from "./startup/ownershipShutdown";
 import { prepareProviderServicePath } from "./provider-provisioning/servicePath.runtime.ts";
 import { makeRoutesLayer } from "./server.routes.ts";
+import { MomentsLayerLive } from "./server.momentsLayers.ts";
 import { workspaceFileDownloadRouteLayer } from "./ws/http.workspaceDownload.ts";
 import {
   configureSshOwner,
@@ -224,7 +225,7 @@ const RuntimeDependenciesLive = ReactorLayerLive.pipe(
     Layer.provideMerge(
       SshTargetIdSourceLive.pipe(Layer.provideMerge(ProjectionPersistenceLayerLive)),
     ),
-    Layer.provideMerge(DiscoveryRegistryLive),
+    Layer.provideMerge(Layer.mergeAll(DiscoveryRegistryLive, MomentsLayerLive)),
     Layer.provideMerge(ProviderInfrastructureLayerLive),
     Layer.provideMerge(Layer.mergeAll(ThreadToolsActivationLive, TerminalLayerLive)),
     Layer.provideMerge(PersistenceLayerLive),

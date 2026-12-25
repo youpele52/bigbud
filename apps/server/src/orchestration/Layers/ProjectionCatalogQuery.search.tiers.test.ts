@@ -5,6 +5,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
+import { searchIndexedMessageSql } from "./ProjectionCatalogQuery.search.scoped.ts";
 import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
 
 const layer = it.layer(
@@ -141,6 +142,22 @@ layer("saved conversation search tiers", (it) => {
       const noContext = yield* query.searchConversationMessages({ query: "ne" });
       assert.deepEqual(noContext.hits, []);
       assert.isUndefined(noContext.currentThreadHits);
+    }),
+  );
+
+  it.effect("starts every index search from the text index, not from the project's messages", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // An ordinary JOIN lets some SQLite versions run MATCH once per message in the project.
+      const plan = yield* sql<{ detail: string }>`
+        EXPLAIN QUERY PLAN SELECT m.rowid
+        ${searchIndexedMessageSql(sql)}
+          AND projection_message_search MATCH ${'"needle"'}
+          AND t.project_id = ${CURRENT_PROJECT}
+        ORDER BY search.rowid DESC
+      `;
+      assert.match(plan[0]?.detail ?? "", /^SCAN search VIRTUAL TABLE/);
+      assert.isFalse(plan.some((row) => row.detail.includes("TEMP B-TREE")));
     }),
   );
 });

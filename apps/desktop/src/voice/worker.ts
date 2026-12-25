@@ -72,12 +72,9 @@ export class VoiceWorker {
       if (process.env[key]) env[key] = process.env[key];
     if (this.mode === "tts" && this.packRoot) {
       env.BIGBUD_TTS_PACK_ROOT = this.packRoot;
-      if (this.external?.kokoro) env.BIGBUD_TTS_EXTERNAL_KOKORO = this.external.kokoro;
-      if (this.external?.kitten) env.BIGBUD_TTS_EXTERNAL_KITTEN = this.external.kitten;
-      if (this.external?.["kitten-micro"])
-        env.BIGBUD_TTS_EXTERNAL_KITTEN_MICRO = this.external["kitten-micro"];
-      if (this.external?.["kitten-mini"])
-        env.BIGBUD_TTS_EXTERNAL_KITTEN_MINI = this.external["kitten-mini"];
+      // Rust reads one fixed variable per pack, such as BIGBUD_TTS_EXTERNAL_KITTEN_MINI.
+      for (const [id, path] of Object.entries(this.external ?? {}))
+        if (path) env[`BIGBUD_TTS_EXTERNAL_${id.toUpperCase().replaceAll("-", "_")}`] = path;
     }
     if (this.mode === "shortcuts") {
       for (const key of [

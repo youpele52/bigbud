@@ -1,5 +1,6 @@
 import { WORKSPACE_ACCESS_METHODS } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
+import { MOMENTS_WS_METHODS } from "@bigbud/contracts/server/rpc.moments";
 import {
   type FromClientEncoded,
   RequestId,
@@ -20,6 +21,7 @@ export const OPTIONAL_WS_RPC_TAGS: ReadonlySet<string> = new Set([
   WS_METHODS.serverListSshConfigHosts,
   WS_METHODS.serverListRemoteFolders,
   WS_METHODS.serverProbeRemoteHostProviders,
+  MOMENTS_WS_METHODS.subscribe,
 ]);
 
 const unsupportedTags = new Set<string>();

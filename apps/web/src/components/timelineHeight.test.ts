@@ -144,13 +144,13 @@ describe("estimateTimelineMessageHeight", () => {
   });
 
   it.each([
-    { timelineWidthPx: 768, lines: 40 },
-    { timelineWidthPx: 714, lines: 44 },
-    { timelineWidthPx: 314, lines: 107 },
+    { timelineWidthPx: 768, lines: 39 },
+    { timelineWidthPx: 714, lines: 42 },
+    { timelineWidthPx: 314, lines: 104 },
   ])(
     "models long proportional user text at width $timelineWidthPx",
     ({ timelineWidthPx, lines }) => {
-      // 80% bubble minus px-4 and borders; 14px DM Sans is about 7.2px per glyph.
+      // 80% bubble minus px-4 and borders; 14px DM Sans is about 6.95px per glyph.
       expect(
         estimateTimelineMessageHeight(
           { role: "user", text: "x".repeat(3_200) },

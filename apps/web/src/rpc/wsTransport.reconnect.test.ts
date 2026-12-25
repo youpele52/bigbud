@@ -67,6 +67,27 @@ describe("WsTransport reconnect", () => {
     await transport.dispose();
   }, 5_000);
 
+  it("never counts a silent live connection as a slow request, whatever its name", async () => {
+    setSlowRpcAckThresholdMsForTests(25);
+    const transport = createTransport(transports, "ws://localhost:3020");
+    const unsubscribe = transport.subscribe(
+      (client) => client[WS_METHODS.transfersSubscribe]({}),
+      vi.fn(),
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = getSocket(sockets);
+    socket.open();
+    await waitFor(() => expect(socket.sent).toHaveLength(1));
+    void transport.request((client) => client[WS_METHODS.serverPing]({})).catch(() => undefined);
+
+    // The ordinary request sent after it is reported, so the live connection had its chance too.
+    await waitFor(() => expect(getSlowRpcAckRequests()).toHaveLength(1), 1_000);
+    expect(getSlowRpcAckRequests()[0]?.tag).toBe(WS_METHODS.serverPing);
+
+    unsubscribe();
+    await transport.dispose();
+  }, 5_000);
+
   it("re-subscribes live stream listeners after an explicit transport reconnect", async () => {
     const transport = createTransport(transports, "ws://localhost:3020");
     const listener = vi.fn();

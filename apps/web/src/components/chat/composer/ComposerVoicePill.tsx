@@ -25,6 +25,7 @@ interface Props {
   preview: { stable: string; tentative: string } | null;
   playbackJob: string | undefined;
   rate: number;
+  fixedRate: boolean;
   onStop: () => void;
   onCancel: () => void;
   onPause: () => void;
@@ -91,6 +92,7 @@ export function ComposerVoicePill({
   preview,
   playbackJob,
   rate,
+  fixedRate,
   onCancel,
   onStop,
   onPause,
@@ -194,7 +196,7 @@ export function ComposerVoicePill({
       )}
       {playback ? (
         <>
-          {playbackJob ? <SpeakingRatePopover job={playbackJob} rate={rate} /> : null}
+          {playbackJob && !fixedRate ? <SpeakingRatePopover job={playbackJob} rate={rate} /> : null}
           <button
             type="button"
             className={button}

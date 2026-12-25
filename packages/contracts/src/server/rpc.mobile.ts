@@ -17,6 +17,7 @@ import {
   WsMobileRecoveryCommandOutcomeRpc,
   WsSubscribeMobileRecoveryRpc,
 } from "./rpc.mobile.recovery";
+import { WsSubscribeMomentsRpc } from "./rpc.moments";
 
 export const MobileWsRpcGroup = RpcGroup.make(
   WsOrchestrationGetSnapshotRpc,
@@ -32,4 +33,5 @@ export const MobileWsRpcGroup = RpcGroup.make(
   WsMobileRecoveryBaselineRpc,
   WsMobileRecoveryCommandOutcomeRpc,
   WsSubscribeMobileRecoveryRpc,
+  WsSubscribeMomentsRpc,
 );

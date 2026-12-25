@@ -89,12 +89,14 @@ describe("Mod+F source timing (fast 75 ms, slow 150 ms)", () => {
     await sleep(30);
     expect(mocks.searchMessages).not.toHaveBeenCalledWith(
       expect.objectContaining({ query: "needle" }),
+      expect.anything(),
     );
     expect(mocks.calls.map((call) => call.input.tiers)).not.toContainEqual(["currentProject"]);
     await vi.waitFor(
       () => {
         expect(mocks.searchMessages).toHaveBeenCalledWith(
           expect.objectContaining({ query: "needle", currentThreadId: THREAD_ID }),
+          expect.anything(),
         );
         expect(mocks.calls.map((call) => call.input.tiers)).toContainEqual(["currentProject"]);
       },

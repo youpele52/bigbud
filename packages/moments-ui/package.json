@@ -1,0 +1,38 @@
+{
+  "name": "@bigbud/moments-ui",
+  "version": "0.0.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./presets.css": "./src/presets.css",
+    "./presets/base.css": "./src/presets/base.css",
+    "./presets/snow.css": "./src/presets/snow.css",
+    "./presets/confetti-burst.css": "./src/presets/confetti-burst.css",
+    "./presets/glow.css": "./src/presets/glow.css",
+    "./presets/shimmer.css": "./src/presets/shimmer.css",
+    "./presets/sparkle.css": "./src/presets/sparkle.css",
+    "./presets/santa-hat.css": "./src/presets/santa-hat.css",
+    "./presets/party-hat.css": "./src/presets/party-hat.css",
+    "./presets/sparkle-badge.css": "./src/presets/sparkle-badge.css",
+    "./model": "./src/model.ts",
+    "./react": "./src/react.tsx",
+    "./dom": "./src/dom.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bigbud/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

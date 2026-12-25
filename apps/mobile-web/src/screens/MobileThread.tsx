@@ -311,6 +311,7 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
           identity: composerIdentity ? JSON.stringify(composerIdentity) : null,
           name: serverConfig?.settings.greetingName ?? "",
           settingsReady: serverConfig !== null,
+          momentsMode: serverConfig?.settings.moments,
         }}
         readOnlyProvider={getReadOnlyThreadProvider(thread)}
         activeWorkStartedAt={activeWorkStartedAt}

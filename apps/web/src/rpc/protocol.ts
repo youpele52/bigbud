@@ -1,6 +1,6 @@
 import { WsRpcGroup } from "@bigbud/contracts";
 import { Duration, Effect, Layer, Schedule } from "effect";
-import { RpcClient, RpcSerialization } from "effect/rpc";
+import { RpcClient, RpcSchema, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
 import { nextRpcRequestId } from "@bigbud/shared/rpcRequestIds";
 
@@ -19,6 +19,12 @@ export const makeWsRpcProtocolClient = RpcClient.make(WsRpcGroup, {
 type RpcClientFactory = typeof makeWsRpcProtocolClient;
 export type WsRpcProtocolClient =
   RpcClientFactory extends Effect.Effect<infer Client, any, any> ? Client : never;
+
+/** False for streams: a live connection may rightly stay silent, so it is never a slow request. */
+function expectsRpcAnswer(tag: string): boolean {
+  const rpc = WsRpcGroup.requests.get(tag);
+  return !rpc || !RpcSchema.isStreamSchema(rpc.successSchema);
+}
 
 /** Captured before the open resets the shared attempt counter. */
 export interface WsOpenDetails {
@@ -209,7 +215,9 @@ export function createWsRpcProtocolLayer(
           }),
         send: (clientId, request, transferables) => {
           if (request._tag === "Request") {
-            if (lifecycle.isActive()) scope.trackRpcRequestSent(request.id, request.tag);
+            if (lifecycle.isActive() && expectsRpcAnswer(request.tag)) {
+              scope.trackRpcRequestSent(request.id, request.tag);
+            }
           }
           optionalRpcs.trackSent(request);
           return protocol.send(clientId, request, transferables);

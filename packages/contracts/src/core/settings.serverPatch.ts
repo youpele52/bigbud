@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas";
 import { GreetingName } from "./settings.greeting";
+import { MomentsMode } from "./settings.moments";
 import { TerminalShellSettingsPatch } from "./settings.terminalShell";
 import { ComputerUseDeliveryMode } from "./settings.computerUsePolicy";
 import { InyosiraIdleSettingsPatchFields } from "./settings.inyosira";
@@ -154,6 +155,7 @@ const ProviderSettingsPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   greetingName: Schema.optionalKey(GreetingName),
+  moments: Schema.optionalKey(MomentsMode),
   enableAssistantStreaming: Schema.optionalKey(Schema.Boolean),
   enableThinkingStreaming: Schema.optionalKey(Schema.Boolean),
   promptSuggestions: Schema.optionalKey(Schema.Boolean),

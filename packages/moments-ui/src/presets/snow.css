@@ -1,0 +1,34 @@
+/* Snow: soft flakes drifting down, fading out before the composer. Still: scattered flakes. */
+.bigbud-moment-effect--snow {
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 62%, transparent 88%);
+}
+
+.bigbud-moment-effect--snow .bigbud-moment-particle {
+  position: absolute;
+  top: 0;
+  left: var(--moment-x);
+  width: var(--moment-size);
+  height: 100%;
+  transform: translate3d(0, var(--moment-y), 0);
+  animation: bigbud-moment-snow-fall var(--moment-duration) linear var(--moment-delay) infinite;
+}
+
+.bigbud-moment-effect--snow .bigbud-moment-particle::before {
+  content: "";
+  display: block;
+  width: var(--moment-size);
+  height: var(--moment-size);
+  border-radius: 50%;
+  background: var(--moment-color);
+  box-shadow: 0 0 0 0.5px rgb(100 116 139 / 0.28);
+  opacity: 0.55;
+}
+
+@keyframes bigbud-moment-snow-fall {
+  from {
+    transform: translate3d(0, -4%, 0);
+  }
+  to {
+    transform: translate3d(var(--moment-dx), 100%, 0);
+  }
+}

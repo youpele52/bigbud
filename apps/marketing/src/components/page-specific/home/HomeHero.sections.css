@@ -1,0 +1,159 @@
+/* Home hero: freemium, closing CTA and community sections. Loaded after HomeHero.css. */
+
+.hero-freemium {
+  border-top: 1px solid var(--border);
+  text-align: center;
+  padding: 6rem 2.25rem 4rem;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-freemium-inner {
+  position: relative;
+  z-index: 2;
+  width: min(100%, var(--marketing-max-width));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.hero-freemium-heading {
+  font-size: clamp(2.5rem, 5.5vw, 4rem);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: pretty;
+  margin-bottom: 1.5rem;
+  pointer-events: auto;
+}
+
+.hero-freemium-copy {
+  max-width: 54ch;
+  color: var(--fg-dim);
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: pretty;
+  pointer-events: auto;
+}
+
+.hero-freemium-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hero-cta {
+  border-top: 1px solid var(--border);
+  text-align: center;
+  padding: 0 2.25rem;
+  min-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-cta-inner {
+  flex: 1;
+  width: min(100%, var(--marketing-max-width));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-cta-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.hero-cta-copy-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.hero-cta-copy {
+  max-width: 54ch;
+  color: var(--fg-dim);
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.hero-cta-tagline {
+  max-width: 54ch;
+  color: var(--fg-dim);
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.hero-cta-heading {
+  font-size: clamp(2rem, 6.5vw, 6.5rem);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.hero-cta-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.hero-community {
+  border-top: 1px solid var(--border);
+  padding: 4.5rem 2.25rem 5.5rem;
+}
+
+.hero-community-inner {
+  width: min(100%, var(--marketing-max-width));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.hero-community-eyebrow {
+  margin-bottom: 0.85rem;
+  color: var(--fg-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.38em;
+  text-transform: uppercase;
+}
+
+.hero-community-heading {
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-wrap: pretty;
+}
+
+.hero-community-copy {
+  max-width: 56ch;
+  margin-top: 0.65rem;
+  color: var(--fg-dim);
+  font-size: clamp(0.98rem, 1.15vw, 1.08rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}

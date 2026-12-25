@@ -34,6 +34,11 @@ import {
   startMobileRpcClientInitialization,
   type MobileRpcRuntime,
 } from "./mobileRpc.requests";
+import {
+  runOptionalProtocolStream,
+  runProtocolStream,
+  type OptionalProtocolStreamInput,
+} from "./mobileRpc.streams";
 import { SelfHealingStream } from "./selfHealingStream";
 
 const MOBILE_SNAPSHOT_TIMEOUT_MS = 45_000;
@@ -125,34 +130,22 @@ export class MobileRpcClient {
     this.startDomainEventStream =
       options?.startDomainEventStream ??
       (({ dispatchEvent, onExit }) =>
-        this.runtime.runCallback(
-          this.getClientEffect().pipe(
-            Effect.flatMap((client) =>
-              Stream.runForEach(client[WS_METHODS.subscribeOrchestrationDomainEvents]({}), (item) =>
-                Effect.sync(() => {
-                  if (item.type !== "batch") return;
-                  for (const event of item.events) dispatchEvent(event);
-                }),
-              ),
-            ),
-            Effect.catch(() => Effect.void),
-            Effect.ensuring(Effect.sync(onExit)),
-          ),
-        ));
+        runProtocolStream(this.runtime, this.getClientEffect(), {
+          open: (client) => client[WS_METHODS.subscribeOrchestrationDomainEvents]({}),
+          onItem: (item) => {
+            if (item.type !== "batch") return;
+            for (const event of item.events) dispatchEvent(event);
+          },
+          onExit,
+        }));
     this.startServerConfigStream =
       options?.startServerConfigStream ??
       (({ dispatchEvent, onExit }) =>
-        this.runtime.runCallback(
-          this.getClientEffect().pipe(
-            Effect.flatMap((client) =>
-              Stream.runForEach(client[WS_METHODS.subscribeServerConfig]({}), (event) =>
-                Effect.sync(() => dispatchEvent(event)),
-              ),
-            ),
-            Effect.catch(() => Effect.void),
-            Effect.ensuring(Effect.sync(onExit)),
-          ),
-        ));
+        runProtocolStream(this.runtime, this.getClientEffect(), {
+          open: (client) => client[WS_METHODS.subscribeServerConfig]({}),
+          onItem: dispatchEvent,
+          onExit,
+        }));
     this.startMobileRecoveryStreamRun =
       options?.startMobileRecoveryStream ??
       (({ recoveryAttemptId, serverEpoch, baselineSequence, dispatchFrame, onError, onExit }) =>
@@ -313,6 +306,13 @@ export class MobileRpcClient {
 
   startMobileRecoveryStream(input: Parameters<MobileRecoveryStreamStarter>[0]): () => void {
     return this.startMobileRecoveryStreamRun(input);
+  }
+
+  /** One attempt of a stream an older server may not know (see `mobileRpc.streams`). */
+  runOptionalStream<A, E>(input: OptionalProtocolStreamInput<A, E>): () => void {
+    return runOptionalProtocolStream(this.runtime, this.getClientEffect(), input, () => {
+      this.expectedUnsupportedClose = true;
+    });
   }
 
   async dispatchCommand(

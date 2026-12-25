@@ -81,6 +81,9 @@ vi.mock("../components/games/GamesWorkToastCoordinator", () => ({
 vi.mock("../components/ProviderRecoveryToastCoordinator", () => ({
   ProviderRecoveryToastCoordinator: () => null,
 }));
+vi.mock("../components/maintenance/MaintenanceCoordinator", () => ({
+  MaintenanceCoordinator: () => null,
+}));
 vi.mock("../components/DraftOwnershipCoordinator", () => ({
   DraftOwnershipCoordinator: () => null,
 }));

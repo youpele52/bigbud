@@ -11,12 +11,17 @@ import { type ChatViewInteractionsState } from "./chat-view-interactions.hooks";
 import { type ChatViewRuntimeState } from "./chat-view-runtime.hooks";
 import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hooks";
 
-export function ChatViewMainComposer(props: {
+export function ChatViewMainComposer({
+  isEmptyChat,
+  ...props
+}: {
   base: ChatViewBaseState;
   composer: ChatViewComposerDerivedState;
   interactions: ChatViewInteractionsState;
   runtime: ChatViewRuntimeState;
   thread: ChatViewThreadDerivedState;
+  /** The empty-chat logo is centred above the composer and must not move when it collapses. */
+  isEmptyChat: boolean;
   onOpenOrchestra: () => void;
   onOpenReplySource: (messageId: MessageId) => void;
 }) {
@@ -36,7 +41,7 @@ export function ChatViewMainComposer(props: {
         <WorkspaceAccess base={props.base} focus={props.runtime.scheduleComposerFocus}>
           <ChatViewComposer
             {...props}
-            collapsible
+            collapseMode={isEmptyChat ? "keep-height" : "fit"}
             onOpenSideChat={() => {
               void openSideChat(activeThread);
             }}

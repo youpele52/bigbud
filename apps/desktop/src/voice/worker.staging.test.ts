@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
+import { packFiles } from "./pack.manifest";
 import { encodeVoiceFrame, maxVoiceFrameBytes } from "./protocol";
 import { VoiceWorker } from "./worker";
 import { createVoiceStage, recoverVoiceStages } from "./worker.staging";
@@ -48,6 +49,17 @@ it("uses exclusive private directories and only clears the closed instance", asy
   await first.close();
   expect(existsSync(first.path)).toBe(false);
   expect(existsSync(second.path)).toBe(true);
+});
+
+it("clears every file of every pack", async () => {
+  const root = fixture();
+  for (const files of Object.values(packFiles)) {
+    const stage = createVoiceStage(root)!;
+    residue(stage.path);
+    for (const { name } of files) writeFileSync(join(stage.path, scratch, name), "model");
+    await stage.close();
+    expect(existsSync(stage.path)).toBe(false);
+  }
 });
 
 it("reclaims only confirmed dead owners and children, preserving ambiguous owners", async () => {
@@ -105,9 +117,23 @@ it.each([true, false])(
     spawn.mockReturnValueOnce(child);
     const worker = new VoiceWorker("voice-helper", root, vi.fn(), vi.fn(), "tts", packRoot, {
       kokoro: root,
+      kitten: root,
+      "kitten-micro": root,
+      "kitten-mini": root,
+      "kokoro-full": root,
+      pocket: root,
     });
     const pending = worker.send({ type: "voices" });
     const env = spawn.mock.calls[0]![2].env;
+    // These names are the contract with Rust's pack.model.rs.
+    expect(Object.keys(env).filter((key) => key.startsWith("BIGBUD_TTS_EXTERNAL_"))).toEqual([
+      "BIGBUD_TTS_EXTERNAL_KOKORO",
+      "BIGBUD_TTS_EXTERNAL_KITTEN",
+      "BIGBUD_TTS_EXTERNAL_KITTEN_MICRO",
+      "BIGBUD_TTS_EXTERNAL_KITTEN_MINI",
+      "BIGBUD_TTS_EXTERNAL_KOKORO_FULL",
+      "BIGBUD_TTS_EXTERNAL_POCKET",
+    ]);
     expect(env.BIGBUD_TTS_EXTERNAL_KOKORO).toBe(root);
     expect(env.TMPDIR).toBe(process.env.TMPDIR);
     const path = env.BIGBUD_TTS_STAGE_ROOT;

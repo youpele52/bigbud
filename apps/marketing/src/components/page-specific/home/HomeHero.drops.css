@@ -1,0 +1,78 @@
+/* Home hero: falling provider logos (both drop stages). */
+
+.provider-drop-stage {
+  position: absolute;
+  right: clamp(1rem, 4vw, 4rem);
+  bottom: clamp(2rem, 4vw, 3.5rem);
+  left: clamp(1rem, 4vw, 4rem);
+  height: clamp(6rem, 9vw, 8rem);
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.provider-drop-logo {
+  --drop-left: 50%;
+  --drop-delay: 0s;
+  --drop-duration: 10s;
+  --drop-rotate: 0deg;
+  --drop-end-rotate: 0deg;
+  --drop-scale: 1;
+
+  position: absolute;
+  bottom: 0.55rem;
+  left: var(--drop-left);
+  z-index: 1;
+  transform: translate(-50%, -120vh) rotate(var(--drop-rotate)) scale(var(--drop-scale));
+  opacity: 0;
+  animation: provider-logo-drop var(--drop-duration) linear infinite;
+  animation-delay: var(--drop-delay);
+  will-change: transform, opacity;
+}
+.provider-drop-mark {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  object-fit: contain;
+  opacity: 0.85;
+  filter: invert(1);
+}
+
+@keyframes provider-logo-drop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -120vh) rotate(var(--drop-rotate)) scale(var(--drop-scale));
+  }
+
+  4% {
+    opacity: 1;
+  }
+
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -0.05rem) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+  }
+
+  65% {
+    transform: translate(-50%, -0.65rem) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+  }
+
+  72%,
+  92% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-drop-logo {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+    animation: none;
+    will-change: auto;
+  }
+}

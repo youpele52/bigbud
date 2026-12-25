@@ -23,7 +23,13 @@ export interface ReadbackPreferences {
   includePaths: boolean;
   includeUrls: boolean;
 }
-export type VoicePackId = "kokoro" | "kitten" | "kitten-micro" | "kitten-mini";
+export type VoicePackId =
+  | "kokoro"
+  | "kitten"
+  | "kitten-micro"
+  | "kitten-mini"
+  | "kokoro-full"
+  | "pocket";
 export interface VoicePack {
   id: VoicePackId;
   name: string;
@@ -36,10 +42,16 @@ export interface VoicePack {
   recommended: boolean;
   speakers: number;
   license: string;
+  /** Attribution the licence requires. */
+  credit?: string;
+  /** True when the model ignores the speaking rate. */
+  fixedRate?: boolean;
 }
 export interface ReadbackState extends ReadbackPreferences {
   runtimeRemovable?: boolean;
   packs?: VoicePack[];
+  /** True when this OS/architecture has no pinned text to speech runtime. */
+  packsUnsupported?: boolean;
   packDownload?: { id: VoicePackId; received: number; total: number };
   packError?: string | null;
   defaultVoiceId?: string;

@@ -1,0 +1,15 @@
+---
+/*
+ * One marketing-audience moment from the committed feed, picked at build time (see
+ * `lib/homeMoment.ts`). Renders nothing when no marketing moment is live; an invalid feed
+ * fails the build.
+ */
+import feedText from "../../../../public/moments/v1/feed.json?raw";
+import "@bigbud/moments-ui/presets.css";
+import { selectHomeMoment } from "../../../lib/homeMoment";
+import "./HomeMoment.css";
+
+const moment = selectHomeMoment(feedText, { now: new Date(), random: Math.random });
+---
+
+{moment && <div class="home-moment" data-moment-id={moment.id} set:html={moment.markup} />}

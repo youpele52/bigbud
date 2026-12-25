@@ -37,7 +37,11 @@ it.each(["main", "compact-chat"] as const)(
         getWindowRole: () => role,
         voice: { command },
       } as never;
-      const playback = (status: ReadbackState["status"], threadId: string = THREAD_ID) => {
+      const playback = (
+        status: ReadbackState["status"],
+        threadId: string = THREAD_ID,
+        voice: string | null = null,
+      ) => {
         useVoiceStore.setState({
           available: true,
           state: {
@@ -50,6 +54,8 @@ it.each(["main", "compact-chat"] as const)(
               threadId,
               job: "reply",
               rate: 1.2,
+              voice,
+              packs: [{ id: "pocket", fixedRate: true }],
               status,
             },
           } as VoiceState,
@@ -99,6 +105,10 @@ it.each(["main", "compact-chat"] as const)(
       playback("idle");
       await vi.waitFor(() => expect(pill()).toBeNull());
       expect(document.activeElement).toBe(other);
+      playback("speaking", THREAD_ID, "neural:pocket:1");
+      await expect.element(button("Pause assistant playback")).toBeVisible();
+      await expect.element(button("Speaking rate: 1.2×")).not.toBeInTheDocument();
+      playback("idle");
     } finally {
       other.remove();
       useVoiceStore.setState({ available: false, state: null, error: null });

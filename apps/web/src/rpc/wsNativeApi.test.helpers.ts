@@ -243,6 +243,7 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     getSshOwnerAdmission: vi.fn(),
     drainSshOwnerIdentifiedPanes: vi.fn(),
     subscribeSshConnectionStates: vi.fn(() => () => undefined),
+    subscribeMoments: vi.fn(() => () => undefined),
     claimMetadataWarnings: vi.fn(),
     acknowledgeMetadataWarning: vi.fn(),
     startHandoffJob: vi.fn(),

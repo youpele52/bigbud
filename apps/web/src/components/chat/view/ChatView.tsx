@@ -1,4 +1,6 @@
 import { ChatViewEmptyState } from "../common/ChatViewEmptyState";
+import { ChatGreetingMoment } from "../../moments/ChatGreetingMoment";
+import { ChatGreetingMomentSlot } from "../../moments/ChatGreetingMomentSlot";
 import { useChatViewBaseState } from "./chat-view/chat-view-base-state.hooks";
 import { useChatViewComposerDerivedState } from "./chat-view/chat-view-composer-derived.hooks";
 import { ChatViewContent } from "./chat-view/ChatViewContent";
@@ -45,14 +47,16 @@ export default function ChatView({ threadId }: ChatViewProps) {
   }
 
   return (
-    <ChatViewContent
-      base={base}
-      thread={thread}
-      composer={composer}
-      timeline={timeline}
-      runtime={runtime}
-      interactions={interactions}
-      terminalLayout={terminalLayout}
-    />
+    <ChatGreetingMomentSlot value={ChatGreetingMoment}>
+      <ChatViewContent
+        base={base}
+        thread={thread}
+        composer={composer}
+        timeline={timeline}
+        runtime={runtime}
+        interactions={interactions}
+        terminalLayout={terminalLayout}
+      />
+    </ChatGreetingMomentSlot>
   );
 }

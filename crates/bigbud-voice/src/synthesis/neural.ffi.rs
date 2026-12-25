@@ -44,7 +44,7 @@ struct Config {
     kokoro: Kokoro,
     kitten: Kitten,
     zipvoice: [u64; 8],
-    pocket: [u64; 8],
+    pocket: pocket::Config,
     supertonic: [u64; 7],
     rule_fsts: Str,
     max_sentences: i32,
@@ -58,8 +58,13 @@ struct Generation {
     silence_scale: f32,
     speed: f32,
     sid: i32,
-    // No reference audio, reference text, step override or extra options.
-    unused: [u64; 5],
+    // The reference clip, steps and options below are only set for Pocket TTS.
+    reference_audio: *const f32,
+    reference_audio_len: i32,
+    reference_sample_rate: i32,
+    reference_text: Str,
+    num_steps: i32,
+    extra: Str,
     phonemes: *const i32,
     lengths: *const i32,
     sentences: i32,
@@ -78,8 +83,11 @@ const _: () = {
     assert!(size_of::<Config>() == 456);
     assert!(offset_of!(Config, kokoro) == 128);
     assert!(offset_of!(Config, kitten) == 192);
+    assert!(offset_of!(Config, pocket) == 304);
     assert!(offset_of!(Config, rule_fsts) == 424);
     assert!(size_of::<Generation>() == 104);
+    assert!(offset_of!(Generation, reference_audio) == 16);
+    assert!(offset_of!(Generation, extra) == 48);
     assert!(offset_of!(Generation, phonemes) == 56);
     assert!(offset_of!(Generation, sentences) == 72);
     assert!(size_of::<Generated>() == 16);
@@ -114,14 +122,24 @@ macro_rules! bind {
         let symbol = $library.symbol($name)?;
         // SAFETY: Functions below match the corresponding C declarations of
         // the pinned runtime. Engine retains both images for every call.
-        unsafe { std::mem::transmute::<*mut c_void, $signature>(symbol) }
+        unsafe { std::mem::transmute::<*mut std::ffi::c_void, $signature>(symbol) }
     }};
+}
+
+#[path = "neural.pocket.rs"]
+mod pocket;
+pub(super) use pocket::VOICES as POCKET_VOICES;
+
+/// What turns text into model input: phonemes, or text plus a reference clip.
+enum Input {
+    Lexicon(Lexicon),
+    Pocket(Vec<pocket::Voice>),
 }
 
 pub(super) struct Engine {
     handle: Handle,
     runtime: Runtime,
-    lexicon: Lexicon,
+    input: Input,
 }
 
 pub(super) struct Runtime {
@@ -183,14 +201,6 @@ impl Engine {
         .ok_or(Unavailable)
     }
     fn create(root: &Path, pack: Pack, directory: &Path) -> Result<Self> {
-        let runtime = Runtime::load(root)?;
-        let model = path_string(&directory.join(match pack {
-            Pack::KittenMicro | Pack::KittenMini => "model.onnx",
-            _ => "model.int8.onnx",
-        }))?;
-        let voices = path_string(&directory.join("voices.bin"))?;
-        let tokens = path_string(&directory.join("tokens.txt"))?;
-        let lexicon = Lexicon::load(directory)?;
         let mut config = Config {
             threads: 2,
             provider: c"cpu".as_ptr(),
@@ -198,39 +208,57 @@ impl Engine {
             silence_scale: 1.0,
             ..Config::default()
         };
-        match pack {
-            Pack::Kokoro => {
-                config.kokoro = Kokoro {
-                    model: model.as_ptr(),
-                    voices: voices.as_ptr(),
-                    tokens: tokens.as_ptr(),
-                    length_scale: 1.0,
-                    ..Kokoro::default()
-                }
-            }
-            Pack::Kitten | Pack::KittenMicro | Pack::KittenMini => {
-                config.kitten = Kitten {
-                    model: model.as_ptr(),
-                    voices: voices.as_ptr(),
-                    tokens: tokens.as_ptr(),
-                    length_scale: 1.0,
-                    ..Kitten::default()
-                }
-            }
+        if pack == Pack::Pocket {
+            let runtime = Runtime::load(root)?;
+            let voices = pocket::voices(&runtime._sherpa, directory)?;
+            let paths = pocket::Paths::new(directory)?;
+            config.pocket = paths.config();
+            // The clips are bigbud's speakers; the model itself reports one.
+            return Self::start(runtime, &config, Input::Pocket(voices), 1);
         }
+        let runtime = Runtime::load(root)?;
+        let model = path_string(&directory.join(match pack {
+            Pack::KittenMicro | Pack::KittenMini | Pack::KokoroFull => "model.onnx",
+            _ => "model.int8.onnx",
+        }))?;
+        let voices = path_string(&directory.join("voices.bin"))?;
+        let tokens = path_string(&directory.join("tokens.txt"))?;
+        let lexicon = Lexicon::load(directory)?;
+        if matches!(pack, Pack::Kokoro | Pack::KokoroFull) {
+            config.kokoro = Kokoro {
+                model: model.as_ptr(),
+                voices: voices.as_ptr(),
+                tokens: tokens.as_ptr(),
+                length_scale: 1.0,
+                ..Kokoro::default()
+            };
+        } else {
+            config.kitten = Kitten {
+                model: model.as_ptr(),
+                voices: voices.as_ptr(),
+                tokens: tokens.as_ptr(),
+                length_scale: 1.0,
+                ..Kitten::default()
+            };
+        }
+        Self::start(runtime, &config, Input::Lexicon(lexicon), pack.speakers())
+    }
+
+    /// The caller keeps every string the configuration points to alive.
+    fn start(runtime: Runtime, config: &Config, input: Input, speakers: i32) -> Result<Self> {
         // SAFETY: Creation synchronously copies the configuration strings;
-        // all backing CStrings above remain live until the call returns.
-        let handle = unsafe { (runtime.create)(&config) };
+        // the caller keeps all backing CStrings live until this returns.
+        let handle = unsafe { (runtime.create)(config) };
         if handle.is_null() {
             return Err(Unavailable);
         }
         let engine = Self {
             handle,
             runtime,
-            lexicon,
+            input,
         };
         // SAFETY: The engine owns a non-null, live instance from this image.
-        if unsafe { (engine.runtime.speakers)(handle) } != pack.speakers() {
+        if unsafe { (engine.runtime.speakers)(handle) } != speakers {
             return Err(Unavailable);
         }
         Ok(engine)
@@ -238,9 +266,12 @@ impl Engine {
 
     #[cfg(test)]
     pub(super) fn verify_dictionary(&self) {
+        let Input::Lexicon(lexicon) = &self.input else {
+            return;
+        };
         for word in super::super::pronunciation::terms() {
             assert!(
-                self.lexicon.resolves_without_spelling(word),
+                lexicon.resolves_without_spelling(word),
                 "no dictionary pronunciation for {word}; fell back to spelling or failed"
             );
         }
@@ -253,30 +284,70 @@ impl Engine {
         speed: f32,
         mut consume: impl FnMut(&[f32]) -> Result<()>,
     ) -> Result<()> {
-        let phones = self.lexicon.encode(text)?;
+        let lexicon = match &self.input {
+            Input::Lexicon(lexicon) => lexicon,
+            Input::Pocket(_) => {
+                for phrase in pocket::phrases(text) {
+                    if let Some((samples, _)) = self.speak_text(&phrase, sid)? {
+                        consume(&samples)?;
+                    }
+                }
+                return Ok(());
+            }
+        };
+        let phones = lexicon.encode(text)?;
         for part in super::lexicon::chunks(&phones) {
-            let audio = self.generate(part, sid, speed)?;
-            consume(audio.samples()?)?;
+            let length = i32::try_from(part.len()).map_err(|_| Unavailable)?;
+            let config = Generation {
+                silence_scale: 1.0,
+                speed,
+                sid,
+                phonemes: part.as_ptr(),
+                lengths: &length,
+                sentences: 1,
+                ..Generation::default()
+            };
+            // Text is empty to avoid double conversion.
+            consume(self.generate(c"", &config)?.samples()?)?;
         }
         Ok(())
     }
 
-    fn generate(&self, phones: &[i32], sid: i32, speed: f32) -> Result<Audio<'_>> {
-        let length = i32::try_from(phones.len()).map_err(|_| Unavailable)?;
-        let config = Generation {
-            silence_scale: 1.0,
-            speed,
-            sid,
-            phonemes: phones.as_ptr(),
-            lengths: &length,
-            sentences: 1,
-            ..Generation::default()
+    /// Speaks one of `pocket::phrases`; there is no speed control. Also returns how many tries it took.
+    pub(super) fn speak_text(&self, text: &str, index: i32) -> Result<Option<(Vec<f32>, usize)>> {
+        let Input::Pocket(voices) = &self.input else {
+            return Err(Unavailable);
         };
-        // SAFETY: The contiguous codepoints and one matching length remain live
-        // for the synchronous call. Text is empty to avoid double conversion. No callback is
-        // installed; only the final returned PCM is ever played.
+        let voice = usize::try_from(index)
+            .ok()
+            .and_then(|index| voices.get(index))
+            .ok_or(Unavailable)?;
+        let Some(input) = pocket::input(text)? else {
+            return Ok(None);
+        };
+        let length = i32::try_from(voice.samples.len()).map_err(|_| Unavailable)?;
+        pocket::bounded(text, voice, |extra| {
+            let config = Generation {
+                silence_scale: 1.0,
+                speed: 1.0,
+                reference_audio: voice.samples.as_ptr(),
+                reference_audio_len: length,
+                reference_sample_rate: voice.rate,
+                num_steps: 5,
+                extra: extra.as_ptr(),
+                ..Generation::default()
+            };
+            Ok(self.generate(&input, &config)?.samples()?.to_vec())
+        })
+        .map(Some)
+    }
+
+    fn generate(&self, text: &CStr, config: &Generation) -> Result<Audio<'_>> {
+        // SAFETY: Everything the caller's configuration points to remains live
+        // for the synchronous call. No callback is installed; only the final
+        // returned PCM is ever played.
         let raw = unsafe {
-            (self.runtime.generate)(self.handle, c"".as_ptr(), &config, None, ptr::null_mut())
+            (self.runtime.generate)(self.handle, text.as_ptr(), config, None, ptr::null_mut())
         };
         if raw.is_null() {
             return Err(Unavailable);

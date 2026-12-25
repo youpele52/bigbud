@@ -1,0 +1,25 @@
+/* Sparkle: small four-point stars twinkling around the logo. Still: the stars, softly lit. */
+.bigbud-moment-effect--sparkle .bigbud-moment-particle {
+  position: absolute;
+  left: var(--moment-x);
+  top: var(--moment-y);
+  width: var(--moment-size);
+  height: var(--moment-size);
+  background: var(--moment-color);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0.45;
+  transform: translate(-50%, -50%) scale(0.8);
+  animation: bigbud-moment-twinkle var(--moment-duration) ease-in-out var(--moment-delay) infinite;
+}
+
+@keyframes bigbud-moment-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3) rotate(0deg);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1) rotate(45deg);
+  }
+}
