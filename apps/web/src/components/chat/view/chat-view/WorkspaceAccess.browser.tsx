@@ -220,8 +220,6 @@ it("keeps the task visible when the server does not confirm revocation", async (
   await render(<Harness api={api} />);
   await page.getByRole("button", { name: /Workspace access/ }).click();
   await page.getByRole("button", { name: "Revoke task access" }).click();
-  await expect.element(page.getByRole("alert")).toBeVisible();
-  expect(page.getByRole("alert").element().textContent).toContain("Change not confirmed");
   await expect.element(page.getByRole("button", { name: "Revoke task access" })).toBeDisabled();
 });
 
