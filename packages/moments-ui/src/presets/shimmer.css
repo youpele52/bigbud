@@ -1,0 +1,37 @@
+/* Shimmer: a faint band of light sweeping across now and then. Still: a faint resting band. */
+.bigbud-moment-effect--shimmer {
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 70%);
+}
+
+.bigbud-moment-effect--shimmer::before {
+  content: "";
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 44%,
+    color-mix(in srgb, var(--moment-color) 14%, transparent) 50%,
+    transparent 56%
+  );
+  opacity: 0.6;
+  animation: bigbud-moment-shimmer 7s ease-in-out infinite;
+}
+
+.bigbud-moment-effect--shimmer[data-moment-intensity="medium"]::before {
+  animation-duration: 5s;
+}
+
+@keyframes bigbud-moment-shimmer {
+  0% {
+    opacity: 0;
+    transform: translateX(-45%);
+  }
+  15% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+}

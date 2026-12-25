@@ -442,6 +442,16 @@
       "types": "./src/SshOwnerTargets.ts",
       "import": "./src/SshOwnerTargets.ts"
     },
+    "./moments/filter": "./src/moments/filter.ts",
+    "./moments/pick": "./src/moments/pick.ts",
+    "./moments/cta": "./src/moments/cta.ts",
+    "./moments/local": "./src/moments/local.ts",
+    "./moments/history": "./src/moments/history.ts",
+    "./moments/validate": "./src/moments/validate.ts",
+    "./moments/pool": "./src/moments/pool.ts",
+    "./moments/time": "./src/moments/time.ts",
+    "./moments/bundled": "./src/moments/bundled.ts",
+    "./moments/bundled.generated.json": "./src/moments/bundled.generated.json",
     "./releaseChannel": {
       "types": "./src/releaseChannel.ts",
       "import": "./src/releaseChannel.ts"

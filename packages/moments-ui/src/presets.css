@@ -1,0 +1,10 @@
+/* Every moment preset. Import this file, or `presets/base.css` plus only the presets you need. */
+@import "./presets/base.css";
+@import "./presets/snow.css";
+@import "./presets/confetti-burst.css";
+@import "./presets/glow.css";
+@import "./presets/shimmer.css";
+@import "./presets/sparkle.css";
+@import "./presets/santa-hat.css";
+@import "./presets/party-hat.css";
+@import "./presets/sparkle-badge.css";

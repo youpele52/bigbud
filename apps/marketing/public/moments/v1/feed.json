@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25T02:31:18Z",
+  "moments": [
+    {
+      "id": "read-the-changelog",
+      "slot": "home",
+      "window": {
+        "from": "2026-12-25T00:00:00Z",
+        "to": "2027-03-01T00:00:00Z",
+        "timezone": "utc"
+      },
+      "audience": {
+        "platforms": [
+          "marketing"
+        ]
+      },
+      "message": {
+        "title": "Shipping often",
+        "body": "Every bigbud release is written up in the changelog."
+      },
+      "cta": {
+        "label": "Read the changelog",
+        "action": {
+          "type": "url",
+          "href": "https://bigbud.app/changelog"
+        }
+      }
+    },
+    {
+      "id": "visit-bigbud-app",
+      "slot": "home",
+      "window": {
+        "from": "2026-12-25T00:00:00Z",
+        "timezone": "utc"
+      },
+      "audience": {
+        "platforms": [
+          "desktop",
+          "mobileWeb"
+        ]
+      },
+      "message": {
+        "title": "Release notes, docs and downloads",
+        "body": "Everything about bigbud lives at bigbud.app."
+      },
+      "cta": {
+        "label": "Visit bigbud.app",
+        "action": {
+          "type": "url",
+          "href": "https://bigbud.app"
+        }
+      }
+    }
+  ],
+  "retiredIds": []
+}

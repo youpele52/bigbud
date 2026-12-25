@@ -1,0 +1,125 @@
+/*
+ * Moment layer and banner. The layer is centred on the greeting logo (it sits at the centre of
+ * its positioned container). Each preset's resting styles are its still variant; animations only
+ * play when motion is allowed, so `prefers-reduced-motion: reduce` and `data-moment-still` simply
+ * turn animation off. `data-moment-paused` freezes every animation; `data-moment-faded` fades the
+ * effect and ornament (never the banner) while the user types, then pauses their animations and
+ * hides the layer once the fade ends, so an invisible layer costs no animation work.
+ */
+.bigbud-moment-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 400ms ease,
+    visibility 0s;
+}
+
+.bigbud-moment-layer[data-moment-faded="true"],
+[data-moment-faded="true"] .bigbud-moment-layer {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 400ms ease,
+    visibility 0s 400ms;
+}
+
+.bigbud-moment-effect {
+  position: absolute;
+  inset: 0;
+}
+
+.bigbud-moment-ornament {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.bigbud-moment-layer[data-moment-paused="true"] *,
+.bigbud-moment-layer[data-moment-paused="true"] *::before,
+.bigbud-moment-layer[data-moment-paused="true"] *::after,
+[data-moment-paused="true"] .bigbud-moment-layer *,
+[data-moment-paused="true"] .bigbud-moment-layer *::before,
+[data-moment-paused="true"] .bigbud-moment-layer *::after,
+.bigbud-moment-layer[data-moment-faded="true"] *,
+.bigbud-moment-layer[data-moment-faded="true"] *::before,
+.bigbud-moment-layer[data-moment-faded="true"] *::after,
+[data-moment-faded="true"] .bigbud-moment-layer *,
+[data-moment-faded="true"] .bigbud-moment-layer *::before,
+[data-moment-faded="true"] .bigbud-moment-layer *::after {
+  animation-play-state: paused !important;
+}
+
+.bigbud-moment-layer[data-moment-still="true"] *,
+.bigbud-moment-layer[data-moment-still="true"] *::before,
+.bigbud-moment-layer[data-moment-still="true"] *::after,
+[data-moment-still="true"] .bigbud-moment-layer *,
+[data-moment-still="true"] .bigbud-moment-layer *::before,
+[data-moment-still="true"] .bigbud-moment-layer *::after,
+[data-moment-still="true"] .bigbud-moment-banner {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bigbud-moment-layer *,
+  .bigbud-moment-layer *::before,
+  .bigbud-moment-layer *::after,
+  .bigbud-moment-banner {
+    animation: none !important;
+  }
+
+  .bigbud-moment-layer {
+    transition: none;
+  }
+}
+
+.bigbud-moment-banner {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + 48px);
+  translate: -50% 0;
+  box-sizing: border-box;
+  display: flex;
+  width: max-content;
+  max-width: min(26rem, calc(100% - 2rem));
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1.75rem;
+  text-align: center;
+  pointer-events: auto;
+  animation: bigbud-moment-banner-in 500ms ease-out both;
+}
+
+.bigbud-moment-title,
+.bigbud-moment-body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bigbud-moment-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.bigbud-moment-link {
+  color: inherit;
+  font-size: 0.75rem;
+  text-underline-offset: 3px;
+}
+
+@keyframes bigbud-moment-banner-in {
+  from {
+    opacity: 0;
+    translate: -50% 4px;
+  }
+  to {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}

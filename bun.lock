@@ -35,6 +35,8 @@
       "name": "@bigbud/marketing",
       "version": "0.0.0",
       "dependencies": {
+        "@bigbud/moments-ui": "workspace:*",
+        "@bigbud/shared": "workspace:*",
         "astro": "7.0.7",
       },
       "devDependencies": {
@@ -51,6 +53,7 @@
       "dependencies": {
         "@base-ui/react": "^1.4.1",
         "@bigbud/contracts": "workspace:*",
+        "@bigbud/moments-ui": "workspace:*",
         "@bigbud/shared": "workspace:*",
         "@bigbud/ui": "workspace:*",
         "@hugeicons/core-free-icons": "^4.3.0",
@@ -131,6 +134,7 @@
       "dependencies": {
         "@base-ui/react": "^1.2.0",
         "@bigbud/contracts": "workspace:*",
+        "@bigbud/moments-ui": "workspace:*",
         "@bigbud/shared": "workspace:*",
         "@bigbud/ui": "workspace:*",
         "@dnd-kit/core": "^6.3.1",
@@ -214,6 +218,23 @@
         "@effect/language-service": "catalog:",
         "@types/node": "catalog:",
         "typescript": "catalog:",
+      },
+    },
+    "packages/moments-ui": {
+      "name": "@bigbud/moments-ui",
+      "version": "0.0.0-alpha.1",
+      "dependencies": {
+        "@bigbud/contracts": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
       },
     },
     "packages/shared": {
@@ -464,6 +485,8 @@
     "@bigbud/marketing": ["@bigbud/marketing@workspace:apps/marketing"],
 
     "@bigbud/mobile-web": ["@bigbud/mobile-web@workspace:apps/mobile-web"],
+
+    "@bigbud/moments-ui": ["@bigbud/moments-ui@workspace:packages/moments-ui"],
 
     "@bigbud/scripts": ["@bigbud/scripts@workspace:scripts"],
 

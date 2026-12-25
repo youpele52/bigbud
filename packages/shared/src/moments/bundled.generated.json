@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25T06:35:11Z",
+  "moments": [
+    {
+      "id": "new-year-2027",
+      "weight": 5,
+      "slot": "home",
+      "window": {
+        "from": "2026-12-31T00:00:00",
+        "to": "2027-01-02T23:59:59",
+        "timezone": "local"
+      },
+      "message": {
+        "title": "Happy New Year!",
+        "body": "Thanks for building with bigbud this year. Here's to everything you'll make in 2027."
+      },
+      "cta": {
+        "label": "See what's new",
+        "action": {
+          "type": "whatsNew"
+        }
+      },
+      "effect": {
+        "preset": "confetti-burst",
+        "intensity": "low"
+      },
+      "ornament": {
+        "preset": "party-hat",
+        "anchor": "logo"
+      }
+    }
+  ],
+  "retiredIds": []
+}

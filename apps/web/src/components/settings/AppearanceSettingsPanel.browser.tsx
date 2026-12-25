@@ -82,7 +82,7 @@ it("groups and resets time format and diff wrapping without desktop controls on 
       ),
     ).toEqual([
       ["Appearance", "Theme", "Time format"],
-      ["App icon", "App icon", "Seasonal icon"],
+      ["App icon", "App icon", "Seasonal icon", "Moments"],
       ["Code display", "Diff line wrapping"],
     ]);
     const time = page.getByLabelText("Timestamp format");

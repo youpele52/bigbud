@@ -10,6 +10,7 @@ import type { RemoteBackendDeploymentRpcMethods } from "./wsRpcClient.remoteBack
 import type { MetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import type { BackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import type { SshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
+import type { MomentsRpcMethods } from "./wsRpcClient.moments";
 import type { SshAuthRpcMethods } from "./wsRpcClient.types.sshAuth";
 import type { RemoteSetupRpcMethods } from "./wsRpcClient.types.remoteSetup";
 import {
@@ -341,7 +342,8 @@ export interface WsRpcClient {
     WsRpcRemoteAgentMethods &
     MetadataWarningRpcMethods &
     BackendDrainRpcMethods &
-    SshOwnerAdmissionRpcMethods;
+    SshOwnerAdmissionRpcMethods &
+    MomentsRpcMethods;
   readonly orchestration: DetailPagingRpcMethods &
     BranchCopyRpcMethods & {
       readonly workspaceAccess?: import("./workspaceAccess").WorkspaceAccessApi;

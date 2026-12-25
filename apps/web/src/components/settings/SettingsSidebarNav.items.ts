@@ -72,6 +72,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Time format", section: "Appearance", to: "/settings/appearance" },
   { label: "App icon", section: "Appearance", to: "/settings/appearance" },
   { label: "Seasonal icon", section: "Appearance", to: "/settings/appearance" },
+  { label: "Moments", section: "Appearance", to: "/settings/appearance" },
   { label: "Diff line wrapping", section: "Appearance", to: "/settings/appearance" },
   { label: "New threads", section: "Threads", to: "/settings/general" },
   { label: "Archive confirmation", section: "Threads", to: "/settings/general" },

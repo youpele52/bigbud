@@ -1,0 +1,38 @@
+[package]
+name = "bigbud-moments"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "bigbud_moments"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bigbud-moments"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = []
+# Authoring CLI (filesystem, TOML, argument parsing). The library alone stays
+# browser/Worker-safe and builds for wasm32-unknown-unknown.
+cli = ["dep:anyhow", "dep:clap", "dep:toml"]
+
+[dependencies]
+anyhow = { workspace = true, optional = true }
+clap = { version = "4.6", features = ["derive"], optional = true }
+semver = "1.0"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time = { version = "0.3.55", default-features = false, features = [
+  "parsing",
+  "formatting",
+  "macros",
+] }
+toml = { version = "1.2", optional = true }
+
+[lints]
+workspace = true

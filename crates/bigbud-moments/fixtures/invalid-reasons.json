@@ -1,0 +1,126 @@
+{
+  "bad-link-host.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.action.href"
+  },
+  "bad-link-http.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.action.href"
+  },
+  "bad-version.json": {
+    "failure": "invalid",
+    "path": "moments[0].audience.minVersion"
+  },
+  "duplicate-ids.json": {
+    "failure": "invalid",
+    "path": "moments[1].id"
+  },
+  "generated-at-local.json": {
+    "failure": "invalid",
+    "path": "generatedAt"
+  },
+  "github-other-repo.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.action.href"
+  },
+  "id-not-kebab.json": {
+    "failure": "invalid",
+    "path": "moments[0].id"
+  },
+  "impossible-date.json": {
+    "failure": "invalid",
+    "path": "moments[0].window.from"
+  },
+  "known-action-missing-field.json": {
+    "failure": "shape"
+  },
+  "label-too-long.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.label"
+  },
+  "local-with-zone.json": {
+    "failure": "invalid",
+    "path": "moments[0].window.from"
+  },
+  "lone-leading-surrogate.json": {
+    "failure": "json"
+  },
+  "lone-trailing-surrogate.json": {
+    "failure": "json"
+  },
+  "missing-slot.json": {
+    "failure": "shape"
+  },
+  "not-an-object.json": {
+    "failure": "schemaVersion"
+  },
+  "null-optional.json": {
+    "failure": "shape"
+  },
+  "oversized.json": {
+    "failure": "tooLarge"
+  },
+  "palette-color.json": {
+    "failure": "invalid",
+    "path": "moments[0].effect.palette[0]"
+  },
+  "palette-too-long.json": {
+    "failure": "invalid",
+    "path": "moments[0].effect.palette"
+  },
+  "retired-overlap.json": {
+    "failure": "invalid",
+    "path": "retiredIds[0]"
+  },
+  "schema-version-2.json": {
+    "failure": "schemaVersion"
+  },
+  "settings-route.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.action.route"
+  },
+  "title-blank.json": {
+    "failure": "invalid",
+    "path": "moments[0].message.title"
+  },
+  "title-too-long.json": {
+    "failure": "invalid",
+    "path": "moments[0].message.title"
+  },
+  "too-many-moments.json": {
+    "failure": "invalid",
+    "path": "moments"
+  },
+  "too-many-retired.json": {
+    "failure": "invalid",
+    "path": "retiredIds"
+  },
+  "unknown-intensity.json": {
+    "failure": "shape"
+  },
+  "unknown-platform.json": {
+    "failure": "shape"
+  },
+  "unknown-slot.json": {
+    "failure": "shape"
+  },
+  "url-dot-segments.json": {
+    "failure": "invalid",
+    "path": "moments[0].cta.action.href"
+  },
+  "utc-with-offset.json": {
+    "failure": "invalid",
+    "path": "moments[0].window.from"
+  },
+  "weight-fraction.json": {
+    "failure": "shape"
+  },
+  "weight-zero.json": {
+    "failure": "invalid",
+    "path": "moments[0].weight"
+  },
+  "window-reversed.json": {
+    "failure": "invalid",
+    "path": "moments[0].window.to"
+  }
+}

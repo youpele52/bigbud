@@ -28,6 +28,7 @@ import { createWorkspaceAccessApi } from "./workspaceAccess";
 import { createMetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import { createBackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import { createSshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
+import { createMomentsRpcMethods } from "./wsRpcClient.moments";
 import { type StreamSubscriptionOptions, type WsRpcClient } from "./wsRpcClient.types";
 import { resolveBoundWsRpcClient } from "./backendScope.state";
 
@@ -203,6 +204,7 @@ export function createWsRpcClient(
       ...createMetadataWarningRpcMethods(transport),
       ...createBackendDrainRpcMethods(transport),
       ...createSshOwnerAdmissionRpcMethods(transport),
+      ...createMomentsRpcMethods(transport),
       ping: () => transport.request((client) => client[WS_METHODS.serverPing]({})),
       getConfig: () => requestServerConfig(transport),
       refreshProviders: () =>

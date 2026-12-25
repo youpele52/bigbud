@@ -119,6 +119,18 @@ build-maintenance *args:
 qualify-maintenance *args:
     bun run qualify:maintenance "$@"
 
+moments-validate *args:
+    bun run moments:validate "$@"
+
+moments-build *args:
+    bun run moments:build "$@"
+
+moments-bundle *args:
+    bun run moments:bundle "$@"
+
+moments-preview *args:
+    bun run moments:preview "$@"
+
 verify-voice-matrix evidence:
     bun run verify:voice-matrix "$1"
 
@@ -394,3 +406,10 @@ ui-typecheck *args:
 
 ui-test *args:
     bun run --cwd packages/ui test "$@"
+
+# Moment presentation package (presets CSS, React and DOM renderers)
+moments-ui-typecheck *args:
+    bun run --cwd packages/moments-ui typecheck "$@"
+
+moments-ui-test *args:
+    bun run --cwd packages/moments-ui test "$@"

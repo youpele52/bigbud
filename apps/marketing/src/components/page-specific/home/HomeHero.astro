@@ -7,6 +7,7 @@ import {
 import { HOME_METADATA } from "../../../constants/seo";
 import Button from "../../shared/Button.astro";
 import PlatformIcon from "../../shared/PlatformIcon.astro";
+import HomeMoment from "./HomeMoment.astro";
 import "./HomeHero.css";
 import "./HomeHero.visual.css";
 
@@ -106,6 +107,7 @@ const providerDrops = [
 
     <section class="hero-copy" aria-label="Introduction">
         <div class="hero-copy-body">
+            <HomeMoment />
             <div class="hero-brand">
                 <img
                     src={MARKETING_ASSETS.navLogoPath}

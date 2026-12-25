@@ -16,6 +16,7 @@ import {
   SettingsSection,
   SettingsPageContainer,
 } from "./settingsLayout";
+import { AppearanceMomentsRow } from "./AppearanceMomentsRow";
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: "System default",
@@ -250,6 +251,7 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <AppearanceMomentsRow />
       </SettingsSection>
       <SettingsSection title="Code display">
         <SettingsRow

@@ -1,0 +1,18 @@
+# Remote moment published in the marketing feed. Remote moments may be open-ended.
+id = "visit-bigbud-app"
+slot = "home"
+
+[window]
+from = "2026-12-25T00:00:00Z"
+timezone = "utc"
+
+[audience]
+platforms = ["desktop", "mobileWeb"]
+
+[message]
+title = "Release notes, docs and downloads"
+body = "Everything about bigbud lives at bigbud.app."
+
+[cta]
+label = "Visit bigbud.app"
+action = { type = "url", href = "https://bigbud.app" }
