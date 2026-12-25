@@ -18,6 +18,7 @@ import {
   selectTextGenerationModel,
   updateTextGenerationModelOptions,
 } from "./AiSettingsSection.models";
+import { useAutomaticTextGenerationLabel } from "./AiSettingsSection.automaticModel";
 
 export function AiSettingsSection() {
   const settings = useSettings();
@@ -48,6 +49,8 @@ export function AiSettingsSection() {
     textGenProvider,
     textGenModel,
   );
+  const isAutomatic = !settings.textGenerationModelSelection;
+  const automaticLabel = useAutomaticTextGenerationLabel(isAutomatic, settings, serverProviders);
   const isGitWritingModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,
     DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
@@ -116,9 +119,9 @@ export function AiSettingsSection() {
         title="Text generation model"
         forceVisible={location.hash === "text-generation-model"}
         description={
-          settings.textGenerationModelSelection
-            ? "Try this model first for internal text generation, then the thread’s last successful model."
-            : "No override. Thread generation waits for a successful chat model; Git text without a thread needs an explicit model."
+          !isAutomatic
+            ? "Used first for titles, summaries, Git text, suggestions and voice. If it fails, bigbud uses the model most recently successful in any chat, then the thread’s own, and lets you know."
+            : "Automatic: uses the model most recently successful in any chat, then the thread’s own."
         }
         resetAction={
           isGitWritingModelDirty ? (
@@ -147,7 +150,7 @@ export function AiSettingsSection() {
               providers={serverProviders}
               modelOptionsByProvider={gitModelOptionsByProvider}
               triggerVariant="outline"
-              triggerLabel={settings.textGenerationModelSelection ? undefined : "No override"}
+              triggerLabel={isAutomatic ? automaticLabel : undefined}
               triggerClassName="min-w-0 max-w-none shrink-0 text-foreground/90 hover:text-foreground"
               onProviderModelChange={(provider, model, subProviderID) => {
                 updateSettings({
@@ -165,35 +168,42 @@ export function AiSettingsSection() {
                 });
               }}
             />
-            <TraitsPicker
-              provider={textGenProvider}
-              models={
-                serverProviders.find((provider) => provider.provider === textGenProvider)?.models ??
-                []
-              }
-              model={textGenModel}
-              subProviderID={textGenSubProvider}
-              prompt=""
-              onPromptChange={() => {}}
-              modelOptions={textGenModelOptions}
-              allowPromptInjectedEffort={false}
-              triggerVariant="outline"
-              triggerClassName="min-w-0 max-w-none shrink-0 text-foreground/90 hover:text-foreground"
-              onModelOptionsChange={(nextOptions) => {
-                updateSettings({
-                  textGenerationModelSelection: resolveAppModelSelectionState(
-                    {
-                      ...settings,
-                      textGenerationModelSelection: updateTextGenerationModelOptions(
-                        textGenerationModelSelection,
-                        nextOptions,
-                      ),
-                    },
-                    serverProviders,
-                  ),
-                });
-              }}
-            />
+            {isAutomatic ? (
+              // Traits would have to save a model, which would silently end Automatic.
+              <span className="text-xs text-muted-foreground">
+                Reasoning options apply once a model is chosen.
+              </span>
+            ) : (
+              <TraitsPicker
+                provider={textGenProvider}
+                models={
+                  serverProviders.find((provider) => provider.provider === textGenProvider)
+                    ?.models ?? []
+                }
+                model={textGenModel}
+                subProviderID={textGenSubProvider}
+                prompt=""
+                onPromptChange={() => {}}
+                modelOptions={textGenModelOptions}
+                allowPromptInjectedEffort={false}
+                triggerVariant="outline"
+                triggerClassName="min-w-0 max-w-none shrink-0 text-foreground/90 hover:text-foreground"
+                onModelOptionsChange={(nextOptions) => {
+                  updateSettings({
+                    textGenerationModelSelection: resolveAppModelSelectionState(
+                      {
+                        ...settings,
+                        textGenerationModelSelection: updateTextGenerationModelOptions(
+                          textGenerationModelSelection,
+                          nextOptions,
+                        ),
+                      },
+                      serverProviders,
+                    ),
+                  });
+                }}
+              />
+            )}
           </div>
         }
       />

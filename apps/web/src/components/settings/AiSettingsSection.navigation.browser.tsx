@@ -21,6 +21,9 @@ vi.mock("../chat/provider/ProviderModelPicker", () => ({
   ProviderModelPicker: () => <button type="button">Choose generation model</button>,
 }));
 vi.mock("../chat/provider/TraitsPicker", () => ({ TraitsPicker: () => null }));
+vi.mock("./AiSettingsSection.automaticModel", () => ({
+  useAutomaticTextGenerationLabel: () => "Automatic",
+}));
 vi.mock("./AiSettingsSection.promptSuggestions", () => ({
   PromptSuggestionSettingsRows: () => null,
 }));

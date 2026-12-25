@@ -70,8 +70,7 @@ it("defaults missing activation to hold without rewriting the legacy file", asyn
       readback: {
         enabled: true,
         acknowledged: false,
-        mode: "summary",
-        useChatModelFallback: true,
+        mode: "full",
         voice: null,
         rate: 1,
         includeCode: false,
@@ -142,8 +141,7 @@ it("records explicit activation acknowledgement in the same v3 save", async () =
       readback: {
         enabled: true,
         acknowledged: false,
-        mode: "summary",
-        useChatModelFallback: true,
+        mode: "full",
         voice: null,
         rate: 1,
         includeCode: false,
@@ -213,15 +211,26 @@ it.each([
   }
 });
 
-it("defaults older v3 summary settings to chat model fallback", async () => {
+it.for([
+  [{ mode: "summary", useChatModelFallback: true }, "full"],
+  [{ mode: "summary", useChatModelFallback: false }, "full"],
+  [{ mode: "summary" }, "summary"],
+  [{ mode: "full" }, "full"],
+] as const)("moves only Summary-default-era settings %j to Full once", async ([readback, mode]) => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {
     await writeFile(
       join(directory, "voice.json"),
-      JSON.stringify({ version: 3, preferences: defaults, readback: { mode: "summary" } }),
+      JSON.stringify({ version: 3, preferences: defaults, readback }),
     );
     const settings = new VoiceSettings(directory, "en");
-    expect(settings.readback).toMatchObject({ mode: "summary", useChatModelFallback: true });
+    expect(settings.readback.mode).toBe(mode);
+    expect(settings.readback).not.toHaveProperty("useChatModelFallback");
+    // Choosing Summary afterwards sticks: the marker key is never written back.
+    settings.save(defaults, undefined, undefined, { ...settings.readback, mode: "summary" });
+    const saved = JSON.parse(await readFile(settings.file, "utf8"));
+    expect(saved.readback).not.toHaveProperty("useChatModelFallback");
+    expect(new VoiceSettings(directory, "en").readback.mode).toBe("summary");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -236,7 +245,6 @@ it("saves dictation and readback preferences atomically as v3", async () => {
       enabled: false,
       acknowledged: true,
       mode: "full" as const,
-      useChatModelFallback: false,
     };
     settings.save({ ...defaults, dictationEnabled: false }, undefined, undefined, readback);
     const saved = JSON.parse(await readFile(settings.file, "utf8"));

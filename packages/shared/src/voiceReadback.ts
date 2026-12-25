@@ -1,4 +1,5 @@
-export const DEFAULT_READBACK_MODE = "summary";
+/** Full replies by default; Summary sends the reply to a model, so it is opt-in. */
+export const DEFAULT_READBACK_MODE = "full";
 export const VOICE_PREVIEW_SENTENCE = "This is how bigbud will read your chat replies.";
 export const SPEAKING_RATE = { min: 0.5, max: 2, step: 0.1 } as const;
 

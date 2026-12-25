@@ -17,7 +17,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { join, isAbsolute } from "node:path";
 import { homedir } from "node:os";
 import type { ReadbackPreferences, VoicePreferences, VoiceState } from "@bigbud/contracts/voice";
-import { defaultReadback, parseReadbackPreferences } from "./preferences.readback";
+import { defaultReadback, persistedReadback, savedReadback } from "./preferences.readback";
 
 export const defaults: VoicePreferences = {
   enabled: false,
@@ -142,10 +142,7 @@ export class VoiceSettings {
       if (saved.version !== 3 && Object.hasOwn(saved, "readback")) throw new Error();
       if (saved.version === 3 && !Object.hasOwn(saved, "readback")) throw new Error();
       const preferences = parsePreferences(saved.preferences);
-      const readback =
-        saved.version === 3
-          ? { ...defaultReadback, ...parseReadbackPreferences(saved.readback) }
-          : { ...defaultReadback };
+      const readback = saved.version === 3 ? savedReadback(saved.readback) : { ...defaultReadback };
       if (
         (saved.roots !== undefined &&
           (!Array.isArray(saved.roots) ||
@@ -205,7 +202,7 @@ export class VoiceSettings {
   ) {
     const source = this.checkedSource();
     const next = { ...preferences, activation: preferences.activation ?? "hold" };
-    const nextReadback = { ...defaultReadback, ...parseReadbackPreferences(readback) };
+    const nextReadback = persistedReadback(readback);
     if (next.activation !== "hold" && next.activation !== "toggle")
       throw new Error("Invalid voice activation mode");
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
