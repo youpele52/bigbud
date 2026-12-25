@@ -13,7 +13,7 @@ import {
 } from "./chatLayout.shared";
 import { Sidebar, SidebarProvider, SidebarRail } from "../ui/sidebar";
 import { isThreadNavigationAvailable, parseOpenThreadAction } from "./AppSidebarLayout.logic";
-import { WindowSidebarToggle } from "./WindowSidebarToggle";
+import { WindowTitleBarControls } from "./WindowTitleBarControls";
 import { useWindowZoomCssVariable } from "./useWindowZoomCssVariable";
 
 const THREAD_SIDEBAR_WIDTH_STORAGE_KEY = "chat_thread_sidebar_width";
@@ -84,8 +84,8 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
       {/* Outside the mobile sidebar Sheet, so every entry point can show these dialogs. */}
       <RemoteTargetDialogsHost />
       {/* After the page content: Chromium lets a later drag region override an earlier no-drag
-          one, so rendered first, a closed sidebar's page header would swallow the toggle's clicks. */}
-      {isElectron && <WindowSidebarToggle />}
+          one, so rendered first, a closed sidebar's page header would swallow these controls' clicks. */}
+      {isElectron && <WindowTitleBarControls />}
     </SidebarProvider>
   );
 }
