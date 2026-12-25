@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { GitHubCliError } from "@bigbud/contracts/workspace/git.errors.ts";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { expect } from "vitest";
@@ -55,6 +56,24 @@ it.layer(GitManagerTestLayer)("GitManager", (it) => {
         expect(status.branch).toBe("main");
         expect(status.pr).toBeNull();
       }),
+  );
+
+  it.effect("status gives an unreachable GitHub a short deadline and still answers", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("bigbud-git-manager-");
+      yield* initRepo(repoDir);
+      const { manager, ghTimeouts } = yield* makeManager({
+        ghScenario: {
+          failWith: new GitHubCliError({ operation: "execute", detail: "timed out" }),
+        },
+      });
+
+      const status = yield* manager.status({ cwd: repoDir });
+      expect(status.branch).toBe("main");
+      expect(status.pr).toBeNull();
+      expect(ghTimeouts.length).toBeGreaterThan(0);
+      expect(ghTimeouts.every((timeoutMs) => timeoutMs === 10_000)).toBe(true);
+    }),
   );
 
   it.effect(

@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 
 import { killProcessTree } from "./killProcessTree.ts";
+import { signalProcessGroup } from "./processGroup.ts";
 
 export interface ProcessRunOptions {
   shell?: boolean | undefined;
@@ -9,6 +10,12 @@ export interface ProcessRunOptions {
   encoding?: BufferEncoding | undefined;
   /** Settle at the deadline even if the child's inherited pipes never close. */
   settleOnTimeout?: boolean | undefined;
+  /**
+   * Give the child its own POSIX process group, so ending it also ends the helpers it started.
+   * Otherwise a helper that inherited the pipes (`git-remote-https`, `ssh`) keeps the call
+   * waiting past its deadline. Windows already ends the whole tree.
+   */
+  ownProcessGroup?: boolean | undefined;
   cwd?: string | undefined;
   timeoutMs?: number | undefined;
   env?: NodeJS.ProcessEnv | undefined;
@@ -134,14 +141,17 @@ export async function runProcess(
       return;
     }
     const startedAt = performance.now();
+    const ownGroup = options.ownProcessGroup === true && process.platform !== "win32";
     const child = spawn(command, args, {
       cwd: options.cwd,
       env: options.env,
       stdio: "pipe",
       shell: options.shell ?? process.platform === "win32",
+      ...(ownGroup ? { detached: true } : {}),
     });
     const kill = (signal: NodeJS.Signals = "SIGTERM") => {
-      if (options.shell === false) child.kill(signal);
+      if (ownGroup && child.pid !== undefined) signalProcessGroup(child.pid, signal);
+      else if (options.shell === false) child.kill(signal);
       else killProcessTree(child, signal);
     };
     const stdoutDecoder = new StringDecoder(options.encoding ?? "utf8");
