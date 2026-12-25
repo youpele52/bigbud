@@ -11,6 +11,7 @@ import {
 import { UsageDataStatus } from "./UsageDataStatus";
 import { applyUsageDisplayLabels } from "./UsagePage.labels";
 import { UsageOverviewCard } from "./UsageOverviewCard";
+import { enabledSubscriptionLimits } from "./UsageSubscriptionLimits.logic";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 import { useUsagePanelSummary } from "./useUsagePanelSummary";
 import { CenteredStatus } from "../common/CenteredStatus";
@@ -80,9 +81,7 @@ export function UsagePanel({ visible }: { visible: boolean }) {
           compact
           visible={visible}
           loading={providersLoading}
-          limits={providers
-            .filter((provider) => provider.enabled)
-            .map((provider) => provider.usageLimits)}
+          limits={enabledSubscriptionLimits(providers)}
         />
         <Link
           to="/usage"

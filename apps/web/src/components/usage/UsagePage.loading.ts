@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { retryTransportRecoveryOperation } from "~/logic/orchestration/transport-retry.logic";
 import { readNativeApi } from "~/rpc/nativeApi";
+import { createUsageSummaryPoller, watchUsageVisibility } from "./UsageSummary.polling";
 import { toastManager } from "../ui/toast";
 
 /** Refresh in place and ignore completions belonging to an obsolete range or unmounted page. */
@@ -19,28 +20,28 @@ export function useUsagePageSummary(range: ServerUsageRange, enabled = true) {
       setError(null);
       return;
     }
-    let active = true;
-    setLoading(true);
-    setError(null);
-    void retryTransportRecoveryOperation(() => api.server.getUsageSummary({ range }), {
-      maxRetries: 2,
-      shouldAbort: () => !active,
-    })
-      .then((next) => {
-        if (active) setSummary(next);
-      })
-      .catch((cause: unknown) => {
-        if (!active) return;
+    const poller = createUsageSummaryPoller({
+      fetchSummary: (isCurrent) =>
+        retryTransportRecoveryOperation(() => api.server.getUsageSummary({ range }), {
+          maxRetries: 2,
+          shouldAbort: () => !isCurrent(),
+        }),
+      onStart: () => {
+        setLoading(true);
+        setError(null);
+      },
+      onSuccess: (next) => {
+        setSummary(next);
+        setLoading(false);
+      },
+      onError: (cause) => {
+        setLoading(false);
         const description = cause instanceof Error ? cause.message : "An error occurred.";
         setError(description);
         toastManager.add({ type: "error", title: "Failed to load usage", description });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      },
+    });
+    return watchUsageVisibility(poller.setEnabled);
   }, [api, enabled, range]);
 
   return api

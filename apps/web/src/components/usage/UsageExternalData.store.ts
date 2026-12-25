@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 import type { DesktopExternalUsageSummary } from "@bigbud/contracts/server/externalUsage.ts";
 import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
+import { createUsageSummaryPoller, watchUsageVisibility } from "./UsageSummary.polling";
 
 interface UsageExternalDataState {
   readonly enabled: boolean;
@@ -88,6 +89,43 @@ export function initializeUsageExternalData(getEnabled: () => Promise<boolean>) 
   return enabledPromise;
 }
 
+/** Progress and request completions can arrive in either order. */
+function publishSummary(
+  range: ServerUsageRange,
+  result: DesktopExternalUsageSummary,
+  refresh?: boolean,
+) {
+  const previous = state.summaries[range];
+  const settled =
+    refresh === undefined
+      ? state
+      : {
+          ...state,
+          pendingRanges: state.pendingRanges.filter((item) => item !== range),
+          error: null,
+        };
+  if (previous) {
+    const delta = Date.parse(result.generatedAt) - Date.parse(previous.generatedAt);
+    if (
+      delta < 0 ||
+      (delta === 0 && previous.scanComplete !== false && result.scanComplete === false)
+    ) {
+      if (settled !== state) publish(settled);
+      return;
+    }
+  }
+  const completed =
+    result.scanComplete !== false && (refresh || !previous || previous.scanComplete === false);
+  publish({
+    ...settled,
+    summaries: { ...state.summaries, [range]: result },
+    freshRevisions: completed
+      ? { ...state.freshRevisions, [range]: (state.freshRevisions[range] ?? 0) + 1 }
+      : state.freshRevisions,
+    rangeErrors: { ...state.rangeErrors, [range]: null },
+  });
+}
+
 export function loadExternalUsageSummary(
   range: ServerUsageRange,
   getSummary: (range: ServerUsageRange, refresh?: boolean) => Promise<DesktopExternalUsageSummary>,
@@ -119,21 +157,7 @@ export function loadExternalUsageSummary(
         });
         return;
       }
-      const previousSummary = state.summaries[range];
-      const completedNow =
-        result.scanComplete !== false &&
-        (!previousSummary || previousSummary.scanComplete === false);
-      publish({
-        ...state,
-        summaries: { ...state.summaries, [range]: result },
-        freshRevisions:
-          result.scanComplete !== false && (refresh || completedNow)
-            ? { ...state.freshRevisions, [range]: (state.freshRevisions[range] ?? 0) + 1 }
-            : state.freshRevisions,
-        rangeErrors: { ...state.rangeErrors, [range]: null },
-        pendingRanges: state.pendingRanges.filter((item) => item !== range),
-        error: null,
-      });
+      publishSummary(range, result, refresh);
     } catch {
       if (generation !== requestGeneration) return;
       publish({
@@ -152,7 +176,6 @@ export function loadExternalUsageSummary(
 export function useExternalUsageForRange(range: ServerUsageRange, active = true) {
   const current = useUsageExternalDataState();
   const bridge = getDesktopExternalUsageBridge();
-  const activation = useRef<string | null>(null);
 
   const leaseId = useId();
 
@@ -160,48 +183,29 @@ export function useExternalUsageForRange(range: ServerUsageRange, active = true)
     if (!bridge) return;
     return bridge.onProgress((progressRange, result) => {
       if (!state.enabled || !result.enabled || progressRange !== range) return;
-      const previous = state.summaries[range];
-      if (previous && Date.parse(previous.generatedAt) > Date.parse(result.generatedAt)) return;
-      const completedNow =
-        result.scanComplete !== false && (!previous || previous.scanComplete === false);
-      publish({
-        ...state,
-        summaries: { ...state.summaries, [range]: result },
-        freshRevisions:
-          result.scanComplete !== false && completedNow
-            ? { ...state.freshRevisions, [range]: (state.freshRevisions[range] ?? 0) + 1 }
-            : state.freshRevisions,
-        rangeErrors: { ...state.rangeErrors, [range]: null },
-      });
+      publishSummary(range, result);
     });
   }, [bridge, range]);
 
   useEffect(() => {
     if (!active || !current.enabled || !bridge) {
-      activation.current = null;
       if (bridge) void bridge.setScanLease(leaseId, null);
       return;
     }
-    const currentLeaseId = leaseId;
-    const key = `${range}`;
-    const updateVisibility = () => {
-      const visible = document.visibilityState === "visible";
-      void bridge.setScanLease(currentLeaseId, visible ? range : null);
-      if (!visible || activation.current === key) return;
-      activation.current = key;
-      const existing = state.summaries[range];
-      void loadExternalUsageSummary(
-        range,
-        bridge.getSummary,
-        Boolean(existing && existing.scanComplete !== false),
-      );
-    };
-    updateVisibility();
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", updateVisibility);
-      void bridge.setScanLease(currentLeaseId, null);
-    };
+    const poller = createUsageSummaryPoller({
+      fetchSummary: () => {
+        const existing = state.summaries[range];
+        return loadExternalUsageSummary(
+          range,
+          bridge.getSummary,
+          Boolean(existing && existing.scanComplete !== false),
+        );
+      },
+    });
+    return watchUsageVisibility((visible) => {
+      void bridge.setScanLease(leaseId, visible ? range : null);
+      poller.setEnabled(visible);
+    });
   }, [active, bridge, current.enabled, range, leaseId]);
 
   return {

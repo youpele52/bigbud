@@ -1,3 +1,4 @@
+import { deferred } from "./Usage.polling.fixture";
 import "../../index.css";
 import { makeProgressFixture } from "./UsageExternalData.progress.fixture";
 import type { DesktopBridge } from "@bigbud/contracts";
@@ -27,7 +28,10 @@ vi.mock("~/rpc/serverState", () => ({
 }));
 
 import { UsagePanel } from "./UsagePanel";
-import { resetUsageExternalDataStateForTests } from "./UsageExternalData.store";
+import {
+  getUsageExternalDataState,
+  resetUsageExternalDataStateForTests,
+} from "./UsageExternalData.store";
 
 function summary(input: {
   readonly range: ServerUsageRange;
@@ -309,6 +313,37 @@ describe("compact provider-only Usage", () => {
     expect(getSummary).toHaveBeenCalledOnce();
   });
 
+  it.each(["2026-12-01T09:59:00Z", providerResponse.generatedAt])(
+    "retains completed progress over late partial data at %s",
+    async (generatedAt) => {
+      vi.useFakeTimers();
+      const pending = deferred<DesktopExternalUsageSummary>();
+      const bridge = window.desktopBridge!;
+      const getSummary = vi
+        .fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValue(providerResponse);
+      window.desktopBridge = {
+        ...bridge,
+        externalUsage: { ...bridge.externalUsage!, getEnabled: async () => true, getSummary },
+      };
+      mounted = await render(<UsagePanel visible />);
+      await vi.waitFor(() => expect(getSummary).toHaveBeenCalledOnce());
+      progress.emit("24h", { ...providerResponse, scanComplete: true });
+      pending.resolve({ ...providerResponse, generatedAt, scanComplete: false, usage: internal });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(getUsageExternalDataState().pendingRanges).toEqual([]);
+      expect(getUsageExternalDataState().summaries["24h"]?.scanComplete).toBe(true);
+      await expect
+        .element(
+          page.getByRole("region", { name: "Usage overview" }).getByText("25", { exact: true }),
+        )
+        .toBeVisible();
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(getSummary).toHaveBeenNthCalledWith(2, "24h", true);
+    },
+  );
+
   it("reloads on panel reopen and reveals manual refresh after three visible minutes", async () => {
     vi.useFakeTimers();
     const bridge = window.desktopBridge!;
@@ -344,5 +379,10 @@ describe("compact provider-only Usage", () => {
 
     await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
     await expect.element(page.getByRole("button", { name: "Refresh local history" })).toBeVisible();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(getSummary).toHaveBeenNthCalledWith(3, "24h", true);
+    await mounted.rerender(<UsagePanel visible={false} />);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(getSummary).toHaveBeenCalledTimes(3);
   });
 });

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ensureNativeApi } from "../../rpc/nativeApi";
 import { useWsConnectionStatus } from "../../rpc/wsConnectionState";
 import { RefreshIconButton } from "../ui/RefreshIconButton";
+import { watchUsageVisibility } from "./UsageSummary.polling";
 import { createSubscriptionRefreshCoordinator } from "./UsageSubscriptionLimits.polling";
 
 const isRefreshResult = Schema.is(ServerRefreshUsageLimitsResult);
@@ -23,27 +24,30 @@ const outcomeLabels: Record<Exclude<SubscriptionRefreshOutcome["status"], "fresh
   "timed-out": "Refresh timed out",
 };
 
-export function useSubscriptionLimitsRefresh(visible: boolean) {
+export function useSubscriptionLimitsRefresh(visible: boolean, mode: "poll" | "once" = "poll") {
   const { phase, connectedAt } = useWsConnectionStatus();
 
+  const requestedOnOpen = useRef(false);
   useEffect(() => {
-    if (!visible || phase !== "connected") return;
+    if (!visible) {
+      requestedOnOpen.current = false;
+      return;
+    }
+    if (phase !== "connected") return;
     let unwatch: (() => void) | undefined;
-    function syncVisibility() {
-      if (document.visibilityState === "visible") {
-        unwatch ??= subscriptionRefresh.watch();
-      } else {
+    return watchUsageVisibility((active) => {
+      if (!active) {
         unwatch?.();
         unwatch = undefined;
+      } else if (mode === "poll") {
+        unwatch ??= subscriptionRefresh.watch();
+      } else if (!requestedOnOpen.current) {
+        // A mini opening gets one read, even across focus changes or reconnects.
+        requestedOnOpen.current = true;
+        unwatch = subscriptionRefresh.watch("once");
       }
-    }
-    syncVisibility();
-    document.addEventListener("visibilitychange", syncVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", syncVisibility);
-      unwatch?.();
-    };
-  }, [visible, phase, connectedAt]);
+    });
+  }, [visible, mode, phase, connectedAt]);
   const refreshing = useRef(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -72,6 +76,8 @@ export function useSubscriptionLimitsRefresh(visible: boolean) {
   const hasResults = Boolean(notices?.length || outcomes?.length === 0);
 
   return {
+    refresh,
+    isRefreshing,
     button: (
       <RefreshIconButton
         label="Refresh subscription limits"
