@@ -20,6 +20,7 @@
   "dependencies": {
     "@base-ui/react": "^1.4.1",
     "@bigbud/contracts": "workspace:*",
+    "@bigbud/moments-ui": "workspace:*",
     "@bigbud/shared": "workspace:*",
     "@bigbud/ui": "workspace:*",
     "@hugeicons/core-free-icons": "^4.3.0",

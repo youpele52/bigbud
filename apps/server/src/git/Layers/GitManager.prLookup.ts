@@ -25,6 +25,9 @@ import type { BranchHeadContext, PullRequestInfo } from "./GitManager.types.ts";
 import type { makeBranchContext } from "./GitManager.branchContext.ts";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 
+/** Status only decorates the branch with its PR, so an unreachable GitHub must not hold it up. */
+const STATUS_PR_LOOKUP_TIMEOUT_MS = 10_000;
+
 export function makePrLookup(
   gitCore: GitCoreShape,
   gitHubCli: GitHubCliShape,
@@ -81,6 +84,7 @@ export function makePrLookup(
       const stdout = yield* gitHubCli
         .execute({
           cwd,
+          timeoutMs: STATUS_PR_LOOKUP_TIMEOUT_MS,
           args: [
             "pr",
             "list",

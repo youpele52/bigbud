@@ -65,9 +65,14 @@ export const defaultFetchRouteDependencies: FetchRouteDependencies = {
       allowNonZeroExit: true,
     }).then((result) => (result.code === 0 ? result.stdout.trim() || undefined : undefined)),
   runGit: (args, options) =>
-    runProcess("git", args, { ...options, allowNonZeroExit: true }).then((result) => ({
+    runProcess("git", args, {
+      ...options,
+      allowNonZeroExit: true,
+      // The network wait happens in Git's transport helper, which must stop at the deadline too.
+      ownProcessGroup: true,
+    }).then((result) => ({
       code: result.code ?? -1,
-      stderr: result.stderr,
+      stderr: result.timedOut ? "Git fetch timed out." : result.stderr,
     })),
   resolveEndpoint: (spec) => resolveSshEndpoint(spec),
 };

@@ -1,20 +1,17 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
-import { type SlowRpcAckRequest, useSlowRpcAckRequests } from "../rpc/requestLatencyState";
+import { useSlowRpcAckRequests } from "../rpc/requestLatencyState";
 import { getWsConnectionUiState, useWsConnectionStatus } from "../rpc/wsConnectionState";
+import { describeSlowRequests } from "./SlowRpcAckToastCoordinator.logic";
 import { toastManager } from "./ui/toast";
 
 export const SLOW_RPC_ACK_TOAST_CONDITION = "slow-rpc-ack";
 
-function describeSlowRpcAckToast(requests: ReadonlyArray<SlowRpcAckRequest>): string {
-  const count = requests.length;
-  const thresholdSeconds = Math.round((requests[0]?.thresholdMs ?? 0) / 1000);
-  return `${count} request${count === 1 ? "" : "s"} waiting longer than ${thresholdSeconds}s.`;
-}
-
 export function SlowRpcAckToastCoordinator() {
   const slowRequests = useSlowRpcAckRequests();
   const status = useWsConnectionStatus();
+  const navigate = useNavigate();
   const toastIdRef = useRef<ReturnType<typeof toastManager.add> | null>(null);
 
   useEffect(() => {
@@ -25,16 +22,25 @@ export function SlowRpcAckToastCoordinator() {
     }
     // An ongoing condition: the shared toast policy auto-dismisses it and keeps a
     // dismissed notice quiet for a cool-down even though the count keeps changing.
+    const { title, description, waitsOnGitRemote } = describeSlowRequests(slowRequests);
     const toast = {
       data: { conditionKey: SLOW_RPC_ACK_TOAST_CONDITION },
-      description: describeSlowRpcAckToast(slowRequests),
+      description,
       timeout: 0,
-      title: "Some requests are slow",
+      title,
+      // The Connection section shows whether bigbud itself is busy; it says nothing about a remote.
+      // Set explicitly either way, since an update keeps the fields it does not mention.
+      actionProps: waitsOnGitRemote
+        ? undefined
+        : {
+            children: "Connection details",
+            onClick: () => void navigate({ to: "/settings/about" }),
+          },
       type: "warning" as const,
     };
     if (toastIdRef.current) toastManager.update(toastIdRef.current, toast);
     else toastIdRef.current = toastManager.add(toast);
-  }, [slowRequests, status]);
+  }, [navigate, slowRequests, status]);
 
   return null;
 }

@@ -55,6 +55,9 @@ export default mergeConfig(
       // Under package-wide parallel runs they regularly exceed the default 15s budget.
       testTimeout: 60_000,
       hookTimeout: 60_000,
+      // Servers started by tests (in-process or spawned with the inherited env) never fetch the
+      // remote moments feed; feed tests inject their own env and fetch.
+      env: { BIGBUD_MOMENTS_FEED: "off" },
       projects: unitFiles.length > 0 ? [unitProject, integrationProject] : [integrationProject],
     },
   }),

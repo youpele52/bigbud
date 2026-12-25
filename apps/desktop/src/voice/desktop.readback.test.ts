@@ -14,7 +14,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
-function setup(packaged: boolean) {
+function setup() {
   const state = initialState({ ...defaults, enabled: true });
   const settings = new VoiceSettings(root, "en-US");
   const service = createDesktopReadback({
@@ -24,33 +24,38 @@ function setup(packaged: boolean) {
     state,
     settings,
     publish: vi.fn(),
-    packaged,
+    siblings: [join(root, "bigbud-beta", "voice")],
   });
   return { ...service, state };
 }
 const owner = { isFocused: () => true, isDestroyed: () => false } as WebContents;
 const install = { type: "readback-pack-install", pack: "kokoro" } as const;
 const valid = () => true;
-it("keeps a packaged desktop on system voices until runtime distribution is qualified", async () => {
-  const { playback, packs, handleReadback, state } = setup(true);
-  expect(packs).toBeUndefined();
-  expect(state.readback?.packs).toBeUndefined();
-  await expect(handleReadback(owner, install, valid, valid, false)).rejects.toThrow("unavailable");
-  await expect(
-    handleReadback(
-      owner,
-      { type: "readback-configure", preferences: { voice: "neural:kokoro:0" } },
-      valid,
-      valid,
-      false,
-    ),
-  ).rejects.toThrow("unavailable");
-  playback.close();
-});
+it.runIf(!supportedVoiceRuntime)(
+  "keeps hosts without a pinned runtime on system voices",
+  async () => {
+    const { playback, packs, handleReadback, state } = setup();
+    expect(packs).toBeUndefined();
+    expect(state.readback?.packs).toBeUndefined();
+    await expect(handleReadback(owner, install, valid, valid, false)).rejects.toThrow(
+      "unavailable",
+    );
+    await expect(
+      handleReadback(
+        owner,
+        { type: "readback-configure", preferences: { voice: "neural:kokoro:0" } },
+        valid,
+        valid,
+        false,
+      ),
+    ).rejects.toThrow("unavailable");
+    playback.close();
+  },
+);
 it.runIf(supportedVoiceRuntime)(
   "keeps downloads behind foreground main-window authorization and installation checks",
   async () => {
-    const { playback, packs, handleReadback, state } = setup(false);
+    const { playback, packs, handleReadback, state } = setup();
     expect(state.readback?.packs).toBeUndefined();
     await packs!.ready();
     expect(state.readback?.packs?.map((p) => p.id)).toEqual([
@@ -58,6 +63,8 @@ it.runIf(supportedVoiceRuntime)(
       "kitten",
       "kitten-micro",
       "kitten-mini",
+      "kokoro-full",
+      "pocket",
     ]);
     await expect(handleReadback(owner, install, valid, () => false, true)).rejects.toThrow(
       "unavailable",
@@ -80,7 +87,7 @@ it.runIf(supportedVoiceRuntime)(
 it.runIf(supportedVoiceRuntime)(
   "persists opt-out immediately during a pack mutation but refuses a voice swap",
   async () => {
-    const { playback, packs, handleReadback, state } = setup(false);
+    const { playback, packs, handleReadback, state } = setup();
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
       release = resolve;

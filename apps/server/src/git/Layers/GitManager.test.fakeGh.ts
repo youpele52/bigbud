@@ -120,6 +120,7 @@ function isGitHubCliError(error: unknown): error is GitHubCliError {
 export function createGitHubCliWithFakeGh(scenario: FakeGhScenario = {}): {
   service: GitHubCliShape;
   ghCalls: string[];
+  ghTimeouts: Array<number | undefined>;
 } {
   const prListQueue = [...(scenario.prListSequence ?? [])];
   const prListQueueByHeadSelector = new Map(
@@ -129,10 +130,12 @@ export function createGitHubCliWithFakeGh(scenario: FakeGhScenario = {}): {
     ]),
   );
   const ghCalls: string[] = [];
+  const ghTimeouts: Array<number | undefined> = [];
 
   const execute: GitHubCliShape["execute"] = (input) => {
     const args = [...input.args];
     ghCalls.push(args.join(" "));
+    ghTimeouts.push(input.timeoutMs);
 
     if (scenario.failWith) {
       return Effect.fail(scenario.failWith);
@@ -365,5 +368,6 @@ export function createGitHubCliWithFakeGh(scenario: FakeGhScenario = {}): {
         }).pipe(Effect.asVoid),
     },
     ghCalls,
+    ghTimeouts,
   };
 }

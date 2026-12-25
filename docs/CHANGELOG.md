@@ -10,6 +10,30 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
+## v0.5.1 (25 December, 2026)
+
+### Little Moments on the New Chat
+
+- **Get a warm hello now and then:** A new chat can greet you with a short message and a light touch, such as gentle snow or a hat on the bigbud logo. Each moment ends on its own, and the effect fades while you type.
+- **Celebrate the holidays:** From 20 to 30 December, a new chat wishes you happy holidays with falling snow and a Santa hat. A New Year greeting follows from 31 December to 2 January.
+- **Unwrap a holiday icon:** Until 2 January, bigbud uses the Gift wrapped icon if you haven't picked one yourself, then returns to Classic. If you've chosen an icon, it stays. To keep Gift wrapped afterwards, click it in **Settings → Appearance**.
+- **Choose how lively it gets:** Pick **On**, **Still only**, or **Off** in **Settings → Appearance → Moments**. Moments stay still if your computer is set to reduce motion, and the mobile companion follows the setting of the computer it's connected to.
+- **See new moments between updates:** bigbud can show moments published after your version came out. With Moments off, it doesn't check for them.
+
+### More Voices to Hear Replies In
+
+- **Hear replies in more natural voices:** The installed app now offers free English voice models for reading replies aloud, not just the voices that came with your computer. Open **Settings → Voice** and download Kokoro or the smaller Kitten to start. They run on your own computer, with no API key, on Mac, and on Windows and Linux computers with an x64 processor.
+- **Meet Alba and Peter:** Pocket TTS, a free model from Kyutai, adds two more English voices. It reads at its own speed, so the speaking rate doesn't apply to it.
+- **Find the right model faster:** **Settings → Voice** now uses clearer names, **Speech to text models** and **Text to speech models**. Each of its two tabs has its own icon, and both lists show a recommended model first.
+- **Download a voice model once:** If you use more than one version of bigbud, such as the regular app and a beta, each one finds the speech and voice models you've already downloaded in the others. Removing a model from one never deletes another's copy.
+- **Get Kokoro in full quality:** You can also download the uncompressed version of Kokoro, with the same 54 speakers. It takes more space and memory, so the smaller Kokoro is still the recommended one.
+
+### A Steadier Message Box
+
+- **Keep your place:** Messages move together with the message box as it changes size. If you've scrolled up to read, you stay where you are.
+- **Lose the empty gap:** When the message box shrinks during a chat, the blank strip above it is gone, so you see more of the conversation.
+- **Click without a miss:** The message box stays open while you press a button in it, so controls no longer move from under your pointer.
+
 ## v0.5.0 (24 December, 2026)
 
 ### Introducing bigbud voice

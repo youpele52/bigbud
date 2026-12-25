@@ -1,0 +1,61 @@
+name: Moments (marketing)
+
+# Guard for the content-only moments publishing path (docs/operations/moments-publishing.md).
+# Cloudflare Pages deploys `marketing` on its own and already fails the site build on an invalid
+# feed; this run adds the authored-content validation and reports which pushed commits were
+# content-only. It cannot block a deploy.
+on:
+  push:
+    branches:
+      - marketing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  moments:
+    name: Validate moments content
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust and protoc
+        uses: ./.github/actions/setup-rust-native
+
+      - name: Validate moments content
+        run: cargo run --locked --quiet --package bigbud-moments --features cli -- validate
+
+      - name: Report content-only commits
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -z "${BEFORE:-}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "No previous commit to compare against; skipping the path report."
+            exit 0
+          fi
+          content_only='^(content/moments/remote/|apps/marketing/public/moments/)'
+          {
+            echo "### Pushed commits"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for commit in $(git rev-list --reverse "${BEFORE}..${AFTER}"); do
+            files="$(git diff-tree --no-commit-id --name-only -r -m "$commit" | sort -u)"
+            subject="$(git log -1 --format=%s "$commit")"
+            if [ -n "$files" ] && ! grep -Evq "$content_only" <<<"$files"; then
+              kind="content-only"
+              if grep -q '^content/moments/remote/' <<<"$files" &&
+                ! grep -q '^apps/marketing/public/moments/v1/feed.json$' <<<"$files"; then
+                echo "::warning::$commit changes moments content but not feed.json; run bun run moments:build"
+              fi
+              echo "::notice::$commit is content-only; cherry-pick it to dev and main"
+            else
+              kind="release sync or other change"
+            fi
+            echo "- \`${commit:0:12}\` ${kind}: ${subject}" >> "$GITHUB_STEP_SUMMARY"
+          done

@@ -31,6 +31,7 @@ function snapshot(preference: IconPreference, error = false) {
   return {
     preference,
     error,
+    icon: activeIcon(preference),
     url: iconUrls[activeIcon(preference)],
     seasonal: seasonalIconActive(preference),
   };
@@ -100,8 +101,8 @@ export function startAppIcon() {
     });
   }
   const refresh = () => {
-    if (current.seasonal !== seasonalIconActive(current.preference))
-      update(current.preference, current.error);
+    // Seasonal and default-promotion icons change with the date, not with the saved choice.
+    if (current.icon !== activeIcon(current.preference)) update(current.preference, current.error);
   };
   window.setInterval(refresh, 60000);
   document.addEventListener("visibilitychange", refresh);

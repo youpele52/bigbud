@@ -2,16 +2,13 @@ import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, writeFileSync, type Stats } from "node:fs";
 import { lstat, opendir, readdir, rmdir, unlink } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+import { packFiles } from "./pack.manifest";
 
 const workerName = /^\.tts-worker-([1-9]\d{0,9})-[a-f0-9]{32}$/;
 const childName = /^\.child-([1-9]\d{0,9})$/;
 const scratchName = /^bigbud-tts-[a-f0-9]{32}$/;
 const payloads = new Set([
-  "model.int8.onnx",
-  "model.onnx",
-  "voices.bin",
-  "tokens.txt",
-  "lexicon.txt",
+  ...Object.values(packFiles).flatMap((files) => files.map((file) => file.name)),
   "libonnxruntime.dylib",
   "libsherpa-onnx-c-api.dylib",
   "libonnxruntime.so",

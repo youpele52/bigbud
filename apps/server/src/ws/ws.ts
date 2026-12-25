@@ -33,6 +33,7 @@ import { makeWsRpcDatabaseCompactionHandlers } from "./wsRpcHandlers.databaseCom
 import { makeWsRpcBackendDrainHandlers } from "./wsRpcHandlers.backendDrain.ts";
 import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmission.ts";
 import { makeWsRpcSshConnectionStateHandlers } from "./wsRpcHandlers.sshConnectionState.ts";
+import { makeWsRpcMomentsHandlers } from "./wsRpcHandlers.moments.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
 import { makeWsRpcTerminalCommandSuggestionHandlers } from "./wsRpcHandlers.terminalCommandSuggestions.ts";
@@ -104,6 +105,7 @@ const makeWsRpcLayer = (
       const databaseCompactionHandlers = yield* makeWsRpcDatabaseCompactionHandlers;
       const metadataWarningHandlers = yield* makeWsRpcMetadataWarningHandlers;
       const searchHandlers = yield* makeWsRpcSearchHandlers;
+      const momentsHandlers = yield* makeWsRpcMomentsHandlers;
       const commandSuggestionHandlers = yield* makeWsRpcTerminalCommandSuggestionHandlers(
         context.terminalManager,
       );
@@ -163,6 +165,7 @@ const makeWsRpcLayer = (
         ...databaseCompactionHandlers,
         ...metadataWarningHandlers,
         ...searchHandlers,
+        ...momentsHandlers,
         ...transferHandlers,
         ...browserUploadHandlers,
       };

@@ -201,7 +201,11 @@ export interface DesktopBridge
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;
   getAppIcon?: () => unknown;
-  setAppIcon?: (preference: { icon: string; seasonal: boolean }) => Promise<boolean>;
+  setAppIcon?: (preference: {
+    icon: string;
+    seasonal: boolean;
+    isDefault?: true;
+  }) => Promise<boolean>;
   onAppIcon?: (listener: (value: unknown) => void) => () => void;
   setTheme: (theme: DesktopTheme) => Promise<void>;
   setWindowMaterial: (windowMaterial: DesktopWindowMaterial, requestId?: string) => Promise<void>;

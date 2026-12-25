@@ -1,5 +1,5 @@
 import type { OrchestrationMessage } from "@bigbud/contracts";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ChatGreetingSurface } from "@bigbud/ui/chatGreetingSurface";
 
 import ChatMarkdown from "~/components/chat/common/ChatMarkdown";
@@ -14,6 +14,9 @@ interface MobileMessagesProps {
   cwd: string | undefined;
   showEmptyState?: boolean;
   greeting?: string | null;
+  /** Rendered only with a greeting; `momentFaded` fades its effect while the user types. */
+  moment?: ReactNode;
+  momentFaded?: boolean;
 }
 
 export function MobileMessages({
@@ -21,6 +24,8 @@ export function MobileMessages({
   cwd,
   showEmptyState = false,
   greeting = null,
+  moment = null,
+  momentFaded = false,
 }: MobileMessagesProps) {
   const visibleMessages = useMemo(
     () => messages.filter((message) => message.role === "user" || message.role === "assistant"),
@@ -38,7 +43,13 @@ export function MobileMessages({
         data-mobile-empty-state="true"
         role="status"
       >
-        <ChatGreetingSurface Logo={BigbudLogo} greeting={greeting} className="min-h-full flex-1" />
+        <ChatGreetingSurface
+          Logo={BigbudLogo}
+          greeting={greeting}
+          moment={greeting ? moment : null}
+          faded={momentFaded}
+          className="min-h-full flex-1"
+        />
       </div>
     );
   }

@@ -70,6 +70,7 @@ Highlights:
 | [Managed project workspaces](2026-11-05-managed-project-workspaces-plan.md)                        | Partially implemented                | Live OpenCode V2 context-preserving relocation is unqualified and not offered; native-bound reconfiguration fails closed.                                          |
 | [Interactive replies](2026-11-13-interactive-visual-replies-plan.md)                               | Implemented                          | Native question panel, `render_html` guidance and one outbound link message.                                                                                       |
 | [Welcome tour](2026-11-20-welcome-tour-plan.md)                                                    | Implemented                          | Shipped with the v0.4.0 release work.                                                                                                                              |
+| [Kokoro full quality and Pocket TTS](2026-12-24-kokoro-full-and-pocket-tts-plan.md)                | Implemented; platform checks remain  | Two optional text to speech models; Windows, Linux and Intel Mac playback is unchecked.                                                                            |
 | [What's new dialog](/Users/youpele/DevWorld/bigbud/docs/plans/2026-12-24-whats-new-dialog-plan.md) | Implemented; manual checks remain    | Shows the release highlights once after an update; planned for v0.5.0.                                                                                             |
 
 ### Search

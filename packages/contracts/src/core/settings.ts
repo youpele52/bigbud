@@ -32,6 +32,7 @@ import { AntigravitySettings } from "./settings.antigravity";
 import { MuseSettings } from "./settings.muse";
 import { OpencodeV2DevelopmentSettings } from "./settings.opencodeV2";
 import { GreetingName } from "./settings.greeting";
+import { MomentsModeSetting } from "./settings.moments";
 import { ComputerUseDeliveryMode } from "./settings.computerUsePolicy";
 import {
   AgentBrowserPreference,
@@ -284,6 +285,7 @@ export type MobileRemoteControlSettings = typeof MobileRemoteControlSettings.Typ
 
 export const ServerSettings = Schema.Struct({
   greetingName: GreetingName.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  moments: MomentsModeSetting,
   enableAssistantStreaming: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.sync(() => true)),
   ),

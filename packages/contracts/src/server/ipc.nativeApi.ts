@@ -14,8 +14,6 @@ import type {
   GetSidebarThreadCatalogResult,
   GetStartupProjectCatalogInput,
   GetStartupProjectCatalogResult,
-  SearchConversationMessagesInput,
-  SearchConversationMessagesResult,
   OrchestrationGetFullThreadDiffInput,
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetTurnDiffInput,
@@ -345,9 +343,7 @@ export interface NativeApi {
     getStartupProjectCatalog: (
       input: GetStartupProjectCatalogInput,
     ) => Promise<GetStartupProjectCatalogResult>;
-    searchConversationMessages: (
-      input: SearchConversationMessagesInput,
-    ) => Promise<SearchConversationMessagesResult>;
+    searchConversationMessages: import("./ipc.nativeApi.search").SearchConversationMessages;
     getProjectThreadSummaries: (
       input: GetProjectThreadSummariesInput,
     ) => Promise<GetProjectThreadSummariesResult>;

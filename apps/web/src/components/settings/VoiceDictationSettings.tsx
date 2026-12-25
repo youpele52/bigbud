@@ -152,7 +152,7 @@ export function VoiceDictationSettings({ state }: { state: VoiceState | null }) 
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Dictation models">
+      <SettingsSection title="Speech to text models">
         <SettingsRow
           title="Preload speech model"
           description="Prepare the selected local model for faster dictation at launch and when you enable dictation or switch models. This uses extra memory but leaves the microphone off."

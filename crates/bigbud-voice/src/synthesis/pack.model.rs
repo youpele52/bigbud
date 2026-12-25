@@ -7,20 +7,38 @@ use std::{
     path::Path,
 };
 const VARIANT_FILES: &[&str] = &["model.onnx", "voices.bin", "tokens.txt", "lexicon.txt"];
+const POCKET_FILES: &[&str] = &[
+    "lm_main.int8.onnx",
+    "lm_flow.int8.onnx",
+    "encoder.onnx",
+    "decoder.int8.onnx",
+    "text_conditioner.onnx",
+    "vocab.json",
+    "token_scores.json",
+    "voice-0.wav",
+    "voice-1.wav",
+];
 const FILES: &[&str] = &["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon.txt"];
+
+// The variable names must match the ones worker.ts derives from pack IDs.
+fn source(model: &str) -> Option<(&'static str, &'static [&'static str])> {
+    Some(match model {
+        "kokoro" => ("BIGBUD_TTS_EXTERNAL_KOKORO", FILES),
+        "kitten" => ("BIGBUD_TTS_EXTERNAL_KITTEN", FILES),
+        "kitten-micro" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MICRO", VARIANT_FILES),
+        "kitten-mini" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MINI", VARIANT_FILES),
+        "pocket" => ("BIGBUD_TTS_EXTERNAL_POCKET", POCKET_FILES),
+        "kokoro-full" => ("BIGBUD_TTS_EXTERNAL_KOKORO_FULL", VARIANT_FILES),
+        _ => return None,
+    })
+}
 
 pub(in super::super) fn with_model<T>(
     root: &Path,
     model: &str,
     load: impl FnOnce(&Path) -> Option<T>,
 ) -> Option<T> {
-    let (key, files) = match model {
-        "kokoro" => ("BIGBUD_TTS_EXTERNAL_KOKORO", FILES),
-        "kitten" => ("BIGBUD_TTS_EXTERNAL_KITTEN", FILES),
-        "kitten-micro" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MICRO", VARIANT_FILES),
-        "kitten-mini" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MINI", VARIANT_FILES),
-        _ => return None,
-    };
+    let (key, files) = source(model)?;
     if !root.is_absolute() || !private_directory(root) {
         return None;
     }
@@ -87,7 +105,7 @@ fn external<T>(
             pins.push(file);
         }
     }
-    // Only the four private, verified files reach synchronous model creation.
+    // Only the private, verified files reach synchronous model creation.
     // No path from the external directory participates in runtime discovery.
     let result = load(&staging.0);
     #[cfg(windows)]
@@ -101,6 +119,36 @@ fn external<T>(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn file_lists_match_the_pinned_manifest() {
+        let manifest = serde_json::from_str::<Value>(ASSETS).unwrap();
+        let mut packs = 0;
+        for (id, assets) in manifest.as_object().unwrap() {
+            let Some(assets) = assets.as_array().filter(|_| id != "runtime") else {
+                continue;
+            };
+            packs += 1;
+            let mut pinned: Vec<_> = assets
+                .iter()
+                .map(|asset| asset.get("name").and_then(Value::as_str).unwrap())
+                .collect();
+            let (key, files) = source(id).unwrap();
+            let mut files = files.to_vec();
+            pinned.sort_unstable();
+            files.sort_unstable();
+            assert_eq!(files, pinned, "{id}");
+            assert_eq!(
+                key,
+                format!(
+                    "BIGBUD_TTS_EXTERNAL_{}",
+                    id.to_uppercase().replace('-', "_")
+                )
+            );
+        }
+        assert!(packs >= 5);
+    }
+
     #[test]
     fn isolates_external_files_and_cleans_after_load() {
         let source = Staging::create(FILES).unwrap();

@@ -28,6 +28,7 @@
     "./core/baseSchemas": "./src/core/baseSchemas.ts",
     "./core/model": "./src/core/model.ts",
     "./core/settings.threadRetention": "./src/core/settings.threadRetention.ts",
+    "./core/settings.moments": "./src/core/settings.moments.ts",
     "./core/settings.computerUsePolicy": "./src/core/settings.computerUsePolicy.ts",
     "./core/settings.serverShared": "./src/core/settings.serverShared.ts",
     "./core/*": "./src/core/*",
@@ -62,6 +63,7 @@
       "require": "./src/server/rpc.mobile.ts"
     },
     "./server/rpc.retention": "./src/server/rpc.retention.ts",
+    "./server/rpc.moments": "./src/server/rpc.moments.ts",
     "./server/rpc.worktrees": "./src/server/rpc.worktrees.ts",
     "./server/subagents": "./src/server/subagents.ts",
     "./server/providerControls": "./src/server/providerControls.ts",
@@ -70,6 +72,7 @@
     "./server/copilotRuntime": "./src/server/copilotRuntime.ts",
     "./server/rpc.opencodeV2ThreadToolsSetup": "./src/server/rpc.opencodeV2ThreadToolsSetup.ts",
     "./voice": "./src/voice.ts",
+    "./moments/feed": "./src/moments/feed.ts",
     "./server/ipc.terminal": "./src/server/ipc.terminal.ts",
     "./terminal-owner/primitives": "./src/terminal-owner/primitives.ts",
     "./terminal-owner/identity": "./src/terminal-owner/identity.ts",

@@ -4,6 +4,7 @@ import type { ReadbackPreferences, VoiceState } from "@bigbud/contracts/voice";
 
 import { DEFAULT_READBACK_MODE, VOICE_PREVIEW_SENTENCE } from "@bigbud/shared/voiceReadback";
 import { SpeakingRateSlider } from "../voice/SpeakingRate";
+import { hasFixedRate } from "../voice/speakingRate.logic";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -17,6 +18,7 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
   const selectedVoice = readback?.voice ?? "system-default";
   const busy = readback?.status !== undefined && readback.status !== "idle";
   const activeJob = readback?.job;
+  const fixedRate = hasFixedRate(readback);
   const missingVoice = Boolean(readback?.voice && !voices.some(({ id }) => id === readback.voice));
   const defaultVoice = voices.find(({ id }) => id === readback?.defaultVoiceId);
   const voiceOptions = [
@@ -189,7 +191,11 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
         </SettingsRow>
         <SettingsRow
           title="Speaking rate"
-          description="Adjust how fast the selected voice reads. Changes apply from the next phrase."
+          description={
+            fixedRate
+              ? "Pocket TTS reads at its own speed. Your saved rate applies to other voices."
+              : "Adjust how fast the selected voice reads. Changes apply from the next phrase."
+          }
           status={
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <p className="text-xs text-muted-foreground">“{VOICE_PREVIEW_SENTENCE}”</p>
@@ -217,7 +223,7 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
           control={
             // Balance the multiplier above the track without shifting the composer popover.
             <div className="w-56 max-w-full sm:pb-5">
-              <SpeakingRateSlider rate={readback?.rate ?? 1} disabled={!ready} />
+              <SpeakingRateSlider rate={readback?.rate ?? 1} disabled={!ready || fixedRate} />
             </div>
           }
         />

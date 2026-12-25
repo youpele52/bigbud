@@ -44,7 +44,8 @@ function filesFor(id: PackId): readonly Asset[] {
     throw new Error("Invalid pack manifest");
   for (const file of files) {
     checkAsset(file);
-    if (file.url === lexicon && id === "kokoro") throw new Error("Invalid lexicon");
+    if (file.url === lexicon && (id === "kokoro" || id === "kokoro-full"))
+      throw new Error("Invalid lexicon");
   }
   return files;
 }

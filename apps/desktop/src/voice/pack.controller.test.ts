@@ -63,6 +63,7 @@ it("adds verified speaker choices without overriding the system default", async 
   view.voice = "neural:kokoro:0";
   await controller.command(remove, valid);
   expect(removePack).not.toHaveBeenCalled();
+  expect(view.packError).toMatch(/Choose another voice first/);
   view.voice = null;
   await mkdir(join(root, "kitten"));
   await controller.command(remove, valid);
@@ -70,6 +71,25 @@ it("adds verified speaker choices without overriding the system default", async 
   await rm(join(root, "kitten"), { recursive: true });
   await controller.command(remove, valid);
   expect(removeRuntime).toHaveBeenCalledOnce();
+});
+it("names the Pocket voices and marks their fixed speed and credit", async () => {
+  vi.mocked(verifyRuntime).mockResolvedValue(true);
+  vi.mocked(verifyPack).mockImplementation(async (_, id) => id === "pocket");
+  await controller.command({ ...install, pack: "pocket" }, valid);
+  expect(view.voices.slice(-2)).toMatchObject([
+    { id: "neural:pocket:0", name: "Pocket TTS · Alba" },
+    { id: "neural:pocket:1", name: "Pocket TTS · Peter" },
+  ]);
+  expect(view.packs?.filter((pack) => pack.fixedRate || pack.credit).map((p) => p.id)).toEqual([
+    "pocket",
+  ]);
+});
+it("says another bigbud build may hold the files when removal fails", async () => {
+  await mkdir(join(root, "kokoro"));
+  vi.mocked(removePack).mockRejectedValueOnce(Object.assign(new Error("busy"), { code: "EBUSY" }));
+  await controller.command(remove, valid);
+  expect(view.packError).toMatch(/Another bigbud build may be using it/);
+  expect(view.packError).not.toMatch(/Choose another voice/);
 });
 it("cancels the matching install and never starts a second concurrent transfer", async () => {
   vi.mocked(installRuntime).mockImplementation(
@@ -167,8 +187,8 @@ it("probes once per verified refresh and withholds speakers without blaming inta
   await controller.command({ type: "readback-pack-refresh" }, valid);
   expect(installRuntime).not.toHaveBeenCalled();
   expect(view.packError).toBeNull();
-  expect(view.voices).toHaveLength(79);
-  expect(view.voices.at(-1)?.id).toBe("neural:kitten-mini:7");
+  expect(view.voices).toHaveLength(135);
+  expect(view.voices.at(-1)?.id).toBe("neural:pocket:1");
 });
 
 it("fences orphan runtime cleanup during playback", async () => {

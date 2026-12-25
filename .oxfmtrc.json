@@ -10,7 +10,10 @@
     "*.tsbuildinfo",
     "**/routeTree.gen.ts",
     "apps/web/public/mockServiceWorker.js",
-    "scripts/remote-backend-graph/licenses"
+    "scripts/remote-backend-graph/licenses",
+    "apps/marketing/public/moments",
+    "crates/bigbud-moments/fixtures",
+    "packages/shared/src/moments/*.generated.json"
   ],
   "sortPackageJson": {}
 }

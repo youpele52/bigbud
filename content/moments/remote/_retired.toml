@@ -1,0 +1,3 @@
+# Built-in moment ids to withdraw. The feed's `retiredIds` hides them while a
+# feed is held; they must not also be remote moment ids.
+ids = []

@@ -17,6 +17,8 @@ enum Pack {
     Kitten,
     KittenMicro,
     KittenMini,
+    KokoroFull,
+    Pocket,
 }
 
 impl Pack {
@@ -26,13 +28,16 @@ impl Pack {
             Self::Kitten => "kitten",
             Self::KittenMicro => "kitten-micro",
             Self::KittenMini => "kitten-mini",
+            Self::KokoroFull => "kokoro-full",
+            Self::Pocket => "pocket",
         }
     }
 
     fn speakers(self) -> i32 {
         match self {
-            Self::Kokoro => 54,
+            Self::Kokoro | Self::KokoroFull => 54,
             Self::Kitten | Self::KittenMicro | Self::KittenMini => 8,
+            Self::Pocket => ffi::POCKET_VOICES,
         }
     }
 }
@@ -44,6 +49,8 @@ fn selection(id: &str) -> Result<(Pack, i32)> {
         "kitten" => Pack::Kitten,
         "kitten-micro" => Pack::KittenMicro,
         "kitten-mini" => Pack::KittenMini,
+        "kokoro-full" => Pack::KokoroFull,
+        "pocket" => Pack::Pocket,
         _ => return Err(Unavailable),
     };
     if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) {
@@ -134,7 +141,13 @@ mod tests {
         synthesize_packs([Pack::KittenMicro, Pack::KittenMini]);
     }
 
-    fn synthesize_packs(packs: [Pack; 2]) {
+    #[test]
+    #[ignore = "requires the verified full-quality Kokoro pack; no device playback"]
+    fn full_quality_pack_synthesizes() {
+        synthesize_packs([Pack::KokoroFull]);
+    }
+
+    fn synthesize_packs<const N: usize>(packs: [Pack; N]) {
         let root = PathBuf::from(env::var_os("BIGBUD_TTS_PACK_ROOT").expect("installed pack root"));
         assert!(root.is_absolute());
         for pack in packs {
@@ -174,12 +187,16 @@ mod tests {
         assert_eq!(selection("kokoro:53").unwrap(), (Pack::Kokoro, 53));
         assert_eq!(selection("kitten-mini:7").unwrap(), (Pack::KittenMini, 7));
         assert_eq!(selection("kitten-micro:7").unwrap(), (Pack::KittenMicro, 7));
+        assert_eq!(selection("kokoro-full:53").unwrap(), (Pack::KokoroFull, 53));
+        assert_eq!(selection("pocket:1").unwrap(), (Pack::Pocket, 1));
         assert_eq!(selection("kitten:0").unwrap(), (Pack::Kitten, 0));
         for id in [
             "kitten:8",
             "kitten-mini:8",
             "kitten-micro:8",
             "kokoro:54",
+            "kokoro-full:54",
+            "pocket:2",
             "../kokoro:0",
             "other:0",
             "kokoro:0:1",

@@ -1,4 +1,6 @@
 import { Tabs } from "@base-ui/react/tabs";
+import { Mic02Icon, HeadphonesIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useSettingsSearch } from "./SettingsSearch.context";
 import { VoiceDictationSettings } from "./VoiceDictationSettings";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -9,6 +11,11 @@ import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { runVoiceCommand } from "../voice/voiceCommands";
 import { VoiceReadbackSettings } from "./VoiceReadbackSettings";
+
+const tabIcons: Record<string, IconSvgElement> = {
+  "Speech To Text — Dictation": Mic02Icon,
+  "Text To Speech — Read aloud": HeadphonesIcon,
+};
 
 export function VoiceSettingsPanel() {
   const available = useVoiceStore((store) => store.available);
@@ -138,8 +145,16 @@ export function VoiceSettingsPanel() {
               <Tabs.Tab
                 key={name}
                 value={name}
-                className="rounded-md px-2 py-1.5 text-balance text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-sm"
+                className="inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-balance text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-sm"
               >
+                {tabIcons[name] ? (
+                  <HugeiconsIcon
+                    aria-hidden="true"
+                    icon={tabIcons[name]}
+                    className="size-4 shrink-0"
+                    strokeWidth={2}
+                  />
+                ) : null}
                 {name}
               </Tabs.Tab>
             ))}

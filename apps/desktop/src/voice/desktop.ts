@@ -17,6 +17,7 @@ import { createVoiceConfigurator } from "./desktop.configure";
 import { VoiceWorker } from "./worker";
 import { microphoneStatus, requestMicrophoneAccess } from "./microphone";
 import { createDesktopReadback } from "./desktop.readback";
+import { siblingVoiceDirectories } from "./channelRoots";
 import { isReadbackCommand } from "./readback.input";
 import { observeVoiceWindows } from "./desktop.events";
 import { VoiceLibrary } from "./library";
@@ -37,12 +38,14 @@ export function registerVoice(
   icon: () => string | null,
 ) {
   const directory = join(app.getPath("userData"), "voice");
+  // Other bigbud builds' voice folders, searched read-only for models and packs.
+  const siblings = siblingVoiceDirectories(app.getPath("userData"));
   const root = join(directory, "models");
   const bin = app.isPackaged
     ? join(process.resourcesPath, "server", "voice", "bin")
     : join(rootDir, "target", "release");
   const target = getVoiceTargetPath(bin);
-  const settings = new VoiceSettings(directory, app.getLocale());
+  const settings = new VoiceSettings(directory, app.getLocale(), undefined, siblings);
   const state = initialState(settings.preferences);
   let closing = false;
   let pendingSetup = false;
@@ -103,7 +106,7 @@ export function registerVoice(
     state,
     settings,
     publish,
-    packaged: app.isPackaged,
+    siblings,
   });
   const worker = new VoiceWorker(binary, root, receive, (message) => {
     state.models = [];

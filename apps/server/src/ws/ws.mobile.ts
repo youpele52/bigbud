@@ -38,6 +38,7 @@ import {
   validateMobileRequestSession,
 } from "./ws.mobile.recovery.ts";
 import { serveUntilMobileSessionEnds } from "./ws.mobile.sessionEnd.ts";
+import { makeWsRpcMomentsHandlers } from "./wsRpcHandlers.moments.ts";
 
 const ALLOWED_MOBILE_COMMAND_TYPES = new Set([
   "thread.turn.start",
@@ -64,9 +65,11 @@ const makeMobileWsRpcLayer = (
   MobileWsRpcGroup.toLayer(
     Effect.gen(function* () {
       const context = yield* makeWsRpcContext(withBootstrapCommandLock);
+      const momentsHandlers = yield* makeWsRpcMomentsHandlers;
 
       return MobileWsRpcGroup.of({
         ...makeMobileRecoveryOutcomeHandler(context),
+        ...momentsHandlers,
         [MOBILE_RECOVERY_WS_METHODS.getBaseline]: (input: MobileRecoveryBaselineInput) =>
           observeRpcEffect(
             MOBILE_RECOVERY_WS_METHODS.getBaseline,

@@ -1,5 +1,6 @@
 import { toastManager } from "../ui/toast.manager";
 import { defaultIcon, saveIcon, useAppIcon } from "../../hooks/useAppIcon";
+import { isCustomIcon } from "@bigbud/shared/appIcon";
 import { PROVIDER_KINDS } from "@bigbud/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/settings";
 import { Equal } from "effect";
@@ -10,7 +11,7 @@ import { ensureNativeApi, readNativeApi } from "../../rpc/nativeApi";
 
 export function useSettingsRestore(onRestored?: () => void) {
   const { preference } = useAppIcon();
-  const customIcon = preference.seasonal || preference.icon !== defaultIcon.icon;
+  const customIcon = isCustomIcon(preference);
   const { theme, setTheme } = useTheme();
   const settings = useSettings();
   const { resetSettings } = useUpdateSettings();

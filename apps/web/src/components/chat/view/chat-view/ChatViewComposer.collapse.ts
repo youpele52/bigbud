@@ -11,6 +11,7 @@ import {
 import { cn } from "~/lib/utils";
 
 import { usePillWrap } from "./ChatViewComposer.pillWrap";
+import { useComposerPressHold } from "./ChatViewComposer.pressHold";
 import { composerPillStyles } from "../../composer/ComposerSurface.styles";
 
 import { type ComposerPromptEditorHandle } from "../../composer/ComposerPromptEditor";
@@ -20,6 +21,12 @@ import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hook
 
 const interactiveSelector =
   "button, a, input, textarea, select, label, [contenteditable='true'], [role], [tabindex]";
+
+/**
+ * What the collapsed composer does with the space it no longer fills: `keep-height` holds the
+ * expanded height so centred content above stays still, `fit` gives the space back to the chat.
+ */
+export type ComposerCollapseMode = "keep-height" | "fit";
 
 export interface ComposerCollapseInput {
   /** Explicitly opened to access the full controls. */
@@ -74,8 +81,8 @@ export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
 
 /**
  * One surface switches between the pill and the full composer, instantly and without animation.
- * The content stays laid out at full size and bottom-anchored, so the form keeps the expanded
- * height while only the pill is visible.
+ * The content stays laid out at full size and bottom-anchored, so its expanded height can still be
+ * measured while only the pill is visible.
  */
 export function composerMorphClassNames({
   collapsed,
@@ -106,12 +113,16 @@ export function composerMorphClassNames({
         )
       : "contents",
     // Centres the bottom-anchored footer row in the pill without changing its laid-out height.
-    footer: cn(collapsed && (compact ? "sm:-translate-y-0.5" : "translate-y-0.5")),
+    // The empty pill has no Send button, so hold its height to keep both states equally tall.
+    footer: cn(
+      "[&_[data-pill-actions]]:min-h-9 sm:[&_[data-pill-actions]]:min-h-8",
+      collapsed && (compact ? "sm:-translate-y-0.5" : "translate-y-0.5"),
+    ),
     footerLeading: fullContent,
   };
 }
 
-/** Keeps the form at the expanded composer's height so collapsing never shifts the layout. */
+/** While enabled, keeps the form at the expanded composer's height so collapsing shifts nothing. */
 function useComposerReservedHeight(formRef: RefObject<HTMLFormElement | null>, enabled: boolean) {
   const contentRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -143,21 +154,24 @@ export function useComposerCollapse(
   input: Omit<ComposerCollapseInput, "engaged" | "wraps">,
   editorRef: RefObject<ComposerPromptEditorHandle | null>,
   formRef: RefObject<HTMLFormElement | null>,
-  enabled = true,
+  /** Omit to keep the composer from collapsing. */
+  mode: ComposerCollapseMode | undefined,
 ) {
-  const contentRef = useComposerReservedHeight(formRef, enabled);
+  const enabled = mode !== undefined;
+  const contentRef = useComposerReservedHeight(formRef, mode === "keep-height");
   const [engaged, setEngaged] = useState(false);
   const focusWithinRef = useRef(false);
   const pointerDownInsideRef = useRef(false);
   const eligible = enabled && shouldCollapseComposer({ ...input, engaged: false, wraps: false });
   const hasDraft = input.prompt.length > 0;
   const wraps = usePillWrap(contentRef, eligible, hasDraft);
-  const collapsed = eligible && !engaged && !wraps;
+  const collapsedRef = useRef(false);
+  const pressHeld = useComposerPressHold(enabled, collapsedRef);
+  const collapsed = eligible && !engaged && !wraps && !pressHeld;
   useLayoutEffect(() => {
     // A new or cleared draft and send transitions end a manual expansion.
     setEngaged(false);
   }, [hasDraft, input.sendBusy]);
-  const collapsedRef = useRef(collapsed);
   /** The composer would collapse as soon as it disengages. */
   const idleRef = useRef(false);
   useLayoutEffect(() => {
@@ -243,10 +257,10 @@ export function useChatViewComposerCollapse(input: {
   voiceActive: boolean;
   menuOpen: boolean;
   /** Only the main chat composer opts in; other composers render exactly as before. */
-  collapsible: boolean;
+  collapseMode: ComposerCollapseMode | undefined;
   compact: boolean;
 }) {
-  const { base, thread, interactions, collapsible } = input;
+  const { base, thread, interactions, collapseMode } = input;
   const collapse = useComposerCollapse(
     {
       prompt: base.prompt,
@@ -268,18 +282,18 @@ export function useChatViewComposerCollapse(input: {
     },
     base.composerEditorRef,
     base.composerFormRef,
-    collapsible,
+    collapseMode,
   );
   const { onFocus, onBlur, onMouseDown } = collapse;
   return {
     ...collapse,
-    morph: collapsible
+    morph: collapseMode
       ? composerMorphClassNames({
           collapsed: collapse.collapsed,
           idle: collapse.idle,
           compact: input.compact,
         })
       : undefined,
-    formHandlers: collapsible ? { onFocus, onBlur, onMouseDown } : {},
+    formHandlers: collapseMode ? { onFocus, onBlur, onMouseDown } : {},
   };
 }

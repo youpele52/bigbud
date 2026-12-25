@@ -15,7 +15,8 @@ interface Options {
   state: VoiceState;
   settings: VoiceSettings;
   publish: () => void;
-  packaged: boolean;
+  /** Voice folders of the other bigbud builds (see channelRoots.ts). */
+  siblings: readonly string[];
 }
 export function createDesktopReadback({
   binary,
@@ -24,16 +25,23 @@ export function createDesktopReadback({
   state,
   settings,
   publish,
-  packaged,
+  siblings,
 }: Options) {
   const external: PackLocations = {};
-  const packRoot = !packaged && supportedVoiceRuntime ? join(directory, "tts-packs") : undefined;
+  // Every build with a pinned runtime for this platform offers voice packs,
+  // packaged or not. Packs and runtimes from other bigbud builds are reused
+  // read-only after checksum verification.
+  const packRoot = supportedVoiceRuntime ? join(directory, "tts-packs") : undefined;
+  const siblingPacks = siblings.map((dir) => join(dir, "tts-packs"));
   const playback = new VoiceReadback(
     state,
     settings,
     new TtsWorker(binary, root, packRoot, external),
     publish,
   );
+  // VoiceReadback owns state.readback; its view object is kept for the
+  // session and only merged with preferences, so the flag persists.
+  if (!packRoot) state.readback!.packsUnsupported = true;
   const packs = packRoot
     ? new VoicePacks(
         packRoot,
@@ -43,6 +51,7 @@ export function createDesktopReadback({
         external,
         () => settings.roots,
         () => TtsWorker.probeRuntime(binary, root, packRoot),
+        siblingPacks,
       )
     : undefined;
   async function handleReadback(

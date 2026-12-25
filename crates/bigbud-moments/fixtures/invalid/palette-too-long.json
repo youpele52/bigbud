@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2027-01-01T00:00:00Z",
+  "moments": [
+    {
+      "id": "bad",
+      "slot": "home",
+      "window": {
+        "from": "2027-01-01T00:00:00Z",
+        "to": "2027-01-08T00:00:00Z",
+        "timezone": "utc"
+      },
+      "message": {
+        "title": "Hello from bigbud"
+      },
+      "effect": {
+        "preset": "glow",
+        "intensity": "low",
+        "palette": [
+          "#000000",
+          "#000000",
+          "#000000",
+          "#000000",
+          "#000000"
+        ]
+      }
+    }
+  ],
+  "retiredIds": []
+}

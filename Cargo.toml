@@ -9,6 +9,7 @@ members = [
   "crates/bigbud-mobile-client",
   "crates/bigbud-mobile-gateway",
   "crates/bigbud-mobile-protocol",
+  "crates/bigbud-moments",
   "crates/bigbud-protocol",
   "crates/bigbud-ssh-owner",
   "crates/bigbud-system",

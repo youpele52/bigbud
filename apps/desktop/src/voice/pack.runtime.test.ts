@@ -12,13 +12,20 @@ import {
 import { installRuntime, verifyRuntime, removeRuntime } from "./pack.runtime";
 import { downloadReserve } from "./storage";
 
-const mocks = vi.hoisted(() => ({ disk: vi.fn(), extract: vi.fn(), removed: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  disk: vi.fn(),
+  extract: vi.fn(),
+  removed: vi.fn(),
+  write: vi.fn(),
+}));
 vi.mock("node:child_process", () => ({ execFile: mocks.extract }));
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
     statfs: mocks.disk,
+    writeFile: (...args: Parameters<typeof actual.writeFile>) =>
+      mocks.write(actual.writeFile, ...args),
     rmdir: async (path: string) => {
       await actual.rmdir(path);
       mocks.removed();
@@ -42,6 +49,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", request);
   request.mockImplementation(async () => new Response("hello"));
   mocks.disk.mockResolvedValue({ bavail: 1_000_000_000, bsize: 1 });
+  mocks.write.mockImplementation((write, ...args) => write(...args));
   mocks.extract.mockImplementation((_file, _args, _options, done) =>
     done(null, { stdout: Buffer.from("hello") }),
   );
@@ -131,4 +139,40 @@ it("cleans only pinned runtime staging and leaves model directories alone", asyn
   await rm(join(stage, "other"));
   await removeRuntime(root);
   expect(await readdir(root)).toEqual(["kitten"]);
+});
+
+it("copies a verified runtime from another bigbud build instead of downloading", async () => {
+  const sibling = join(root, "sibling");
+  await mkdir(sibling);
+  for (const file of runtimeFiles) await writeFile(join(sibling, file.name), "hello");
+  await installRuntime(root, new AbortController().signal, vi.fn(), [
+    join(root, "missing"),
+    sibling,
+  ]);
+  expect(await verifyRuntime(root)).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+  expect(mocks.extract).not.toHaveBeenCalled();
+});
+
+it("downloads when another build's runtime fails verification", async () => {
+  const sibling = join(root, "sibling");
+  await mkdir(sibling);
+  for (const file of runtimeFiles) await writeFile(join(sibling, file.name), "HELLO");
+  await installRuntime(root, new AbortController().signal, vi.fn(), [sibling]);
+  expect(await verifyRuntime(root)).toBe(true);
+  expect(request).toHaveBeenCalled();
+});
+
+it("clears a library left half-written by a failed copy before downloading", async () => {
+  const sibling = join(root, "sibling");
+  await mkdir(sibling);
+  for (const file of runtimeFiles) await writeFile(join(sibling, file.name), "hello");
+  mocks.write.mockImplementationOnce(async (write, path, _data, options) => {
+    await write(path, "he", options);
+    throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+  });
+  await installRuntime(root, new AbortController().signal, vi.fn(), [sibling]);
+  expect(await verifyRuntime(root)).toBe(true);
+  expect(request).toHaveBeenCalled();
+  expect(mocks.extract).toHaveBeenCalledTimes(runtimeFiles.length);
 });

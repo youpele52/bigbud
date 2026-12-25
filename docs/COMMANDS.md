@@ -106,6 +106,44 @@ Known Rust-only limits in this build (typed refusals, never a TypeScript fallbac
 | `bun run build:workspace-agent`      | `just build-workspace-agent`      |
 | `bun run build:desktop-supervisor`   | `just build-desktop-supervisor`   |
 | `bun run build:maintenance`          | `just build-maintenance`          |
+| `bun run moments:validate`           | `just moments-validate`           |
+| `bun run moments:build`              | `just moments-build`              |
+| `bun run moments:bundle`             | `just moments-bundle`             |
+| `bun run moments:preview`            | `just moments-preview`            |
+
+### Home moments content
+
+`bigbud-moments` ([crate](../crates/bigbud-moments)) validates the authored moments in
+`content/moments/` (one TOML file per moment, named `<id>.toml`; `remote/_retired.toml` lists the
+feed's `retiredIds`) and generates the committed JSON files. Commit the generated files with the
+content change; Cloudflare Pages builds never run cargo. Publishing, the content-only path to
+`marketing`, retiring built-in moments and the kill switch are covered in the
+[moments publishing runbook](./operations/moments-publishing.md).
+
+- `bun run moments:validate` checks `remote/` and `bundled/` (built-in moments must have `window.to`).
+- `bun run moments:build` writes the remote feed to `apps/marketing/public/moments/v1/feed.json`,
+  leaving out moments whose window has ended. `bun run moments:build --empty` writes the kill
+  switch (no moments, `retiredIds` kept).
+- `bun run moments:bundle` writes the built-in moments to
+  `packages/shared/src/moments/bundled.generated.json`.
+- `bun run moments:preview --at 2027-01-01T00:30:00+01:00 --platform desktop` prints the moments a
+  viewer would see and each one's pick probability (optional `--channel`, `--app-version`,
+  `--locale`, `--hemisphere`).
+
+Servers fetch the published feed at startup and about hourly. `BIGBUD_MOMENTS_FEED=off` stops a
+server fetching it; `BIGBUD_MOMENTS_FEED_URL=<http(s) URL>` points a dev server (`devUrl` set) at a
+test feed and is ignored otherwise.
+
+The library also builds for the browser/Worker target. Install the target once with
+`rustup target add wasm32-unknown-unknown` (the toolchain file is unchanged), then check it with
+focused crate commands:
+
+```sh
+cargo fmt -p bigbud-moments --check
+cargo clippy --locked -p bigbud-moments --all-targets --all-features -- -D warnings
+cargo test --locked -p bigbud-moments --all-features
+cargo build --locked -p bigbud-moments --lib --target wasm32-unknown-unknown
+```
 
 Build the Rust delivery and maintenance workers before testing [Maintenance](./MAINTENANCE.md) in desktop development. `BIGBUD_MAINTENANCE_NATIVE_TEST=1 bun run --cwd apps/server vitest run src/delivery/dispatcher.integration.test.ts` exercises both locally built workers against disposable SQLite state; it does not install updates.
 
@@ -704,6 +742,17 @@ Source: [packages/ui/package.json](../packages/ui/package.json). Shared presenta
 | `bun run --cwd packages/ui test`      | `just ui-test`      |
 
 Focused presentation regression: `bun run --cwd packages/ui vitest run src/alert.test.tsx`.
+
+## Workspace: packages/moments-ui
+
+Source: [packages/moments-ui/package.json](../packages/moments-ui/package.json). Home moment presets (CSS), React and DOM renderers; tests use Vitest.
+
+| Bun                                           | just                        |
+| --------------------------------------------- | --------------------------- |
+| `bun run --cwd packages/moments-ui typecheck` | `just moments-ui-typecheck` |
+| `bun run --cwd packages/moments-ui test`      | `just moments-ui-test`      |
+
+Focused regression: `bun run --cwd packages/moments-ui vitest run src/react.test.tsx`.
 
 ### Remote agent operation recovery
 

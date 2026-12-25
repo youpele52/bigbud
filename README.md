@@ -177,7 +177,17 @@ Readback includes inline code, paths and URLs by default, but skips fenced code 
 
 Use **Preview voice** to hear a sample without sharing chat text or enabling the microphone. If your selected voice disappears, use **Refresh voices** or choose another installed voice. In **Full** mode you can replay a completed reply, including a long reply shown as a preview. If text that has already been spoken changes, playback stops so you can replay the corrected reply.
 
-In supported **development builds**, **Optional neural voice packs** offers Kokoro and the smaller Kitten Nano for English readback. The first download includes a shared runtime. Select **Use**, then pick a speaker under **Voice**. Downloading alone doesn’t switch voices. To remove an active pack, select another voice first. **Choose model folder** can also discover matching verified files in a local folder; bigbud never deletes these external files. Packaged builds continue to use system voices.
+For more natural English voices, open **Settings → Voice** and choose one under **Text to speech models**. bigbud suggests these free models but doesn’t include them; you download only the ones you want:
+
+| Model                        | Voices | Good to know                                                               |
+| ---------------------------- | ------ | -------------------------------------------------------------------------- |
+| Kokoro INT8                  | 54     | Recommended                                                                |
+| Kitten Nano INT8             | 8      | Recommended; the smallest download                                         |
+| Kitten Micro and Kitten Mini | 8 each | Larger versions of Kitten                                                  |
+| Kokoro full quality          | 54     | The uncompressed version of Kokoro; larger download                        |
+| Pocket TTS                   | 2      | Made by Kyutai; reads at its own speed, so the speaking rate doesn’t apply |
+
+The first download includes shared speech files. Select **Use this model**, then pick a speaker under **Voice & playback**. Downloading alone doesn’t switch voices. To remove a model you’re using, select **Deselect** first. bigbud also finds matching models from other bigbud builds on the same computer, or in a folder you add with **Choose model folder**, and never deletes those files. The models work on macOS, Windows x64 and Linux x64. On other systems, bigbud uses your computer’s own voices.
 
 For longer replies, **Summary** first tries the local Ollama model selected through Codex in **Settings → AI → Text generation model**. **Use chat model as fallback** is on by default. If local summarization is unavailable, bigbud can send the completed assistant reply (not your chat history) to the same provider and model that answered. This separate request can count toward usage limits or incur charges. Turn off fallback in **Settings → Voice** to keep summaries local.
 

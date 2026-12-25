@@ -14,6 +14,8 @@ import { MobileReaderOutline } from "../components/threads/thread/MobileReaderOu
 import { MobileWorkLog } from "../components/threads/thread/MobileWorkLog";
 import { shouldShowMobileEmptyState } from "./MobileThread.view.logic";
 import { useMobileGreeting, type MobileGreetingContext } from "../hooks/useMobileGreeting";
+import { useMobileMoments } from "../hooks/useMobileMoments";
+import { MobileMoment } from "../components/threads/thread/MobileMoment";
 import { RetiredProviderNotice } from "~/components/chat/common/RetiredProviderNotice";
 
 interface MobileThreadViewProps {
@@ -54,6 +56,11 @@ export function MobileThreadView(props: MobileThreadViewProps) {
     props.greetingContext,
     showEmptyState && !props.hasOlderHistory && props.recoveryState.freshness === "current",
   );
+  const momentsMode = props.greetingContext?.momentsMode;
+  const moment = useMobileMoments(momentsMode, greeting !== null);
+  // The moment's effect fades while the composer has text. With the empty state shown there is no
+  // pending user input, so the composer value is the thread's prompt.
+  const momentFaded = props.composerProps.value.length > 0;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -82,6 +89,10 @@ export function MobileThreadView(props: MobileThreadViewProps) {
               messages={props.messages}
               showEmptyState={showEmptyState}
               greeting={greeting}
+              moment={
+                moment ? <MobileMoment moment={moment} still={momentsMode === "still"} /> : null
+              }
+              momentFaded={momentFaded}
             />
           </div>
         </div>

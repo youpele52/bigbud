@@ -39,6 +39,7 @@ import {
 } from "./server.test.fixtures.ts";
 import { ServerSettingsService } from "./ws/serverSettings.ts";
 import { ThreadToolsActivationLive } from "./provider/Layers/OpencodeV2/ThreadToolsActivation.ts";
+import { MomentsPoolLive } from "./moments/Layers/MomentsPool.ts";
 import { BootstrapCommandLockLive } from "./ws/wsBootstrap.lock.ts";
 import { ComputerUseActivityLive } from "./computer-use/Layers/ComputerUseActivity.ts";
 import { RemoteWorkspaceRuntime } from "./workspace-runtime/Services/WorkspaceRuntime.ts";
@@ -100,7 +101,7 @@ export const buildAppUnderTest = (options?: BuildAppUnderTestOptions) =>
         }),
       ),
       Layer.provide(
-        ThreadToolsActivationLive.pipe(
+        Layer.mergeAll(ThreadToolsActivationLive, MomentsPoolLive).pipe(
           Layer.provideMerge(
             Layer.mock(ServerSettingsService)({
               start: Effect.void,

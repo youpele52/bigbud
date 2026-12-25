@@ -362,3 +362,20 @@ it("detects a file replaced after loading and accepts the activation fields", as
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it("searches other bigbud builds' models before the Hugging Face cache", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+  try {
+    const sibling = join(directory, "bigbud-beta", "voice");
+    const roots = new VoiceSettings(directory, "en", undefined, [sibling]).discoveryRoots();
+    const index = roots.indexOf(join(sibling, "models"));
+    expect(index).toBeGreaterThanOrEqual(0);
+    // With no user folders, only the Hugging Face hub cache follows.
+    expect(roots.slice(index + 1)).toHaveLength(1);
+    expect(new VoiceSettings(directory, "en").discoveryRoots()).not.toContain(
+      join(sibling, "models"),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

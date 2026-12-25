@@ -58,6 +58,7 @@ function CollapseHarness() {
     },
     editorRef,
     formRef,
+    "keep-height",
   );
   const collapsed = collapse.collapsed;
   const morph = composerMorphClassNames({ collapsed, idle: collapse.idle });

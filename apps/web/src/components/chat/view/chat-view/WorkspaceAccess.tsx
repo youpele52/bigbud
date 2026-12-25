@@ -19,6 +19,7 @@ import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import { attachPathReference } from "./chat-view-interactions.files.hooks";
 import { WorkspaceCatalog } from "./WorkspaceCatalog";
 import { wantsIsolation } from "../ChatView.workspaceIsolation";
+import { useWorkspaceAccessErrorToast } from "./WorkspaceAccess.errorToast";
 import { readWorkspaceAccessApi, useWorkspaceAccess } from "./WorkspaceAccess.hooks";
 
 type Task = NonNullable<WorkspaceAccessSnapshot["task"]>;
@@ -174,10 +175,11 @@ export function WorkspaceAccessPanel({
   state: ReturnType<typeof useWorkspaceAccess>;
   connecting: boolean;
 }) {
-  const { snapshot, error, retry, pending, submit } = state;
+  const { snapshot, error, pending, submit, retry } = state;
   const task = snapshot?.task;
   const disabled = pending || connecting || Boolean(error);
-  if (!task && !snapshot?.activities.length && !error) return null;
+  const checking = error?.kind === "check" && error.manual === "checking";
+  if (!task && !snapshot?.activities.length) return null;
   const proposals = snapshot?.proposals ?? (snapshot?.proposal ? [snapshot.proposal] : []);
   return (
     <section
@@ -185,20 +187,6 @@ export function WorkspaceAccessPanel({
       aria-busy={pending}
       className="mx-auto mb-2 max-h-[35vh] max-w-[52rem] space-y-2 overflow-auto rounded-xl border bg-card p-2 text-sm"
     >
-      {error ? (
-        <div role="alert" className="flex items-center justify-between gap-2 text-destructive">
-          {error}
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={connecting || pending}
-            onClick={retry}
-          >
-            Refresh
-          </Button>
-        </div>
-      ) : null}
       {task?.question ? (
         <WorkspaceQuestion
           key={`${task.taskId}:${task.revision}:${task.question.questionId}`}
@@ -240,6 +228,21 @@ export function WorkspaceAccessPanel({
             </Button>
           </CollapsiblePanel>
         </Collapsible>
+      ) : null}
+      {task && error ? (
+        // The toast reports the failure; this only explains the disabled controls once it is closed.
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          {checking ? "Checking workspace access…" : "Paused until workspace access is checked."}
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={checking || connecting || pending}
+            onClick={retry}
+          >
+            Check access again
+          </Button>
+        </div>
       ) : null}
       {!disabled && task?.status === "active"
         ? proposals.map((proposal) => (
@@ -330,6 +333,7 @@ function ConnectedWorkspaceAccess({
     base.threadId,
     connecting,
   );
+  useWorkspaceAccessErrorToast(state, base.threadId);
   const [choosing, setChoosing] = useState(false);
   const draft = base.isLocalDraftThread;
   const catalog = Boolean(

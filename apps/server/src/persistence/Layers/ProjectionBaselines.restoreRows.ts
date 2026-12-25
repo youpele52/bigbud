@@ -84,7 +84,7 @@ const insertRows = Effect.fn("insertBaselineRows")(function* (
     tuples = [];
     values = [];
     // Uncached: a cached statement would keep its bound values, up to a page of message text.
-    return sql.unsafe(statement, params).unprepared;
+    return Effect.asVoid(sql.unsafe(statement, params).unprepared);
   });
   for (const row of rows) {
     if (columns.length === 0 || Object.keys(row).some((column) => !allowedColumns.has(column))) {

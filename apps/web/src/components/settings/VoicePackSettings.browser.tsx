@@ -72,8 +72,33 @@ describe("VoicePackSettings", () => {
   it("hides the row when no packs are offered", async () => {
     const view = await render(<VoicePackSettings state={null} />);
     await view.rerender(<VoicePackSettings state={state({ packs: [] })} />);
-    await expect.element(view.getByText("Readback models")).not.toBeInTheDocument();
+    await expect.element(view.getByText("Text to speech models")).not.toBeInTheDocument();
     expect(command).not.toHaveBeenCalled();
+  });
+
+  it("explains when this platform has no text to speech runtime", async () => {
+    const view = await render(<VoicePackSettings state={state({ packsUnsupported: true })} />);
+    await expect
+      .element(view.getByRole("heading", { name: "Text to speech models" }))
+      .toBeVisible();
+    await expect.element(view.getByText(/aren’t available on this platform/)).toBeVisible();
+  });
+
+  it("counts downloads and system voices like the speech to text models", async () => {
+    const voices = [
+      { id: "system:a", name: "A", language: "en-US" },
+      { id: "neural:kokoro:0", name: "Kokoro 0", language: "en-US" },
+    ];
+    const view = await render(<VoicePackSettings state={state({ voices })} />);
+    await expect
+      .element(view.getByText(/text to speech model downloads plus 1 system voice managed/))
+      .toBeVisible();
+    await expect
+      .element(view.getByRole("region", { name: "Recommended text to speech model" }))
+      .toBeVisible();
+    const more = [...voices, { id: "system:b", name: "B", language: "en-GB" }];
+    await view.rerender(<VoicePackSettings state={state({ voices: more })} />);
+    await expect.element(view.getByText(/plus 2 system voices managed/)).toBeVisible();
   });
 
   it("offers both recommendations and lets users try the other Kitten models", async () => {
@@ -85,7 +110,7 @@ describe("VoicePackSettings", () => {
       { ...kitten!, id: "kitten-mini" as const, name: "Kitten Mini" },
     ];
     const view = await render(<VoicePackSettings state={state({ packs })} />);
-    await view.getByText("Browse all 4 readback models").click();
+    await view.getByText("Browse all 4 text to speech models").click();
     expect(view.getByText("Recommended").all()).toHaveLength(2);
     await view.getByRole("button", { name: "Download Kitten Micro" }).click();
     expect(command).toHaveBeenLastCalledWith({
@@ -135,6 +160,32 @@ describe("VoicePackSettings", () => {
     });
   });
 
+  it("credits Pocket TTS and links to its terms, but not for other packs", async () => {
+    const [kokoro] = state().readback!.packs!;
+    const view = await render(<VoicePackSettings state={state({ packs: [kokoro!] })} />);
+    const terms = view.getByRole("link", { name: "Kyutai’s terms of use" });
+    await expect.element(terms).not.toBeInTheDocument();
+    const pocket = {
+      ...kokoro!,
+      id: "pocket" as const,
+      name: "Pocket TTS",
+      license: "CC BY 4.0 model",
+      credit: "Pocket TTS by Kyutai.",
+    };
+    await view.rerender(<VoicePackSettings state={state({ packs: [pocket] })} />);
+    await expect.element(view.getByText("License: CC BY 4.0 model")).toBeVisible();
+    await expect.element(view.getByText("Pocket TTS by Kyutai.")).toBeVisible();
+    await expect
+      .element(terms)
+      .toHaveAttribute("href", "https://github.com/kyutai-labs/pocket-tts");
+    await expect
+      .element(view.getByRole("link", { name: "Model source" }))
+      .toHaveAttribute(
+        "href",
+        "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
+      );
+  });
+
   it("shows progress, prevents conflicting actions and cancels only the active pack", async () => {
     const view = await render(
       <VoicePackSettings
@@ -144,7 +195,7 @@ describe("VoicePackSettings", () => {
     await expect
       .element(view.getByRole("progressbar", { name: "Downloading Kokoro" }))
       .toHaveAttribute("value", "1024");
-    await view.getByText("Browse all 2 readback models").click();
+    await view.getByText("Browse all 2 text to speech models").click();
     await expect.element(view.getByRole("button", { name: "Remove Kitten" })).toBeDisabled();
     await view.getByRole("button", { name: "Cancel Kokoro download" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
@@ -155,7 +206,7 @@ describe("VoicePackSettings", () => {
 
   it("uses speaker zero and preserves a speaker already selected above", async () => {
     const view = await render(<VoicePackSettings state={state()} />);
-    await view.getByText("Browse all 2 readback models").click();
+    await view.getByText("Browse all 2 text to speech models").click();
     await view.getByRole("button", { name: "Use Kitten" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       type: "readback-configure",
@@ -183,7 +234,7 @@ describe("VoicePackSettings", () => {
   it("confirms removal of installed packs", async () => {
     vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const view = await render(<VoicePackSettings state={state()} />);
-    await view.getByText("Browse all 2 readback models").click();
+    await view.getByText("Browse all 2 text to speech models").click();
     const remove = view.getByRole("button", { name: "Remove Kitten" });
     await remove.click();
     expect(command).not.toHaveBeenCalled();
@@ -253,7 +304,7 @@ describe("VoicePackSettings", () => {
       />,
     );
     await expect.element(view.getByRole("alert")).toHaveTextContent("Not enough space");
-    await view.getByText("Browse all 2 readback models").click();
+    await view.getByText("Browse all 2 text to speech models").click();
     for (const name of ["Download Kokoro", "Use Kitten", "Remove Kitten"]) {
       await expect.element(view.getByRole("button", { name })).toBeDisabled();
     }
