@@ -140,7 +140,7 @@ describe("VoiceReadbackSettings", () => {
       </div>,
     );
     expect(view.getByText(/Local folder/)).toBeVisible();
-    expect(view.getByRole("button", { name: "Remove Kokoro INT8" }).query()).toBeNull();
+    expect(view.getByRole("button", { name: "Delete Kokoro INT8" }).query()).toBeNull();
     const select = view.getByRole("combobox", { name: "Readback voice" });
     const bounds = select.element().getBoundingClientRect();
     const panel = view.container.firstElementChild!.getBoundingClientRect();

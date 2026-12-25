@@ -2,11 +2,12 @@ import { useSettingsSearch } from "../settings/SettingsSearch.context";
 import {
   VoiceModelCard,
   ModelBadge,
+  ModelDeleteButton,
   ModelInstallStatus,
   ModelSource,
   ModelBrowser,
 } from "./VoiceModelCard";
-import { DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon } from "lucide-react";
 
 import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
 
@@ -25,6 +26,13 @@ function formatBytes(bytes: number) {
 
 function describeSize(model: VoiceModel) {
   return model.id === APPLE_SPEECH_MODEL_ID ? "Managed by macOS" : formatBytes(model.bytes);
+}
+
+/** The desktop app keeps the model in use, so deselect it before deleting. */
+async function deleteModel(model: string, active: boolean) {
+  if (active && !(await runVoiceCommand({ type: "configure", preferences: { model: null } })))
+    return;
+  await runVoiceCommand({ type: "remove", model });
 }
 
 export function VoiceModelCatalog({ state }: { state: VoiceState }) {
@@ -166,7 +174,7 @@ function VoiceModelRow({
   const needsDetector = Boolean(model.installed && !detector?.installed);
   const detectorDownloading = state.download?.model === DETECTOR_MODEL_ID;
   const anotherDownload = Boolean(state.download && state.download.model !== model.id);
-  const canRemove = model.installed && !isActive && !model.external && !isAppleSpeech;
+  const canDelete = model.installed && !model.external && !isAppleSpeech;
   const percent =
     download && download.total > 0
       ? Math.min(100, Math.round((download.received / download.total) * 100))
@@ -224,11 +232,12 @@ function VoiceModelRow({
               size="xs"
               variant="outline"
               disabled={model.compatible === false || state.scanning}
+              aria-label={`Select ${model.name}`}
               onClick={() =>
                 void runVoiceCommand({ type: "configure", preferences: { model: model.id } })
               }
             >
-              Use this model
+              Select
             </Button>
           )
         ) : download ? (
@@ -257,6 +266,7 @@ function VoiceModelRow({
           <Button
             size="xs"
             variant="ghost"
+            aria-label={`Deselect ${model.name}`}
             onClick={() => {
               if (
                 window.confirm(
@@ -284,23 +294,14 @@ function VoiceModelRow({
             Forget
           </Button>
         ) : null}
-        {canRemove ? (
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={`Remove ${model.name}`}
-            title="Remove download"
-            onClick={() => {
-              if (window.confirm(`Remove the downloaded model “${model.name}”?`)) {
-                void runVoiceCommand({ type: "remove", model: model.id });
-              }
-            }}
-          >
-            <Trash2Icon className="size-3.5" />
-          </Button>
-        ) : null}
-        {!model.installed && !isAppleSpeech ? (
-          <HardDriveIcon className="size-3.5 text-muted-foreground" aria-hidden />
+        {canDelete ? (
+          <ModelDeleteButton
+            name={model.name}
+            active={isActive}
+            afterwards="Dictation stops until you select another model."
+            disabled={state.status !== "idle" || state.scanning || Boolean(state.download)}
+            onDelete={() => void deleteModel(model.id, isActive)}
+          />
         ) : null}
       </div>
     </VoiceModelCard>

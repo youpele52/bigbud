@@ -113,7 +113,7 @@ describe("VoiceModelCatalog", () => {
     await expect.element(view.getByRole("heading", { name: "Recognizer 19" })).toBeVisible();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     try {
-      await view.getByRole("button", { name: "Deselect" }).click();
+      await view.getByRole("button", { name: "Deselect Recognizer 19" }).click();
     } finally {
       confirm.mockRestore();
     }
@@ -121,6 +121,39 @@ describe("VoiceModelCatalog", () => {
       type: "configure",
       preferences: { model: null },
     });
+  });
+
+  it("offers Delete only for installed models and deselects the one in use first", async () => {
+    const state = voiceState("recognizer-19");
+    const view = await render(
+      <VoiceModelCatalog
+        state={{ ...state, preferences: { ...state.preferences, model: "recognizer-19" } }}
+      />,
+    );
+    await view.getByText("Browse all 20 speech models").click();
+    const remove = view.getByRole("button", { name: /^Delete / });
+    expect(remove.all()).toHaveLength(1);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    try {
+      await remove.click();
+      expect(command).not.toHaveBeenCalled();
+      await remove.click();
+      expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("in use now"));
+      await expect
+        .poll(() => command.mock.calls.map(([sent]) => sent))
+        .toEqual([
+          { type: "configure", preferences: { model: null } },
+          { type: "remove", model: "recognizer-19" },
+        ]);
+
+      command.mockClear();
+      command.mockRejectedValueOnce(new Error("Voice settings changed. Retry."));
+      await remove.click();
+      await expect.poll(() => command.mock.calls.length).toBe(1);
+      expect(command).not.toHaveBeenCalledWith(expect.objectContaining({ type: "remove" }));
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it("counts downloadable recognizers separately and keeps download distinct from selection", async () => {
@@ -136,7 +169,9 @@ describe("VoiceModelCatalog", () => {
     await view.getByText("Browse all 20 speech models").click();
     await expectAllModelsOnce(view, true);
     await expect.element(view.getByRole("heading", { name: "Recognizer 01" })).toBeVisible();
-    await expect.element(view.getByRole("button", { name: "Use this model" })).toBeDisabled();
+    await expect
+      .element(view.getByRole("button", { name: "Select Recognizer 19", exact: true }))
+      .toBeDisabled();
 
     await view.getByRole("button", { name: "Download" }).nth(1).click();
     expect(command).toHaveBeenCalledOnce();

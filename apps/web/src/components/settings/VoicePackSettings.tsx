@@ -2,10 +2,11 @@ import {
   VoiceModelCard,
   ModelBadge,
   ModelBrowser,
+  ModelDeleteButton,
   ModelInstallStatus,
   ModelSource,
 } from "../voice/VoiceModelCard";
-import { ArrowUpRightIcon, DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
+import { ArrowUpRightIcon, DownloadIcon } from "lucide-react";
 import { useSettingsSearch } from "./SettingsSearch.context";
 import type { VoiceState, VoicePack, VoicePackId } from "@bigbud/contracts/voice";
 import { formatBytes } from "@bigbud/shared/bytes";
@@ -22,6 +23,16 @@ const sources: Record<VoicePackId, string> = {
   "kokoro-full": "csukuangfj/kokoro-multi-lang-v1_0",
   pocket: "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
 };
+/** The desktop app keeps the voice in use, so switch to the system voice before deleting. */
+async function deletePack(pack: VoicePackId, selected: boolean) {
+  if (
+    selected &&
+    !(await runVoiceCommand({ type: "readback-configure", preferences: { voice: null } }))
+  )
+    return;
+  await runVoiceCommand({ type: "readback-pack-remove", pack });
+}
+
 export function VoicePackSettings({ state }: { state: VoiceState | null }) {
   const { query } = useSettingsSearch();
   const readback = state?.readback;
@@ -87,8 +98,8 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
           {!active && (pack.damaged || (pack.partial && !installed)) ? (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               {pack.damaged
-                ? "Damaged pack. Remove it before downloading again."
-                : "Incomplete download. Download to resume or remove the saved files."}
+                ? "Damaged pack. Delete it before downloading again."
+                : "Incomplete download. Download to resume or delete the saved files."}
             </p>
           ) : null}
           {active ? (
@@ -136,7 +147,7 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
                 size="xs"
                 variant="outline"
                 disabled={busy || !readback.enabled || !readback.acknowledged}
-                aria-label={`Use ${pack.name}`}
+                aria-label={`Select ${pack.name}`}
                 onClick={() =>
                   void runVoiceCommand({
                     type: "readback-configure",
@@ -144,7 +155,7 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
                   })
                 }
               >
-                Use this model
+                Select
               </Button>
             ) : null}
             {selected ? (
@@ -160,24 +171,15 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
               >
                 Deselect
               </Button>
-            ) : removable ? (
-              <Button
-                size="icon-xs"
-                title="Remove download"
-                variant="ghost"
-                disabled={busy}
-                aria-label={`Remove ${pack.name}`}
-                onClick={() => {
-                  if (window.confirm(`Remove the saved voice files for “${pack.name}”?`)) {
-                    void runVoiceCommand({ type: "readback-pack-remove", pack: pack.id });
-                  }
-                }}
-              >
-                <Trash2Icon className="size-3.5" />
-              </Button>
             ) : null}
-            {!installed && !pack.damaged && pack.bytes > 0 ? (
-              <HardDriveIcon className="size-3.5 text-muted-foreground" aria-hidden />
+            {removable ? (
+              <ModelDeleteButton
+                name={pack.name}
+                active={Boolean(selected)}
+                afterwards="Read aloud will switch to the system voice."
+                disabled={busy}
+                onDelete={() => void deletePack(pack.id, Boolean(selected))}
+              />
             ) : null}
           </div>
         )}
