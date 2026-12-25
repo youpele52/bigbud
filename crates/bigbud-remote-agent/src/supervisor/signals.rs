@@ -121,6 +121,23 @@ fn set_disposition(signal: libc::c_int, handler: libc::sighandler_t) -> io::Resu
     Ok(())
 }
 
+/// The launcher's signal mask survives exec. A blocked one would hold back
+/// termination requests here and reach every PTY child, so start from none.
+/// Threads spawned later inherit this.
+fn clear_inherited_mask() -> io::Result<()> {
+    // SAFETY: the set is initialized by sigemptyset before use, and the old
+    // mask is not requested.
+    let error = unsafe {
+        let mut none: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut none);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &none, std::ptr::null_mut())
+    };
+    if error != 0 {
+        return Err(io::Error::from_raw_os_error(error));
+    }
+    Ok(())
+}
+
 fn restore_defaults() {
     for signal in TERMINATION_SIGNALS {
         if let Err(error) = set_disposition(signal, libc::SIG_DFL) {
@@ -146,6 +163,7 @@ pub(super) fn install() -> io::Result<SignalReceiver> {
         .map_err(|_| io::Error::new(io::ErrorKind::AlreadyExists, "signal pipe installed"))?;
     let _process_lifetime = write.into_raw_fd();
     install_handlers()?;
+    clear_inherited_mask()?;
     Ok(SignalReceiver { read })
 }
 

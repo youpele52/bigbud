@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,20 +17,20 @@ import { copyReleaseSmokePatches } from "./lib/release-smoke.patches.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+// Read from the workspace definition, so a new package cannot be left out.
+const workspacePatterns = (
+  JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8")) as {
+    workspaces: { packages: string[] };
+  }
+).workspaces.packages;
 const workspaceFiles = [
   "package.json",
   "bun.lock",
-  "apps/server/package.json",
-  "apps/desktop/package.json",
-  "apps/web/package.json",
-  "apps/marketing/package.json",
-  "apps/mobile-web/package.json",
-  "packages/contracts/package.json",
-  "packages/effect-acp/package.json",
-  "packages/shared/package.json",
-  "packages/ui/package.json",
-  "scripts/package.json",
-] as const;
+  ...globSync(
+    workspacePatterns.map((pattern) => `${pattern}/package.json`),
+    { cwd: repoRoot },
+  ).toSorted(),
+];
 
 function copyWorkspaceManifestFixture(targetRoot: string): void {
   for (const relativePath of workspaceFiles) {

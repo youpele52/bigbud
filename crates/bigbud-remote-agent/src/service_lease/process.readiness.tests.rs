@@ -113,7 +113,10 @@ fn readiness_child_helper() {
     };
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    std::fs::write(&output_file, address.to_string()).unwrap();
+    // Renamed into place so the parent never reads a created but empty file.
+    let partial = format!("{output_file}.partial");
+    std::fs::write(&partial, address.to_string()).unwrap();
+    std::fs::rename(&partial, &output_file).unwrap();
     let reported =
         std::env::var("BIGBUD_READINESS_TEST_REPORT").unwrap_or_else(|_| address.to_string());
     use std::io::Write;
@@ -127,13 +130,15 @@ fn readiness_child_helper() {
 }
 
 fn spawn_readiness_child(report: Option<SocketAddr>) -> (std::process::Child, std::path::PathBuf) {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let output_file = std::env::temp_dir().join(format!(
-        "bigbud-readiness-{}-{}",
+        "bigbud-readiness-{}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
