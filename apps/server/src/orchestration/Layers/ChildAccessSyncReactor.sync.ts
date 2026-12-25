@@ -144,7 +144,7 @@ export const syncChildAccess = Effect.fn("syncChildAccess")(function* (
       child,
       commandId,
       kind: "thread.access.sync-failed",
-      summary: `Access did not follow the parent (${level}): ${reason}`,
+      summary: `Permissions did not follow the parent (${level}): ${reason}`,
       runtimeMode: child.runtimeMode,
       parentRuntimeMode: parent.runtimeMode,
       createdAt: input.createdAt,
@@ -187,8 +187,8 @@ export const syncChildAccess = Effect.fn("syncChildAccess")(function* (
     commandId,
     kind: "thread.access.synced",
     summary: pending
-      ? `Access is changing to ${ACCESS_LABELS[next.runtimeMode]} to match the parent`
-      : `Access changed to ${ACCESS_LABELS[next.runtimeMode]} to match the parent`,
+      ? `Permissions are changing to ${ACCESS_LABELS[next.runtimeMode]} to match the parent`
+      : `Permissions changed to ${ACCESS_LABELS[next.runtimeMode]} to match the parent`,
     runtimeMode: next.runtimeMode,
     parentRuntimeMode: parent.runtimeMode,
     createdAt: input.createdAt,

@@ -2,7 +2,7 @@
  * Seed mode groups each provider publishes before (or without) live discovery.
  *
  * A seed describes exactly what the adapter does with the legacy enums today, so
- * publishing it changes no behaviour: the Access list only offers levels the adapter
+ * publishing it changes no behaviour: the Permissions list only offers levels the adapter
  * genuinely distinguishes, and the Mode list only appears where Plan really works.
  * `providerModeGroups.test.ts` pins each seed against the adapter behaviour.
  *
@@ -50,7 +50,7 @@ interface ProviderModeSeed {
   readonly plan: PlanSupport;
   /** The provider's own Mode list; absent uses bigbud's Chat / Plan list when plan is native. */
   readonly modeGroup?: () => ServerProviderModeGroup;
-  /** The provider's own access-carrying list; absent uses bigbud's Access list. */
+  /** The provider's own access-carrying list; absent uses bigbud's Permissions list. */
   readonly accessGroup?: () => ServerProviderModeGroup;
 }
 
@@ -112,7 +112,7 @@ function listedLevelFor(
   return notHigher.toSorted((a, b) => RUNTIME_MODE_RANK[b] - RUNTIME_MODE_RANK[a])[0];
 }
 
-/** bigbud's own Access list, offered to providers without native permission levels. */
+/** bigbud's own Permissions list, offered to providers without native permission levels. */
 export function bigbudAccessGroup(input: {
   readonly levels: ReadonlyArray<RuntimeMode>;
   readonly plan: PlanSupport;
@@ -136,7 +136,7 @@ export function bigbudAccessGroup(input: {
   }
   return {
     id: BIGBUD_ACCESS_GROUP_ID,
-    label: "Access",
+    label: "Permissions",
     origin: "bigbud",
     source: "seed",
     apply: "restart-session",
@@ -154,7 +154,7 @@ export function seedProviderModeGroups(
   const access =
     seed.accessGroup?.() ?? bigbudAccessGroup({ levels: seed.accessLevels, plan: seed.plan });
   const mode = seed.modeGroup?.();
-  // A native list that carries access replaces bigbud's Access list (decision 3).
+  // A native list that carries access replaces bigbud's Permissions list (decision 3).
   if (mode?.carriesAccess && !seed.accessGroup) return [mode];
   return mode ? [mode, access] : [access];
 }

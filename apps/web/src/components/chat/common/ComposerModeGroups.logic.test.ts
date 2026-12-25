@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { resolveProviderSwitchRuntimeMode } from "../view/chat-view/chat-view-provider-switch.logic";
 import {
   applyModeOptionChange,
+  displayModeGroups,
+  displayModeSelection,
   legacyChangeForSelection,
   partitionModeGroups,
   resolveComposerModeSelection,
@@ -107,6 +109,45 @@ describe("composer mode groups", () => {
         interactionMode: "default",
       }),
     ).toEqual({ interactionMode: "plan" });
+  });
+
+  describe("a group with a separate plan", () => {
+    const separate = [{ ...claudeGroup, separatePlan: true }];
+    const planning = { claude: { option: "plan", base: "bypassPermissions" } };
+
+    it("shows Mode and Permissions lists for one stored entry", () => {
+      const { modeGroups, accessGroups } = partitionModeGroups(displayModeGroups(separate));
+      expect(modeGroups.map((group) => group.label)).toEqual(["Mode"]);
+      expect(modeGroups[0]?.options.map((entry) => entry.id)).toEqual(["default", "plan"]);
+      expect(accessGroups[0]?.options.map((entry) => entry.id)).toEqual([
+        "default",
+        "bypassPermissions",
+      ]);
+      expect(displayModeSelection(separate, planning)).toEqual({
+        "claude:plan": { option: "plan" },
+        claude: { option: "bypassPermissions" },
+      });
+      expect(displayModeSelection(separate, { claude: { option: "plan" } }).claude).toEqual({
+        option: "default",
+      });
+    });
+
+    it("turns Plan on and off without losing the permission", () => {
+      const start = { claude: { option: "bypassPermissions" } };
+      expect(applyModeOptionChange(separate, start, "claude:plan", "plan")).toEqual(planning);
+      expect(applyModeOptionChange(separate, planning, "claude:plan", "default")).toEqual(start);
+      expect(applyModeOptionChange(separate, start, "claude:plan", "default")).toBe(start);
+    });
+
+    it("keeps Plan on when the permission changes", () => {
+      expect(applyModeOptionChange(separate, planning, "claude", "default")).toEqual({
+        claude: { option: "plan", base: "default" },
+      });
+    });
+
+    it("leaves other providers' lists as published", () => {
+      expect(displayModeGroups([claudeGroup, modeGroup])).toEqual([claudeGroup, modeGroup]);
+    });
   });
 
   it("ignores unknown and unavailable options", () => {

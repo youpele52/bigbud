@@ -131,8 +131,8 @@ function fixture(fail = false, downgrade = false) {
         thread = { ...thread, session: { ...thread.session!, sessionEpoch: epoch } };
         return id;
       }),
-    request: (option: string) => {
-      thread = { ...thread, pendingSelection: { mode: { option } } };
+    request: (option: string, base?: string) => {
+      thread = { ...thread, pendingSelection: { mode: base ? { option, base } : { option } } };
     },
     clear: () => {
       thread = { ...thread, pendingSelection: null };
@@ -220,9 +220,12 @@ describe("provider mode confirmation", () => {
     });
     expect(f.commands).toHaveLength(0);
   });
-  it("requires a fresh adapter confirmation after launching with bypass enabled", async () => {
+  it.each([
+    ["bypassPermissions", undefined],
+    ["plan", "bypassPermissions"],
+  ])("requires a fresh adapter confirmation after launching %s on %s", async (option, base) => {
     const f = fixture();
-    f.request("bypassPermissions");
+    f.request(option, base);
     f.setUnsupported();
     await Effect.runPromise(applyLiveProviderModes(f.services, f.read(), createdAt, f.recreate));
     expect(f.calls).toEqual(["full-access", "full-access", "thread.provider-modes.confirm"]);

@@ -30,6 +30,63 @@ export function partitionModeGroups(
   };
 }
 
+const PLAN_OFF_OPTION_ID = "default";
+const planListId = (group: ServerProviderModeGroup) => `${group.id}:plan`;
+const planOption = (group: ServerProviderModeGroup) =>
+  group.separatePlan ? group.options.find((option) => option.interaction === "plan") : undefined;
+
+/** The lists to show: a `separatePlan` group becomes a Mode list and its remaining options. */
+export function displayModeGroups(
+  groups: ReadonlyArray<ServerProviderModeGroup>,
+): ReadonlyArray<ServerProviderModeGroup> {
+  return groups.flatMap((group) => {
+    const plan = planOption(group);
+    if (!plan) return [group];
+    return [
+      {
+        ...group,
+        id: planListId(group),
+        label: "Mode",
+        carriesAccess: false,
+        options: [
+          {
+            id: PLAN_OFF_OPTION_ID,
+            label: "Default",
+            description: "Works on your request directly",
+            isDefault: true,
+            grantsAccess: "approval-required",
+            requiresAccess: "approval-required",
+          },
+          plan,
+        ],
+        legacySelection: {},
+      },
+      { ...group, options: group.options.filter((option) => option !== plan) },
+    ];
+  });
+}
+
+/** The option a `separatePlan` group returns to when planning ends. */
+const optionUnderPlan = (group: ServerProviderModeGroup, selection: ProviderModeSelection) =>
+  selection[group.id]?.base ?? defaultModeOption(group)?.id;
+
+/** A stored selection as shown by `displayModeGroups`; changes go to `applyModeOptionChange`. */
+export function displayModeSelection(
+  groups: ReadonlyArray<ServerProviderModeGroup>,
+  selection: ProviderModeSelection,
+): ProviderModeSelection {
+  const shown: Record<string, ProviderModeSelection[string]> = { ...selection };
+  for (const group of groups) {
+    const plan = planOption(group);
+    if (!plan || !selection[group.id]) continue;
+    const planning = selection[group.id]?.option === plan.id;
+    shown[planListId(group)] = { option: planning ? plan.id : PLAN_OFF_OPTION_ID };
+    const under = optionUnderPlan(group, selection);
+    if (planning && under) shown[group.id] = { option: under };
+  }
+  return shown;
+}
+
 /**
  * The selection the composer shows for a thread's legacy values. A combination the
  * provider does not run falls back to each group's default option.
@@ -52,7 +109,9 @@ export function resolveComposerModeSelection(
 
 /**
  * Applies one option change. Entering a plan option in an access-carrying group
- * remembers the previous option as its `base`; leaving plan drops it.
+ * remembers the previous option as its `base`; leaving plan drops it. For a `separatePlan`
+ * group, `groupId` may name its Mode list, and a permission chosen while planning changes
+ * the `base` and keeps Plan on.
  */
 export function applyModeOptionChange(
   groups: ReadonlyArray<ServerProviderModeGroup>,
@@ -60,6 +119,16 @@ export function applyModeOptionChange(
   groupId: string,
   optionId: string,
 ): ProviderModeSelection {
+  const planned = groups.find(
+    (candidate) => planOption(candidate) && planListId(candidate) === groupId,
+  );
+  if (planned) {
+    if (optionId !== PLAN_OFF_OPTION_ID)
+      return applyModeOptionChange(groups, selection, planned.id, optionId);
+    if (selection[planned.id]?.option !== planOption(planned)?.id) return selection;
+    const under = optionUnderPlan(planned, selection);
+    return under ? { ...selection, [planned.id]: { option: under } } : selection;
+  }
   const group = groups.find((candidate) => candidate.id === groupId);
   const option = group ? findModeOption(group, optionId) : undefined;
   if (!group || !option || option.available === false) return selection;
@@ -69,6 +138,9 @@ export function applyModeOptionChange(
     const base =
       previousOption?.interaction === "plan" ? previous?.base : (previous?.option ?? undefined);
     return { ...selection, [groupId]: base ? { option: optionId, base } : { option: optionId } };
+  }
+  if (group.separatePlan && previous && previousOption?.interaction === "plan") {
+    return { ...selection, [groupId]: { option: previous.option, base: optionId } };
   }
   return { ...selection, [groupId]: { option: optionId } };
 }

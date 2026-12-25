@@ -29,7 +29,7 @@ describe("AccessModeInfoBanner", () => {
     await screen.rerender(
       <AccessModeInfoBanner {...props} accessModeChangeId={1} runtimeMode="auto-accept-edits" />,
     );
-    await expect.element(status).toMatchTextContent("Access: Auto-accept edits");
+    await expect.element(status).toMatchTextContent("Permissions: Auto-accept edits");
     await expect.element(status).toHaveClass("bg-transparent");
     await expect.element(status).not.toHaveClass("bg-warning/4");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("AccessModeInfoBanner", () => {
       <AccessModeInfoBanner {...props} provider="opencodeV2" accessModeChangeId={2} />,
     );
     await expect.element(page.getByRole("status")).toBeInTheDocument();
-    await page.getByRole("button", { name: "Dismiss access information" }).click();
+    await page.getByRole("button", { name: "Dismiss permissions information" }).click();
     await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 
     await screen.rerender(

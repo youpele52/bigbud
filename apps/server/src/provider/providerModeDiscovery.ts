@@ -131,7 +131,7 @@ export function discoveredModeGroups(
     return [
       nativeModeGroup({
         id: "agent",
-        label: "Agent",
+        label: "Mode",
         source,
         apply: "next-turn",
         defaultId: "build",

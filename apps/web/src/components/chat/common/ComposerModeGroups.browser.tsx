@@ -15,6 +15,7 @@ vi.mock("~/lib/orchestrationCommandRecovery", () => ({
   dispatchCommandWithOutcomeRecovery: dispatchMock,
 }));
 
+import { toastManager } from "../../ui/toast";
 import { useComposerAccessFollow } from "../view/chat-view/ChatViewComposerFooterLeading.accessFollow";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerAccessFollowContext } from "./ComposerAccessFollowParent.context";
@@ -163,6 +164,41 @@ describe("composer mode groups", () => {
     }
   });
 
+  it("shows Claude's plan as its own Mode list and keeps the permission checked", async () => {
+    const claude: ServerProviderModeGroup = {
+      ...copilotAccess,
+      id: "mode",
+      label: "Permissions",
+      separatePlan: true,
+      options: [...copilotAccess.options, modeGroup.options[1]!],
+      legacySelection: legacy((runtime, interaction) =>
+        interaction === "plan"
+          ? "plan"
+          : runtime === "full-access"
+            ? "full-access"
+            : "approval-required",
+      ),
+    };
+    const { screen, onRuntimeModeChange, onToggleInteractionMode } = await mount({
+      groups: [claude],
+      runtimeMode: "full-access",
+      interactionMode: "plan",
+    });
+    try {
+      await expect.element(page.getByText("Mode", { exact: true })).toBeVisible();
+      await expect.element(page.getByText("Permissions", { exact: true })).toBeVisible();
+      for (const name of ["Plan", "Full access"])
+        await expect
+          .element(page.getByRole("menuitemradio", { name }))
+          .toHaveAttribute("aria-checked", "true");
+      await page.getByRole("menuitemradio", { name: "Supervised" }).click();
+      expect(onRuntimeModeChange).toHaveBeenCalledWith("approval-required");
+      expect(onToggleInteractionMode).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   describe("child access", () => {
     const parentThread = { threadId: ThreadId.make("parent-1"), title: "Parent" };
     const childThread = (accessFollowsParent?: boolean): AccessFollowThread => ({
@@ -244,6 +280,29 @@ describe("composer mode groups", () => {
           threadId: "child-1",
         });
       } finally {
+        await screen.unmount();
+      }
+    });
+
+    it("names Permissions when following the parent fails", async () => {
+      const addToast = vi.spyOn(toastManager, "add").mockReturnValue("toast-1");
+      dispatchMock.mockRejectedValueOnce(new Error("Server unavailable"));
+      const { screen } = await mount({
+        groups: [copilotAccess],
+        runtimeMode: "full-access",
+        thread: childThread(false),
+      });
+      try {
+        await page.getByRole("menuitem", { name: "Follow parent" }).click();
+        await vi.waitFor(() =>
+          expect(addToast).toHaveBeenCalledWith({
+            type: "warning",
+            title: "Permissions did not follow the parent",
+            description: "Server unavailable",
+          }),
+        );
+      } finally {
+        addToast.mockRestore();
         await screen.unmount();
       }
     });
