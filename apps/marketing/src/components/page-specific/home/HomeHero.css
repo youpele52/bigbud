@@ -737,6 +737,15 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .provider-drop-logo {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(var(--drop-end-rotate)) scale(var(--drop-scale));
+    animation: none;
+    will-change: auto;
+  }
+}
+
 /* ── Desktop wide: headline on one line ── */
 @media (min-width: 1101px) {
   .tagline {

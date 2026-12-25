@@ -237,14 +237,19 @@ export function initHomeHeroVisuals(): void {
     advancedWorkflow?.classList.add("is-visible");
   }
 
-  const dropLogos = document.querySelectorAll(".provider-drop-logo");
-  for (const logo of dropLogos) {
-    if (!(logo instanceof HTMLElement)) continue;
-    logo.style.setProperty("--drop-left", `${randomInRange(5, 90)}%`);
-    logo.style.setProperty("--drop-delay", `${-randomInRange(0, 8)}s`);
-    logo.style.setProperty("--drop-duration", `${randomInRange(8, 16)}s`);
-    logo.style.setProperty("--drop-rotate", `${randomInRange(-28, 28)}deg`);
-    logo.style.setProperty("--drop-end-rotate", `${randomInRange(-8, 8)}deg`);
-    logo.style.setProperty("--drop-scale", `${randomInRange(0.85, 1.15)}`);
+  // Spread logos evenly per stage so they do not land on top of each other.
+  const dropStages = document.querySelectorAll(".provider-drop-stage, .hero-freemium-stage");
+  for (const stage of dropStages) {
+    const dropLogos = stage.querySelectorAll(".provider-drop-logo");
+    dropLogos.forEach((logo, index) => {
+      if (!(logo instanceof HTMLElement)) return;
+      const left = 5 + ((index + 0.5) / dropLogos.length) * 85 + randomInRange(-3, 3);
+      logo.style.setProperty("--drop-left", `${left}%`);
+      logo.style.setProperty("--drop-delay", `${-randomInRange(0, 8)}s`);
+      logo.style.setProperty("--drop-duration", `${randomInRange(8, 16)}s`);
+      logo.style.setProperty("--drop-rotate", `${randomInRange(-28, 28)}deg`);
+      logo.style.setProperty("--drop-end-rotate", `${randomInRange(-8, 8)}deg`);
+      logo.style.setProperty("--drop-scale", `${randomInRange(0.85, 1.15)}`);
+    });
   }
 }
