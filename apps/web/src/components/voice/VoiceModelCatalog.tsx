@@ -3,6 +3,7 @@ import {
   VoiceModelCard,
   ModelBadge,
   ModelDeleteButton,
+  ModelDownloadProgress,
   ModelInstallStatus,
   ModelSource,
   ModelBrowser,
@@ -175,10 +176,6 @@ function VoiceModelRow({
   const detectorDownloading = state.download?.model === DETECTOR_MODEL_ID;
   const anotherDownload = Boolean(state.download && state.download.model !== model.id);
   const canDelete = model.installed && !model.external && !isAppleSpeech;
-  const percent =
-    download && download.total > 0
-      ? Math.min(100, Math.round((download.received / download.total) * 100))
-      : null;
 
   return (
     <VoiceModelCard highlight={highlight}>
@@ -210,7 +207,7 @@ function VoiceModelRow({
           <p className="break-words text-xs text-muted-foreground">License: {model.license}</p>
         ) : null}
         {!isAppleSpeech && model.repository ? <ModelSource url={model.repository} /> : null}
-        {download ? <DownloadProgress download={download} percent={percent} /> : null}
+        {download ? <CatalogDownloadProgress name={model.name} download={download} /> : null}
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
@@ -308,21 +305,21 @@ function VoiceModelRow({
   );
 }
 
-function DownloadProgress({
+function CatalogDownloadProgress({
+  name,
   download,
-  percent,
 }: {
+  name: string;
   download: NonNullable<VoiceState["download"]>;
-  percent: number | null;
 }) {
   return (
-    <div className="pt-1" role="status" aria-live="polite">
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{download.stage === "verifying" ? "Verifying model…" : "Downloading model…"}</span>
-        <span>{percent === null ? formatBytes(download.received) : `${percent}%`}</span>
-      </div>
-      <progress className="mt-1 h-1.5 w-full accent-blue-500" max={100} value={percent ?? 0} />
-    </div>
+    <ModelDownloadProgress
+      name={name}
+      received={download.received}
+      total={download.total}
+      verifying={download.stage === "verifying"}
+      formatBytes={formatBytes}
+    />
   );
 }
 
@@ -360,12 +357,7 @@ function DetectorSupportRow({
               : "Install support"}
         </Button>
       </div>
-      {download ? (
-        <DownloadProgress
-          download={download}
-          percent={download.total ? Math.round((download.received / download.total) * 100) : null}
-        />
-      ) : null}
+      {download ? <CatalogDownloadProgress name="speech detection" download={download} /> : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { SettingsSearchProvider } from "../settings/SettingsSearch.context";
 
 import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { VoiceModelCatalog } from "./VoiceModelCatalog";
@@ -154,6 +155,88 @@ describe("VoiceModelCatalog", () => {
     } finally {
       confirm.mockRestore();
     }
+  });
+
+  it("shows the shared download bar, then an open-ended one while verifying", async () => {
+    const state = voiceState();
+    const download = { model: "recognizer-00", received: 500_000, total: 1_000_000 };
+    const view = await render(
+      <VoiceModelCatalog state={{ ...state, download: { ...download, stage: "downloading" } }} />,
+    );
+    await expect
+      .element(view.getByRole("progressbar", { name: "Downloading Recognizer 00" }))
+      .toHaveAttribute("aria-valuenow", "50");
+    await expect.element(view.getByText("500 KB of 1.0 MB")).toBeVisible();
+    await view.rerender(
+      <VoiceModelCatalog state={{ ...state, download: { ...download, stage: "verifying" } }} />,
+    );
+    await expect
+      .element(view.getByRole("progressbar", { name: "Verifying Recognizer 00" }))
+      .not.toHaveAttribute("aria-valuenow");
+  });
+
+  it("sizes the download bar to half the text column, or all of it in a narrow card", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const state = voiceState();
+    const download = { model: "recognizer-00", received: 500_000, total: 1_000_000 };
+    const catalog = (width: number) => (
+      <div style={{ width }}>
+        <VoiceModelCatalog state={{ ...state, download: { ...download, stage: "downloading" } }} />
+      </div>
+    );
+    try {
+      await page.viewport(1280, 900);
+      const view = await render(catalog(896));
+      const progress = view.getByRole("progressbar", { name: "Downloading Recognizer 00" });
+      await expect.element(progress).toBeVisible();
+      const share = () => {
+        const track = progress.element().querySelector('[data-slot="progress-track"]')!;
+        const column = view.getByRole("heading", { name: "Recognizer 00" }).element()
+          .parentElement!.parentElement!;
+        return track.getBoundingClientRect().width / column.getBoundingClientRect().width;
+      };
+      expect(share()).toBeCloseTo(0.5, 2);
+      await view.rerender(catalog(360));
+      expect(share()).toBeCloseTo(1, 2);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
+  it("shows an open-ended bar without a size while macOS installs Apple Speech", async () => {
+    const state = voiceState("apple-speech");
+    const view = await render(
+      <VoiceModelCatalog
+        state={{
+          ...state,
+          download: { model: "apple-speech", received: 0, total: 0, stage: "downloading" },
+        }}
+      />,
+    );
+    const progress = view.getByRole("progressbar", { name: "Downloading Apple Speech" });
+    await expect.element(progress).not.toHaveAttribute("aria-valuenow");
+    expect(progress.element().textContent).not.toMatch(/KB|MB/);
+  });
+
+  it("shows the download bar in the speech detection row", async () => {
+    const state = voiceState();
+    const view = await render(
+      <VoiceModelCatalog
+        state={{
+          ...state,
+          download: {
+            model: "speech-detector",
+            received: 250_000,
+            total: 1_000_000,
+            stage: "downloading",
+          },
+        }}
+      />,
+    );
+    await expect
+      .element(view.getByRole("progressbar", { name: "Downloading speech detection" }))
+      .toHaveAttribute("aria-valuenow", "25");
+    await expect.element(view.getByText("250 KB of 1.0 MB")).toBeVisible();
   });
 
   it("counts downloadable recognizers separately and keeps download distinct from selection", async () => {

@@ -57,6 +57,8 @@ it("shows bounded copy progress and revokes the exact active task on cancellatio
   await expect
     .element(page.getByRole("progressbar", { name: "Copy progress" }))
     .toHaveAttribute("aria-valuenow", "50");
+  const track = document.querySelector('[data-slot="progress-track"]')!;
+  expect(track.getBoundingClientRect().width).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Cancel copy" }).click();
   expect(api.revoke).toHaveBeenCalledWith(ref);
   await expect.element(page.getByRole("progressbar")).not.toBeInTheDocument();

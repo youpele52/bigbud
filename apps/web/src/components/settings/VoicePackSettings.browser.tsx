@@ -194,7 +194,8 @@ describe("VoicePackSettings", () => {
     );
     await expect
       .element(view.getByRole("progressbar", { name: "Downloading Kokoro" }))
-      .toHaveAttribute("value", "1024");
+      .toHaveAttribute("aria-valuenow", "50");
+    await expect.element(view.getByText("1.00 KiB of 2.00 KiB")).toBeVisible();
     await view.getByText("Browse all 2 text to speech models").click();
     await expect.element(view.getByRole("button", { name: "Delete Kitten" })).toBeDisabled();
     await view.getByRole("button", { name: "Cancel Kokoro download" }).click();

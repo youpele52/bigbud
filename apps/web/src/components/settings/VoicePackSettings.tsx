@@ -3,6 +3,7 @@ import {
   ModelBadge,
   ModelBrowser,
   ModelDeleteButton,
+  ModelDownloadProgress,
   ModelInstallStatus,
   ModelSource,
 } from "../voice/VoiceModelCard";
@@ -65,7 +66,7 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
     const active = download?.id === pack.id ? download : null;
     return (
       <VoiceModelCard key={pack.id} highlight={pack === featured}>
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium">{pack.name}</h3>
             {pack.recommended ? <ModelBadge tone="blue">Recommended</ModelBadge> : null}
@@ -103,16 +104,12 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
             </p>
           ) : null}
           {active ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <progress
-                aria-label={`Downloading ${pack.name}`}
-                className="h-1.5 w-24 accent-blue-500"
-                value={active.total > 0 ? active.received : undefined}
-                max={active.total > 0 ? active.total : undefined}
-              />
-              {formatBytes(active.received)}
-              {active.total > 0 ? ` of ${formatBytes(active.total)}` : ""}
-            </div>
+            <ModelDownloadProgress
+              name={pack.name}
+              received={active.received}
+              total={active.total}
+              formatBytes={formatBytes}
+            />
           ) : null}
         </div>
         {active ? (
