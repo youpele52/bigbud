@@ -2,12 +2,6 @@ import { MessageId } from "@bigbud/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../common/ChatMarkdown", () => ({
-  default: ({ text, className }: { text: string; className?: string }) => (
-    <div className={className}>{text}</div>
-  ),
-}));
-
 function matchMedia() {
   return {
     matches: false,

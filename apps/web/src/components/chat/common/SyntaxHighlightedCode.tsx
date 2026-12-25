@@ -3,6 +3,7 @@ import type { DiffsHighlighter, SupportedLanguages } from "@pierre/diffs";
 import React, { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { resolveDiffThemeName, type DiffThemeName } from "../../../lib/diffRendering";
+import { RenderFallbackBoundary } from "../../common/RenderFallbackBoundary";
 import { fnv1a32 } from "../../../lib/diffRendering";
 import { LRUCache } from "../../../lib/lruCache";
 
@@ -14,27 +15,6 @@ const highlightedCodeCache = new LRUCache<string>(
   MAX_HIGHLIGHT_CACHE_MEMORY_BYTES,
 );
 const highlighterPromiseCache = new Map<string, Promise<DiffsHighlighter>>();
-
-class CodeHighlightErrorBoundary extends React.Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { fallback: ReactNode; children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  override render() {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
-  }
-}
 
 function createHighlightCacheKey(
   code: string,
@@ -208,7 +188,7 @@ export function SyntaxHighlightedCode(props: {
   bgTransparent?: boolean | undefined;
 }) {
   return (
-    <CodeHighlightErrorBoundary fallback={props.fallback}>
+    <RenderFallbackBoundary fallback={props.fallback}>
       <Suspense fallback={props.fallback}>
         <SuspenseShikiCodeBlock
           code={props.code}
@@ -220,6 +200,6 @@ export function SyntaxHighlightedCode(props: {
           bgTransparent={props.bgTransparent}
         />
       </Suspense>
-    </CodeHighlightErrorBoundary>
+    </RenderFallbackBoundary>
   );
 }

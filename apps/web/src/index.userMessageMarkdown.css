@@ -1,0 +1,36 @@
+/* Sent messages keep typed line breaks and spacing. A blank line stays one line tall. */
+.chat-markdown.user-message-markdown :is(p, li, h1, h2, h3, h4, h5, h6) {
+  white-space: pre-wrap;
+}
+
+.chat-markdown.user-message-markdown :is(ul, ol) {
+  white-space: normal;
+}
+
+.chat-markdown.user-message-markdown > p + p {
+  margin-top: 1lh;
+}
+
+.chat-markdown.user-message-markdown > p:has(+ p) {
+  margin-bottom: 0;
+}
+
+.chat-markdown.user-message-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.65rem 0;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+.chat-markdown.user-message-markdown :is(h1, h2) {
+  font-size: 1rem;
+}
+
+.chat-markdown.user-message-markdown > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown.user-message-markdown > :last-child {
+  margin-bottom: 0;
+}

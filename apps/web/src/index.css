@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
 @import "./index.markdown.css";
+@import "./index.userMessageMarkdown.css";
 @import "./index.effects.css";
 @import "./index.windowMaterial.css";
 @import "./index.fonts.css";

@@ -1,6 +1,10 @@
 import { memo } from "react";
 
-import { BaseMarkdown, type MarkdownAnchorClick } from "../../common/BaseMarkdown";
+import {
+  BaseMarkdown,
+  type MarkdownAnchorClick,
+  type MarkdownExtension,
+} from "../../common/BaseMarkdown";
 import {
   ChatFileTargetContextMenu,
   useChatFileTargetContextMenu,
@@ -12,6 +16,7 @@ interface ChatMarkdownProps {
   isStreaming?: boolean;
   className?: string;
   onAnchorClick?: ((input: MarkdownAnchorClick) => void) | undefined;
+  extension?: MarkdownExtension | undefined;
 }
 
 function ChatMarkdown({
@@ -20,6 +25,7 @@ function ChatMarkdown({
   isStreaming = false,
   className,
   onAnchorClick,
+  extension,
 }: ChatMarkdownProps) {
   const { contextMenuState, hideContextMenu, showContextMenu } = useChatFileTargetContextMenu();
 
@@ -32,6 +38,7 @@ function ChatMarkdown({
         className={className}
         onFileContextMenu={showContextMenu}
         onAnchorClick={onAnchorClick}
+        extension={extension}
       />
       <ChatFileTargetContextMenu contextMenuState={contextMenuState} onClose={hideContextMenu} />
     </>
