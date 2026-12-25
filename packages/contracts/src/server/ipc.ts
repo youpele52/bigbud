@@ -11,6 +11,7 @@ import type {
 } from "./ipc.desktop";
 import type { DesktopCertificateChallengeBridge } from "./ipc.desktopCertificate";
 import type { DesktopCommandLineBridge } from "./ipc.desktopCommandLine";
+import type { DesktopMarkdownFormattingBridge } from "./ipc.desktopMarkdownFormatting";
 import type { DesktopComputerUseBridge } from "./ipc.desktopComputerUse";
 import type { DesktopSystemMonitorBridge } from "../system-monitor/types";
 import type { DesktopScreenshotBridge } from "./ipc.desktopScreenshot";
@@ -101,6 +102,7 @@ export interface DesktopTailscaleRemoteAccessStatus {
 export interface DesktopBridge
   extends
     DesktopCommandLineBridge,
+    DesktopMarkdownFormattingBridge,
     DesktopComputerUseBridge,
     DesktopCertificateChallengeBridge,
     DesktopScreenshotBridge,
