@@ -38,19 +38,12 @@ function getSlowRpcAckRequestsValue(): ReadonlyArray<SlowRpcAckRequest> {
   return appAtomRegistry.get(slowRpcAckRequestsAtom);
 }
 
-function shouldTrackRpcAck(tag: string): boolean {
-  return !tag.startsWith("subscribe");
-}
-
 export function getSlowRpcAckRequests(): ReadonlyArray<SlowRpcAckRequest> {
   return getSlowRpcAckRequestsValue();
 }
 
+/** Callers track only requests that owe an answer; see `expectsRpcAnswer` in `protocol.ts`. */
 export function trackRpcRequestSent(requestId: RpcRequestId, tag: string): void {
-  if (!shouldTrackRpcAck(tag)) {
-    return;
-  }
-
   clearTrackedRpcRequest(requestId);
   evictOldestPendingRpcRequestIfNeeded();
 
