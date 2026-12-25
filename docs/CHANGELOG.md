@@ -11,7 +11,7 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
-## v0.5.2 (25 December, 2026)
+## v0.5.2 (26 December, 2026)
 
 ### Write Beautifully in bigbud
 
