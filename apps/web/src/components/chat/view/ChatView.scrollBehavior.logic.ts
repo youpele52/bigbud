@@ -5,6 +5,12 @@ import { type ChatReaderPosition } from "../scroller/chatScroll.constants";
 import { isScrollContainerNearBottom } from "../../../utils/scroll";
 import { useChatScrollExtensions } from "./ChatView.scrollBehavior.extensions";
 
+/** Sub-pixel layout and scroll rounding, not a real distance from the bottom. */
+const AT_BOTTOM_TOLERANCE_PX = 2;
+
+const distanceFromBottom = (element: HTMLElement) =>
+  element.scrollHeight - element.clientHeight - element.scrollTop;
+
 interface UseScrollBehaviorInput {
   activeThreadId: string | null;
   composerFooterActionLayoutKey: string;
@@ -78,6 +84,8 @@ export function useScrollBehavior({
     top: number;
   } | null>(null);
   const pendingInteractionAnchorFrameRef = useRef<number | null>(null);
+  /** A transcript control was used since the last time at the bottom, so its place matters. */
+  const readingInPlaceRef = useRef(false);
   const composerFormHeightRef = useRef(0);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
@@ -94,6 +102,7 @@ export function useScrollBehavior({
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });
     lastKnownScrollTopRef.current = scrollContainer.scrollTop;
     shouldAutoScrollRef.current = true;
+    readingInPlaceRef.current = false;
   }, []);
 
   const cancelPendingStickToBottom = useCallback(() => {
@@ -143,6 +152,7 @@ export function useScrollBehavior({
         "button, summary, [role='button'], [data-scroll-anchor-target]",
       );
       if (!trigger || !scrollContainer.contains(trigger)) return;
+      readingInPlaceRef.current = true;
       if (trigger.closest("[data-scroll-anchor-ignore]")) return;
 
       pendingInteractionAnchorRef.current = {
@@ -175,6 +185,9 @@ export function useScrollBehavior({
     if (!scrollContainer) return;
     const currentScrollTop = scrollContainer.scrollTop;
     const isNearBottom = isScrollContainerNearBottom(scrollContainer);
+    if (distanceFromBottom(scrollContainer) <= AT_BOTTOM_TOLERANCE_PX) {
+      readingInPlaceRef.current = false;
+    }
 
     if (!shouldAutoScrollRef.current && isNearBottom) {
       shouldAutoScrollRef.current = true;
@@ -320,7 +333,17 @@ export function useScrollBehavior({
 
       if (previousHeight > 0 && Math.abs(nextHeight - previousHeight) < 0.5) return;
       if (!shouldAutoScrollRef.current) return;
-      scheduleStickToBottom();
+      // Content opened by a click grows below the reader without a scroll event, so auto-scroll is
+      // still on. Following would throw away the row they clicked. Growth without a click (rows
+      // being measured, a running turn) is still followed.
+      const scroller = messagesScrollRef.current;
+      if (scroller && readingInPlaceRef.current) {
+        const composerGrowth = Math.max(0, nextHeight - previousHeight);
+        if (distanceFromBottom(scroller) - composerGrowth > AT_BOTTOM_TOLERANCE_PX) return;
+      }
+      // Sticks before paint so the messages and composer move in the same frame, then again next
+      // frame because rows measured after this scroll can still change the content height.
+      forceStickToBottom();
     });
 
     observer.observe(composerForm);
@@ -330,7 +353,7 @@ export function useScrollBehavior({
   }, [
     composerFooterActionLayoutKey,
     composerFooterHasWideActions,
-    scheduleStickToBottom,
+    forceStickToBottom,
     composerFormRef,
     shouldUseCompactComposerFooter,
     shouldUseCompactComposerPrimaryActions,

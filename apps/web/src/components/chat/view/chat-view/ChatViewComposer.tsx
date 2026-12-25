@@ -24,6 +24,7 @@ import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
 import { useChatViewComposerActions } from "./ChatViewComposer.actions";
 import { codexIsolationItem } from "./WorkspaceAccess.isolation";
 import {
+  type ComposerCollapseMode,
   isComposerTurnActiveForCollapse,
   useChatViewComposerCollapse,
 } from "./ChatViewComposer.collapse";
@@ -42,7 +43,7 @@ import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hook
 interface ChatViewComposerProps {
   base: ChatViewBaseState;
   className?: string;
-  collapsible?: boolean | undefined;
+  collapseMode?: ComposerCollapseMode | undefined;
   compact?: boolean | undefined;
   composer: ChatViewComposerDerivedState;
   thread: ChatViewThreadDerivedState;
@@ -56,7 +57,7 @@ interface ChatViewComposerProps {
 export function ChatViewComposer({
   base,
   className,
-  collapsible = false,
+  collapseMode,
   compact = false,
   composer,
   thread,
@@ -141,7 +142,7 @@ export function ChatViewComposer({
     }),
     voiceActive: isRecording,
     menuOpen: syntheticMenuKind !== null || composer.composerMenuOpen,
-    collapsible,
+    collapseMode,
     compact,
   });
   const { collapsed, morph } = collapse;

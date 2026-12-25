@@ -305,6 +305,11 @@ export function useChatViewTimelineState({ base, thread }: ChatViewTimelineState
   });
 
   return {
+    isEmptyChat:
+      !thread.isWorking &&
+      timelineEntries.length === 0 &&
+      maintenanceActivities.length === 0 &&
+      !activeThread?.providerAgents?.length,
     emptyChatGreeting: chatGreeting.greeting,
     shimmerEmptyChat: chatGreeting.shimmer,
     timelineMessages,

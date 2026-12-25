@@ -56,7 +56,9 @@ describe("legacy OpenCode warning placement", () => {
     expect(markup).toContain("branch-toolbar");
     expect(markup).not.toContain("composer-controls");
     expect(
-      renderToStaticMarkup(<ChatViewMainComposer {...props} onOpenReplySource={vi.fn()} />),
+      renderToStaticMarkup(
+        <ChatViewMainComposer {...props} isEmptyChat={false} onOpenReplySource={vi.fn()} />,
+      ),
     ).toBe("");
   });
 
@@ -67,7 +69,9 @@ describe("legacy OpenCode warning placement", () => {
     expect(markup).not.toContain(LEGACY_OPENCODE_READ_ONLY_MESSAGE);
     expect(markup).toContain("transcript");
     expect(
-      renderToStaticMarkup(<ChatViewMainComposer {...props} onOpenReplySource={vi.fn()} />),
+      renderToStaticMarkup(
+        <ChatViewMainComposer {...props} isEmptyChat={false} onOpenReplySource={vi.fn()} />,
+      ),
     ).toBe("");
   });
 
