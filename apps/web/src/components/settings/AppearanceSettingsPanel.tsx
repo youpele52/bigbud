@@ -5,7 +5,13 @@ import {
 } from "@bigbud/contracts/settings";
 import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { isMacDesktopWindowMaterialSupported } from "../../hooks/useWindowMaterial";
-import { appIcons, activeIcon, type AppIcon } from "@bigbud/shared/appIcon";
+import {
+  appIcons,
+  activeIcon,
+  defaultIconPromotionActive,
+  isCustomIcon,
+  type AppIcon,
+} from "@bigbud/shared/appIcon";
 import { iconUrls, useAppIcon, saveIcon, defaultIcon } from "../../hooks/useAppIcon";
 import { useTheme } from "../../hooks/useTheme";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -115,6 +121,10 @@ export function AppearanceSettingsPanel() {
   const { updateSettings } = useUpdateSettings();
   const { preference, error, seasonal } = useAppIcon();
   const selectedIcon = activeIcon(preference);
+  const afterSeasonIcon = appIcons[activeIcon({ ...preference, seasonal: false })];
+  const afterSeasonLabel = defaultIconPromotionActive(preference)
+    ? `${afterSeasonIcon} (for a limited time)`
+    : afterSeasonIcon;
   return (
     <SettingsPageContainer>
       <SettingsSection title="Appearance">
@@ -207,7 +217,7 @@ export function AppearanceSettingsPanel() {
           title="App icon"
           description="Saved on this device. Pinned shortcuts and some desktops, including Wayland, may keep the original icon."
           resetAction={
-            preference.icon !== defaultIcon.icon || preference.seasonal ? (
+            isCustomIcon(preference) ? (
               <SettingResetButton label="app icon" onClick={() => saveIcon(defaultIcon)} />
             ) : null
           }
@@ -224,6 +234,12 @@ export function AppearanceSettingsPanel() {
                   name="app-icon"
                   checked={selectedIcon === icon}
                   onChange={() => saveIcon({ icon, seasonal: false })}
+                  // The default can already show this icon (a limited-time default); clicking it
+                  // keeps it as an explicit choice.
+                  onClick={() => {
+                    if (preference.isDefault && selectedIcon === icon)
+                      void saveIcon({ icon, seasonal: false });
+                  }}
                 />
                 <img src={iconUrls[icon]} alt="" className="size-16" />
                 {appIcons[icon]}
@@ -240,7 +256,7 @@ export function AppearanceSettingsPanel() {
           title="Seasonal icon"
           description={
             seasonal
-              ? `Santa bud is active. ${appIcons[preference.icon]} returns on December 27. Choosing an icon turns this off.`
+              ? `Santa bud is active. ${afterSeasonLabel} returns on December 27. Choosing an icon turns this off.`
               : "Use Santa bud December 1–26, then return to your chosen icon."
           }
           control={
