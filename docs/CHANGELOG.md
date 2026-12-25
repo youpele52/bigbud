@@ -5,18 +5,29 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 ## What's new?
 
 - **[Meet bigbud voice](#introducing-bigbud-voice):** Talk through your work with your agent. Ask for what you need, hear what it did, and keep going. It's free and runs locally, with no API key needed, and you can use it in other apps too.
-- **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
-- **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
+- **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
+- **[Let bigbud handle the small writing](#writing-help-that-just-works):** Chat titles, commit messages, and handoffs now work more reliably, with no model to set up first. If the model you picked fails, bigbud can use one that worked recently and lets you know.
+- **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
 ## v0.5.2 (25 December, 2026)
 
 ### Writing Help That Just Works
 
-- **Skip the setup:** Commit messages, pull requests, handoffs, and suggested prompts no longer need you to choose a text generation model first. If you haven't set one, bigbud uses the model that last worked in any of your chats.
-- **Hear summaries with the AI you already use:** Spoken summaries and the optional check for repeated phrases in dictation now work with Codex, Claude, and oh-my-pi, with no Ollama or separate API key needed. Only the text and bigbud's instructions are sent, never your audio, and it counts toward your usual usage.
-- **Keep going when a model fails:** If the model you chose stops working, bigbud can use the one that last worked instead. It tells you which model it used, and **Update model** takes you to the setting. Your own choice stays as it was.
+- **Skip the setup:** Chat titles, summaries, commit messages, pull requests, handoffs, and suggested prompts no longer need you to choose a text generation model first. Leave it on **Automatic**, and bigbud uses the Codex, Claude, or oh-my-pi model that last worked in any of your chats. **Settings → AI** shows which one.
+- **Keep going when a model fails:** If the model you chose stops working, bigbud can use one that worked recently instead. It tells you which model it used, and **Update model** takes you to the setting. Your own choice stays as it was.
+
+### Clearer Choices for Claude
+
+- **Plan without losing your permissions:** **Plan** now has its own **Mode** list, next to **Permissions**. You can see what Claude may do once planning ends, and change it without leaving Plan.
+- **Use the default Claude model with a larger context:** Choosing Claude's default model with the 1M context option no longer causes an error.
+
+### Reading Aloud, Your Way
+
+- **Hear summaries with the AI you already use:** Spoken summaries of longer replies now work with Codex, Claude, Grok Build, OpenCode, and oh-my-pi, with no Ollama or separate API key needed. Only the reply and bigbud's instructions are sent, and it counts toward your usual usage. The optional check for repeated phrases in dictation works the same way.
+- **Hear the whole reply by default:** Reading aloud now starts with **Full response**, so nothing is sent to a model for a summary unless you ask. If you were using **Summary**, choose it again in **Settings → Voice**.
+- **Stop it from the keyboard:** In a chat, press **Esc** twice or hold it to stop reading aloud.
 
 ### Mac Permissions in One Place
 
@@ -27,7 +38,7 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 - **Free up space whenever you like:** A red **Delete** button removes any model you downloaded, even the one you're using or a download that didn't finish. bigbud asks first and tells you what will change.
 - **Switch models with one click:** Every downloaded voice model now has a clear **Select** or **Deselect** button in **Settings → Voice**.
-- **Follow your downloads:** Voice model downloads now show a clear progress bar with the percentage and size.
+- **Follow your downloads:** Voice model downloads now show a clear progress bar with the percentage and size, matching the rest of the app.
 
 ### Settings That Are Easier to Get Around
 
