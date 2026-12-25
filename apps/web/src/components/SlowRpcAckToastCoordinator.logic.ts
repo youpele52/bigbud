@@ -17,17 +17,19 @@ const LABELS: Readonly<Record<string, string>> = {
   [WS_METHODS.serverRefreshProviders]: "Checking providers",
   "orchestration.searchConversationMessages": "Searching chats",
   "orchestration.getSelectedThreadDetail": "Loading the chat",
+  "orchestration.getStartupProjectCatalog": "Loading projects",
+  "orchestration.getProjectWorktreePaths": "Loading worktrees",
   "orchestration.dispatchCommand": "Sending your request",
 };
 
-/** Fallback by area, for requests without wording of their own. */
+/** Fallback by area; must be true of both reads and changes, so never "Loading" or "Reading". */
 const AREA_LABELS: Readonly<Record<string, string>> = {
   git: "Working with git",
   worktrees: "Working with worktrees",
   terminal: "Working with the terminal",
-  projects: "Reading project files",
-  orchestration: "Loading chat data",
-  transfers: "Transferring files",
+  projects: "Working with project files",
+  orchestration: "Working with chats",
+  transfers: "Working with file transfers",
 };
 
 function labelFor(tag: string): string {

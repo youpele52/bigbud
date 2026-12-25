@@ -33,4 +33,25 @@ describe("describeSlowRequests", () => {
       "A background request is taking longer than usual",
     );
   });
+
+  it.each([
+    ["projects.writeFile", "Working with project files"],
+    ["projects.createDirectory", "Working with project files"],
+    ["projects.deleteEntry", "Working with project files"],
+    ["orchestration.startThreadBranch", "Working with chats"],
+    ["orchestration.workspaceAccess.revoke", "Working with chats"],
+    ["transfers.cancel", "Working with file transfers"],
+    ["transfers.clearHistory", "Working with file transfers"],
+  ])("does not describe the change %s as a read or a transfer", (tag, label) => {
+    expect(describeTags(tag).title).toBe(`${label} is taking longer than usual`);
+  });
+
+  it("does not describe project lookups as chat work", () => {
+    expect(
+      describeTags(
+        "orchestration.getStartupProjectCatalog",
+        "orchestration.getProjectWorktreePaths",
+      ).description,
+    ).toContain("Loading projects and loading worktrees.");
+  });
 });

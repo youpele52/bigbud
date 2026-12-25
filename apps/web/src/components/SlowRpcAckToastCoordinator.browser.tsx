@@ -25,7 +25,7 @@ import { SlowRpcAckToastCoordinator } from "./SlowRpcAckToastCoordinator";
 import { ToastProvider, toastManager } from "./ui/toast";
 import { settleToastForPointer } from "./ui/toast.browser.utils";
 
-const TITLE = "Loading chat data is taking longer than usual";
+const TITLE = "Working with chats is taking longer than usual";
 
 afterEach(() => {
   toastManager.close();

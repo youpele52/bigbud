@@ -11,9 +11,11 @@ export interface ProcessRunOptions {
   /** Settle at the deadline even if the child's inherited pipes never close. */
   settleOnTimeout?: boolean | undefined;
   /**
-   * Give the child its own POSIX process group, so ending it also ends the helpers it started.
+   * Give the child its own POSIX process group, so the helpers it started are signalled with it.
    * Otherwise a helper that inherited the pipes (`git-remote-https`, `ssh`) keeps the call
-   * waiting past its deadline. Windows already ends the whole tree.
+   * waiting past its deadline. SIGKILL follows only while a timed-out call is still waiting, so a
+   * helper that ignores SIGTERM can survive if the call settles first, for example because it was
+   * cancelled or the helper had already closed its pipes. Windows already ends the whole tree.
    */
   ownProcessGroup?: boolean | undefined;
   cwd?: string | undefined;
