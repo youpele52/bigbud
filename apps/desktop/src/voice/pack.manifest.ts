@@ -4,6 +4,8 @@ export const packFiles = {
   kitten: assets.kitten,
   "kitten-micro": assets["kitten-micro"],
   "kitten-mini": assets["kitten-mini"],
+  "kokoro-full": assets["kokoro-full"],
+  pocket: assets.pocket,
 } as const;
 
 const arm64 = {

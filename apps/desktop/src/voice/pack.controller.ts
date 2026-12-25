@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { ReadbackState, VoicePackCommand } from "@bigbud/contracts/voice";
+import type { ReadbackState, VoicePackCommand, VoicePackId } from "@bigbud/contracts/voice";
 import { discoverExternal, type PackLocations } from "./pack.external";
 import { packFiles, runtimeArchive } from "./pack.manifest";
 import { installPack, verifyPack, removePack, preparePack } from "./pack.storage";
@@ -17,19 +17,41 @@ async function exists(path: string) {
 }
 const probeError = "Voice runtime could not start on this computer.";
 const voiceInUse = "Voice in use";
+const apache = "Apache-2.0 model";
+// Speaker indexes are saved in preferences, so never reorder a pack's speakers.
 const catalog = [
-  { id: "kokoro", name: "Kokoro INT8", speakers: 54, recommended: true },
-  { id: "kitten", name: "Kitten Nano INT8", speakers: 8, recommended: true },
-  { id: "kitten-micro", name: "Kitten Micro", speakers: 8, recommended: false },
-  { id: "kitten-mini", name: "Kitten Mini", speakers: 8, recommended: false },
+  { id: "kokoro", name: "Kokoro INT8", speakers: 54, recommended: true, license: apache },
+  { id: "kitten", name: "Kitten Nano INT8", speakers: 8, recommended: true, license: apache },
+  { id: "kitten-micro", name: "Kitten Micro", speakers: 8, recommended: false, license: apache },
+  { id: "kitten-mini", name: "Kitten Mini", speakers: 8, recommended: false, license: apache },
+  {
+    id: "kokoro-full",
+    name: "Kokoro full quality",
+    speakers: 54,
+    recommended: false,
+    license: apache,
+  },
+  {
+    id: "pocket",
+    name: "Pocket TTS",
+    speakers: 2,
+    recommended: false,
+    license: "CC BY 4.0 model; voices CC BY 4.0 or CC0",
+    credit:
+      "Pocket TTS by Kyutai, converted to ONNX. Voices by Alba MacKenna and Peter Yearsley, from Kyutai’s collection.",
+    fixedRate: true,
+  },
 ] as const;
+const speakerNames: Partial<Record<VoicePackId, readonly string[]>> = {
+  pocket: ["Alba", "Peter"],
+};
 
 export function speakers(view: ReadbackState) {
   return (view.packs ?? []).flatMap((pack) =>
     pack.installed
       ? Array.from({ length: pack.speakers }, (_, index) => ({
           id: `neural:${pack.id}:${index}`,
-          name: `${pack.name} · ${index + 1}`,
+          name: `${pack.name} · ${speakerNames[pack.id]?.[index] ?? index + 1}`,
           language: "en-US",
         }))
       : [],
@@ -119,7 +141,6 @@ export class VoicePacks {
           runtimeOnly,
           damaged,
           partial,
-          license: "Apache-2.0 model",
         });
       }
       if (this.closed) return;

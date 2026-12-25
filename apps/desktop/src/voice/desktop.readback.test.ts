@@ -63,6 +63,8 @@ it.runIf(supportedVoiceRuntime)(
       "kitten",
       "kitten-micro",
       "kitten-mini",
+      "kokoro-full",
+      "pocket",
     ]);
     await expect(handleReadback(owner, install, valid, () => false, true)).rejects.toThrow(
       "unavailable",

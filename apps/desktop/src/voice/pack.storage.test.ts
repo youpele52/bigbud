@@ -30,6 +30,8 @@ vi.mock("./pack.manifest", async (importOriginal) => {
       kitten: actual.packFiles.kitten.map(small),
       "kitten-micro": actual.packFiles["kitten-micro"].map(small),
       "kitten-mini": actual.packFiles["kitten-mini"].map(small),
+      "kokoro-full": actual.packFiles["kokoro-full"].map(small),
+      pocket: actual.packFiles.pocket.map(small),
     },
     runtimeArchive: small(actual.runtimeArchive),
   };
@@ -71,6 +73,14 @@ it.each(["kitten-micro", "kitten-mini"] as const)(
     expect(await verifyPack(root, id)).toBe(false);
   },
 );
+
+it("installs every pinned Pocket file and removes them again", async () => {
+  await installPack(root, "pocket", new AbortController().signal, vi.fn());
+  expect(await readdir(join(root, "pocket"))).toHaveLength(9);
+  expect(await verifyPack(root, "pocket")).toBe(true);
+  await removePack(root, "pocket");
+  expect(await readdir(root)).toEqual([]);
+});
 
 it("activates only a complete verified directory and verifies cached files offline", async () => {
   const progress = vi.fn();
@@ -173,6 +183,21 @@ it("accepts only pinned assets, not arbitrary URLs, filenames, hashes or pack ID
   await expect(removePack(root, "../other" as "kitten")).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
 });
+
+it.each(["kokoro", "kokoro-full"] as const)(
+  "refuses the Kitten dictionary in the %s pack",
+  async (id) => {
+    const dictionary = packFiles[id].at(-1)! as { url: string };
+    const { url } = dictionary;
+    dictionary.url = packFiles.kitten.at(-1)!.url;
+    try {
+      await expect(removePack(root, id)).rejects.toThrow("Invalid lexicon");
+    } finally {
+      dictionary.url = url;
+    }
+    await removePack(root, id);
+  },
+);
 
 it("permits GitHub release assets only for the pinned lexicon and runtime", async () => {
   const release = "https://release-assets.githubusercontent.com/asset";

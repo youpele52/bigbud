@@ -88,3 +88,20 @@ External discovery checks only explicitly approved local model folders and their
 - Focused coverage includes an actual web-observer to desktop-command path with synthetic provider events, local-only summary registration and cancellation, storage repair, keyboard speaker selection in a 340 px panel, and the four target packaging layouts. No private chat transcript or provider was used.
 
 **Not release-qualified:** signed packages and actual non-host operating systems, microphone-to-speaker interaction, lock and physical route changes, acoustic silence and p95 measurements, network-attempt instrumentation on each native voice family, listening quality and final redistribution clearance. Keep packaged neural playback disabled until the corresponding target has approved runtime provenance, signatures, licences and hardware evidence. Do not relax library validation or substitute a remote engine. No release was published.
+
+## 25 December 2026 — Kokoro full quality and Pocket TTS
+
+Two optional packs were added to the catalogue: Kokoro full quality (54 speakers) and Pocket TTS (Alba and Peter). Release builds on an Apple Silicon Mac, two CPU threads:
+
+| Pack                | Load, managed | Load, another build | Real-time factor | Peak memory |
+| ------------------- | ------------: | ------------------: | ---------------: | ----------: |
+| Kokoro full quality |         1.1 s |           1.5–1.8 s |        0.38–0.41 |      688 MB |
+| Pocket TTS          |     0.8–1.1 s |               1.3 s |        0.18–0.21 |      689 MB |
+
+The Pocket memory figure is from the four-voice test build.
+
+- **Runaway speech:** Pocket often does not stop on short phrases. Each request has a length limit, a result that reaches it is discarded, and up to three seeds are tried. Both voices finished all 32 test inputs; one input needed a second try. Of 19 candidate voices, only these two met the limit of one retry in ten inputs.
+- **Model capacity:** the clip, text and output share 1,000 positions, and passing that aborts the process. Text is split or refused before that point. The pinned Linux x64 runtime has the same limit, measured under emulation.
+- **User check:** on 25 December the user confirmed that both models work in the development app on macOS.
+
+**Not verified:** Pocket playback on Windows, Linux or Intel Macs. For the Windows and Intel Mac runtimes, only the hashes and exported functions were checked. The splitting of dense phrases is tested, but was added after the last independent review.

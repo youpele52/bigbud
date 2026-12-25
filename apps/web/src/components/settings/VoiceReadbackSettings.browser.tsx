@@ -173,6 +173,38 @@ describe("VoiceReadbackSettings", () => {
     await expect.element(slider).toHaveAttribute("aria-valuetext", "0.5×");
     expect(view.getByText("0.5×")).toBeVisible();
   });
+  it("disables the rate only while a fixed-speed voice is selected, keeping the saved rate", async () => {
+    const pack = {
+      id: "pocket" as const,
+      name: "Pocket TTS",
+      installed: true,
+      license: "CC BY 4.0 model",
+      speakers: 2,
+      bytes: 1,
+      recommended: false,
+      fixedRate: true,
+    };
+    const readback = {
+      ...state().readback!,
+      rate: 1.4,
+      voice: "neural:pocket:0",
+      voices: [
+        ...state().readback!.voices,
+        { id: "neural:pocket:0", name: "Pocket TTS · Alba", language: "en-US" },
+      ],
+      packs: [pack],
+    };
+    const view = await render(<VoiceReadbackSettings state={state({ readback })} />);
+    const slider = view.getByRole("slider", { name: "Speaking rate" });
+    await expect.element(slider).toBeDisabled();
+    expect(view.getByText(/reads at its own speed/)).toBeVisible();
+    await view.rerender(
+      <VoiceReadbackSettings state={state({ readback: { ...readback, voice: null } })} />,
+    );
+    await expect.element(slider).toBeEnabled();
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "1.4×");
+    expect(command).not.toHaveBeenCalled();
+  });
   it("preserves quick keyboard steps across delayed saves and accepts a pointer adjustment", async () => {
     let releaseFirst!: () => void;
     let releaseLast!: () => void;

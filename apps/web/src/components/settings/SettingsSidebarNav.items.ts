@@ -185,6 +185,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Text to speech models", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Kokoro", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Kitten", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  { label: "Pocket TTS", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Speaking rate", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Reading options", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Microphone permission", section: "Voice", to: "/settings/voice", desktopOnly: true },

@@ -10,6 +10,14 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
 
+## v0.5.1 (25 December, 2026)
+
+### More Voices to Hear Replies In
+
+- **Meet Alba and Peter:** Pocket TTS, a free model from Kyutai, adds two new English voices for hearing replies aloud. Download it in **Settings → Voice** and it runs on your own computer, with no API key. It reads at its own speed, so the speaking rate doesn't apply to it.
+- **Get Kokoro in full quality:** You can now download the uncompressed version of Kokoro, with the same 54 speakers. It takes more space and memory, so the smaller Kokoro is still the recommended one.
+- **Tell the two sides of voice apart:** The speech to text and text to speech tabs in **Settings → Voice** now have their own icons.
+
 ## v0.5.0 (24 December, 2026)
 
 ### Introducing bigbud voice

@@ -5,7 +5,7 @@ import {
   ModelInstallStatus,
   ModelSource,
 } from "../voice/VoiceModelCard";
-import { DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
+import { ArrowUpRightIcon, DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
 import { useSettingsSearch } from "./SettingsSearch.context";
 import type { VoiceState, VoicePack, VoicePackId } from "@bigbud/contracts/voice";
 import { formatBytes } from "@bigbud/shared/bytes";
@@ -19,6 +19,8 @@ const sources: Record<VoicePackId, string> = {
   kitten: "csukuangfj2/kitten-nano-en-v0_8-int8",
   "kitten-micro": "csukuangfj2/kitten-micro-en-v0_8",
   "kitten-mini": "csukuangfj2/kitten-mini-en-v0_8",
+  "kokoro-full": "csukuangfj/kokoro-multi-lang-v1_0",
+  pocket: "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
 };
 export function VoicePackSettings({ state }: { state: VoiceState | null }) {
   const { query } = useSettingsSearch();
@@ -67,6 +69,20 @@ export function VoicePackSettings({ state }: { state: VoiceState | null }) {
             {pack.runtimeOnly ? " · Model verified" : null}
           </p>
           <p className="text-xs text-muted-foreground">License: {pack.license}</p>
+          {pack.credit ? (
+            <p className="text-xs text-muted-foreground">
+              {pack.credit}{" "}
+              <a
+                href="https://github.com/kyutai-labs/pocket-tts"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                <ArrowUpRightIcon className="size-3" aria-hidden="true" />
+                Kyutai’s terms of use
+              </a>
+            </p>
+          ) : null}
           <ModelSource url={`https://huggingface.co/${sources[pack.id]}`} />
           {!active && (pack.damaged || (pack.partial && !installed)) ? (
             <p className="text-xs text-amber-600 dark:text-amber-400">

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useVoiceStore } from "../../../stores/voice/voice.store";
+import { hasFixedRate } from "../../voice/speakingRate.logic";
 import { pauseVoiceReadback, stopVoiceReadback } from "../../voice/voiceReadback";
 import { runVoiceCommand } from "../../voice/voiceCommands";
 import type { ComposerVoiceStatus } from "./ComposerListeningBar";
@@ -96,6 +97,7 @@ export function ComposerVoiceFrame({
             warming={Boolean(warming)}
             playbackJob={job}
             rate={playback?.rate ?? 1}
+            fixedRate={hasFixedRate(playback)}
             onCancel={recording ? onCancel : () => stopVoiceReadback(job)}
             onStop={recording ? onStop : () => stopVoiceReadback(job)}
             onPause={() => {

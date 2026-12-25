@@ -160,6 +160,32 @@ describe("VoicePackSettings", () => {
     });
   });
 
+  it("credits Pocket TTS and links to its terms, but not for other packs", async () => {
+    const [kokoro] = state().readback!.packs!;
+    const view = await render(<VoicePackSettings state={state({ packs: [kokoro!] })} />);
+    const terms = view.getByRole("link", { name: "Kyutai’s terms of use" });
+    await expect.element(terms).not.toBeInTheDocument();
+    const pocket = {
+      ...kokoro!,
+      id: "pocket" as const,
+      name: "Pocket TTS",
+      license: "CC BY 4.0 model",
+      credit: "Pocket TTS by Kyutai.",
+    };
+    await view.rerender(<VoicePackSettings state={state({ packs: [pocket] })} />);
+    await expect.element(view.getByText("License: CC BY 4.0 model")).toBeVisible();
+    await expect.element(view.getByText("Pocket TTS by Kyutai.")).toBeVisible();
+    await expect
+      .element(terms)
+      .toHaveAttribute("href", "https://github.com/kyutai-labs/pocket-tts");
+    await expect
+      .element(view.getByRole("link", { name: "Model source" }))
+      .toHaveAttribute(
+        "href",
+        "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
+      );
+  });
+
   it("shows progress, prevents conflicting actions and cancels only the active pack", async () => {
     const view = await render(
       <VoicePackSettings
