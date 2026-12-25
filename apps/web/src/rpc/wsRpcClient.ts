@@ -316,9 +316,10 @@ export function createWsRpcClient(
       getSidebarThreadCatalog: () =>
         transport.request((client) => client[ORCHESTRATION_WS_METHODS.getSidebarThreadCatalog]({})),
       getStartupProjectCatalog: (input) => requestProjectCatalog(transport, input),
-      searchConversationMessages: (input) =>
-        transport.request((client) =>
-          client[ORCHESTRATION_WS_METHODS.searchConversationMessages](input),
+      searchConversationMessages: (input, options) =>
+        transport.request(
+          (client) => client[ORCHESTRATION_WS_METHODS.searchConversationMessages](input),
+          options,
         ),
       getProjectThreadSummaries: (input) =>
         transport.request((client) =>

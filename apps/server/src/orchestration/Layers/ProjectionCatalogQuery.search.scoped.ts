@@ -3,14 +3,30 @@ import { Schema } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-/** Joins and visibility rules shared by every saved-message search query (alias `m`). */
+/**
+ * Joins and visibility rules shared by every saved-message search query (alias `m`).
+ *
+ * `CROSS JOIN` pins SQLite's join order (it is otherwise an ordinary inner join). Left to choose,
+ * the SQLite bundled with Electron starts from the project's threads and runs the FTS `MATCH` once
+ * per message: seconds instead of milliseconds, on the connection every other query waits for.
+ */
 export function searchVisibleMessageSql(sql: SqlClient.SqlClient) {
-  return sql.unsafe(`JOIN projection_threads t ON t.thread_id = m.thread_id
-      JOIN projection_projects p ON p.project_id = t.project_id
+  return sql.unsafe(`CROSS JOIN projection_threads t ON t.thread_id = m.thread_id
+      CROSS JOIN projection_projects p ON p.project_id = t.project_id
       WHERE m.is_streaming = 0
         AND t.purpose = 'standard'
         AND t.deleted_at IS NULL AND t.archived_at IS NULL AND t.deleting_at IS NULL
         AND p.deleted_at IS NULL AND p.deleting_at IS NULL`);
+}
+
+/**
+ * The same, starting from the text index (alias `search`). The caller adds `MATCH` and orders by
+ * `search.rowid`.
+ */
+export function searchIndexedMessageSql(sql: SqlClient.SqlClient) {
+  return sql`FROM projection_message_search search
+      CROSS JOIN projection_thread_messages m ON m.rowid = search.rowid
+      ${searchVisibleMessageSql(sql)}`;
 }
 
 export const SearchHitRow = Schema.Struct({
@@ -84,9 +100,7 @@ export function makeCurrentProjectSearch(sql: SqlClient.SqlClient) {
         ) AS snippet,
         m.created_at AS "createdAt",
         bm25(projection_message_search) AS rank
-      FROM projection_message_search search
-      JOIN projection_thread_messages m ON m.rowid = search.rowid
-      ${searchVisibleMessageSql(sql)}
+      ${searchIndexedMessageSql(sql)}
         AND projection_message_search MATCH ${match}
         AND t.project_id = ${projectId}
       ORDER BY search.rowid DESC

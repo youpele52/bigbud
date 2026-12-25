@@ -43,14 +43,18 @@ export function conversationSearchQueryOptions(input: {
       currentProjectId ?? null,
     ] as const,
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam }): Promise<SearchConversationMessagesResult> =>
-      ensureNativeApi().orchestration.searchConversationMessages({
-        query: input.query,
-        limit: 30,
-        ...(pageParam === undefined ? {} : { cursor: pageParam }),
-        ...(currentThreadId === undefined ? {} : { currentThreadId }),
-        ...(currentProjectId === undefined ? {} : { currentProjectId }),
-      }),
+    // Typing on aborts the outdated search, so searches never queue up on the server.
+    queryFn: ({ pageParam, signal }): Promise<SearchConversationMessagesResult> =>
+      ensureNativeApi().orchestration.searchConversationMessages(
+        {
+          query: input.query,
+          limit: 30,
+          ...(pageParam === undefined ? {} : { cursor: pageParam }),
+          ...(currentThreadId === undefined ? {} : { currentThreadId }),
+          ...(currentProjectId === undefined ? {} : { currentProjectId }),
+        },
+        { signal },
+      ),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled:
       input.enabled &&

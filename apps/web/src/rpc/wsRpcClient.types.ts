@@ -354,7 +354,8 @@ export interface WsRpcClient {
         typeof ORCHESTRATION_WS_METHODS.getStartupProjectCatalog
       >;
       readonly searchConversationMessages: RpcUnaryMethod<
-        typeof ORCHESTRATION_WS_METHODS.searchConversationMessages
+        typeof ORCHESTRATION_WS_METHODS.searchConversationMessages,
+        [options?: { readonly signal?: AbortSignal }]
       >;
       readonly getProjectThreadSummaries: RpcUnaryMethod<
         typeof ORCHESTRATION_WS_METHODS.getProjectThreadSummaries

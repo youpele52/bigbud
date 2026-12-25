@@ -19,8 +19,8 @@ import { rankSearchPage, searchPageCursor } from "./ProjectionCatalogQuery.searc
 import {
   makeCurrentProjectSearch,
   makeCurrentThreadSearch,
+  searchIndexedMessageSql,
   SearchHitRow,
-  searchVisibleMessageSql,
   toSearchHit,
 } from "./ProjectionCatalogQuery.search.scoped.ts";
 
@@ -76,9 +76,7 @@ export function makeSearchConversationMessages(
         ) AS snippet,
         m.created_at AS "createdAt",
         bm25(projection_message_search) AS rank
-      FROM projection_message_search search
-      JOIN projection_thread_messages m ON m.rowid = search.rowid
-      ${searchVisibleMessageSql(sql)}
+      ${searchIndexedMessageSql(sql)}
         AND projection_message_search MATCH ${match}
         AND (${cursor} IS NULL OR search.rowid < ${cursor})
       ORDER BY search.rowid DESC
