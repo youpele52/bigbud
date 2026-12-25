@@ -6,6 +6,7 @@ import { useCommandPaletteStore } from "~/stores/ui";
 
 import {
   classifyEscapeStopKey,
+  ESCAPE_STOP_HOLD_MS,
   ESCAPE_STOP_WINDOW_MS,
   isEscapeLayerOpen,
   isFocusInEscapeSurface,
@@ -27,7 +28,8 @@ function ownsEscapePress(anchor: HTMLElement | null): boolean {
 }
 
 /**
- * Pressing Escape twice stops the thread via `onStop` while `enabled` (the Stop button is shown).
+ * Pressing Escape twice calls `onStop` while `enabled`. With `holdToStop`, keeping one counted
+ * press down does the same.
  *
  * The listener only observes: it never prevents or stops Escape, so single presses keep their
  * existing meaning. A press counts only if it reaches the window unconsumed. That is checked after
@@ -38,8 +40,9 @@ export function useComposerEscapeStop(input: {
   readonly enabled: boolean;
   readonly anchorRef: RefObject<HTMLElement | null>;
   readonly onStop: () => void;
+  readonly holdToStop?: boolean;
 }): { readonly hintVisible: boolean } {
-  const { anchorRef, enabled, onStop } = input;
+  const { anchorRef, enabled, holdToStop = false, onStop } = input;
   const onStopRef = useRef(onStop);
   const [hintVisible, setHintVisible] = useState(false);
 
@@ -51,7 +54,9 @@ export function useComposerEscapeStop(input: {
     if (!enabled) return;
     let armedAt: number | null = null;
     let lastResetAt: number | null = null;
+    let releasedAt: number | null = null;
     let hintTimer: number | undefined;
+    let holdTimer: number | undefined;
     const pendingTimers = new Set<number>();
     const reachedWindow = new WeakSet<KeyboardEvent>();
 
@@ -61,6 +66,7 @@ export function useComposerEscapeStop(input: {
     };
     const disarm = () => {
       armedAt = null;
+      window.clearTimeout(holdTimer);
       hideHint();
     };
     const arm = (at: number) => {
@@ -78,10 +84,32 @@ export function useComposerEscapeStop(input: {
       hintTimer = window.setTimeout(hideHint, remaining);
       setHintVisible(true);
     };
+    const stop = () => {
+      disarm();
+      onStopRef.current();
+    };
+    const startHold = (at: number) => {
+      window.clearTimeout(holdTimer);
+      if (!holdToStop || (releasedAt !== null && releasedAt >= at)) return;
+      if (lastResetAt !== null && lastResetAt >= at) return;
+      holdTimer = window.setTimeout(
+        () => {
+          // One more turn lets a release queued behind a busy main thread cancel the hold.
+          holdTimer = window.setTimeout(() => {
+            if (ownsEscapePress(anchorRef.current)) stop();
+          }, 0);
+        },
+        Math.max(0, at + ESCAPE_STOP_HOLD_MS - performance.now()),
+      );
+    };
     // Other keys and pointer presses (e.g. clicking another thread) reset a pending first press.
     const reset = (at: number) => {
       lastResetAt = at;
       if (armedAt !== null) disarm();
+    };
+    const release = (at: number) => {
+      releasedAt = at;
+      window.clearTimeout(holdTimer);
     };
 
     const onKeyDownCapture = (event: KeyboardEvent) => {
@@ -101,11 +129,11 @@ export function useComposerEscapeStop(input: {
           return;
         }
         if (resolveEscapeStopPress({ armedAt, lastResetAt, now: at }) === "stop") {
-          disarm();
-          onStopRef.current();
+          stop();
           return;
         }
         arm(at);
+        startHold(at);
       }, 0);
       pendingTimers.add(timer);
     };
@@ -115,19 +143,29 @@ export function useComposerEscapeStop(input: {
     const onPointerDownCapture = (event: PointerEvent) => {
       reset(event.timeStamp);
     };
+    const onKeyUpCapture = (event: KeyboardEvent) => {
+      if (event.key === "Escape") release(event.timeStamp);
+    };
+    // The release goes to another window once this one loses focus.
+    const onBlur = (event: FocusEvent) => release(event.timeStamp);
 
     window.addEventListener("keydown", onKeyDownCapture, { capture: true });
     window.addEventListener("keydown", onKeyDownBubble);
     window.addEventListener("pointerdown", onPointerDownCapture, { capture: true });
+    window.addEventListener("keyup", onKeyUpCapture, { capture: true });
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDownCapture, { capture: true });
       window.removeEventListener("keydown", onKeyDownBubble);
       window.removeEventListener("pointerdown", onPointerDownCapture, { capture: true });
+      window.removeEventListener("keyup", onKeyUpCapture, { capture: true });
+      window.removeEventListener("blur", onBlur);
       for (const timer of pendingTimers) window.clearTimeout(timer);
       window.clearTimeout(hintTimer);
+      window.clearTimeout(holdTimer);
       setHintVisible(false);
     };
-  }, [anchorRef, enabled]);
+  }, [anchorRef, enabled, holdToStop]);
 
   return { hintVisible };
 }
