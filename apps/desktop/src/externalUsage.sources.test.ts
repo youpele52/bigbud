@@ -228,56 +228,61 @@ describe("bounded local provider source scanning", () => {
     expect(result.providers.find((item) => item.provider === "codex")?.status).toBe("partial");
   });
 
-  it("prioritizes recently modified Claude projects when traversal limits are reached", async () => {
-    await makeHome();
-    const projects = Path.join(tempHome!, ".claude", "projects");
-    const timestamp = new Date().toISOString();
-    const staleTime = new Date("2020-01-01T00:00:00.000Z");
-    for (let index = 0; index < 405; index += 1) {
-      const directory = Path.join(projects, `project-${String(index).padStart(3, "0")}`);
-      await FS.mkdir(directory, { recursive: true });
+  // Hundreds of real file writes: a busy disk needs more than the default 5 seconds.
+  it(
+    "prioritizes recently modified Claude projects when traversal limits are reached",
+    { timeout: 30_000 },
+    async () => {
+      await makeHome();
+      const projects = Path.join(tempHome!, ".claude", "projects");
+      const timestamp = new Date().toISOString();
+      const staleTime = new Date("2020-01-01T00:00:00.000Z");
+      for (let index = 0; index < 405; index += 1) {
+        const directory = Path.join(projects, `project-${String(index).padStart(3, "0")}`);
+        await FS.mkdir(directory, { recursive: true });
+        await FS.writeFile(
+          Path.join(directory, "session.jsonl"),
+          `${JSON.stringify({
+            type: "assistant",
+            timestamp,
+            requestId: `request-${index}`,
+            message: {
+              id: `message-${index}`,
+              model: "claude-model",
+              usage: { input_tokens: 1, output_tokens: 1 },
+            },
+          })}\n`,
+          "utf8",
+        );
+        await FS.utimes(directory, staleTime, staleTime);
+      }
+      const recentDirectory = Path.join(projects, "recent-project");
+      await FS.mkdir(recentDirectory, { recursive: true });
       await FS.writeFile(
-        Path.join(directory, "session.jsonl"),
+        Path.join(recentDirectory, "session.jsonl"),
         `${JSON.stringify({
           type: "assistant",
           timestamp,
-          requestId: `request-${index}`,
+          requestId: "recent-request",
           message: {
-            id: `message-${index}`,
+            id: "recent-message",
             model: "claude-model",
-            usage: { input_tokens: 1, output_tokens: 1 },
+            usage: { input_tokens: 2, output_tokens: 3 },
           },
         })}\n`,
         "utf8",
       );
-      await FS.utimes(directory, staleTime, staleTime);
-    }
-    const recentDirectory = Path.join(projects, "recent-project");
-    await FS.mkdir(recentDirectory, { recursive: true });
-    await FS.writeFile(
-      Path.join(recentDirectory, "session.jsonl"),
-      `${JSON.stringify({
-        type: "assistant",
-        timestamp,
-        requestId: "recent-request",
-        message: {
-          id: "recent-message",
-          model: "claude-model",
-          usage: { input_tokens: 2, output_tokens: 3 },
-        },
-      })}\n`,
-      "utf8",
-    );
-    const recentTime = new Date();
-    await FS.utimes(recentDirectory, recentTime, recentTime);
+      const recentTime = new Date();
+      await FS.utimes(recentDirectory, recentTime, recentTime);
 
-    const result = await readExternalUsageSources(tempHome!, () => true);
+      const result = await readExternalUsageSources(tempHome!, () => true);
 
-    expect(result.records.some((record) => record.id === "recent-message:recent-request")).toBe(
-      true,
-    );
-    expect(result.partial).toBe(true);
-  });
+      expect(result.records.some((record) => record.id === "recent-message:recent-request")).toBe(
+        true,
+      );
+      expect(result.partial).toBe(true);
+    },
+  );
 
   it("fails closed for a symlinked provider root", async () => {
     await makeHome();

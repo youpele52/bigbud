@@ -139,6 +139,30 @@ fn sigterm_removes_socket_and_refuses_new_admission() {
     assert!(UnixStream::connect(&rig.socket).is_err());
 }
 
+/// A launcher can hand its child a blocked mask; the signal must still arrive.
+#[test]
+fn sigterm_is_received_when_the_launcher_blocked_signals() {
+    // SAFETY: both sets are valid for writes, and the mask is this thread's own.
+    let previous = unsafe {
+        let mut all: libc::sigset_t = std::mem::zeroed();
+        let mut previous: libc::sigset_t = std::mem::zeroed();
+        libc::sigfillset(&mut all);
+        assert_eq!(
+            libc::pthread_sigmask(libc::SIG_SETMASK, &all, &mut previous),
+            0
+        );
+        previous
+    };
+    let mut rig = Rig::new("signal-blocked-mask", None);
+    // SAFETY: restores the set filled in above.
+    let restored =
+        unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, &previous, std::ptr::null_mut()) };
+    assert_eq!(restored, 0);
+    let (_terminal, _) = rig.connect();
+    send(&rig, libc::SIGTERM);
+    assert_eq!(wait_exit(&mut rig).code(), Some(143));
+}
+
 /// A newcomer during the drain may complete hello, but cannot create work.
 /// Returns how the late PTY create ended: a refusal code, or "closed".
 fn late_pty_create(rig: &Rig) -> String {

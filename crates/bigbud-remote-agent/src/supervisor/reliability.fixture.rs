@@ -4,6 +4,7 @@ use std::fs;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Child;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub(super) fn lib_test_filter(name: &str) -> String {
@@ -13,6 +14,10 @@ pub(super) fn lib_test_filter(name: &str) -> String {
     format!("{module}::{name}")
 }
 pub(super) fn temp_root(_label: &str) -> PathBuf {
+    // The macOS clock ticks in microseconds, so parallel tests can read the same
+    // time; sharing a root would share one supervisor socket and journal.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
     let suffix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
@@ -21,7 +26,7 @@ pub(super) fn temp_root(_label: &str) -> PathBuf {
     fs::canonicalize(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .unwrap()
         .join("target")
-        .join(format!("pty-{}-{suffix}", std::process::id()))
+        .join(format!("pty-{}-{suffix}-{sequence}", std::process::id()))
 }
 pub(super) fn wait_for_socket(socket: &Path) {
     for _ in 0..200 {

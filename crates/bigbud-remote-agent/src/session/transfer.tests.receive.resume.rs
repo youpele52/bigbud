@@ -49,7 +49,13 @@ fn receiver_checkpoints_only_bytes_that_have_been_fsynced() {
         })
     });
     let mut transferred = 0u64;
-    while let Ok(frame) = frames_rx.recv_timeout(Duration::from_millis(250)) {
+    // Silence means the sender ran out of credit, but only once the first
+    // checkpoint is due: before that, a busy machine can pause it for longer.
+    while let Ok(frame) = frames_rx.recv_timeout(if transferred < 8 * 1024 * 1024 {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_millis(250)
+    }) {
         let Some(Payload::TransferDelta(delta)) = frame.payload else {
             panic!("transfer delta")
         };
