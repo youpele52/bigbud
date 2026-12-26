@@ -7,6 +7,7 @@ import {
   canReplayFailure,
   checkPlaybackVoice,
   playbackError,
+  requireSummaryLease,
   type FailedSummary,
   showPlayback,
   playbackStateFor,
@@ -150,12 +151,6 @@ export class VoiceReadback {
     if (this.ready() && !this.active) await this.inventory.refresh(this.barrier);
   }
   sync() {
-    if (
-      this.view.useChatModelFallback !== false &&
-      this.settings.readback.useChatModelFallback === false &&
-      this.turn?.mode === "summary"
-    )
-      void this.stop();
     Object.assign(this.view, this.settings.readback);
     if (!this.ready()) void this.stop();
     else if (this.language !== this.state.preferences.language) {
@@ -232,7 +227,6 @@ export class VoiceReadback {
                 threadId: cmd.threadId,
                 turnId: cmd.turnId,
                 sessionEpoch: cmd.sessionEpoch,
-                useChatModelFallback: this.view.useChatModelFallback !== false,
               })
             : undefined,
       };
@@ -325,9 +319,9 @@ export class VoiceReadback {
     if (this.view.status === "paused") return;
     job.running = true;
     void this.play(job)
-      .catch(() => {
+      .catch((error: unknown) => {
         if (this.active !== job) return;
-        if (this.current(job)) this.failure = playbackError(this.view, job);
+        if (this.current(job)) this.failure = playbackError(this.view, job, error);
         void this.stop();
       })
       .finally(() => {
@@ -351,9 +345,8 @@ export class VoiceReadback {
     if (job.summary) {
       if (!job.input.text.trim() || Buffer.byteLength(job.input.text) > 32768)
         throw new Error("Summary unavailable");
-      const lease = await job.lease;
+      const lease = requireSummaryLease(await job.lease);
       if (!this.current(job)) return;
-      if (!lease) throw new Error("Summary unavailable");
       const text = await this.summarize(job.input.text, job.abort.signal, lease);
       if (!this.current(job)) return;
       job.input = { ...job.input, text };

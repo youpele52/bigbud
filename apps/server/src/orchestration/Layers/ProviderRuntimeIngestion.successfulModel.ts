@@ -5,12 +5,13 @@ import {
   type ProviderRuntimeEvent,
   type ProviderSession,
 } from "@bigbud/contracts";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Option } from "effect";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
 import {
   successfulRuntimeModel,
   SUCCESSFUL_GENERATION_MODEL_ACTIVITY,
 } from "../../git/Layers/InternalTextGeneration.success.ts";
+import { RecentSuccessfulModel } from "../../git/Services/RecentSuccessfulModel.ts";
 import { providerCommandId } from "./ProviderRuntimeIngestion.processor.runtime.command.ts";
 
 /** Keep success bookkeeping and tracing off the streaming-delta hot path. */
@@ -79,6 +80,13 @@ export function makeSuccessfulModelRecorder(engine: Pick<OrchestrationEngineShap
         : turnModels.get(key);
     turnModels.delete(key);
     if (event.payload.state !== "completed" || !model) return;
+    // Remote-host models may not exist locally, where internal text generation runs.
+    const target =
+      liveSession?.providerRuntimeExecutionTargetId ?? liveSession?.executionTargetId ?? "local";
+    if (liveSession && target === "local") {
+      const recent = yield* Effect.serviceOption(RecentSuccessfulModel);
+      if (Option.isSome(recent)) yield* recent.value.record(model);
+    }
     yield* engine
       .dispatch({
         type: "thread.activity.append",

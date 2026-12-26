@@ -1,4 +1,5 @@
 /** Structured text generation through the shared Claude CLI, including its CLIProxy harness. */
+import { makeGenerateDictationCleanup, makeGenerateSpokenSummary } from "./TextGeneration.voice.ts";
 import { Effect, Layer } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError, ThreadId } from "@bigbud/contracts";
@@ -230,6 +231,14 @@ const makeClaudeTextGeneration = Effect.gen(function* () {
           toolFree: true,
         }),
     }),
+    generateSpokenSummary: makeGenerateSpokenSummary("claudeAgent", ({ outputSchema, ...args }) =>
+      runClaudeJson({ ...args, outputSchemaJson: outputSchema, toolFree: true }),
+    ),
+    generateDictationCleanup: makeGenerateDictationCleanup(
+      "claudeAgent",
+      ({ outputSchema, ...args }) =>
+        runClaudeJson({ ...args, outputSchemaJson: outputSchema, toolFree: true }),
+    ),
   } satisfies TextGenerationShape;
 });
 

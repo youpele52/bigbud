@@ -1,14 +1,6 @@
 import { useCallback, useState } from "react";
-import {
-  ShieldIcon,
-  FolderOpenIcon,
-  CheckIcon,
-  XIcon,
-  RotateCcwIcon,
-  ArrowUpRightIcon,
-} from "lucide-react";
+import { ShieldIcon, FolderOpenIcon, RotateCcwIcon } from "lucide-react";
 import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/settings";
-import { OS_INDEX_COMMON_FOLDERS } from "@bigbud/shared/search/osIndexScopeFolders";
 import { updateServerSettings, useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { fileAccessServerPatch } from "../../hooks/useSettings.fileAccessMirror";
 import { probeFileAccessLevel } from "../../hooks/useSettings.fileAccessProbe";
@@ -17,6 +9,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsAnchorLink, useSettingsAnchorTarget } from "./settingsAnchor";
 import { SETTINGS_ANCHORS } from "./settingsAnchor.ids";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
 import { readNativeApi } from "../../rpc/nativeApi";
 
 const PERMISSION_LEVEL_OPTIONS = [
@@ -25,23 +18,11 @@ const PERMISSION_LEVEL_OPTIONS = [
   { value: "none" as const, label: "No access" },
 ] as const;
 
-// The same folders "Search this computer" uses at the common-folders level.
-const COMMON_FOLDERS = OS_INDEX_COMMON_FOLDERS.map((name) => ({ key: name, label: name }));
-
-function getFolderAccessMap(
-  permissionLevel: "none" | "common-folders" | "unrestricted",
-): Record<string, boolean> {
-  const hasCommonFolderAccess =
-    permissionLevel === "common-folders" || permissionLevel === "unrestricted";
-  return Object.fromEntries(COMMON_FOLDERS.map((folder) => [folder.key, hasCommonFolderAccess]));
-}
-
 export function FileAccessSettingsSection() {
   const settings = useSettings();
   const { updateSettings } = useUpdateSettings();
   const [isResetting, setIsResetting] = useState(false);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
-  const accessMap = getFolderAccessMap(settings.fileAccessPermissionLevel);
   const targeted = useSettingsAnchorTarget(SETTINGS_ANCHORS.fileAccessPermissionLevel);
 
   const handlePickDefaultChatFolder = useCallback(async () => {
@@ -70,15 +51,6 @@ export function FileAccessSettingsSection() {
     updateServerSettings(fileAccessServerPatch("none"));
     setIsResetting(false);
   }, [updateSettings]);
-
-  const handleOpenSystemSettings = useCallback(() => {
-    const api = readNativeApi();
-    if (api) {
-      void api.shell.openExternal(
-        "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
-      );
-    }
-  }, []);
 
   return (
     <SettingsSection title="File Access" icon={<ShieldIcon className="size-3" />}>
@@ -119,9 +91,14 @@ export function FileAccessSettingsSection() {
         description="Control which files and folders bigbud and its search can access on your system."
         status={
           <span>
-            Also sets which folders "Search this computer" covers. macOS asks for access when you
-            choose a level, not while you search.{" "}
-            <SettingsAnchorLink anchorId={SETTINGS_ANCHORS.searchThisComputer}>
+            Also sets which folders "Search this computer" covers.
+            {isMacDesktopApp()
+              ? " macOS asks for access when you choose a level, not while you search."
+              : null}{" "}
+            <SettingsAnchorLink
+              anchorId={SETTINGS_ANCHORS.searchThisComputer}
+              to="/settings/general"
+            >
               Go to Search this computer
             </SettingsAnchorLink>
           </span>
@@ -161,33 +138,6 @@ export function FileAccessSettingsSection() {
         }
       />
 
-      {settings.fileAccessPermissionLevel !== "none" && (
-        <SettingsRow
-          title="Folder access status"
-          description="Saved access scope for commonly used folders, for the AI and for search."
-        >
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {COMMON_FOLDERS.map((folder) => {
-              const hasAccess = accessMap[folder.key] ?? false;
-              return (
-                <div
-                  key={folder.key}
-                  className="flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1.5 text-xs"
-                >
-                  <FolderOpenIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="flex-1 truncate">{folder.label}</span>
-                  {hasAccess ? (
-                    <CheckIcon className="size-3.5 shrink-0 text-emerald-500" />
-                  ) : (
-                    <XIcon className="size-3.5 shrink-0 text-destructive" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </SettingsRow>
-      )}
-
       <SettingsRow
         title="Reset permissions"
         description="Clear the saved preference so bigbud asks you again before using expanded file access."
@@ -204,24 +154,6 @@ export function FileAccessSettingsSection() {
           </Button>
         }
       />
-
-      {/mac/i.test(navigator.platform) && (
-        <SettingsRow
-          title="System Settings"
-          description="Manage file access permissions in macOS System Settings."
-          control={
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-xs"
-              onClick={handleOpenSystemSettings}
-            >
-              Open
-              <ArrowUpRightIcon className="size-3" />
-            </Button>
-          }
-        />
-      )}
     </SettingsSection>
   );
 }

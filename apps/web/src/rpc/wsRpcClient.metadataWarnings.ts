@@ -2,13 +2,19 @@ import { METADATA_WARNING_WS_METHODS } from "@bigbud/contracts/server/metadataWa
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 
-import type { RpcUnaryMethod } from "./wsRpcClient.types";
+import type { RpcUnaryMethod, RpcUnaryNoArgMethod } from "./wsRpcClient.types";
 import type { WsTransport } from "./wsTransport";
 
 export interface MetadataWarningRpcMethods {
   readonly claimMetadataWarnings: RpcUnaryMethod<typeof METADATA_WARNING_WS_METHODS.claim>;
   readonly acknowledgeMetadataWarning: RpcUnaryMethod<
     typeof METADATA_WARNING_WS_METHODS.acknowledge
+  >;
+  readonly claimTextGenerationFallbacks: RpcUnaryNoArgMethod<
+    typeof METADATA_WARNING_WS_METHODS.claimFallbacks
+  >;
+  readonly getRecentSuccessfulModel: RpcUnaryNoArgMethod<
+    typeof METADATA_WARNING_WS_METHODS.recentModel
   >;
 }
 
@@ -22,6 +28,16 @@ export function createMetadataWarningRpcMethods(transport: WsTransport): Metadat
     acknowledgeMetadataWarning: (input) =>
       transport.request(
         (client) => client[METADATA_WARNING_WS_METHODS.acknowledge](input),
+        options,
+      ),
+    claimTextGenerationFallbacks: () =>
+      transport.request(
+        (client) => client[METADATA_WARNING_WS_METHODS.claimFallbacks](undefined),
+        options,
+      ),
+    getRecentSuccessfulModel: () =>
+      transport.request(
+        (client) => client[METADATA_WARNING_WS_METHODS.recentModel](undefined),
         options,
       ),
   };

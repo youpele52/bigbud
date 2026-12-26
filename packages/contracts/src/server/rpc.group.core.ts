@@ -137,6 +137,8 @@ export const WsRpcGroupCore = RpcGroup.make(
   WsServerDrainSshOwnerIdentifiedPanesRpc,
   Warnings.WsServerClaimMetadataWarningsRpc,
   Warnings.WsServerAcknowledgeMetadataWarningRpc,
+  Warnings.WsServerClaimTextGenerationFallbacksRpc,
+  Warnings.WsServerGetRecentSuccessfulModelRpc,
   WsWorktreeOperationsRpc,
   WsWorktreeRecoverRpc,
   WsWorktreeListRpc,

@@ -139,9 +139,7 @@ describe("ComposerMicButton local voice bridge", () => {
       preferences: { preferLive: true },
     });
     await view.getByText("Browse all 2 speech models").click();
-    await expect
-      .element(view.getByRole("button", { name: "Use this model" }).nth(1))
-      .toBeDisabled();
+    await expect.element(view.getByRole("button", { name: "Select Other" })).toBeDisabled();
     await view.rerender(
       <VoiceModelCatalog state={{ ...state, measuredRecommendation: "model-en" }} />,
     );

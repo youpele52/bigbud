@@ -14,6 +14,10 @@ import {
   successfulRuntimeModel,
 } from "../../git/Layers/InternalTextGeneration.success.ts";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
+import {
+  RecentSuccessfulModel,
+  type RecentSuccessfulModelShape,
+} from "../../git/Services/RecentSuccessfulModel.ts";
 
 const threadId = ThreadId.make("fixture");
 const turnId = TurnId.make("turn-1");
@@ -182,5 +186,32 @@ describe("successful internal generation model evidence", () => {
       model: "latest-success",
     });
     expect(lastSuccessfulThreadModel({ activities: [] })).toBeNull();
+  });
+  it.each([
+    ["a local session", session, true],
+    ["a remote-host session", { ...session, executionTargetId: "ssh:remote" }, false],
+    ["no live session", undefined, false],
+  ] as const)("records the recent model in any thread only for %s", async (_name, live, saved) => {
+    const dispatch = vi.fn(() => Effect.succeed({ sequence: 1 }));
+    const recorded: unknown[] = [];
+    const recent: RecentSuccessfulModelShape = {
+      get: Effect.succeed(null),
+      record: (selection) => Effect.sync(() => recorded.push(selection)),
+    };
+    const record = makeSuccessfulModelRecorder({ dispatch } as unknown as Pick<
+      OrchestrationEngineShape,
+      "dispatch"
+    >);
+    const run = (type: "turn.started" | "turn.completed", state?: string) =>
+      Effect.runPromise(
+        record(event(type, state), thread, live as ProviderSession | undefined).pipe(
+          Effect.provideService(RecentSuccessfulModel, recent),
+        ),
+      );
+    await run("turn.started");
+    await run("turn.completed", "failed");
+    await run("turn.started");
+    await run("turn.completed");
+    expect(recorded).toEqual(saved ? [thread.modelSelection] : []);
   });
 });

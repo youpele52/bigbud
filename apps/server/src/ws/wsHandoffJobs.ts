@@ -1,4 +1,8 @@
 import { Cause, Effect, FileSystem, Option } from "effect";
+import {
+  recentSuccessfulModel,
+  reportTextGenerationFallback,
+} from "../git/Layers/InternalTextGeneration.effective.ts";
 import { ChildProcessSpawner } from "effect/process";
 import {
   PROVIDER_KINDS,
@@ -98,6 +102,8 @@ export const makeServerHandoffJobs = Effect.gen(function* () {
         operation: "generateHandoff",
         preference: settings.textGenerationModelSelection,
         successful: lastSuccessfulThreadModel(thread),
+        recent: yield* recentSuccessfulModel,
+        onPreferenceFallback: reportTextGenerationFallback,
         generate: (selection) =>
           Effect.gen(function* () {
             const generationModel = yield* Effect.try({

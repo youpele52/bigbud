@@ -5,7 +5,6 @@ export const defaultReadback: ReadbackPreferences = {
   enabled: true,
   acknowledged: false,
   mode: DEFAULT_READBACK_MODE,
-  useChatModelFallback: true,
   voice: null,
   rate: 1,
   includeInlineCode: true,
@@ -13,6 +12,26 @@ export const defaultReadback: ReadbackPreferences = {
   includePaths: true,
   includeUrls: true,
 };
+
+/**
+ * Saved readback from `voice.json`. The release that made Summary the default also began
+ * writing `useChatModelFallback`, so only those files can hold an inherited Summary: they move
+ * to Full once. The key is no longer written, so the move never repeats.
+ */
+export function savedReadback(patch: unknown): ReadbackPreferences {
+  const { useChatModelFallback, ...saved } = parseReadbackPreferences(patch);
+  return {
+    ...defaultReadback,
+    ...saved,
+    ...(useChatModelFallback === undefined ? {} : { mode: "full" as const }),
+  };
+}
+
+/** Readback to persist: the deprecated key is accepted on input but never written. */
+export function persistedReadback(patch: unknown): ReadbackPreferences {
+  const { useChatModelFallback: _deprecated, ...next } = parseReadbackPreferences(patch);
+  return { ...defaultReadback, ...next };
+}
 
 export function parseReadbackPreferences(patch: unknown): Partial<ReadbackPreferences> {
   if (!patch || typeof patch !== "object" || Array.isArray(patch))

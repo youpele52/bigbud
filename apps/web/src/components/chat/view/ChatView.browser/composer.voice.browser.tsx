@@ -89,6 +89,17 @@ it.each(["main", "compact-chat"] as const)(
       await button("Resume assistant playback").click();
       expect(command).toHaveBeenCalledWith({ type: "readback-resume", job: "reply" });
       playback("speaking");
+      await userEvent.keyboard("{Escape}");
+      const hint = page.getByTestId("composer-escape-stop-hint");
+      await expect.element(hint).toBeVisible();
+      expect(hint.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        pill()!.getBoundingClientRect().top,
+      );
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() =>
+        expect(command).toHaveBeenCalledWith({ type: "readback-stop", job: "reply" }),
+      );
+      command.mockClear();
       await button("Stop assistant playback").click();
       expect(command).toHaveBeenCalledWith({ type: "readback-stop", job: "reply" });
       playback("idle");

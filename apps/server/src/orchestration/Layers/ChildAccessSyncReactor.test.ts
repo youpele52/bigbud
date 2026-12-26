@@ -143,6 +143,7 @@ describe("ChildAccessSyncReactor", () => {
         (activity) => activity.kind === "thread.access.sync-failed",
       );
       expect(warning?.payload).toMatchObject({ severity: "warning" });
+      expect(warning?.summary).toMatch(/^Permissions did not follow the parent \(Supervised\): /);
     });
   });
 
@@ -168,6 +169,7 @@ describe("ChildAccessSyncReactor", () => {
       const synced = child.activities.find((a) => a.kind === "thread.access.synced");
       expect(child.latestTurn?.turnId).toBe("turn-1");
       expect(synced?.turnId).toBe("turn-1");
+      expect(synced?.summary).toMatch(/^Permissions .* Supervised to match the parent$/);
     });
   });
 

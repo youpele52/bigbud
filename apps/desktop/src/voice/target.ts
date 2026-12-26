@@ -20,6 +20,14 @@ export function getVoiceTargetAvailability(
   return exists(targetPath) ? "automatic" : "copy";
 }
 
+/** Why nothing was pasted when no target could be captured. */
+export function missingTargetDelivery(availability: VoiceTargetAvailability) {
+  if (availability !== "copy") return "unavailable";
+  return process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)
+    ? "permission"
+    : "copy-only";
+}
+
 export function currentVoiceTargetAvailability(targetPath: string): VoiceTargetAvailability {
   if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
     return "copy";

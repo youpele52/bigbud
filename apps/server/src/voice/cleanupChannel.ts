@@ -1,14 +1,11 @@
-import { isPlainSummary } from "./summary.ts";
+import { isPlainSummary, voiceFailureReason } from "./summary.ts";
 import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
 import { Buffer } from "node:buffer";
 import { Effect, Layer } from "effect";
 import { ServerConfig } from "../startup/config.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
-import { ProviderRegistry } from "../provider/Services/ProviderRegistry.ts";
-import { bindVoiceDispatch } from "./summaryDispatch.ts";
-import { createSummaryGenerator } from "./summaryGenerate.ts";
-import { makeSummaryOriginResolver } from "./summaryOrigin.ts";
+import { makeVoiceTextGeneration } from "./voiceTextGeneration.ts";
 import { createVoiceCleanupAdapter } from "./cleanupAdapter.ts";
 
 const MAX_FRAME_BYTES = 256 * 1024;
@@ -101,8 +98,8 @@ function validateCandidates(
   return true;
 }
 
-function response(requestId: string, ok: boolean, value?: unknown): string {
-  const json = JSON.stringify({ requestId, ok, ...(ok ? { value } : {}) });
+function response(requestId: string, ok: boolean, value?: unknown, reason?: "no-model"): string {
+  const json = JSON.stringify({ requestId, ok, ...(ok ? { value } : reason ? { reason } : {}) });
   return Buffer.byteLength(json) <= MAX_RESPONSE_BYTES
     ? `${json}\n`
     : `${JSON.stringify({ requestId, ok: false })}\n`;
@@ -180,13 +177,12 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
       active.set(id, controller);
       try {
         const epoch = handlers.summaryEpoch();
-        const selected = await handlers.getDestination(controller.signal).catch(() => null);
-        if (
-          (!selected && !fallback) ||
-          controller.signal.aborted ||
-          epoch !== handlers.summaryEpoch()
-        )
+        // `undefined` is a failed lookup; `null` means no text generation model exists yet.
+        const selected = await handlers.getDestination(controller.signal).catch(() => undefined);
+        if (controller.signal.aborted || epoch !== handlers.summaryEpoch())
           return send(response(id, false));
+        if (!selected && !fallback)
+          return send(response(id, false, undefined, selected === null ? "no-model" : undefined));
         lease = {
           binding: request.binding,
           ticket: randomUUID(),
@@ -237,8 +233,10 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
         )
           send(response(id, false));
         else send(response(id, true, summary));
-      } catch {
-        send(response(id, false));
+      } catch (error) {
+        const current = !controller.signal.aborted && registered.epoch === handlers.summaryEpoch();
+        const reason = current ? voiceFailureReason(error) : undefined;
+        send(response(id, false, undefined, reason));
       } finally {
         summarizing = undefined;
         active.delete(id);
@@ -320,25 +318,13 @@ export const DesktopVoiceCleanupChannelLive = Layer.effectDiscard(
     }).pipe(Effect.catch(() => Effect.succeed(null)));
     if (!socket) return;
     const settings = yield* ServerSettingsService;
-    const registry = yield* ProviderRegistry;
-    const resolve = yield* makeSummaryOriginResolver;
-    const generate = createSummaryGenerator({
-      settings,
-      getProviders: () => Effect.runPromise(registry.getProviders),
-    });
-    const dispatch = bindVoiceDispatch(
-      settings,
-      resolve,
-      generate,
-      (selection, signal): Promise<string | null> => adapter.captureLocalSummary(selection, signal),
-    );
-    const adapter = createVoiceCleanupAdapter({ settings, fallback: dispatch.fallback });
+    const generation = yield* makeVoiceTextGeneration;
+    const adapter = createVoiceCleanupAdapter({ settings, generation });
     const close = serveCleanupChannel(socket, adapter);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         close();
         adapter.close();
-        dispatch.close();
       }),
     );
   }),

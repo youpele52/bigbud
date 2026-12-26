@@ -354,18 +354,17 @@ export function ChatViewChatBody({
               ) : null}
             </div>
 
-            {!retainedHistory ? (
-              <ChatViewMainComposer
-                isEmptyChat={timeline.isEmptyChat}
-                base={base}
-                composer={composer}
-                thread={thread}
-                runtime={runtime}
-                interactions={interactions}
-                onOpenOrchestra={onOpenOrchestra}
-                onOpenReplySource={handleOpenReplySource}
-              />
-            ) : null}
+            <ChatViewMainComposer
+              readOnly={Boolean(retainedHistory)}
+              isEmptyChat={timeline.isEmptyChat}
+              base={base}
+              composer={composer}
+              thread={thread}
+              runtime={runtime}
+              interactions={interactions}
+              onOpenOrchestra={onOpenOrchestra}
+              onOpenReplySource={handleOpenReplySource}
+            />
 
             <BranchToolbar
               threadId={base.activeThread!.id}

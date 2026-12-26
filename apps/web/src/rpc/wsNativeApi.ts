@@ -229,6 +229,8 @@ export function createWsNativeApiContext({
       drainSshOwnerIdentifiedPanes: rpcClient.server.drainSshOwnerIdentifiedPanes,
       claimMetadataWarnings: rpcClient.server.claimMetadataWarnings,
       acknowledgeMetadataWarning: rpcClient.server.acknowledgeMetadataWarning,
+      claimTextGenerationFallbacks: rpcClient.server.claimTextGenerationFallbacks,
+      getRecentSuccessfulModel: rpcClient.server.getRecentSuccessfulModel,
       startHandoffJob: rpcClient.server.startHandoffJob,
       getHandoffJob: rpcClient.server.getHandoffJob,
       getOpencodeV2ThreadToolsSetup: rpcClient.server.getOpencodeV2ThreadToolsSetup,

@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Layer, Path } from "effect";
+import { makeGenerateDictationCleanup, makeGenerateSpokenSummary } from "./TextGeneration.voice.ts";
 import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError } from "@bigbud/contracts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/shared/git";
@@ -196,6 +197,12 @@ const makeCodexTextGeneration = Effect.gen(function* () {
           outputSchemaJson: outputSchema,
         }),
     }),
+    generateSpokenSummary: makeGenerateSpokenSummary("codex", ({ outputSchema, ...args }) =>
+      runCodexJson({ ...args, outputSchemaJson: outputSchema, toolFree: true }),
+    ),
+    generateDictationCleanup: makeGenerateDictationCleanup("codex", ({ outputSchema, ...args }) =>
+      runCodexJson({ ...args, outputSchemaJson: outputSchema, toolFree: true }),
+    ),
   } satisfies TextGenerationShape;
 });
 

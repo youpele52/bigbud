@@ -106,12 +106,14 @@ export function ComputerUseDriverSettingsRow(props: {
             <details className="pt-1">
               <summary className="cursor-pointer text-xs text-muted-foreground">Details</summary>
               <dl className="mt-1 space-y-0.5 text-xs">
-                {computerUseDriverDetails(props.status).map(([label, value]) => (
-                  <div key={label} className="flex gap-1.5">
-                    <dt className="text-muted-foreground">{label}:</dt>
-                    <dd className="text-foreground">{value}</dd>
-                  </div>
-                ))}
+                {computerUseDriverDetails(props.status, props.permissions?.source).map(
+                  ([label, value]) => (
+                    <div key={label} className="flex gap-1.5">
+                      <dt className="text-muted-foreground">{label}:</dt>
+                      <dd className="text-foreground">{value}</dd>
+                    </div>
+                  ),
+                )}
               </dl>
             </details>
           ) : null}

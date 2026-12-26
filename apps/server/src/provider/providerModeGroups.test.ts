@@ -30,6 +30,36 @@ describe("provider mode seeds", () => {
     }
   });
 
+  it("names permission lists Permissions and keeps Mode for how the agent works", () => {
+    const headings: Record<ProviderKind, ReadonlyArray<string>> = {
+      antigravity: ["Mode", "Permissions"],
+      // One published group; `separatePlan` makes clients show it as Mode + Permissions.
+      claudeAgent: ["Permissions"],
+      cliProxy: ["Permissions"],
+      codex: ["Mode", "Permissions"],
+      copilot: ["Mode", "Permissions"],
+      cursor: ["Mode", "Permissions"],
+      devin: ["Mode", "Permissions"],
+      muse: ["Permissions"],
+      ohMyPi: ["Mode", "Permissions"],
+      opencode: ["Permissions"],
+      // A live agent list adds Mode (`providerModeDiscovery.test.ts`).
+      opencodeV2: ["Permissions"],
+      pi: ["Permissions"],
+    };
+    for (const provider of PROVIDER_KINDS) {
+      const groups = seedProviderModeGroups(provider);
+      expect(
+        groups.map((group) => group.label),
+        provider,
+      ).toEqual(headings[provider]);
+      expect(
+        groups.filter((group) => group.separatePlan).map((group) => group.id),
+        provider,
+      ).toEqual(provider === "claudeAgent" || provider === "cliProxy" ? ["mode"] : []);
+    }
+  });
+
   it("round-trips every legacy combination the provider lists", () => {
     for (const provider of PROVIDER_KINDS) {
       const groups = seedProviderModeGroups(provider);

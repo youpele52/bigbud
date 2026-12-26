@@ -21,6 +21,12 @@ vi.mock("../../hooks/useSettings", () => ({
   persistServerSettings: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: () => ({ hash: "" }),
+  useNavigate: () => vi.fn(),
+}));
+
 import { BrowserSettingsSection } from "./BrowserSettingsSection";
 import { GeneralSettingsPanel } from "./GeneralSettingsPanel";
 import { TerminalSettingsPanel } from "./TerminalSettingsPanel";
@@ -71,6 +77,7 @@ describe("GeneralSettingsPanel terminal group", () => {
       "General",
       "Threads",
       "Inyosira",
+      expect.stringContaining("Search"),
       "Browser",
       expect.stringContaining("Learning projects"),
     ]);

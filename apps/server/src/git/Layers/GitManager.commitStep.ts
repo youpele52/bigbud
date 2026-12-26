@@ -7,6 +7,7 @@
  *
  * @module GitManager.commitStep
  */
+import { NO_TEXT_GENERATION_MODEL } from "./InternalTextGeneration.effective.ts";
 import { Effect } from "effect";
 
 import type { ModelSelection } from "@bigbud/contracts";
@@ -79,10 +80,7 @@ export function makeCommitStep(
       });
 
       if (!input.modelSelection) {
-        return yield* gitManagerError(
-          "generateCommitMessage",
-          "Choose a text-generation model in settings to generate Git text without a thread.",
-        );
+        return yield* gitManagerError("generateCommitMessage", NO_TEXT_GENERATION_MODEL);
       }
       const generated = yield* textGeneration
         .generateCommitMessage({

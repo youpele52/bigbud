@@ -2,6 +2,7 @@ import type { MetadataGenerationWarning } from "@bigbud/contracts/orchestration/
 import {
   METADATA_WARNING_CLAIM_MS,
   type MetadataWarningsNativeApi,
+  type TextGenerationFallbackNotice,
 } from "@bigbud/contracts/server/metadataWarnings.ts";
 
 /** Delivery retries only; this object has no capability to create or retry generation jobs. */
@@ -10,7 +11,7 @@ export function createMetadataWarningDelivery(clientId: string) {
   let polling = false;
   return {
     async poll(
-      api: MetadataWarningsNativeApi,
+      api: Pick<MetadataWarningsNativeApi, "claimMetadataWarnings" | "acknowledgeMetadataWarning">,
       show: (warning: MetadataGenerationWarning) => void,
       isActive: () => boolean,
     ): Promise<void> {
@@ -79,5 +80,21 @@ export function metadataWarningToast(
         ? { children: "Rename", onClick: renameThread }
         : undefined
       : { children: "Review AI settings", onClick: openSettings },
+  };
+}
+
+/** The set model failed and bigbud used another one; the setting is left as it is. */
+export function textGenerationFallbackToast(
+  notice: TextGenerationFallbackNotice,
+  openSettings: () => void,
+) {
+  return {
+    id: notice.id,
+    type: "warning" as const,
+    title: "Your text generation model isn't working",
+    description: `${notice.failed.model} failed, so bigbud used ${notice.used.model} instead. Update your text generation model in Settings → AI.`,
+    timeout: 0,
+    data: { hideCopyButton: true },
+    actionProps: { children: "Update model", onClick: openSettings },
   };
 }

@@ -1,4 +1,5 @@
 import type {
+  DesktopComputerUsePermissionSource,
   DesktopComputerUseReasonCode,
   DesktopComputerUseRuntimeStatus,
 } from "@bigbud/contracts";
@@ -54,6 +55,7 @@ export const COMPUTER_USE_TONE_CLASS: Record<ComputerUseDriverTone, string> = {
 /** Technical details for the collapsed section; never paths or raw errors. */
 export function computerUseDriverDetails(
   status: DesktopComputerUseRuntimeStatus,
+  permissionSource?: DesktopComputerUsePermissionSource,
 ): ReadonlyArray<readonly [string, string]> {
   return [
     ["Selected version", status.version ?? "unknown"],
@@ -68,5 +70,11 @@ export function computerUseDriverDetails(
         : "missing",
     ],
     ["Health", status.healthSummary ?? "not checked"],
+    ...(permissionSource?.attribution
+      ? [["Permission attribution", permissionSource.attribution] as const]
+      : []),
+    ...(permissionSource?.hostBundleId
+      ? [["Host bundle", permissionSource.hostBundleId] as const]
+      : []),
   ];
 }

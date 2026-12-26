@@ -1,22 +1,18 @@
-import { CheckIcon, CopyIcon } from "lucide-react";
 import {
   Children,
   isValidElement,
   useCallback,
   memo,
-  useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
   type MouseEvent,
 } from "react";
-import type { Components } from "react-markdown";
+import type { Components, Options } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { copyTextToClipboard } from "~/lib/clipboard/copyText";
 import { cn } from "~/lib/utils";
 
 import { resolveDiffThemeName } from "../../lib/diffRendering";
@@ -32,6 +28,7 @@ import { openChatFileTarget } from "../chat/common/chatFileTargets";
 import { useFileOpenTarget } from "../files/fileOpenTarget.context";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { MarkdownCodeBlock } from "./BaseMarkdown.codeBlock";
 import { createSourcePositionPlugin, sourcePositionProps } from "./BaseMarkdown.sourcePositions";
 import { scrollMarkdownFragment } from "./BaseMarkdown.fragments";
 import { MarkdownTable } from "./MarkdownTable";
@@ -39,6 +36,13 @@ import { MarkdownTable } from "./MarkdownTable";
 export interface MarkdownAnchorClick {
   href: string;
   workspaceRoot: string | undefined;
+}
+
+/** Extra parsing and rendering for one surface. Keep the object stable between renders. */
+export interface MarkdownExtension {
+  remarkPlugins: NonNullable<Options["remarkPlugins"]>;
+  rehypePlugins: NonNullable<Options["rehypePlugins"]>;
+  components: Components;
 }
 
 interface BaseMarkdownProps {
@@ -56,6 +60,7 @@ interface BaseMarkdownProps {
     y: number;
   }) => void;
   onAnchorClick?: ((input: MarkdownAnchorClick) => void) | undefined;
+  extension?: MarkdownExtension | undefined;
 }
 
 const CODE_FENCE_LANGUAGE_REGEX = /(?:^|\s)language-([^\s]+)/;
@@ -102,60 +107,6 @@ function extractCodeBlock(
   };
 }
 
-function MarkdownCodeBlock({
-  code,
-  children,
-  sourceProps,
-}: {
-  code: string;
-  children: ReactNode;
-  sourceProps: Record<string, number | string>;
-}) {
-  const [copied, setCopied] = useState(false);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const handleCopy = useCallback(() => {
-    const onSuccess = (): void => {
-      if (copiedTimerRef.current != null) {
-        clearTimeout(copiedTimerRef.current);
-      }
-      setCopied(true);
-      copiedTimerRef.current = setTimeout(() => {
-        setCopied(false);
-        copiedTimerRef.current = null;
-      }, 1200);
-    };
-
-    void copyTextToClipboard(code)
-      .then(onSuccess)
-      .catch(() => undefined);
-  }, [code]);
-
-  useEffect(
-    () => () => {
-      if (copiedTimerRef.current != null) {
-        clearTimeout(copiedTimerRef.current);
-        copiedTimerRef.current = null;
-      }
-    },
-    [],
-  );
-
-  return (
-    <div className="chat-markdown-codeblock leading-snug" {...sourceProps}>
-      <button
-        type="button"
-        className="chat-markdown-copy-button"
-        onClick={handleCopy}
-        title={copied ? "Copied" : "Copy code"}
-        aria-label={copied ? "Copied" : "Copy code"}
-      >
-        {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
-      </button>
-      {children}
-    </div>
-  );
-}
-
 /**
  * Convert single newlines to CommonMark hard breaks (two trailing spaces).
  * Double newlines (paragraph breaks) are left untouched.
@@ -174,6 +125,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
   sourceLineMap,
   onFileContextMenu,
   onAnchorClick,
+  extension,
 }: BaseMarkdownProps) {
   const markdownRoot = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
@@ -353,10 +305,12 @@ export const BaseMarkdown = memo(function BaseMarkdown({
       td({ node: _node, children, ...props }) {
         return <TableCell {...props}>{children}</TableCell>;
       },
+      ...extension?.components,
     }),
     [
       cwd,
       diffThemeName,
+      extension,
       fileOpenTarget,
       isStreaming,
       onAnchorClick,
@@ -365,9 +319,16 @@ export const BaseMarkdown = memo(function BaseMarkdown({
     ],
   );
 
+  const remarkPlugins = useMemo(
+    () => [remarkGfm, ...(extension?.remarkPlugins ?? [])],
+    [extension],
+  );
   const rehypePlugins = useMemo(
-    () => (sourceLineMap ? [createSourcePositionPlugin(sourceLineMap)] : undefined),
-    [sourceLineMap],
+    () => [
+      ...(sourceLineMap ? [createSourcePositionPlugin(sourceLineMap)] : []),
+      ...(extension?.rehypePlugins ?? []),
+    ],
+    [extension, sourceLineMap],
   );
 
   return (
@@ -379,7 +340,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
       )}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
         components={markdownComponents}
         urlTransform={markdownUrlTransform}

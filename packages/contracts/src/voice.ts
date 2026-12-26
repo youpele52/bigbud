@@ -15,6 +15,11 @@ export interface ReadbackPreferences {
   enabled: boolean;
   acknowledged: boolean;
   mode: "full" | "summary";
+  /**
+   * @deprecated Ignored: voice always uses the text generation model chain. Accepted on load but
+   * no longer written; its presence marks a file from the Summary-default releases, which the
+   * desktop moves to Full once.
+   */
   useChatModelFallback?: boolean;
   voice: string | null;
   rate: number;

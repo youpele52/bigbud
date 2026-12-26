@@ -15,6 +15,39 @@ import {
 } from "./CodexTextGeneration.helpers.ts";
 import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
+/**
+ * Checked against Codex CLI 0.179.0; every flag and key exists since 0.150.0 and an unknown one
+ * fails the run instead of silently keeping a capability. Skips `$CODEX_HOME/config.toml` (MCP
+ * servers, plugins, profiles, notify, memories) while auth still comes from `CODEX_HOME`, and
+ * removes the shell, local image reading, ChatGPT apps, plugins, hooks, memories, image
+ * generation, web search and skill instructions. `-s read-only` still rejects `apply_patch`.
+ */
+export const CODEX_TOOL_FREE_ARGS = [
+  "--ignore-user-config",
+  "--disable",
+  "shell_tool",
+  "--disable",
+  "view_image",
+  "--disable",
+  "apps",
+  "--disable",
+  "plugins",
+  "--disable",
+  "hooks",
+  "--disable",
+  "memories",
+  "--disable",
+  "multi_agent",
+  "--disable",
+  "image_generation",
+  "--config",
+  'web_search="disabled"',
+  "--config",
+  "skills.include_instructions=false",
+  "--config",
+  "skills.bundled.enabled=false",
+] as const;
+
 export function makeCodexJsonRunner(
   fileSystem: FileSystem,
   commandSpawner: typeof ChildProcessSpawner.ChildProcessSpawner.Service,
@@ -29,6 +62,7 @@ export function makeCodexJsonRunner(
     cleanupPaths = [],
     modelSelection,
     metadataAttempt,
+    toolFree = false,
   }: {
     operation: CodexTextGenerationOperation;
     cwd: string;
@@ -38,6 +72,11 @@ export function makeCodexJsonRunner(
     cleanupPaths?: ReadonlyArray<string>;
     modelSelection: CodexModelSelection;
     metadataAttempt?: MetadataTextGenerationAttempt;
+    /**
+     * No shell, MCP servers, apps, plugins, hooks, web search or user config; the global
+     * `$CODEX_HOME/AGENTS.md` cannot be turned off for one run and is still sent when present.
+     */
+    toolFree?: boolean;
   }): Effect.fn.Return<S["Type"], TextGenerationError, S["DecodingServices"] | Scope.Scope> {
     const schemaPath = yield* writeTempFile(
       fileSystem,
@@ -68,6 +107,7 @@ export function makeCodexJsonRunner(
           "--skip-git-repo-check",
           "-s",
           "read-only",
+          ...(toolFree ? CODEX_TOOL_FREE_ARGS : []),
           "--model",
           modelSelection.model,
           "--config",

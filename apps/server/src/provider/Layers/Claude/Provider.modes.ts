@@ -1,12 +1,13 @@
 /**
- * Claude Code's native permission modes as one access-carrying Mode list.
+ * Claude Code's native permission modes as one access-carrying Permissions list.
  *
  * Verified in Phase 0 (CLI 2.1.353, SDK 0.3.352): `setPermissionMode` applies `default`,
  * `acceptEdits`, `plan` and `auto` in-session; `bypassPermissions` only works when the
  * session started with `allowDangerouslySkipPermissions`, which bigbud passes exactly
  * when the thread starts at Full access. `dontAsk` stays internal to isolated sessions.
  * The legacy mapping is the adapter's existing one (`resolveBasePermissionMode`), with
- * Plan as an overlay that remembers the option it sits on.
+ * Plan as an overlay that remembers the option it sits on. Clients show that overlay as a
+ * separate Mode list (`separatePlan`); stored selections keep the single `mode` entry.
  *
  * @module Claude/Provider.modes
  */
@@ -41,12 +42,13 @@ export function claudeModeGroup(): ServerProviderModeGroup {
   }
   return {
     id: "mode",
-    label: "Mode",
+    label: "Permissions",
     origin: "native",
     source: "seed",
     // The adapter declines reuse when bypass requires a fresh launch flag.
     apply: "in-session",
     carriesAccess: true,
+    separatePlan: true,
     options: [
       {
         ...option(

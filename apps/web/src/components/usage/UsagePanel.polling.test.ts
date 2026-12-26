@@ -1,42 +1,33 @@
+import { deferred } from "./Usage.polling.fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createUsagePanelPoller, USAGE_PANEL_REFRESH_MS } from "./UsagePanel.polling";
+import { createUsageSummaryPoller, USAGE_REFRESH_MS } from "./UsageSummary.polling";
 import { requestUsagePanelSummary } from "./UsagePanel.request";
 import type { ServerUsageSummaryResult } from "@bigbud/contracts/server/usage.ts";
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
 
 describe("Usage panel polling", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("requests immediately on open, refreshes every 60s, and stops when closed", async () => {
+  it("requests immediately on open, refreshes every five minutes, and stops when closed", async () => {
     const fetchSummary = vi.fn().mockResolvedValue("summary");
     const onSuccess = vi.fn();
-    const poller = createUsagePanelPoller({
+    const poller = createUsageSummaryPoller({
       fetchSummary,
       onSuccess,
       onStart: vi.fn(),
       onError: vi.fn(),
     });
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(2 * USAGE_REFRESH_MS);
     expect(fetchSummary).not.toHaveBeenCalled();
     poller.setEnabled(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(onSuccess).toHaveBeenCalledWith("summary");
-    await vi.advanceTimersByTimeAsync(USAGE_PANEL_REFRESH_MS - 1);
+    await vi.advanceTimersByTimeAsync(USAGE_REFRESH_MS - 1);
     expect(fetchSummary).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchSummary).toHaveBeenCalledTimes(2);
     poller.setEnabled(false);
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(2 * USAGE_REFRESH_MS);
     expect(fetchSummary).toHaveBeenCalledTimes(2);
     poller.setEnabled(true);
     expect(fetchSummary).toHaveBeenCalledTimes(3);
@@ -51,14 +42,14 @@ describe("Usage panel polling", () => {
       .mockReturnValueOnce(old.promise)
       .mockReturnValueOnce(current.promise);
     const onSuccess = vi.fn();
-    const poller = createUsagePanelPoller({
+    const poller = createUsageSummaryPoller({
       fetchSummary,
       onSuccess,
       onStart: vi.fn(),
       onError: vi.fn(),
     });
     poller.setEnabled(true);
-    await vi.advanceTimersByTimeAsync(180_000);
+    await vi.advanceTimersByTimeAsync(3 * USAGE_REFRESH_MS);
     expect(fetchSummary).toHaveBeenCalledTimes(1);
     poller.setEnabled(false);
     poller.setEnabled(true);
@@ -82,9 +73,9 @@ describe("Usage panel polling", () => {
       .mockResolvedValueOnce("retained")
       .mockReturnValueOnce(pending.promise)
       .mockRejectedValue(new Error("offline"));
-    const poller = createUsagePanelPoller({ fetchSummary, onSuccess, onStart: vi.fn(), onError });
+    const poller = createUsageSummaryPoller({ fetchSummary, onSuccess, onStart: vi.fn(), onError });
     poller.setEnabled(true);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(USAGE_REFRESH_MS);
     poller.setEnabled(false);
     pending.reject(new Error("old error"));
     await vi.advanceTimersByTimeAsync(0);
@@ -108,7 +99,7 @@ describe("Usage panel polling", () => {
       return {
         onSuccess,
         onError,
-        poller: createUsagePanelPoller({
+        poller: createUsageSummaryPoller({
           fetchSummary: (isCurrent) => requestUsagePanelSummary(server, isCurrent),
           onStart: vi.fn(),
           onSuccess,

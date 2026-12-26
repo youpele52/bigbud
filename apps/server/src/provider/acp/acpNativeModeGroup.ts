@@ -5,7 +5,7 @@
  * The published `legacySelection` is computed with the adapter's own alias mapping
  * (`resolveLegacyAcpModeId`) over the same mode list, so a thread without a native
  * selection lands on exactly the mode the adapter selects for it. The group carries no
- * access: bigbud's Access group still decides how permission prompts are answered.
+ * access: bigbud's Permissions group still decides how permission prompts are answered.
  *
  * @module acpNativeModeGroup
  */
@@ -79,7 +79,7 @@ export function acpPromptAccessGroup(): ServerProviderModeGroup {
         runtimeMode === "full-access" ? "full-access" : "ask";
   return {
     id: "access",
-    label: "Access",
+    label: "Permissions",
     origin: "bigbud",
     source: "seed",
     apply: "in-session",

@@ -1,5 +1,6 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import type { MetadataGenerationWarning } from "@bigbud/contracts/orchestration/orchestration.metadataGeneration.ts";
+import type { TextGenerationFallbackNotice } from "@bigbud/contracts/server/metadataWarnings.ts";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   add: vi.fn((_toast: TestToast) => "metadata-warning"),
   claim: vi.fn(async () => mocks.warnings),
   acknowledge: vi.fn(async () => true),
+  fallbacks: vi.fn(async (): Promise<TextGenerationFallbackNotice[]> => []),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
@@ -24,7 +26,11 @@ vi.mock("../rpc/wsConnectionState", () => ({
 }));
 vi.mock("../rpc/nativeApi", () => ({
   readNativeApi: () => ({
-    server: { claimMetadataWarnings: mocks.claim, acknowledgeMetadataWarning: mocks.acknowledge },
+    server: {
+      claimMetadataWarnings: mocks.claim,
+      acknowledgeMetadataWarning: mocks.acknowledge,
+      claimTextGenerationFallbacks: mocks.fallbacks,
+    },
   }),
 }));
 vi.mock("./ui/toast", () => ({ toastManager: { add: mocks.add } }));
@@ -39,6 +45,8 @@ afterEach(() => {
   mocks.add.mockClear();
   mocks.claim.mockClear();
   mocks.acknowledge.mockClear();
+  mocks.fallbacks.mockReset();
+  mocks.fallbacks.mockResolvedValue([]);
   document.body.innerHTML = "";
 });
 
@@ -110,3 +118,27 @@ it.each(["title", "summary"] as const)(
     expect(mocks.navigate).not.toHaveBeenCalled();
   },
 );
+
+it("asks the user to update a failing text generation model without changing it", async () => {
+  mocks.fallbacks.mockResolvedValueOnce([
+    {
+      id: "fallback-1",
+      failed: { provider: "codex", model: "gpt-6-luna" },
+      used: { provider: "claudeAgent", model: "claude-opus-5-5" },
+      createdAt: "2026-12-25T00:00:00.000Z",
+    },
+  ]);
+  await render(<MetadataWarningToastCoordinator />);
+  await vi.waitFor(() => expect(mocks.add).toHaveBeenCalledOnce());
+  const toast = mocks.add.mock.calls[0]![0];
+  expect(toast.type).toBe("warning");
+  expect(toast.title).toBe("Your text generation model isn't working");
+  expect(toast.description).toBe(
+    "gpt-6-luna failed, so bigbud used claude-opus-5-5 instead. Update your text generation model in Settings → AI.",
+  );
+  toast.actionProps?.onClick?.();
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+    to: "/settings/ai",
+    hash: "text-generation-model",
+  });
+});

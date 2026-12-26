@@ -1,13 +1,23 @@
 import type { OpencodeV2Client } from "./Client.ts";
 import { v2Request } from "./Client.ts";
+import { isV2DisposableSession, V2_DISPOSABLE_STALE_MS } from "./TextGeneration.disposable.ts";
 
-/** Unknown older auxiliary sessions retain capacity across backend restart; never adopt or delete them. */
+export interface V2TextGenerationInventory {
+  readonly retained: ReadonlyArray<string>;
+  /** Disposable sessions old enough that no request can still own them; safe to remove. */
+  readonly staleDisposable: ReadonlyArray<string>;
+}
+
+/** Unknown older auxiliary sessions retain capacity across backend restart; never adopt or delete
+ * them. Only stale disposable sessions are reported separately, for removal. */
 export async function retainedV2TextGenerationSessions(
   client: OpencodeV2Client,
   signal: AbortSignal,
-): Promise<ReadonlyArray<string>> {
+  now = Date.now(),
+): Promise<V2TextGenerationInventory> {
   let cursor: string | undefined;
   const retained = new Set<string>();
+  const staleDisposable = new Set<string>();
   const cursors = new Set<string>();
   for (let page = 0; page < 100; page++) {
     const listing = await v2Request(
@@ -30,8 +40,12 @@ export async function retainedV2TextGenerationSessions(
         session.metadata?.bigbud_provider === "opencodeV2" &&
         session.metadata.bigbud_workload === "text-generation"
       )
-        retained.add(session.id);
-    if (!listing.cursor.next) return [...retained];
+        (isV2DisposableSession(session) && now - session.time.created > V2_DISPOSABLE_STALE_MS
+          ? staleDisposable
+          : retained
+        ).add(session.id);
+    if (!listing.cursor.next)
+      return { retained: [...retained], staleDisposable: [...staleDisposable] };
     cursor = listing.cursor.next;
     if (cursors.has(cursor)) throw new Error("V2 auxiliary inventory cursor rejected.");
     cursors.add(cursor);

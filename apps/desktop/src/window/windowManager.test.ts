@@ -82,6 +82,7 @@ vi.mock("electron", () => {
       this.windowHandlers.set(event, handler);
     });
     once = vi.fn();
+    isDestroyed = vi.fn(() => false);
     show = vi.fn();
     setTitle = vi.fn();
     setBackgroundColor = vi.fn();

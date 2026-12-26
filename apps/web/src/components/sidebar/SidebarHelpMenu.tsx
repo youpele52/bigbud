@@ -1,17 +1,28 @@
 import {
   BookOpenIcon,
   CircleHelpIcon,
+  GaugeIcon,
   KeyboardIcon,
   MessageCircleIcon,
   NewspaperIcon,
   PlayIcon,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useSidebar } from "../ui/sidebar";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { openLinkFromClick } from "~/lib/openLink";
 import { openWhatsNewFromHelp } from "../whats-new/WhatsNewDialog.actions";
+import { SidebarHelpSubscriptionLimits } from "./SidebarHelpMenu.subscriptionLimits";
 
 const WHATS_NEW_URL = "https://bigbud.app/changelog/#whats-new";
 
@@ -49,6 +60,7 @@ const helpMenuItems = [
 ] as const;
 
 export function SidebarHelpMenu() {
+  const [limitsOpen, setLimitsOpen] = useState(false);
   const { isMobile, setOpenMobile } = useSidebar();
 
   return (
@@ -85,6 +97,20 @@ export function SidebarHelpMenu() {
             {index === 0 ? <MenuSeparator /> : null}
           </Fragment>
         ))}
+        <MenuSeparator />
+        <MenuSub open={limitsOpen} onOpenChange={setLimitsOpen}>
+          <MenuSubTrigger className="min-h-7 py-1 text-xs sm:text-xs">
+            <GaugeIcon className="size-3.5 text-muted-foreground/70" />
+            Subscription limits
+          </MenuSubTrigger>
+          <MenuSubPopup
+            align="end"
+            sideOffset={10}
+            className="w-80 max-w-[calc(100dvw-1rem)] [&>div]:max-h-[min(var(--available-height),calc(100dvh-1rem))]"
+          >
+            {limitsOpen ? <SidebarHelpSubscriptionLimits /> : null}
+          </MenuSubPopup>
+        </MenuSub>
       </MenuPopup>
     </Menu>
   );

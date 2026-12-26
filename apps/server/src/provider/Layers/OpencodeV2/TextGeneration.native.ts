@@ -8,6 +8,12 @@ import { logV2SettlementDiagnostic } from "./Runtime.settlement.log.ts";
 import { V2TextGenerationUncertain } from "./TextGeneration.errors.ts";
 import { makeV2TextGenerationAdmission } from "./TextGeneration.admission.ts";
 import type { V2SharedConnection } from "./SharedService.descriptor.ts";
+import {
+  removeV2DisposableSession,
+  runV2DisposableCleanup,
+  V2_DISPOSABLE_METADATA,
+  verifyStaleV2DisposableSession,
+} from "./TextGeneration.disposable.ts";
 
 export interface V2TextGenerationConnection {
   readonly client: OpencodeV2Client;
@@ -34,6 +40,8 @@ export function makeV2AuxiliaryTextGenerator(input: {
     readonly selection: OpencodeV2ModelSelection;
     readonly signal: AbortSignal;
     readonly beforeDispatch?: () => Promise<void>;
+    /** Interrupt and remove the owned session when the caller gives up, instead of retaining it. */
+    readonly disposable?: boolean;
   }): Promise<string> => {
     const { selection, signal } = request;
     signal.throwIfAborted();
@@ -43,6 +51,8 @@ export function makeV2AuxiliaryTextGenerator(input: {
     let mutationUncertain = false;
     let generationDispatched = false;
     let outputVerified = false;
+    let disposed = false;
+    let staleDisposable: ReadonlyArray<string> = [];
     let native: SessionInfo | undefined;
     const model: ModelRef = {
       providerID: selection.subProviderID,
@@ -57,6 +67,7 @@ export function makeV2AuxiliaryTextGenerator(input: {
       bigbud_workload: "text-generation",
       bigbud_issuer: issuer,
       bigbud_operation: request.operation,
+      ...(request.disposable ? { [V2_DISPOSABLE_METADATA]: "true" } : {}),
     };
     const current = () => {
       signal.throwIfAborted();
@@ -81,7 +92,7 @@ export function makeV2AuxiliaryTextGenerator(input: {
       connection = await input.connect(signal);
       current();
       const client = connection.client;
-      await admission.reconcile(connection, signal, id);
+      staleDisposable = await admission.reconcile(connection, signal, id);
       const available = await assertV2ModelAvailable(client, request.directory, model, signal);
       if (
         !available.capabilities.input.includes("text") ||
@@ -147,12 +158,26 @@ export function makeV2AuxiliaryTextGenerator(input: {
       outputVerified = true;
       return result.text;
     } catch (error) {
+      if (generationDispatched && !outputVerified && request.disposable && connection && native) {
+        const client = connection.client;
+        disposed = await runV2DisposableCleanup((cleanup) =>
+          removeV2DisposableSession({ client, sessionID: id, verify, signal: cleanup }),
+        ).then(
+          () => true,
+          () => false,
+        );
+        // Removed: nothing is retained, so the caller may treat this as an ordinary failure.
+        if (disposed) {
+          mutationUncertain = false;
+          throw error;
+        }
+      }
       if (generationDispatched && !outputVerified)
         // Native causes can retain private request data. Preserve typed delivery evidence, not the cause.
         throw new V2TextGenerationUncertain({ operation: request.operation, nativeSessionId: id });
       throw error;
     } finally {
-      if (connection && native && !mutationUncertain) {
+      if (connection && native && !mutationUncertain && !disposed) {
         try {
           current();
           verify(
@@ -174,13 +199,31 @@ export function makeV2AuxiliaryTextGenerator(input: {
           mutationUncertain = true;
         }
       }
+      if (connection && staleDisposable.length > 0) {
+        const { client, storageIdentity } = connection;
+        // Best effort: a failure leaves the session for the next sweep.
+        await runV2DisposableCleanup(async (cleanup) => {
+          for (const sessionID of staleDisposable)
+            await removeV2DisposableSession({
+              client,
+              sessionID,
+              verify: (session) =>
+                verifyStaleV2DisposableSession(
+                  session,
+                  storageIdentity,
+                  V2_TEXT_GENERATION_PERMISSIONS,
+                ),
+              signal: cleanup,
+            }).catch(() => undefined);
+        }).catch(() => undefined);
+      }
       // Borrowed client disposal cannot discard already verified output or authorize paid fallback.
       await connection?.close().catch(() => {
         logV2SettlementDiagnostic("V2 auxiliary client disposal unavailable", {
           operation: request.operation,
         });
       });
-      if (!mutationUncertain) reservation.release(outputVerified);
+      if (!mutationUncertain) reservation.release(outputVerified || disposed);
       else
         logV2SettlementDiagnostic("V2 auxiliary text-generation history/capacity retained", {
           operation: request.operation,

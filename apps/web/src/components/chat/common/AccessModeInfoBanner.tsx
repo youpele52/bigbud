@@ -88,14 +88,14 @@ export const AccessModeInfoBanner = memo(function AccessModeInfoBanner({
     <ChatBanner
       variant="default"
       role="status"
-      title={`Access: ${ACCESS_LABELS[runtimeMode]}`}
+      title={`Permissions: ${ACCESS_LABELS[runtimeMode]}`}
       description={
         <span className="text-foreground">
           {description} External-directory requests still ask.
           {!shared ? " Synthetic remote workspaces never gain native file or shell access." : null}
         </span>
       }
-      dismissLabel="Dismiss access information"
+      dismissLabel="Dismiss permissions information"
       onDismiss={dismiss}
     />
   );

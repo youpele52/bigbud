@@ -1,5 +1,6 @@
 import { type MessageId } from "@bigbud/contracts";
 
+import { ComposerReadAloudStop } from "../../composer/ComposerReadAloudStop";
 import { openSideChat } from "../../side-chat/sideChat.actions";
 import { SideChatHost } from "../../side-chat/SideChatHost";
 import { WorkspaceAccess } from "./WorkspaceAccess";
@@ -13,6 +14,7 @@ import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hook
 
 export function ChatViewMainComposer({
   isEmptyChat,
+  readOnly = false,
   ...props
 }: {
   base: ChatViewBaseState;
@@ -22,13 +24,21 @@ export function ChatViewMainComposer({
   thread: ChatViewThreadDerivedState;
   /** The empty-chat logo is centred above the composer and must not move when it collapses. */
   isEmptyChat: boolean;
+  /** Shows only history, for a reason the availability check does not know about. */
+  readOnly?: boolean;
   onOpenOrchestra: () => void;
   onOpenReplySource: (messageId: MessageId) => void;
 }) {
   const activeThread = props.base.activeThread;
   const available = useMainComposerAvailable(props.base);
-  if (!activeThread || !available) {
-    return null;
+  if (!activeThread) return null;
+  if (readOnly || !available) {
+    // Replies can still be read aloud here, so Escape must be able to stop them.
+    return (
+      <div className="px-5" data-chat-focus-scope="true" data-default-chat-focus-scope="true">
+        <ComposerReadAloudStop />
+      </div>
+    );
   }
 
   return (

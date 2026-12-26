@@ -1,3 +1,4 @@
+import type { ServerProvider } from "@bigbud/contracts/server/server.providers.ts";
 import type {
   ServerProviderExtraUsage,
   ServerProviderUsageLimits,
@@ -12,6 +13,22 @@ export const SUBSCRIPTION_PROVIDER_LABELS: Record<ServerProviderUsageLimits["sou
   "opencode-go-api": "OpenCode Go",
   "muse-msp": "Muse Code",
 };
+
+export function enabledSubscriptionLimits(providers: readonly ServerProvider[]) {
+  return providers.filter((provider) => provider.enabled).map((provider) => provider.usageLimits);
+}
+
+export function sortedSubscriptionLimits(
+  limits: ReadonlyArray<ServerProviderUsageLimits | undefined>,
+) {
+  return limits
+    .filter((limit) => limit !== undefined)
+    .toSorted((left, right) =>
+      SUBSCRIPTION_PROVIDER_LABELS[left.source].localeCompare(
+        SUBSCRIPTION_PROVIDER_LABELS[right.source],
+      ),
+    );
+}
 
 /** Provider snapshots store percent used; every allowance display uses its bounded complement. */
 export function remainingAllowancePercent(utilization: number): number {
@@ -28,7 +45,7 @@ export function formatAllowanceUsage(utilization: number): string {
   return `${formatAllowancePercent(100 - remaining)} used · ${formatAllowancePercent(remaining)} left`;
 }
 
-function formatAllowancePercent(value: number): string {
+export function formatAllowancePercent(value: number): string {
   return `${Math.round(value * 10) / 10}%`;
 }
 

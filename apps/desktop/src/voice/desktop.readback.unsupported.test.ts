@@ -38,13 +38,13 @@ it("tells the renderer when this platform has no text to speech runtime", async 
   const owner = { isFocused: () => true, isDestroyed: () => false } as WebContents;
   await handleReadback(
     owner,
-    { type: "readback-configure", preferences: { useChatModelFallback: false } },
+    { type: "readback-configure", preferences: { includeCode: true } },
     () => true,
     () => true,
     false,
   );
   // Preference updates merge into the same view and keep the flag.
-  expect(state.readback?.useChatModelFallback).toBe(false);
+  expect(state.readback?.includeCode).toBe(true);
   expect(state.readback?.packsUnsupported).toBe(true);
   playback.close();
 });

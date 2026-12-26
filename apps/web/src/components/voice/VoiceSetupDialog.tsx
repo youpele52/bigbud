@@ -12,6 +12,8 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { useVoiceStore } from "../../stores/voice/voice.store";
 import type { VoiceState } from "@bigbud/contracts/voice";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
+import { openSystemPermission } from "../../lib/systemPermissions";
 import { runVoiceCommand } from "./voiceCommands";
 import { VoiceModelCatalog } from "./VoiceModelCatalog";
 import { VoiceMicrophoneControl } from "./VoiceMicrophoneControl";
@@ -169,9 +171,13 @@ export function VoiceSetupDialog() {
                     size="xs"
                     variant="outline"
                     className="mt-2"
-                    onClick={() => void runVoiceCommand({ type: "accessibility" })}
+                    onClick={() =>
+                      void (isMacDesktopApp()
+                        ? openSystemPermission("accessibility")
+                        : runVoiceCommand({ type: "accessibility" }))
+                    }
                   >
-                    Check system access
+                    {isMacDesktopApp() ? "Open Accessibility settings" : "Check system access"}
                   </Button>
                 </div>
               ) : null}

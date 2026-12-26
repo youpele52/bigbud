@@ -5,7 +5,7 @@ import { seedProviderModeGroups } from "../../providerModeGroups.ts";
 import { claudeModeGroup, claudePermissionModeForTurn } from "./Provider.modes.ts";
 
 describe("Claude native modes", () => {
-  it("replaces bigbud's Access list with one native list", () => {
+  it("replaces bigbud's Permissions list with one native list", () => {
     for (const provider of ["claudeAgent", "cliProxy"] as const) {
       const groups = seedProviderModeGroups(provider);
       expect(groups.map((group) => group.id)).toEqual(["mode"]);

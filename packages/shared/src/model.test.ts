@@ -205,6 +205,16 @@ describe("resolveApiModelId", () => {
     ).toBe("claude-opus-4-6[1m]");
   });
 
+  it("never appends [1m] to the account default alias", () => {
+    expect(
+      resolveApiModelId({
+        provider: "claudeAgent",
+        model: "default",
+        options: { contextWindow: "1m" },
+      }),
+    ).toBe("default");
+  });
+
   it("returns the model as-is for 200k context window", () => {
     expect(
       resolveApiModelId({

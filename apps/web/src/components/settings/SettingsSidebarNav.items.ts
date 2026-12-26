@@ -64,11 +64,13 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   hash?: SettingsAnchorId;
   desktopOnly?: boolean;
   desktopCapability?: "maintenance" | "floatingAssistant" | "caller";
+  /** Only in the macOS desktop app. */
+  macOnly?: boolean;
   /** Extra search-only terms that are not part of the visible label. */
   keywords?: ReadonlyArray<string>;
 }> = [
   { label: "Theme", section: "Appearance", to: "/settings/appearance" },
-  { label: "Window material", section: "Appearance", to: "/settings/appearance" },
+  { label: "Window material", section: "Appearance", to: "/settings/appearance", macOnly: true },
   { label: "Time format", section: "Appearance", to: "/settings/appearance" },
   { label: "App icon", section: "Appearance", to: "/settings/appearance" },
   { label: "Seasonal icon", section: "Appearance", to: "/settings/appearance" },
@@ -174,9 +176,22 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Default chat folder", section: "AI", to: "/settings/ai" },
   { label: "Permission level", section: "AI", to: "/settings/ai" },
   { label: "Reset permissions", section: "AI", to: "/settings/ai" },
-  { label: "Search", section: "AI", to: "/settings/ai" },
-  { label: "Search this computer", section: "AI", to: "/settings/ai" },
-  { label: "Search connected remote backends", section: "AI", to: "/settings/ai" },
+  ...[
+    "macOS permissions",
+    "Accessibility",
+    "Screen Recording",
+    "Microphone",
+    "Full Disk Access",
+  ].map((label) => ({
+    label,
+    section: "AI",
+    to: "/settings/ai" as const,
+    hash: SETTINGS_ANCHORS.macPermissions,
+    macOnly: true,
+  })),
+  { label: "Search", section: "Search", to: "/settings/general" },
+  { label: "Search this computer", section: "Search", to: "/settings/general" },
+  { label: "Search connected remote backends", section: "Search", to: "/settings/general" },
   { label: "Voice", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Voice dictation", section: "Voice", to: "/settings/voice", desktopOnly: true },
   { label: "Speech models", section: "Voice", to: "/settings/voice", desktopOnly: true },

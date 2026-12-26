@@ -67,11 +67,11 @@ export const applyLiveProviderModes = Effect.fn("applyLiveProviderModes")(functi
   );
   if (Exit.isSuccess(result) && !result.value) {
     if (!pending) return false;
-    // Only bypass needs a launch flag. A reused session, isolated cursor or
+    // Only bypass needs a launch flag, also when Plan sits on top of it. A reused session, isolated cursor or
     // completed startup alone is not proof of the requested native mode.
     if (
       (provider === "claudeAgent" || provider === "cliProxy") &&
-      selection.mode?.option === "bypassPermissions" &&
+      (selection.mode?.base ?? selection.mode?.option) === "bypassPermissions" &&
       active.runtimeMode !== modes.runtimeMode &&
       !isIsolatedClaudeCursor(active.resumeCursor)
     ) {

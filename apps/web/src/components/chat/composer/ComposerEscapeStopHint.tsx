@@ -1,18 +1,22 @@
 import { cn } from "~/lib/utils";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "../../ui/solidSurface";
 
-const HINT_TEXT = "Press Esc again to stop";
-
 /**
  * Shown after the first Escape while the double-Escape stop is armed. The live region stays
- * mounted with the Stop button so screen readers announce the text when it appears; the visual
+ * mounted with the gesture so screen readers announce the text when it appears; the visual
  * bubble is hidden from assistive technology to avoid a duplicate announcement.
  */
-export function ComposerEscapeStopHint({ visible }: { readonly visible: boolean }) {
+export function ComposerEscapeStopHint({
+  visible,
+  text = "Press Esc again to stop",
+}: {
+  readonly visible: boolean;
+  readonly text?: string;
+}) {
   return (
     <>
       <span role="status" className="sr-only">
-        {visible ? HINT_TEXT : ""}
+        {visible ? text : ""}
       </span>
       {visible ? (
         <span
@@ -23,7 +27,7 @@ export function ComposerEscapeStopHint({ visible }: { readonly visible: boolean 
             SOLID_FLOATING_SURFACE_CLASS_NAME,
           )}
         >
-          {HINT_TEXT}
+          {text}
         </span>
       ) : null}
     </>

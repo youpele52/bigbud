@@ -132,8 +132,8 @@ describe("VoicePackSettings", () => {
         })}
       />,
     );
-    await expect.element(view.getByRole("button", { name: "Use Kitten Micro" })).toBeVisible();
-    await view.getByRole("button", { name: "Use Kitten Mini" }).click();
+    await expect.element(view.getByRole("button", { name: "Select Kitten Micro" })).toBeVisible();
+    await view.getByRole("button", { name: "Select Kitten Mini" }).click();
     expect(command).toHaveBeenLastCalledWith({
       type: "readback-configure",
       preferences: { voice: "neural:kitten-mini:0" },
@@ -194,9 +194,10 @@ describe("VoicePackSettings", () => {
     );
     await expect
       .element(view.getByRole("progressbar", { name: "Downloading Kokoro" }))
-      .toHaveAttribute("value", "1024");
+      .toHaveAttribute("aria-valuenow", "50");
+    await expect.element(view.getByText("1.00 KiB of 2.00 KiB")).toBeVisible();
     await view.getByText("Browse all 2 text to speech models").click();
-    await expect.element(view.getByRole("button", { name: "Remove Kitten" })).toBeDisabled();
+    await expect.element(view.getByRole("button", { name: "Delete Kitten" })).toBeDisabled();
     await view.getByRole("button", { name: "Cancel Kokoro download" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       type: "readback-pack-cancel",
@@ -207,16 +208,14 @@ describe("VoicePackSettings", () => {
   it("uses speaker zero and preserves a speaker already selected above", async () => {
     const view = await render(<VoicePackSettings state={state()} />);
     await view.getByText("Browse all 2 text to speech models").click();
-    await view.getByRole("button", { name: "Use Kitten" }).click();
+    await view.getByRole("button", { name: "Select Kitten" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       type: "readback-configure",
       preferences: { voice: "neural:kitten:0" },
     });
     await view.rerender(<VoicePackSettings state={state({ voice: "neural:kitten:1" })} />);
     await expect.element(view.getByText(/In use/)).toBeVisible();
-    await expect
-      .element(view.getByRole("button", { name: "Remove Kitten" }))
-      .not.toBeInTheDocument();
+    await expect.element(view.getByRole("button", { name: "Delete Kitten" })).toBeEnabled();
     expect(command).toHaveBeenCalledTimes(1);
     await view.getByRole("button", { name: "Deselect Kitten" }).click();
     expect(command).toHaveBeenLastCalledWith({
@@ -224,18 +223,18 @@ describe("VoicePackSettings", () => {
       preferences: { voice: null },
     });
     await view.rerender(<VoicePackSettings state={state()} />);
-    await view.getByRole("button", { name: "Use Kitten" }).click();
+    await view.getByRole("button", { name: "Select Kitten" }).click();
     expect(command).toHaveBeenLastCalledWith({
       type: "readback-configure",
       preferences: { voice: "neural:kitten:0" },
     });
   });
 
-  it("confirms removal of installed packs", async () => {
+  it("confirms deleting installed packs", async () => {
     vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const view = await render(<VoicePackSettings state={state()} />);
     await view.getByText("Browse all 2 text to speech models").click();
-    const remove = view.getByRole("button", { name: "Remove Kitten" });
+    const remove = view.getByRole("button", { name: "Delete Kitten" });
     await remove.click();
     expect(command).not.toHaveBeenCalled();
     await remove.click();
@@ -245,7 +244,29 @@ describe("VoicePackSettings", () => {
     });
   });
 
-  it("offers only removal for damaged files after switching away from the selected pack", async () => {
+  it("switches to the system voice before deleting the pack in use", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const view = await render(<VoicePackSettings state={state({ voice: "neural:kitten:1" })} />);
+    const remove = view.getByRole("button", { name: "Delete Kitten" });
+    await remove.click();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("in use now"));
+    await expect
+      .poll(() => command.mock.calls.map(([sent]) => sent))
+      .toEqual([
+        { type: "readback-configure", preferences: { voice: null } },
+        { type: "readback-pack-remove", pack: "kitten" },
+      ]);
+
+    command.mockClear();
+    command.mockRejectedValueOnce(new Error("Voice settings changed. Retry."));
+    await remove.click();
+    await expect.poll(() => command.mock.calls.length).toBe(1);
+    expect(command).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "readback-pack-remove" }),
+    );
+  });
+
+  it("never offers a damaged pack for download or selection", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const packs = [{ ...state().readback!.packs![0]!, damaged: true, partial: true }];
     const view = await render(
@@ -253,30 +274,29 @@ describe("VoicePackSettings", () => {
     );
     await expect.element(view.getByText(/Damaged pack/)).toBeVisible();
     await expect.element(view.getByRole("button", { name: "Deselect Kokoro" })).toBeVisible();
+    await expect.element(view.getByRole("button", { name: "Delete Kokoro" })).toBeEnabled();
     await expect
-      .element(view.getByRole("button", { name: /^(Remove|Download|Use) Kokoro/ }))
+      .element(view.getByRole("button", { name: /^(Download|Select) Kokoro/ }))
       .not.toBeInTheDocument();
     await view.rerender(<VoicePackSettings state={state({ packs })} />);
     await expect
       .element(view.getByRole("button", { name: "Download Kokoro" }))
       .not.toBeInTheDocument();
-    await view.getByRole("button", { name: "Remove Kokoro" }).click();
+    await view.getByRole("button", { name: "Delete Kokoro" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       type: "readback-pack-remove",
       pack: "kokoro",
     });
   });
 
-  it("allows resuming or removing a cancelled download without removing a selected pack", async () => {
+  it("allows resuming or deleting a cancelled download", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const packs = [{ ...state().readback!.packs![0]!, partial: true }];
     const view = await render(
       <VoicePackSettings state={state({ packs, voice: "neural:kokoro:1" })} />,
     );
     await expect.element(view.getByText(/Incomplete download/)).toBeVisible();
-    await expect
-      .element(view.getByRole("button", { name: "Remove Kokoro" }))
-      .not.toBeInTheDocument();
+    await expect.element(view.getByRole("button", { name: "Delete Kokoro" })).toBeEnabled();
     await view.rerender(<VoicePackSettings state={state({ packs })} />);
     await view.getByRole("button", { name: "Download Kokoro" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
@@ -289,11 +309,11 @@ describe("VoicePackSettings", () => {
       />,
     );
     await expect
-      .element(view.getByRole("button", { name: "Remove Kokoro" }))
+      .element(view.getByRole("button", { name: "Delete Kokoro" }))
       .not.toBeInTheDocument();
     await view.getByRole("button", { name: "Cancel Kokoro download" }).click();
     await view.rerender(<VoicePackSettings state={state({ packs })} />);
-    await view.getByRole("button", { name: "Remove Kokoro" }).click();
+    await view.getByRole("button", { name: "Delete Kokoro" }).click();
     expect(command).toHaveBeenLastCalledWith({ type: "readback-pack-remove", pack: "kokoro" });
   });
 
@@ -305,7 +325,7 @@ describe("VoicePackSettings", () => {
     );
     await expect.element(view.getByRole("alert")).toHaveTextContent("Not enough space");
     await view.getByText("Browse all 2 text to speech models").click();
-    for (const name of ["Download Kokoro", "Use Kitten", "Remove Kitten"]) {
+    for (const name of ["Download Kokoro", "Select Kitten", "Delete Kitten"]) {
       await expect.element(view.getByRole("button", { name })).toBeDisabled();
     }
     expect(command).not.toHaveBeenCalled();
@@ -317,7 +337,7 @@ describe("VoicePackSettings", () => {
       <VoicePackSettings state={state({ packs, runtimeRemovable: true })} />,
     );
     await expect
-      .element(view.getByRole("button", { name: "Remove Kokoro" }))
+      .element(view.getByRole("button", { name: "Delete Kokoro" }))
       .not.toBeInTheDocument();
     await view.getByRole("button", { name: "Download runtime for Kokoro" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({

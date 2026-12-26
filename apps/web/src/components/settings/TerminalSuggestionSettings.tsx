@@ -118,43 +118,44 @@ export function TerminalSuggestionSettings() {
   );
 }
 
-/** Off by default; needs a chosen text generation model whose provider is served. */
+/** Automatic recent chat model in place of an unset or unsupported text generation model. */
+const RECENT_CHAT_MODEL = "the model most recently successful in a chat";
+
+/** Off by default. Uses the text generation model, or the recent chat model like the server. */
 function AiCommandSuggestionsRow() {
   const aiOn = useSettings((settings) => settings.terminalCommandAiSuggestions);
   const selection = useSettings((settings) => settings.textGenerationModelSelection);
   const providers = useServerProviders();
   const { updateSettings } = useUpdateSettings();
-  const available = selection !== null && isTerminalCommandAiProvider(selection.provider);
-  const modelName = selection
+  const supported = selection !== null && isTerminalCommandAiProvider(selection.provider);
+  const setName = selection
     ? (getProviderModels(providers, selection.provider).find(
         (model) => model.slug === selection.model,
       )?.name ?? formatSlugAsDisplayName(selection.model))
-    : "your text generation model";
+    : null;
+  const modelName = supported && setName ? setName : RECENT_CHAT_MODEL;
   return (
     <SettingsRow
       title={AI_COMMAND_SUGGESTIONS_TITLE}
       description={describeAiCommandSuggestions(modelName)}
       searchTerms={["ai", "autocomplete", "ghost text", "model", "suggestion"]}
       status={
-        selection === null ? (
+        <span className="text-xs">
+          {selection === null
+            ? "Automatic"
+            : supported
+              ? `Uses ${setName}`
+              : `${setName} can't do this, so the recent chat model is used`}
+          {" · "}
           <SettingsAnchorLink anchorId={SETTINGS_ANCHORS.textGenerationModel}>
-            Choose a text generation model first
+            {supported ? "Change model" : "Choose a model"}
           </SettingsAnchorLink>
-        ) : (
-          <span className="text-xs">
-            {available ? `Uses ${modelName}` : "Not available with this provider"}
-            {" · "}
-            <SettingsAnchorLink anchorId={SETTINGS_ANCHORS.textGenerationModel}>
-              {available ? "Change model" : "Choose another model"}
-            </SettingsAnchorLink>
-          </span>
-        )
+        </span>
       }
       control={
         <Switch
           tone="success"
-          checked={aiOn && available}
-          disabled={!available}
+          checked={aiOn}
           onCheckedChange={(checked) =>
             updateSettings({ terminalCommandAiSuggestions: Boolean(checked) })
           }

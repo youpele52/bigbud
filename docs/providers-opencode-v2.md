@@ -26,11 +26,11 @@ Public catalog reads send no credentials, reject redirects, are bounded to 5 sec
 
 Before new history/model changes/prompt admission, bigbud rechecks the exact native model/variant. Unavailable selection fails before mutation without fallback. Accepted-request replay does not require current availability. Connect your provider in the native TUI; shared metadata refresh detects changes. Catalog/account metadata is not proof of successful billed execution.
 
-## Choosing an agent
+## Choosing a mode
 
-Open **More composer controls** and look under **Agent** for the primary agents available in your workspace. Choose Plan when available to plan your next change, or Build to work on it. Hidden agents and agents reserved for subtasks stay out of this list. The next prompt uses your choice after OpenCode confirms the switch.
+Open **More composer controls** and look under **Mode** for the primary agents available in your workspace. Choose Plan when available to plan your next change, or Build to work on it. Hidden agents and agents reserved for subtasks stay out of this list. The next prompt uses your choice after OpenCode confirms the switch.
 
-The separate **Access** menu controls which actions need your approval. A change here applies to this chat. Set the starting access for new OpenCode chats in **Settings → Providers → OpenCode**.
+The separate **Permissions** list controls which actions need your approval. A change here applies to this chat. Set the starting permissions for new OpenCode chats in **Settings → Providers → OpenCode**.
 
 ## Access and limitations
 

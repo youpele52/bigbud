@@ -1,6 +1,7 @@
 import { Duplex } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { serveCleanupChannel, type CleanupChannelHandlers } from "./cleanupChannel.ts";
+import { NoTextGenerationModelError } from "./summary.ts";
 
 function channelFixture(handlers: CleanupChannelHandlers) {
   const replies: string[] = [];
@@ -282,6 +283,67 @@ describe("private voice cleanup channel dispatch", () => {
     expect(requestSummary.mock.calls[0]![1].aborted).toBe(true);
     finish("Too late");
     await expect(fixture.reply()).resolves.toEqual({ requestId: "first", ok: false });
+    fixture.close();
+  });
+  it("forwards only the closed no-model reason for refused summaries", async () => {
+    const requestSummary = vi.fn<CleanupChannelHandlers["requestSummary"]>(async () => {
+      throw new NoTextGenerationModelError();
+    });
+    const fixture = channelFixture({
+      getDestination: async () => null,
+      requestCleanup: vi.fn(),
+      summaryEpoch: () => 1,
+      requestSummary,
+    });
+    const begin = { operation: "summary-begin", requestId: "begin", binding: "c".repeat(64) };
+    fixture.send(begin);
+    await expect(fixture.reply()).resolves.toEqual({
+      requestId: "begin",
+      ok: false,
+      reason: "no-model",
+    });
+    const fallback = { threadId: "thread", turnId: "turn", sessionEpoch: 5 };
+    const summarize = async (requestId: string) => {
+      fixture.send({ ...begin, fallback });
+      const { value: ticket } = await fixture.reply();
+      fixture.send({ operation: "summary", requestId, binding: begin.binding, ticket, text: "A." });
+      return fixture.reply();
+    };
+    await expect(summarize("route")).resolves.toEqual({
+      requestId: "route",
+      ok: false,
+      reason: "no-model",
+    });
+    requestSummary.mockRejectedValueOnce(new Error("provider body /private/path"));
+    await expect(summarize("other")).resolves.toEqual({ requestId: "other", ok: false });
+    fixture.close();
+  });
+  it("keeps failed probes and stale settings generic", async () => {
+    let epoch = 1;
+    const fixture = channelFixture({
+      getDestination: async () => {
+        throw new Error("Ollama stopped");
+      },
+      requestCleanup: vi.fn(),
+      summaryEpoch: () => epoch,
+      requestSummary: async () => {
+        epoch++;
+        throw new NoTextGenerationModelError();
+      },
+    });
+    const begin = { operation: "summary-begin", requestId: "begin", binding: "d".repeat(64) };
+    fixture.send(begin);
+    await expect(fixture.reply()).resolves.toEqual({ requestId: "begin", ok: false });
+    fixture.send({ ...begin, fallback: { threadId: "thread", turnId: "turn", sessionEpoch: 1 } });
+    const { value: ticket } = await fixture.reply();
+    fixture.send({
+      operation: "summary",
+      requestId: "s",
+      binding: begin.binding,
+      ticket,
+      text: "A.",
+    });
+    await expect(fixture.reply()).resolves.toEqual({ requestId: "s", ok: false });
     fixture.close();
   });
 });

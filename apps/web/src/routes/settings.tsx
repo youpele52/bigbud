@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { SETTINGS_NAV_ITEMS } from "../components/settings/SettingsSidebarNav.items";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import { SettingsHistoryButtons } from "../components/settings/SettingsHistoryButtons";
 import { SettingsSearch } from "../components/settings/SettingsSearch";
 import { SettingsSearchProvider } from "../components/settings/SettingsSearch.context";
 import {
@@ -14,7 +15,7 @@ import {
 import { SettingsPagePathProvider } from "../components/settings/settingsLastLocation.scroll";
 import { Button } from "../components/ui/button";
 import { SidebarInset, SidebarTrigger, useSidebar } from "../components/ui/sidebar";
-import { WINDOW_COLLAPSED_HEADER_INSET_CLASS } from "../components/layout/windowChrome";
+import { WINDOW_COLLAPSED_SETTINGS_HEADER_INSET_CLASS } from "../components/layout/windowChrome";
 import { cn } from "../lib/utils";
 import { isElectron } from "../config/env";
 
@@ -25,7 +26,7 @@ function SettingsContentLayout() {
     setRestoreSignal((value) => value + 1),
   );
   const location = useLocation();
-  const { open: sidebarOpen } = useSidebar();
+  const { open: sidebarOpen, isMobile } = useSidebar();
   const showRestoreDefaults = [
     "/settings/general",
     "/settings/appearance",
@@ -61,6 +62,7 @@ function SettingsContentLayout() {
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <SidebarTrigger className="size-7 shrink-0 md:hidden" />
+                <SettingsHistoryButtons />
                 <HeaderBreadcrumb parent="Settings" current={activeSectionLabel} />
               </div>
               <SettingsSearch query={searchQuery} onQueryChange={setSearchQuery} />
@@ -84,9 +86,9 @@ function SettingsContentLayout() {
         {isElectron && (
           <div className="drag-region grid h-[52px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-5">
             <div className="flex min-w-0 items-center gap-1.5">
-              {/* Keeps the title clear of the traffic lights and the sidebar toggle. */}
-              {!sidebarOpen && (
-                <div className={cn("shrink-0", WINDOW_COLLAPSED_HEADER_INSET_CLASS)} />
+              {/* Keeps the title clear of the traffic lights and the window controls. */}
+              {(!sidebarOpen || isMobile) && (
+                <div className={cn("shrink-0", WINDOW_COLLAPSED_SETTINGS_HEADER_INSET_CLASS)} />
               )}
               <HeaderBreadcrumb parent="Settings" current={activeSectionLabel} />
             </div>

@@ -10,6 +10,11 @@ import {
 
 import { updateServerSettings, useSettings } from "../../hooks/useSettings";
 import { useServerProviders } from "../../rpc/serverState";
+import {
+  applyModeOptionChange,
+  displayModeGroups,
+  displayModeSelection,
+} from "../chat/common/ComposerModeGroups.logic";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
 const USE_BIGBUD_DEFAULT = "__bigbud-default__";
@@ -27,7 +32,7 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
   const overrideEntries = useSettings(
     (settings) => settings.providerModeDefaults[props.provider] ?? null,
   );
-  const accessGroups = (groups ?? []).filter((group) => group.carriesAccess);
+  const accessGroups = displayModeGroups((groups ?? []).filter((group) => group.carriesAccess));
   if (!groups || accessGroups.length === 0) return null;
 
   const override = selectionFromDefaultEntries(overrideEntries);
@@ -51,57 +56,69 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
       return;
     }
     const current = resolved?.selection ?? {};
-    const next = { ...current, [group.id]: { option: value } };
+    const next = applyModeOptionChange(groups, current, group.id, value);
     updateServerSettings({
       providerModeDefaults: { [props.provider]: [...defaultEntriesFromSelection(next)] },
     });
   };
 
+  const shown = displayModeSelection(groups, resolved?.selection ?? {});
+
   return (
     <div className="border-t border-border/60 px-4 py-3 sm:px-5">
-      <span className="text-xs font-medium text-foreground">Default access for new chats</span>
+      <span className="text-xs font-medium text-foreground">Default permissions for new chats</span>
       <div className="mt-1.5 space-y-2">
         {accessGroups.map((group) => {
-          const selectedId = resolved?.selection[group.id]?.option;
+          const selectedId = shown[group.id]?.option;
+          // A separate Mode list shares its stored entry with Permissions: resetting it
+          // would also drop the saved permission, so only Permissions offers the reset.
+          const offersReset = groups.some((published) => published.id === group.id);
+          const showsOwnValue = hasOverride || !offersReset;
           const selectedLabel =
             group.options.find((option) => option.id === selectedId)?.label ?? selectedId;
           return (
-            <Select
-              key={group.id}
-              value={hasOverride ? (selectedId ?? USE_BIGBUD_DEFAULT) : USE_BIGBUD_DEFAULT}
-              onValueChange={(value) => {
-                if (typeof value === "string") save(group, value);
-              }}
-            >
-              <SelectTrigger
-                variant="muted-outline"
-                className="w-full sm:w-64"
-                aria-label={`${group.label} default for new chats`}
+            <div key={group.id}>
+              {accessGroups.length > 1 ? (
+                <span className="mb-1 block text-xs text-muted-foreground">{group.label}</span>
+              ) : null}
+              <Select
+                value={showsOwnValue ? (selectedId ?? USE_BIGBUD_DEFAULT) : USE_BIGBUD_DEFAULT}
+                onValueChange={(value) => {
+                  if (typeof value === "string") save(group, value);
+                }}
               >
-                <SelectValue>
-                  {hasOverride || nativeDefault
-                    ? selectedLabel
-                    : `Use bigbud default (${selectedLabel ?? "—"})`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="start" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value={USE_BIGBUD_DEFAULT}>
-                  {nativeDefault ? "Provider default" : "Use bigbud default"}
-                </SelectItem>
-                {group.options
-                  .filter((option) => !nativeDefault || option.id !== "native")
-                  .map((option) => (
-                    <SelectItem
-                      hideIndicator
-                      key={option.id}
-                      value={option.id}
-                      disabled={option.available === false}
-                    >
-                      {option.label}
+                <SelectTrigger
+                  variant="muted-outline"
+                  className="w-full sm:w-64"
+                  aria-label={`${group.label} default for new chats`}
+                >
+                  <SelectValue>
+                    {showsOwnValue || nativeDefault
+                      ? selectedLabel
+                      : `Use bigbud default (${selectedLabel ?? "—"})`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="start" alignItemWithTrigger={false}>
+                  {offersReset ? (
+                    <SelectItem hideIndicator value={USE_BIGBUD_DEFAULT}>
+                      {nativeDefault ? "Provider default" : "Use bigbud default"}
                     </SelectItem>
-                  ))}
-              </SelectPopup>
-            </Select>
+                  ) : null}
+                  {group.options
+                    .filter((option) => !nativeDefault || option.id !== "native")
+                    .map((option) => (
+                      <SelectItem
+                        hideIndicator
+                        key={option.id}
+                        value={option.id}
+                        disabled={option.available === false}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                </SelectPopup>
+              </Select>
+            </div>
           );
         })}
       </div>
@@ -122,7 +139,7 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
               ? "This provider’s lowest available access level allows more than your bigbud default."
               : resolved?.matchesDefault === false
                 ? "This provider can't run the bigbud default, so it starts at the closest level that allows less."
-                : "Changing access in a chat only affects that chat."}
+                : "Changing permissions in a chat only affects that chat."}
       </span>
     </div>
   );

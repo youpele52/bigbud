@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { RecentSuccessfulModel } from "../git/Services/RecentSuccessfulModel.ts";
 import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 
@@ -31,6 +32,21 @@ it.effect("fails closed without persistence for both delivery operations", () =>
       const error = yield* call.pipe(Effect.flip);
       assert.strictEqual(error.code, "unavailable");
     }
+  }),
+);
+
+it.effect("reports the automatic text generation model, or null without the service", () =>
+  Effect.gen(function* () {
+    const absent = yield* makeWsRpcMetadataWarningHandlers;
+    assert.isNull(yield* absent[methods.recentModel]());
+    const selection = { provider: "codex", model: "gpt-5.4" } as const;
+    const present = yield* makeWsRpcMetadataWarningHandlers.pipe(
+      Effect.provideService(RecentSuccessfulModel, {
+        get: Effect.succeed(selection),
+        record: () => Effect.void,
+      }),
+    );
+    assert.deepStrictEqual(yield* present[methods.recentModel](), selection);
   }),
 );
 

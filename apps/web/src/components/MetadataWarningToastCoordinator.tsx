@@ -9,6 +9,7 @@ import { useThreadRenameRequest } from "./sidebar/Sidebar.threadRenameRequest";
 import {
   createMetadataWarningDelivery,
   metadataWarningToast,
+  textGenerationFallbackToast,
 } from "./MetadataWarningToastCoordinator.logic";
 
 /** Global, not tied to the selected thread. Other windows can take over expired delivery claims. */
@@ -38,6 +39,19 @@ export function MetadataWarningToastCoordinator() {
           () => active,
         )
         // No raw provider or transport errors in toasts. Pending rows survive this failure.
+        .catch(() => {});
+      void api.server
+        .claimTextGenerationFallbacks()
+        .then((notices) => {
+          if (!active) return;
+          for (const notice of notices)
+            toastManager.add(
+              textGenerationFallbackToast(
+                notice,
+                () => void navigate({ to: "/settings/ai", hash: "text-generation-model" }),
+              ),
+            );
+        })
         .catch(() => {});
     };
     poll();

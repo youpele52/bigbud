@@ -97,3 +97,11 @@ it.each(["mascot", "floating assistant appearance", "matte black"])(
     );
   },
 );
+
+it.each(["window material", "macos permissions", "accessibility", "full disk access"])(
+  "finds %s only in the macOS app",
+  (query) => {
+    expect(getSettingsSearchResults(query, true)).toEqual([]);
+    expect(getSettingsSearchResults(query, true, true, true, true, true)).not.toEqual([]);
+  },
+);

@@ -42,7 +42,7 @@ export function useComposerAccessFollow(
       .catch((error) =>
         toastManager.add({
           type: "warning",
-          title: "Access did not follow the parent",
+          title: "Permissions did not follow the parent",
           description: error instanceof Error ? error.message : "Try again.",
         }),
       );

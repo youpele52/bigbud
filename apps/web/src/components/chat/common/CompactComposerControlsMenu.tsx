@@ -15,6 +15,8 @@ import { ComposerModeGroups } from "./ComposerModeGroups";
 import {
   applyModeOptionChange,
   displayedModeSelection,
+  displayModeGroups,
+  displayModeSelection,
   legacyChangeForSelection,
   partitionModeGroups,
 } from "./ComposerModeGroups.logic";
@@ -51,7 +53,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
   const { providerModeSelection, onProviderModeSelectionChange } = props;
   const onToggleInteractionMode = props.onToggleInteractionMode;
   const partitioned = useMemo(
-    () => (modeGroups ? partitionModeGroups(modeGroups) : null),
+    () => (modeGroups ? partitionModeGroups(displayModeGroups(modeGroups)) : null),
     [modeGroups],
   );
   const selection = useMemo(
@@ -60,6 +62,10 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
         ? displayedModeSelection(modeGroups, providerModeSelection, runtimeMode, interactionMode)
         : {},
     [modeGroups, providerModeSelection, runtimeMode, interactionMode],
+  );
+  const shownSelection = useMemo(
+    () => displayModeSelection(modeGroups ?? [], selection),
+    [modeGroups, selection],
   );
   const handleOptionChange = useCallback(
     (groupId: string, optionId: string) => {
@@ -119,7 +125,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           <>
             <ComposerModeGroups
               groups={partitioned.modeGroups}
-              selection={selection}
+              selection={shownSelection}
               onOptionChange={handleOptionChange}
             />
             <MenuDivider />
@@ -128,7 +134,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
         {partitioned ? (
           <ComposerModeGroups
             groups={partitioned.accessGroups}
-            selection={selection}
+            selection={shownSelection}
             onOptionChange={handleOptionChange}
           />
         ) : null}

@@ -6,6 +6,12 @@
  *
  * @module TextGeneration
  */
+import type {
+  DictationCleanupGenerationInput,
+  DictationCleanupGenerationResult,
+  SpokenSummaryGenerationInput,
+  SpokenSummaryGenerationResult,
+} from "./TextGeneration.voice.ts";
 import { Context } from "effect";
 import type { Effect } from "effect";
 import type { ChatAttachment, ModelSelection, ProviderKind } from "@bigbud/contracts";
@@ -35,6 +41,11 @@ export type TextGenerationProvider = ProviderKind;
  */
 export interface InternalTextGenerationContext {
   readonly successfulModelSelection?: ModelSelection | null;
+  /**
+   * Give up on a model that has not answered within this time and try the next candidate, so
+   * a hanging model cannot use the caller's whole budget. The last candidate is not capped.
+   */
+  readonly fallbackAfterMs?: number;
   /** Required metadata ownership is persisted by the router for its actual native candidate. */
   readonly beforeV2Dispatch?: (
     selection: ModelSelection,
@@ -224,6 +235,16 @@ export interface TextGenerationShape {
   readonly generateTerminalCommandSuggestion?: (
     input: TerminalCommandSuggestionGenerationInput,
   ) => Effect.Effect<TerminalCommandSuggestionGenerationResult, TextGenerationError>;
+
+  /** Summarize a completed reply for read-aloud. Optional: tool-free providers only. */
+  readonly generateSpokenSummary?: (
+    input: SpokenSummaryGenerationInput,
+  ) => Effect.Effect<SpokenSummaryGenerationResult, TextGenerationError>;
+
+  /** Pick accidental duplicate phrases to drop from dictation. Optional: tool-free providers only. */
+  readonly generateDictationCleanup?: (
+    input: DictationCleanupGenerationInput,
+  ) => Effect.Effect<DictationCleanupGenerationResult, TextGenerationError>;
 }
 
 /**

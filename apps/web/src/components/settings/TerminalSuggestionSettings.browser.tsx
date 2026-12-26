@@ -196,14 +196,22 @@ it("turns AI suggestions on for a served model and names it in the description",
   }
 });
 
-it("asks for a text generation model first and links to that setting", async () => {
+it("follows the recent chat model when no text generation model is set", async () => {
   mocks.settings.terminalCommandAiSuggestions = true;
   const screen = await mount();
   try {
     const toggle = page.getByRole("switch", { name: AI_COMMAND_SUGGESTIONS_TITLE });
-    await expect.element(toggle).toBeDisabled();
-    await expect.element(toggle).not.toBeChecked();
-    await page.getByRole("button", { name: "Choose a text generation model first" }).click();
+    await expect.element(toggle).toBeEnabled();
+    await expect.element(toggle).toBeChecked();
+    await expect.element(page.getByText("Automatic", { exact: false })).toBeVisible();
+    await expect
+      .element(
+        page.getByText("commands to the model most recently successful in a chat,", {
+          exact: false,
+        }),
+      )
+      .toBeVisible();
+    await page.getByRole("button", { name: "Choose a model" }).click();
     expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
       to: "/settings/ai",
       hash: "text-generation-model",
@@ -214,18 +222,24 @@ it("asks for a text generation model first and links to that setting", async () 
   }
 });
 
-it("is not available with a provider that is not used for terminal suggestions", async () => {
+it("uses the recent chat model when the set provider cannot suggest commands", async () => {
   mocks.settings.terminalCommandAiSuggestions = true;
   mocks.settings.textGenerationModelSelection = { provider: "opencodeV2", model: "big-pickle" };
   const screen = await mount();
   try {
     const toggle = page.getByRole("switch", { name: AI_COMMAND_SUGGESTIONS_TITLE });
-    await expect.element(toggle).toBeDisabled();
-    await expect.element(toggle).not.toBeChecked();
-    await expect.element(page.getByText("Not available with this provider")).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Choose another model" })).toBeVisible();
+    await expect.element(toggle).toBeEnabled();
+    await expect.element(toggle).toBeChecked();
     await expect
-      .element(page.getByText("your last 5 commands to Big Pickle,", { exact: false }))
+      .element(page.getByText("Big Pickle can't do this, so the recent chat model is used"))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Choose a model" })).toBeVisible();
+    await expect
+      .element(
+        page.getByText("commands to the model most recently successful in a chat,", {
+          exact: false,
+        }),
+      )
       .toBeVisible();
   } finally {
     await screen.unmount();
