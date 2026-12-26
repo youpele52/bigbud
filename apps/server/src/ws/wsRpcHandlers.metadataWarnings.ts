@@ -12,6 +12,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { observeRpcEffect } from "../observability/RpcInstrumentation.ts";
 import { makeMetadataWarnings } from "../persistence/Layers/ThreadMetadataGeneration.warnings.ts";
+import { RecentSuccessfulModel } from "../git/Services/RecentSuccessfulModel.ts";
+import { TextGenerationFallbackNotices } from "../git/Services/TextGenerationFallbackNotices.ts";
 
 const unavailable = Effect.fail(
   new MetadataWarningDeliveryError({
@@ -31,8 +33,23 @@ export const makeWsRpcMetadataWarningHandlers = Effect.gen(function* () {
   const warnings = Option.isSome(sql)
     ? yield* makeMetadataWarnings().pipe(Effect.provideService(SqlClient.SqlClient, sql.value))
     : null;
+  const notices = yield* Effect.serviceOption(TextGenerationFallbackNotices);
+  const recentModel = yield* Effect.serviceOption(RecentSuccessfulModel);
   const attributes = { "rpc.aggregate": "server" } as const;
   return {
+    [METADATA_WARNING_WS_METHODS.claimFallbacks]: () =>
+      observeRpcEffect(
+        METADATA_WARNING_WS_METHODS.claimFallbacks,
+        Option.isSome(notices) ? notices.value.claim : Effect.succeed([]),
+        attributes,
+      ),
+    // In-memory read only; never runs generation.
+    [METADATA_WARNING_WS_METHODS.recentModel]: () =>
+      observeRpcEffect(
+        METADATA_WARNING_WS_METHODS.recentModel,
+        Option.isSome(recentModel) ? recentModel.value.get : Effect.succeed(null),
+        attributes,
+      ),
     [METADATA_WARNING_WS_METHODS.claim]: (input: ClaimMetadataWarningsInput) =>
       observeRpcEffect(
         METADATA_WARNING_WS_METHODS.claim,

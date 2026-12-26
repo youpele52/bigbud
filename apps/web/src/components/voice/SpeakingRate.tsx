@@ -75,6 +75,7 @@ export function SpeakingRatePopover({ rate, job }: { rate: number; job: string }
         sideOffset={10}
         className="w-60 max-w-[calc(100vw-2rem)]"
         data-composer-voice-control
+        data-escape-layer="true"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <PopoverTitle className="text-sm font-medium">Speaking rate</PopoverTitle>

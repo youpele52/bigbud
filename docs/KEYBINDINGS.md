@@ -90,6 +90,8 @@ These keys are fixed and cannot be changed through `keybindings.json`.
 
 While the main chat, a side chat, or the compact assistant window shows its Stop button, pressing `Esc` twice within 500 ms stops the thread exactly like clicking Stop, including the confirmation when background subagents are running. A hint appears, and is announced to screen readers, after the first press. This gesture is built in and not configurable through `keybindings.json`; Automations composers and settings do not use it.
 
+While any open chat in the window is being read aloud, including while its reply loads, its spoken summary is prepared, or the reading is paused, the gesture stops the reading instead, and holding `Esc` for 500 ms does the same. The thread keeps running; once the reading has stopped, a new double `Esc` stops the thread. Holding `Esc` never stops a thread.
+
 It acts on the chat area that has focus, otherwise the main chat composer. A single `Esc` keeps its usual meaning: Escapes that close a menu, dialog, popup, toast, or editor, or that reach the terminal, an unrelated text field, or the browser panel's page, do not count. Auto-repeat is ignored; modified Escapes, Escapes during IME composition, any other key, and any click or tap reset the first press.
 
 ## Available commands

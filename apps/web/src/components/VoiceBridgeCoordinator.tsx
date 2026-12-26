@@ -7,8 +7,6 @@ import {
   setVoiceReadbackObserver,
   stopVoiceReadback,
 } from "./voice/voiceReadback";
-import { toastManager } from "./ui/toast";
-import { notifySummaryFallback } from "./voice/voiceReadback.notice";
 import { VoiceSetupDialog } from "./voice/VoiceSetupDialog";
 import { canOpenVoiceSettings, canUseLocalVoiceInRenderer } from "./voice/voiceAvailability";
 
@@ -58,28 +56,14 @@ export function VoiceBridgeCoordinator() {
         state.readback?.enabled &&
         state.readback.acknowledged,
       );
-    const disclose = () => {
-      const state = useVoiceStore.getState().state;
-      if (allowed(state) && document.hasFocus() && !document.hidden)
-        notifySummaryFallback(state?.readback, (notice) => toastManager.add(notice));
-    };
-    disclose();
-    window.addEventListener("focus", disclose);
     const unsubscribeState = useVoiceStore.subscribe((store, previousStore) => {
       const state = store.state;
       const previousState = previousStore.state;
-      if (
-        !allowed(previousState) ||
-        previousState?.readback?.mode !== state?.readback?.mode ||
-        previousState?.readback?.useChatModelFallback !== state?.readback?.useChatModelFallback
-      )
-        disclose();
       const startedDictation = state?.status !== "idle" && previousState?.status === "idle";
       if ((allowed(previousState) && !allowed(state)) || startedDictation) stopVoiceReadback();
     });
     return () => {
       unsubscribeState();
-      window.removeEventListener("focus", disclose);
       navigator.mediaDevices?.removeEventListener?.("devicechange", stopOnDeviceChange);
       window.removeEventListener("blur", stopWhenUnfocused);
       document.removeEventListener("visibilitychange", stopWhenUnfocused);

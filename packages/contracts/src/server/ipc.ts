@@ -11,10 +11,12 @@ import type {
 } from "./ipc.desktop";
 import type { DesktopCertificateChallengeBridge } from "./ipc.desktopCertificate";
 import type { DesktopCommandLineBridge } from "./ipc.desktopCommandLine";
+import type { DesktopMarkdownFormattingBridge } from "./ipc.desktopMarkdownFormatting";
 import type { DesktopComputerUseBridge } from "./ipc.desktopComputerUse";
 import type { DesktopSystemMonitorBridge } from "../system-monitor/types";
 import type { DesktopScreenshotBridge } from "./ipc.desktopScreenshot";
 import type { DesktopShellPathBridge } from "./ipc.desktopShellPath";
+import type { DesktopSystemPermissionsBridge } from "./ipc.desktopSystemPermissions";
 import type { DesktopRemoteBackendBridge } from "./ipc.desktopRemoteBackend";
 import type { DesktopExternalUsageBridge } from "./externalUsage";
 import type { TerminalRenderingPolicy } from "./ipc.terminal";
@@ -100,12 +102,14 @@ export interface DesktopTailscaleRemoteAccessStatus {
 export interface DesktopBridge
   extends
     DesktopCommandLineBridge,
+    DesktopMarkdownFormattingBridge,
     DesktopComputerUseBridge,
     DesktopCertificateChallengeBridge,
     DesktopScreenshotBridge,
     DesktopRemoteBackendBridge,
     DesktopShellPathBridge,
-    DesktopSystemMonitorBridge {
+    DesktopSystemMonitorBridge,
+    DesktopSystemPermissionsBridge {
   voice?: import("../voice.ts").VoiceBridge;
   externalUsage?: DesktopExternalUsageBridge;
   getWindowRole?: () => DesktopWindowRole | null;

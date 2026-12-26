@@ -18,6 +18,7 @@ import { UsageDefinitions } from "./UsagePage.definitions";
 import { fillUsageTimeline } from "./UsagePage.buckets.logic";
 import { applyUsageDisplayLabels } from "./UsagePage.labels";
 import { UsageOverviewCard } from "./UsageOverviewCard";
+import { enabledSubscriptionLimits } from "./UsageSubscriptionLimits.logic";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 import { UsageTokenUsageCard } from "./UsageTokenUsageCard";
 import { UsageAccountingFooter } from "./UsageAccountingFooter";
@@ -52,9 +53,7 @@ export function UsagePage() {
   const loading = providerMode ? external.loading : internalLoading;
   const error = providerMode ? external.error : internalError;
   const [breakdownView, setBreakdownView] = useState<UsageBreakdownView>("trend");
-  const subscriptionLimits = serverProviders
-    .filter((provider) => provider.enabled)
-    .map((provider) => provider.usageLimits);
+  const subscriptionLimits = enabledSubscriptionLimits(serverProviders);
   const displaySummary = useMemo(
     () => (sourceSummary ? applyUsageDisplayLabels(sourceSummary, serverProviders) : null),
     [serverProviders, sourceSummary],

@@ -2,7 +2,7 @@ import type { ServerUsageSummaryResult } from "@bigbud/contracts/server/usage.ts
 import { useEffect, useMemo, useState } from "react";
 
 import { readNativeApi } from "~/rpc/nativeApi";
-import { createUsagePanelPoller } from "./UsagePanel.polling";
+import { createUsageSummaryPoller, watchUsageVisibility } from "./UsageSummary.polling";
 import { requestUsagePanelSummary } from "./UsagePanel.request";
 
 export function useUsagePanelSummary(visible: boolean, enabled = true) {
@@ -15,7 +15,7 @@ export function useUsagePanelSummary(visible: boolean, enabled = true) {
   const poller = useMemo(
     () =>
       api
-        ? createUsagePanelPoller({
+        ? createUsageSummaryPoller({
             fetchSummary: (isCurrent) => requestUsagePanelSummary(api.server, isCurrent),
             onStart: () => setState((previous) => ({ ...previous, loading: true })),
             onSuccess: (summary) => setState({ summary, loading: false, error: null }),
@@ -32,15 +32,8 @@ export function useUsagePanelSummary(visible: boolean, enabled = true) {
   );
 
   useEffect(() => {
-    if (!poller) return;
-    const syncVisibility = () =>
-      poller.setEnabled(visible && enabled && document.visibilityState !== "hidden");
-    syncVisibility();
-    document.addEventListener("visibilitychange", syncVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", syncVisibility);
-      poller.setEnabled(false);
-    };
+    if (!poller || !visible || !enabled) return;
+    return watchUsageVisibility(poller.setEnabled);
   }, [enabled, poller, visible]);
 
   return api ? state : { ...state, loading: false, error: "Usage connection unavailable." };

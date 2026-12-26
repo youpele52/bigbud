@@ -26,7 +26,10 @@ vi.mock("../../messages/MessagesTimeline", () => ({ MessagesTimeline: () => "tra
 vi.mock("../../agents/DelegatedChildrenCard", () => ({ DelegatedChildrenCard: () => null }));
 vi.mock("../../agents/ChatAgentActivityFeed", () => ({ ChatAgentActivityFeed: () => null }));
 vi.mock("../../scroller/ThreadReaderOutline", () => ({ ThreadReaderOutline: () => null }));
-vi.mock("./ChatViewMainComposer", () => ({ ChatViewMainComposer: () => "composer-controls" }));
+vi.mock("./ChatViewMainComposer", () => ({
+  ChatViewMainComposer: ({ readOnly }: { readOnly?: boolean }) =>
+    readOnly ? null : "composer-controls",
+}));
 vi.mock("../ThreadRecoveryNotices", () => ({ ThreadRecoveryNotices: () => null }));
 vi.mock("./useOpencodeV2RetainedHistory", () => ({
   useOpencodeV2RetainedHistory: () => state.retained,

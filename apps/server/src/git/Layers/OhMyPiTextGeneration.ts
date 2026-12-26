@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { makeGenerateDictationCleanup, makeGenerateSpokenSummary } from "./TextGeneration.voice.ts";
 import { TextGenerationError } from "@bigbud/contracts";
 import {
   runIsolatedOhMyPi,
@@ -42,5 +43,7 @@ export function makeOhMyPiTextGeneration(settings: OhMyPiBackgroundSettings) {
       provider: "ohMyPi",
       run: (input) => run({ ...input, operation: "generateTerminalCommandSuggestion" }),
     }),
+    generateSpokenSummary: makeGenerateSpokenSummary("ohMyPi", run),
+    generateDictationCleanup: makeGenerateDictationCleanup("ohMyPi", run),
   };
 }

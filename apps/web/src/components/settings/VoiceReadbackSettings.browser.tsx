@@ -140,7 +140,7 @@ describe("VoiceReadbackSettings", () => {
       </div>,
     );
     expect(view.getByText(/Local folder/)).toBeVisible();
-    expect(view.getByRole("button", { name: "Remove Kokoro INT8" }).query()).toBeNull();
+    expect(view.getByRole("button", { name: "Delete Kokoro INT8" }).query()).toBeNull();
     const select = view.getByRole("combobox", { name: "Readback voice" });
     const bounds = select.element().getBoundingClientRect();
     const panel = view.container.firstElementChild!.getBoundingClientRect();
@@ -295,28 +295,17 @@ describe("VoiceReadbackSettings", () => {
     expect(command).toHaveBeenCalledExactlyOnceWith({ type: "readback-scan" });
   });
 
-  it.each([undefined, false])("configures Summary fallback from %s", async (saved) => {
-    const profile = state({
-      readback: {
-        ...state().readback!,
-        mode: "summary",
-        ...(saved === undefined ? {} : { useChatModelFallback: saved }),
-      },
-    });
+  it("explains that Summary uses the text generation model, with no fallback switch", async () => {
+    const profile = state({ readback: { ...state().readback!, mode: "summary" } });
     const router = createRouter({
       routeTree: createRootRoute({ component: () => <VoiceReadbackSettings state={profile} /> }),
       history: createMemoryHistory({ initialEntries: ["/"] }),
     });
     const view = await render(<RouterProvider router={router} />);
-    const toggle = view.getByRole("switch", { name: "Use chat model as fallback" });
-    await expect.element(toggle).toHaveAttribute("aria-checked", String(saved ?? true));
-    expect(view.getByText(/50 words or fewer/)).toBeVisible();
-    expect(view.getByText(/provider.*usage limits/)).toBeVisible();
-    await toggle.click();
-    expect(command).toHaveBeenCalledExactlyOnceWith({
-      type: "readback-configure",
-      preferences: { useChatModelFallback: !(saved ?? true) },
-    });
+    await expect.element(view.getByText(/using your text generation model/)).toBeVisible();
+    expect(view.getByText(/Only the finished reply is sent/)).toBeVisible();
+    expect(view.getByRole("switch", { name: "Use chat model as fallback" }).query()).toBeNull();
+    expect(command).not.toHaveBeenCalled();
   });
 
   it("links to the exact model setting and distinguishes summary generation from playback", async () => {

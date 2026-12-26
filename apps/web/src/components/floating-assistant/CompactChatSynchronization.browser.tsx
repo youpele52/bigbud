@@ -39,6 +39,13 @@ import {
   threadSummary,
 } from "./CompactChatSynchronization.browser/fixtures";
 
+// EventRouter follows SSH states on the shared client, not window.nativeApi. A real client would fail
+// to connect here and mark the app offline, which pauses the send reconciliation under test.
+vi.mock("~/rpc/wsRpcClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/rpc/wsRpcClient")>()),
+  getWsRpcClient: () => ({ server: { subscribeSshConnectionStates: () => () => undefined } }),
+}));
+
 describe("compact chat synchronization", () => {
   beforeEach(() => {
     localStorage.clear();

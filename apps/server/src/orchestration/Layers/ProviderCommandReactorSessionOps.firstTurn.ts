@@ -1,4 +1,5 @@
 import { type ChatAttachment, ThreadId } from "@bigbud/contracts";
+import { effectiveTextGenerationModel } from "../../git/Layers/InternalTextGeneration.effective.ts";
 import { Cause, Effect, Option } from "effect";
 import { hasTextGenerationUncertainty } from "@bigbud/shared/internalTextGeneration";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -62,7 +63,10 @@ export const maybeGenerateAndRenameWorktreeBranchForFirstTurn = (services: Sessi
       const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
       if (Option.isSome(sql)) yield* assertSavedWorktreeIdentity(sql.value, input.threadId);
       let successfulModelSelection = lastSuccessfulThreadModel(thread);
-      let modelSelection = preference ?? successfulModelSelection;
+      let modelSelection = yield* effectiveTextGenerationModel(
+        preference,
+        successfulModelSelection,
+      );
       if (!modelSelection) {
         yield* recordThreadTextGenerationStatus(
           orchestrationEngine,
@@ -85,7 +89,7 @@ export const maybeGenerateAndRenameWorktreeBranchForFirstTurn = (services: Sessi
         )
           return;
         successfulModelSelection = lastSuccessfulThreadModel(fresh);
-        modelSelection = preference ?? successfulModelSelection;
+        modelSelection = yield* effectiveTextGenerationModel(preference, successfulModelSelection);
         if (!modelSelection) return;
       }
 

@@ -114,6 +114,20 @@ describe("Usage page heading hierarchy", () => {
     document.body.innerHTML = "";
   });
 
+  it("refreshes the active range every five minutes and stops after unmount", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      mounted = await render(<UsagePage />);
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(getUsageSummary).toHaveBeenCalledTimes(2);
+      await mounted.unmount();
+      mounted = undefined;
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(getUsageSummary).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("loads each summary card without blocking ready subscription limits", async () => {
     const providers = state.providers;
     state.providers = [];

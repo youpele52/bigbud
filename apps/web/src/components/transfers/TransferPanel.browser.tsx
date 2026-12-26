@@ -53,6 +53,18 @@ vi.mock("./TransferPanel.open", () => ({ openCompletedTransferItem: mocks.openIt
 
 import { TransferPanel } from "./TransferPanel";
 
+const runningTransfer = {
+  transferId: "0123456789abcdef0123456789abcdef",
+  state: "running",
+  bytesDone: 50,
+  bytesTotal: 100,
+  filesDone: 1,
+  filesTotal: 1,
+  savedByDelta: 0,
+  warnings: [],
+  published: [],
+};
+
 describe("TransferPanel", () => {
   beforeEach(() => {
     mocks.canRegisterDrag = false;
@@ -117,6 +129,19 @@ describe("TransferPanel", () => {
       .toBeVisible();
     await userEvent.click(cleanup);
     expect(mocks.removeHostFiles).toHaveBeenCalledExactlyOnceWith("remote-a");
+  });
+
+  it("shows a partial open-ended bar when the total size is unknown", async () => {
+    mocks.snapshots = [{ ...runningTransfer, bytesDone: 0, bytesTotal: 0 }];
+    await render(<TransferPanel onClose={vi.fn()} />);
+    const progress = page.getByRole("progressbar");
+    await expect.element(progress).not.toHaveAttribute("aria-valuenow");
+    const track = progress.element().querySelector('[data-slot="progress-track"]')!;
+    const fill = track.querySelector('[data-slot="progress-indicator"]')!;
+    const ratio = fill.getBoundingClientRect().width / track.getBoundingClientRect().width;
+    expect(ratio).toBeCloseTo(1 / 3, 1);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    expect(getComputedStyle(fill).animationName).toBe(reduced ? "none" : "breathe");
   });
 
   it("folds completed transfers newest first without hiding active transfers", async () => {
@@ -269,20 +294,8 @@ describe("TransferPanel", () => {
   });
 
   it("resumes paused transfers and hides drag-out without signed authorization", async () => {
-    const transferId = "0123456789abcdef0123456789abcdef";
-    mocks.snapshots = [
-      {
-        transferId,
-        state: "paused",
-        bytesDone: 50,
-        bytesTotal: 100,
-        filesDone: 1,
-        filesTotal: 2,
-        savedByDelta: 0,
-        warnings: [],
-        published: [],
-      },
-    ];
+    const { transferId } = runningTransfer;
+    mocks.snapshots = [{ ...runningTransfer, state: "paused", filesTotal: 2 }];
     await render(<TransferPanel onClose={vi.fn()} />);
     await expect.element(page.getByRole("button", { name: "Pause all" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Cancel all" })).toBeVisible();
@@ -372,21 +385,8 @@ describe("TransferPanel", () => {
   );
 
   it("hides pause controls for browser uploads while keeping ongoing bulk cancel", async () => {
-    const transferId = "0123456789abcdef0123456789abcdef";
-    mocks.isBrowserUploadActive.mockImplementation((id) => id === transferId);
-    mocks.snapshots = [
-      {
-        transferId,
-        state: "running",
-        bytesDone: 50,
-        bytesTotal: 100,
-        filesDone: 1,
-        filesTotal: 1,
-        savedByDelta: 0,
-        warnings: [],
-        published: [],
-      },
-    ];
+    mocks.isBrowserUploadActive.mockImplementation((id) => id === runningTransfer.transferId);
+    mocks.snapshots = [runningTransfer];
 
     await render(<TransferPanel onClose={vi.fn()} />);
 

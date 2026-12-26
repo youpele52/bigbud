@@ -20,7 +20,7 @@ export function describeThisComputerSearch(
   const { index, place, staleNote } = osIndexWording(source);
   const scope =
     fileAccessLevel === "none"
-      ? `Uses ${index} on ${place}. Turn on File Access above to choose which folders it may search.`
+      ? `Uses ${index} on ${place}. Turn on File Access in AI settings to choose which folders it may search.`
       : fileAccessLevel === "common-folders"
         ? `Uses ${index} on ${place}, limited to Desktop, Documents, Downloads, Music and Pictures.`
         : source === "spotlight"

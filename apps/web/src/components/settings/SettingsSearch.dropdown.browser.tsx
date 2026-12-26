@@ -69,6 +69,8 @@ describe("Settings search dropdown", () => {
     "Time format",
     "Diff line wrapping",
   ])("finds %s in Appearance", async (label) => {
+    // Window material exists only in the macOS app.
+    vi.stubGlobal("desktopBridge", { getSystemPermissions: vi.fn() });
     await render(<SettingsSearchFixture />);
     await page.getByRole("searchbox", { name: "Search settings" }).fill(label);
     await page.getByRole("button", { name: `${label} Appearance`, exact: true }).click();

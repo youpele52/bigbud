@@ -2,6 +2,7 @@ import { Duplex } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   attachBackendCleanupChannel,
+  cleanupFailureReason,
   detachBackendCleanupChannel,
   requestBackendCleanupChannel,
 } from "./backendCleanupChannel";
@@ -65,6 +66,23 @@ describe("backend cleanup inherited channel", () => {
     const pending = requestBackendCleanupChannel("cleanup", {}, controller.signal);
     controller.abort();
     await expect(pending).rejects.toThrow("Private cleanup request cancelled");
+    childPipe.destroy();
+  });
+
+  it("keeps only the closed no-model reason from a refused operation", async () => {
+    const childPipe = new Duplex({
+      read() {},
+      write(chunk, _encoding, callback) {
+        const { requestId, reason } = JSON.parse(String(chunk));
+        this.push(`${JSON.stringify({ requestId, ok: false, reason })}\n`);
+        callback();
+      },
+    });
+    attachBackendCleanupChannel(childPipe);
+    const refused = (reason: unknown) =>
+      requestBackendCleanupChannel("summary", { reason }).catch(cleanupFailureReason);
+    await expect(refused("no-model")).resolves.toBe("no-model");
+    await expect(refused("/private/provider/body")).resolves.toBeUndefined();
     childPipe.destroy();
   });
 });

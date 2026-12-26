@@ -266,6 +266,7 @@ export function WorkspaceAccessPanel({
               <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                 <Progress
                   aria-label="Copy progress"
+                  className="min-w-0 flex-1"
                   value={
                     activity.progress.total
                       ? Math.floor((100 * activity.progress.bytes) / activity.progress.total)
@@ -273,7 +274,7 @@ export function WorkspaceAccessPanel({
                   }
                 >
                   <ProgressTrack>
-                    <ProgressIndicator />
+                    <ProgressIndicator className="bg-info" />
                   </ProgressTrack>
                 </Progress>
                 <span className="shrink-0">

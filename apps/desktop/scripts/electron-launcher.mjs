@@ -15,7 +15,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const APP_DISPLAY_NAME = "bigbud";
-const APP_BUNDLE_ID = "ai.bigbud.desktop";
+// Never the installed app's ID: macOS ties each grant to one signature per ID, so a grant given
+// to this ad-hoc signed copy would lock the installed app out.
+const LOCAL_APP_BUNDLE_ID = "ai.bigbud.desktop.local";
 const DEV_APP_BUNDLE_ID = "ai.bigbud.desktop.dev";
 const LAUNCHER_VERSION = 4;
 
@@ -183,8 +185,10 @@ function buildMacLauncher(electronBinaryPath, isDevelopment = false) {
     isDevelopment ? `${APP_DISPLAY_NAME}-dev.app` : `${APP_DISPLAY_NAME}.app`,
   );
   const targetBinaryPath = join(targetAppBundlePath, "Contents", "MacOS", "Electron");
-  const metadataPath = join(runtimeDir, "metadata.json");
+  // Separate files: sharing one made each build re-sign the other's app, dropping its macOS grants.
+  const metadataPath = join(runtimeDir, isDevelopment ? "metadata.json" : "metadata-local.json");
   const iconPath = resolveMacLauncherIcon(isDevelopment, runtimeDir);
+  const appBundleId = isDevelopment ? DEV_APP_BUNDLE_ID : LOCAL_APP_BUNDLE_ID;
 
   mkdirSync(runtimeDir, { recursive: true });
   // Remove legacy app bundles from previous naming schemes.
@@ -215,8 +219,8 @@ function buildMacLauncher(electronBinaryPath, isDevelopment = false) {
   }
 
   rmSync(targetAppBundlePath, { recursive: true, force: true });
-  cpSync(sourceAppBundlePath, targetAppBundlePath, { recursive: true });
-  const appBundleId = isDevelopment ? DEV_APP_BUNDLE_ID : APP_BUNDLE_ID;
+  // Frameworks need their relative symlinks; absolute ones make codesign reject the copy.
+  cpSync(sourceAppBundlePath, targetAppBundlePath, { recursive: true, verbatimSymlinks: true });
   patchMainBundleInfoPlist(targetAppBundlePath, iconPath, appBundleId);
   patchHelperBundleInfoPlists(targetAppBundlePath, appBundleId);
   runIconCommand("codesign", ["--force", "--deep", "--sign", "-", targetAppBundlePath]);

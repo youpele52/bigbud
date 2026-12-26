@@ -2,6 +2,7 @@ import { Undo2Icon } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsSearchProvider, useSettingsSearch } from "./SettingsSearch.context";
@@ -60,6 +61,7 @@ export function SettingsRow({
   control,
   children,
   searchTerms = [],
+  macOnly = false,
   forceVisible = false,
   layout = "default",
   statusPlacement = "inline",
@@ -77,6 +79,8 @@ export function SettingsRow({
   control?: ReactNode;
   children?: ReactNode;
   searchTerms?: ReadonlyArray<string>;
+  /** Marks a row that exists only in the macOS app; the caller still decides when to render it. */
+  macOnly?: boolean;
   /** Explicit navigation targets remain reachable while an unrelated search is active. */
   forceVisible?: boolean;
   layout?: "default" | "three-quarter-control";
@@ -86,7 +90,13 @@ export function SettingsRow({
   const titleTerms = typeof title === "string" ? [title] : [];
   const matches =
     forceVisible ||
-    matchesSettingsSearchTerms(query, [...terms, ...titleTerms, description, ...searchTerms]);
+    matchesSettingsSearchTerms(query, [
+      ...terms,
+      ...titleTerms,
+      description,
+      ...searchTerms,
+      ...(macOnly ? ["macOS"] : []),
+    ]);
   const isSearching = Boolean(normalizeSettingsSearchQuery(query));
 
   return (
@@ -119,6 +129,11 @@ export function SettingsRow({
           {title !== undefined ? (
             <div className="flex min-h-5 items-center gap-1.5">
               <h3 className="text-sm font-medium text-foreground">{title}</h3>
+              {macOnly ? (
+                <Badge variant="outline" size="sm">
+                  macOS
+                </Badge>
+              ) : null}
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                 {resetAction}
               </span>

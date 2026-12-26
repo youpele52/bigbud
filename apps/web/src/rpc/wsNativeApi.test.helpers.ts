@@ -246,6 +246,8 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     subscribeMoments: vi.fn(() => () => undefined),
     claimMetadataWarnings: vi.fn(),
     acknowledgeMetadataWarning: vi.fn(),
+    claimTextGenerationFallbacks: vi.fn(),
+    getRecentSuccessfulModel: vi.fn(),
     startHandoffJob: vi.fn(),
     getHandoffJob: vi.fn(),
     getOpencodeV2ThreadToolsSetup: vi.fn(),

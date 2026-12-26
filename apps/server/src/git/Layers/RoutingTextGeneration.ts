@@ -20,10 +20,20 @@ import {
   generatePiThreadTitleNative,
 } from "./ProviderNativeThreadTitleGeneration.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
+import { TextGenerationFallbackNotices } from "../Services/TextGenerationFallbackNotices.ts";
+import {
+  RecentSuccessfulModel,
+  type RecentSuccessfulModelShape,
+} from "../Services/RecentSuccessfulModel.ts";
 import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
-import { runInternalTextGeneration } from "./InternalTextGenerationPolicy.ts";
+import {
+  notModelFaultError,
+  runInternalTextGeneration,
+  isNotModelFault,
+} from "./InternalTextGenerationPolicy.ts";
 import { runMetadataGenerationAttempt } from "./MetadataTextGeneration.ts";
 import { sanitizeElevatorSummary } from "../Utils.ts";
+import { isPlainSummary } from "../../voice/summary.ts";
 import { shouldRetryGeneratedThreadTitle } from "../../orchestration/Layers/ProviderCommandReactorHelpers.ts";
 
 /** A durable claim may await settings changes; its captured candidate must remain the one dispatched. */
@@ -55,6 +65,14 @@ export function makeInternalTextGenerationRouter(deps: {
   readonly opencodeV2?: TextGenerationShape;
   readonly serverSettingsService: typeof ServerSettingsService.Service;
   readonly isToolUpdating?: ((provider: ModelSelection["provider"]) => boolean) | undefined;
+  readonly recentModel?: RecentSuccessfulModelShape | undefined;
+  readonly onPreferenceFallback?:
+    | ((input: {
+        readonly operation: keyof TextGenerationShape;
+        readonly failed: ModelSelection;
+        readonly used: ModelSelection;
+      }) => Effect.Effect<void>)
+    | undefined;
 }): TextGenerationShape {
   const { codex, claude, cursor, serverSettingsService } = deps;
   const nativeDeps = { serverSettingsService };
@@ -78,7 +96,7 @@ export function makeInternalTextGenerationRouter(deps: {
   };
   const unsupported = (operation: string, selection: ModelSelection) =>
     Effect.fail(
-      new TextGenerationError({
+      notModelFaultError({
         operation,
         detail: `Provider '${selection.provider}' does not support ${operation} with the selected model.`,
       }),
@@ -91,6 +109,7 @@ export function makeInternalTextGenerationRouter(deps: {
         readonly successfulModelSelection?: ModelSelection | null;
         readonly message?: string;
         readonly transcript?: string;
+        readonly text?: string;
         readonly attachments?: ReadonlyArray<unknown> | undefined;
         readonly titleSeed?: string | undefined;
         readonly verifiedThreadModelOnly?: boolean;
@@ -105,14 +124,14 @@ export function makeInternalTextGenerationRouter(deps: {
       const generate: typeof dispatch = (selection, attempt) =>
         deps.isToolUpdating?.(selection.provider)
           ? Effect.fail(
-              new TextGenerationError({
+              notModelFaultError({
                 operation,
                 detail: `Provider '${selection.provider}' is unavailable while its tool is being updated.`,
                 metadataOutcome: "unavailable",
               }),
             )
           : dispatch(selection, attempt);
-      for (const field of ["message", "transcript"] as const) {
+      for (const field of ["message", "transcript", "text"] as const) {
         if (
           field in input &&
           typeof input[field] === "string" &&
@@ -155,20 +174,35 @@ export function makeInternalTextGenerationRouter(deps: {
       const preference = input.verifiedThreadModelOnly
         ? null
         : capture(settings.textGenerationModelSelection);
+      const recent = input.verifiedThreadModelOnly
+        ? null
+        : capture(deps.recentModel ? yield* deps.recentModel.get : null);
       const successful = capture(input.successfulModelSelection);
       const enabled = new Set(
         Object.entries(settings.providers)
           .filter(([, value]) => value.enabled)
           .map(([provider]) => provider),
       );
+      const onPreferenceFallback = deps.onPreferenceFallback;
       return yield* runInternalTextGeneration({
         operation,
         preference,
         successful,
+        recent,
+        fallbackAfterMs: input.fallbackAfterMs,
+        ...(onPreferenceFallback
+          ? {
+              onPreferenceFallback: ({ failed, used, failure }) =>
+                // Only a set model that was tried and actually failed needs updating.
+                isNotModelFault(failure)
+                  ? Effect.void
+                  : onPreferenceFallback({ operation, failed, used }),
+            }
+          : {}),
         generate: (selection) =>
           !enabled.has(selection.provider)
             ? Effect.fail(
-                new TextGenerationError({
+                notModelFaultError({
                   operation,
                   detail: `Provider '${selection.provider}' is disabled.`,
                 }),
@@ -197,7 +231,10 @@ export function makeInternalTextGenerationRouter(deps: {
                       generatedTitle: text,
                       ...(input.titleSeed !== undefined ? { titleSeed: input.titleSeed } : {}),
                     });
-                  return text === "" || weakTitle
+                  const unusableSummary =
+                    operation === "generateSpokenSummary" &&
+                    !("summary" in result && isPlainSummary(result.summary));
+                  return text === "" || weakTitle || unusableSummary
                     ? Effect.fail(
                         new TextGenerationError({
                           operation,
@@ -285,9 +322,24 @@ export function makeInternalTextGenerationRouter(deps: {
           ? service.generatePromptSuggestion({ ...input, modelSelection: selection })
           : unsupported("generatePromptSuggestion", selection);
       }),
-    // Exact model, never a fallback; providers without the operation are unsupported.
+    // Voice sends only its text and instructions; providers without the operation fall through.
+    generateSpokenSummary: (input) =>
+      run("generateSpokenSummary", input, (selection) => {
+        const generate = route(selection)?.generateSpokenSummary;
+        return generate
+          ? generate({ ...input, modelSelection: selection })
+          : unsupported("generateSpokenSummary", selection);
+      }),
+    generateDictationCleanup: (input) =>
+      run("generateDictationCleanup", input, (selection) => {
+        const generate = route(selection)?.generateDictationCleanup;
+        return generate
+          ? generate({ ...input, modelSelection: selection })
+          : unsupported("generateDictationCleanup", selection);
+      }),
+    // Set model, then the recent success in any thread; providers without the operation
+    // are unsupported and fall through. Terminals have no thread model to fall back to.
     generateTerminalCommandSuggestion: (input) =>
-      // A suggestion never falls back to a thread's last successful model.
       run(
         "generateTerminalCommandSuggestion",
         { ...input, successfulModelSelection: null },
@@ -302,6 +354,7 @@ export function makeInternalTextGenerationRouter(deps: {
 }
 
 const makeRoutingTextGeneration = Effect.gen(function* () {
+  const notices = Option.getOrUndefined(yield* Effect.serviceOption(TextGenerationFallbackNotices));
   return makeInternalTextGenerationRouter({
     codex: yield* CodexTextGen,
     claude: yield* ClaudeTextGen,
@@ -309,6 +362,10 @@ const makeRoutingTextGeneration = Effect.gen(function* () {
     opencodeV2: yield* OpencodeV2TextGen,
     serverSettingsService: yield* ServerSettingsService,
     isToolUpdating: Option.getOrUndefined(yield* Effect.serviceOption(ToolUpdateGate))?.isHeld,
+    recentModel: Option.getOrUndefined(yield* Effect.serviceOption(RecentSuccessfulModel)),
+    onPreferenceFallback: notices
+      ? ({ failed, used }) => notices.report({ failed, used })
+      : undefined,
   });
 });
 

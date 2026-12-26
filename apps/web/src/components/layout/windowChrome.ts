@@ -20,3 +20,11 @@ export const WINDOW_SIDEBAR_TOGGLE_POSITION_CLASS =
  * gap it keeps titles 12px clear of the toggle.
  */
 export const WINDOW_COLLAPSED_HEADER_INSET_CLASS = "w-[calc(90px/var(--window-zoom,1)_+_8px)]";
+
+/** The Settings back/forward buttons when they follow the 24px toggle instead of replacing it. */
+export const WINDOW_SETTINGS_HISTORY_AFTER_TOGGLE_POSITION_CLASS =
+  "fixed top-[14px] left-[calc(90px/var(--window-zoom,1)_+_28px)] z-30";
+
+/** `WINDOW_COLLAPSED_HEADER_INSET_CLASS` widened by the gap and the two 24px buttons. */
+export const WINDOW_COLLAPSED_SETTINGS_HEADER_INSET_CLASS =
+  "w-[calc(90px/var(--window-zoom,1)_+_60px)]";

@@ -18,6 +18,7 @@ export function getSettingsSearchResults(
   includeMaintenance = includeDesktopOnly,
   includeFloatingAssistant = includeDesktopOnly,
   includeCaller = includeFloatingAssistant,
+  includeMac = false,
 ) {
   if (!normalizeSettingsSearchQuery(query)) return [];
 
@@ -28,6 +29,7 @@ export function getSettingsSearchResults(
   };
   return SETTINGS_SEARCH_ITEMS.filter(
     (item) =>
+      (!item.macOnly || includeMac) &&
       (!item.desktopOnly ||
         (item.desktopCapability ? capabilities[item.desktopCapability] : includeDesktopOnly)) &&
       matchesSettingsSearchTerms(query, [item.label, item.section, ...(item.keywords ?? [])]),

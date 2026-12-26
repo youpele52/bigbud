@@ -82,14 +82,14 @@ export function ComposerPromptSuggestionGhost(props: {
     >
       <span className="text-muted-foreground/60">{props.suggestion}</span>{" "}
       <kbd
-        className="ml-2 inline-flex h-5 items-center justify-center rounded border border-foreground/40 bg-foreground/5 px-1.5 align-text-bottom text-foreground/90 motion-safe:animate-pulse pointer-coarse:hidden"
+        className="ml-2 inline-flex h-5 shrink-0 items-center justify-center rounded border border-foreground/40 bg-foreground/5 px-1.5 align-text-bottom text-foreground/90 motion-safe:animate-pulse pointer-coarse:hidden"
         aria-hidden="true"
       >
         <HugeiconsIcon icon={ArrowRight03Icon} className="size-4" />
       </kbd>
       <button
         type="button"
-        className="pointer-events-auto ml-1 hidden rounded-full border border-border px-2 text-xs text-muted-foreground pointer-coarse:inline-flex"
+        className="pointer-events-auto ml-1 hidden shrink-0 rounded-full border border-border px-2 text-xs text-muted-foreground pointer-coarse:inline-flex"
         aria-label={`Use suggested follow-up: ${props.suggestion}`}
         onClick={() => acceptPromptSuggestion(editor, props.suggestion, props.discoveredSkills)}
       >

@@ -6,6 +6,7 @@
  *
  * @module GitManager.prStep
  */
+import { NO_TEXT_GENERATION_MODEL } from "./InternalTextGeneration.effective.ts";
 import { randomUUID } from "node:crypto";
 
 import { Effect, FileSystem, Path } from "effect";
@@ -82,10 +83,7 @@ export function makePrStep(
     const rangeContext = yield* gitCore.readRangeContext(cwd, baseBranch);
 
     if (!modelSelection) {
-      return yield* gitManagerError(
-        "generatePrContent",
-        "Choose a text-generation model in settings to generate Git text without a thread.",
-      );
+      return yield* gitManagerError("generatePrContent", NO_TEXT_GENERATION_MODEL);
     }
     const generated = yield* textGeneration.generatePrContent({
       cwd,

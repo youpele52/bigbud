@@ -133,7 +133,7 @@ describe("deriveThreadRecoveryNotice", () => {
 
   it("shows the provider's true reason for a rejected request instead of guessing a retired model", () => {
     const detail =
-      "Muse Code is qualified only for auto-accept-edits. Switch this thread's Access mode to Auto-accept edits (composer ··· menu → Access), then send again.";
+      "Muse Code is qualified only for auto-accept-edits. Switch this thread's Permissions to Ask me (composer ··· menu → Permissions), then send again.";
     const notice = derive(null, 0, {
       failure: { ...failureOf("invalid-request"), detail },
     }).notice;

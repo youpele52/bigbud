@@ -2,7 +2,7 @@
  * Mode groups a provider publishes for the composer, discovered like its models.
  *
  * Each group is shown as its own radio list under the provider's own wording.
- * `origin: "bigbud"` marks the fallback Access list for providers without native
+ * `origin: "bigbud"` marks the fallback Permissions list for providers without native
  * permission levels. Every option carries two access tags so unknown native modes
  * stay safe in both directions: `grantsAccess` is what the option proves for
  * bigbud's own gates (unknown → `approval-required`), and `requiresAccess` is what a
@@ -56,6 +56,11 @@ export const ServerProviderModeGroup = Schema.Struct({
   apply: ServerProviderModeApply,
   /** True when the group's options express a permission level. */
   carriesAccess: Schema.Boolean,
+  /**
+   * True when the plan option sits on top of the others (its `base`), so clients show it
+   * in a Mode list of its own. Selections keep naming this one group either way.
+   */
+  separatePlan: Schema.optional(Schema.Boolean),
   options: Schema.Array(ServerProviderModeOption),
   /** Today's legacy-enum mapping published as data, so clients need no adapter. */
   legacySelection: Schema.Record(ServerProviderModeLegacyKey, TrimmedNonEmptyString),

@@ -57,6 +57,7 @@ describe("provider mode discovery", () => {
       })),
     );
     const groups = discoveredModeGroups("opencodeV2", { agent });
+    expect(groups.map((group) => group.label)).toEqual(["Mode", "Permissions"]);
     expect(groups[0]?.options.map((o) => o.id)).toEqual(["build", "custom"]);
     expect(
       selectionWithinCeiling(

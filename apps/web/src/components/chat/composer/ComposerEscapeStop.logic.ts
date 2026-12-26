@@ -5,6 +5,9 @@
 
 export const ESCAPE_STOP_WINDOW_MS = 500;
 
+/** How long Escape must stay down to stop on its own, where holding is allowed. */
+export const ESCAPE_STOP_HOLD_MS = 500;
+
 /**
  * Open surfaces whose Escape must never count toward a stop. Mark overlays that close on Escape
  * without calling preventDefault (or ignore Escape) with `data-escape-layer="true"`.

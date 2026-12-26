@@ -34,6 +34,8 @@ function makeFakeCodexBinary(
     forbidReasoningEffort?: boolean;
     stdinMustContain?: string;
     stdinMustNotContain?: string;
+    /** One argument per line, written before the fake CLI parses them. */
+    recordArgsPath?: string;
   },
 ) {
   return Effect.gen(function* () {
@@ -47,6 +49,9 @@ function makeFakeCodexBinary(
       codexPath,
       [
         "#!/bin/sh",
+        ...(input.recordArgsPath !== undefined
+          ? [`printf '%s\\n' "$@" > ${JSON.stringify(input.recordArgsPath)}`]
+          : []),
         'output_path=""',
         'seen_image="0"',
         'seen_fast_service_tier="0"',
@@ -174,6 +179,8 @@ export function withFakeCodexEnv<A, E, R>(
     customModels?: ReadonlyArray<string>;
     stdinMustContain?: string;
     stdinMustNotContain?: string;
+    /** One argument per line, written before the fake CLI parses them. */
+    recordArgsPath?: string;
   },
   effect: Effect.Effect<A, E, R>,
 ) {

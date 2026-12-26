@@ -4,9 +4,11 @@ import * as Rpc from "effect/rpc/Rpc";
 import {
   AcknowledgeMetadataWarningInput,
   ClaimMetadataWarningsInput,
+  ClaimTextGenerationFallbacksResult,
   ClaimMetadataWarningsResult,
   METADATA_WARNING_WS_METHODS,
   MetadataWarningDeliveryError,
+  RecentSuccessfulModelResult,
 } from "./metadataWarnings";
 
 export const WsServerClaimMetadataWarningsRpc = Rpc.make(METADATA_WARNING_WS_METHODS.claim, {
@@ -22,4 +24,14 @@ export const WsServerAcknowledgeMetadataWarningRpc = Rpc.make(
     success: Schema.Boolean,
     error: MetadataWarningDeliveryError,
   },
+);
+
+export const WsServerClaimTextGenerationFallbacksRpc = Rpc.make(
+  METADATA_WARNING_WS_METHODS.claimFallbacks,
+  { success: ClaimTextGenerationFallbacksResult },
+);
+
+export const WsServerGetRecentSuccessfulModelRpc = Rpc.make(
+  METADATA_WARNING_WS_METHODS.recentModel,
+  { success: RecentSuccessfulModelResult },
 );

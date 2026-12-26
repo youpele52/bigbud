@@ -6,12 +6,25 @@ const MAX_RESPONSE_BYTES = 4 * 1024;
 const MAX_LINE_BYTES = MAX_RESPONSE_BYTES + 1;
 const MAX_OUTSTANDING = 4;
 const REQUEST_TIMEOUT_MS = 1_750;
-const SUMMARY_TIMEOUT_MS = 15_000;
+// Text generation runs a provider CLI. Cleanup matches dictation's 8 s wait; a summary leaves
+// room for the server's 40 s fallback chain.
+const CLEANUP_TIMEOUT_MS = 8_000;
+const SUMMARY_TIMEOUT_MS = 45_000;
 const DESTINATION_TIMEOUT_MS = 750;
 
 type Reply =
   | { readonly requestId: string; readonly ok: true; readonly value: unknown }
-  | { readonly requestId: string; readonly ok: false };
+  | { readonly requestId: string; readonly ok: false; readonly reason?: unknown };
+
+/** A refused operation. Only the server's closed set of reasons is retained. */
+export class CleanupOperationError extends Error {
+  constructor(readonly reason?: "no-model") {
+    super("Private cleanup operation unavailable");
+  }
+}
+
+export const cleanupFailureReason = (error: unknown) =>
+  error instanceof CleanupOperationError ? error.reason : undefined;
 interface Pending {
   readonly summary: boolean;
   readonly resolve: (value: unknown) => void;
@@ -77,7 +90,10 @@ export function attachBackendCleanupChannel(stream: Duplex): () => void {
         clearTimeout(request.timer);
         if (request.abort) request.signal?.removeEventListener("abort", request.abort);
         if (candidate.ok === true) request.resolve(candidate.value);
-        else request.reject(new Error("Private cleanup operation unavailable"));
+        else
+          request.reject(
+            new CleanupOperationError(candidate.reason === "no-model" ? "no-model" : undefined),
+          );
       } catch {
         // Malformed private-channel messages are discarded without logging their contents.
       }
@@ -134,7 +150,9 @@ export function requestBackendCleanupChannel(
         ? DESTINATION_TIMEOUT_MS
         : operation === "summary"
           ? SUMMARY_TIMEOUT_MS
-          : REQUEST_TIMEOUT_MS,
+          : operation === "cleanup"
+            ? CLEANUP_TIMEOUT_MS
+            : REQUEST_TIMEOUT_MS,
     );
     const request: Pending = {
       summary: operation === "summary",

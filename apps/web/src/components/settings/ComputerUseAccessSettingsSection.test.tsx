@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockSettings = vi.hoisted(() => ({
   computerUseEnabled: false,
@@ -46,10 +46,30 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 import { ComputerUseAccessSettingsSection } from "./ComputerUseAccessSettingsSection";
+import { computerUseDriverDetails } from "./ComputerUseDriverSettingsRow.logic";
 import { SettingsAiIcon } from "./SettingsAiIcon";
 import { normalizeComputerUsePermissionMessage } from "../computer-use/computerUsePermissionMessage";
 
+vi.mock("../../lib/systemPermissions", () => ({
+  useSystemPermissions: () => ({
+    accessibility: "denied",
+    screenRecording: "granted",
+    microphone: "granted",
+    accessibilityPageName: "Accessibility",
+  }),
+}));
+vi.mock("./settingsAnchor", () => ({
+  SettingsAnchorLink: ({ children }: { children: string }) => <button>{children}</button>,
+  useSettingsAnchorTarget: () => false,
+}));
+
+const setMacDesktopApp = (mac: boolean) =>
+  vi.stubGlobal("window", { desktopBridge: mac ? { getSystemPermissions: vi.fn() } : {} });
+
 describe("ComputerUseAccessSettingsSection", () => {
+  beforeEach(() => setMacDesktopApp(true));
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => {
     Object.defineProperty(Navigator.prototype, "platform", {
       configurable: true,
@@ -95,13 +115,14 @@ describe("ComputerUseAccessSettingsSection", () => {
     const markup = renderToStaticMarkup(<ComputerUseAccessSettingsSection />);
 
     expect(markup).toContain("macOS permissions");
-    expect(markup).toContain("Check access");
+    expect(markup).toContain("Needs access: Accessibility.");
+    expect(markup).toContain("Go to macOS permissions");
     expect(markup).toContain("Computer use interaction preference");
     expect(markup).toContain("Background");
     expect(markup).toContain("Unsupported actions stop");
   });
 
-  it("shows pending host approval and the active bundle identity", () => {
+  it("shows pending host approval", () => {
     mockSettings.computerUseEnabled = true;
     mockComputerUse.permissions = {
       runtimeAvailable: true,
@@ -119,7 +140,6 @@ describe("ComputerUseAccessSettingsSection", () => {
     const markup = renderToStaticMarkup(<ComputerUseAccessSettingsSection />);
 
     expect(markup).toContain("Waiting for Accessibility approval");
-    expect(markup).toContain("ai.bigbud.desktop.dev");
   });
 
   it("hides technical guidance after all permissions are granted", () => {
@@ -139,8 +159,7 @@ describe("ComputerUseAccessSettingsSection", () => {
     const markup = renderToStaticMarkup(<ComputerUseAccessSettingsSection />);
 
     expect(markup).not.toContain("Embedded mode:");
-    expect(markup).toContain("Permission attribution:");
-    expect(markup).toContain("ai.bigbud.desktop.dev");
+    expect(markup).not.toContain("Permission attribution:");
   });
 
   it("uses generic desktop wording on non-mac platforms", () => {
@@ -148,6 +167,7 @@ describe("ComputerUseAccessSettingsSection", () => {
       configurable: true,
       value: "Linux x86_64",
     });
+    setMacDesktopApp(false);
     mockSettings.computerUseEnabled = true;
 
     const markup = renderToStaticMarkup(<ComputerUseAccessSettingsSection />);
@@ -157,6 +177,25 @@ describe("ComputerUseAccessSettingsSection", () => {
     expect(markup).not.toContain("macOS permissions");
     expect(markup).not.toContain("Calendar and Reminders");
     expect(markup).not.toContain("System Settings");
+  });
+
+  it("shows no macOS wording in a browser on a Mac", () => {
+    setMacDesktopApp(false);
+
+    const markup = renderToStaticMarkup(<ComputerUseAccessSettingsSection />);
+
+    expect(markup).toContain("Desktop permissions");
+    expect(markup).not.toContain("macOS");
+  });
+
+  it("keeps identity details in the driver details", () => {
+    const details = computerUseDriverDetails({} as never, {
+      attribution: "host",
+      embedded: true,
+      hostBundleId: "ai.bigbud.desktop",
+    });
+    expect(details).toContainEqual(["Permission attribution", "host"]);
+    expect(details).toContainEqual(["Host bundle", "ai.bigbud.desktop"]);
   });
 
   it("keeps every driver permission status alongside informational guidance", () => {

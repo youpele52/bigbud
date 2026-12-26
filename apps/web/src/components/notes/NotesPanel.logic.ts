@@ -8,6 +8,7 @@ import { basenameOfPath } from "~/lib/vscode-icons";
 import { ensureNativeApi } from "~/rpc/nativeApi";
 import { useDefaultChatCwd, useServerConfig } from "~/rpc/serverState";
 import { useProjectById, useThreadById } from "~/stores/main";
+import type { MarkdownSelection } from "../../lib/markdownEditors";
 import type { AnnotationIntent } from "~/stores/composer";
 import { useComposerDraftStore } from "~/stores/composer";
 import { useNotesPanelStore } from "~/stores/notes/notesPanel.store";
@@ -211,9 +212,21 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
       .join("\n");
   }, [annotationRange, selectedContent]);
 
+  const annotateRange = useCallback(({ text, start, end }: MarkdownSelection) => {
+    const selected = text.slice(start, end);
+    const from = start + selected.length - selected.trimStart().length;
+    const to = start + selected.trimEnd().length;
+    setAnnotationRange({
+      startLine: text.slice(0, from).split("\n").length,
+      endLine: text.slice(0, to).split("\n").length,
+    });
+  }, []);
+
   const handleAnnotateSelection = useCallback(
     async (event: React.MouseEvent<HTMLElement>) => {
       if (!input.activeThreadId || !selectedNote) return;
+      // The desktop edit menu offers annotating beside spelling, paste and formatting.
+      if (!previewMode && window.desktopBridge?.markdownFormatting) return;
 
       let selectedText = "";
       if (!previewMode && editorRef.current) {
@@ -352,6 +365,7 @@ export function useNotesPanelState(input: UseNotesPanelStateInput) {
     cwd: workspaceRoot ?? undefined,
     editorRef,
     error,
+    annotateRange,
     handleAnnotateSelection,
     handleCreate,
     handleCreateAnnotation,

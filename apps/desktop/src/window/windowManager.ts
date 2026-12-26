@@ -1,7 +1,6 @@
 import * as Path from "node:path";
 
-import { BrowserWindow, Menu, shell } from "electron";
-import type { MenuItemConstructorOptions } from "electron";
+import { BrowserWindow, shell } from "electron";
 import { hardenBrowserGuestPreferences } from "./browserGuestPreferences";
 import { isAllowedBrowserNavigation } from "./browserNavigationPolicy";
 import { bindBrowserPopups } from "./browserPopups";
@@ -14,6 +13,7 @@ import { certificateChallengeManager } from "./certificateChallengeManager";
 import { isBrowserGuestFocusLocationShortcut } from "./browserGuestShortcuts";
 import { bindTrafficLightsToZoom, trafficLightPositionForZoom } from "./trafficLights";
 import { desktopIpcChannels } from "../main.channels";
+import { bindEditContextMenu } from "./windowManager.contextMenu";
 import { bindWindowMaterial, getOpaqueBackgroundColor } from "./windowManager.material";
 
 function getDevelopmentWindowUrl(devServerUrl: string): string {
@@ -133,41 +133,7 @@ export function createWindow(deps: CreateWindowDeps): BrowserWindow {
     },
   );
 
-  window.webContents.on("context-menu", (event, params) => {
-    event.preventDefault();
-
-    const menuTemplate: MenuItemConstructorOptions[] = [];
-
-    if (params.misspelledWord) {
-      for (const suggestion of params.dictionarySuggestions.slice(0, 5)) {
-        menuTemplate.push({
-          label: suggestion,
-          click: () => window.webContents.replaceMisspelling(suggestion),
-        });
-      }
-      if (params.dictionarySuggestions.length === 0) {
-        menuTemplate.push({ label: "No suggestions", enabled: false });
-      }
-      menuTemplate.push({ type: "separator" });
-    }
-
-    if (params.mediaType === "image") {
-      menuTemplate.push({
-        label: "Copy image",
-        click: () => window.webContents.copyImageAt(params.x, params.y),
-      });
-      menuTemplate.push({ type: "separator" });
-    }
-
-    menuTemplate.push(
-      { role: "cut", enabled: params.editFlags.canCut },
-      { role: "copy", enabled: params.editFlags.canCopy },
-      { role: "paste", enabled: params.editFlags.canPaste },
-      { role: "selectAll", label: "Select all", enabled: params.editFlags.canSelectAll },
-    );
-
-    Menu.buildFromTemplate(menuTemplate).popup({ window });
-  });
+  bindEditContextMenu(window);
 
   window.on("app-command", (_event, command) => {
     if (command === "browser-backward" || command === "browser-forward") {

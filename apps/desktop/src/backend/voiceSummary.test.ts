@@ -16,8 +16,8 @@ afterEach(() => detachBackendCleanupChannel());
 
 describe("private voice summary operation", () => {
   it.each([true, false])(
-    "sends only an authorized turn identity (fallback=%s)",
-    async (useChatModelFallback) => {
+    "sends only the turn identity, never a model (turn=%s)",
+    async (withTurn) => {
       const frames: unknown[] = [];
       const pipe = new Duplex({
         read() {},
@@ -32,14 +32,19 @@ describe("private voice summary operation", () => {
       });
       attachBackendCleanupChannel(pipe);
       const turn = { threadId: "thread", turnId: "turn", sessionEpoch: 3 };
-      const context = { ...turn, useChatModelFallback, model: "not-from-renderer" };
-      await beginVoiceSummary("turn-key", "job", new AbortController().signal, context);
+      const context = { ...turn, model: "not-from-renderer" };
+      await beginVoiceSummary(
+        "turn-key",
+        "job",
+        new AbortController().signal,
+        withTurn ? context : undefined,
+      );
       expect(frames).toStrictEqual([
         {
           operation: "summary-begin",
           binding: expect.any(String),
           requestId: expect.any(String),
-          ...(useChatModelFallback ? { fallback: turn } : {}),
+          ...(withTurn ? { fallback: turn } : {}),
         },
       ]);
       pipe.destroy();
@@ -122,9 +127,9 @@ it("does not release text to a replacement backend even with a valid ticket", as
   attachBackendCleanupChannel(makePipe());
   const signal = new AbortController().signal;
   const registered = await beginVoiceSummary("synthetic-turn", "job", signal);
-  expect(registered).not.toBeNull();
+  if (!registered || registered === "no-model") throw new Error("Expected a lease");
   attachBackendCleanupChannel(makePipe());
-  await expect(requestVoiceSummary("private reply", signal, registered!)).rejects.toThrow();
+  await expect(requestVoiceSummary("private reply", signal, registered)).rejects.toThrow();
   expect(frames).toEqual([
     {
       operation: "summary-begin",
@@ -132,4 +137,20 @@ it("does not release text to a replacement backend even with a valid ticket", as
       binding: expect.stringMatching(/^[a-f0-9]{64}$/),
     },
   ]);
+});
+
+it("returns a no-model refusal at registration instead of a usable lease", async () => {
+  const pipe = new Duplex({
+    read() {},
+    write(chunk, _encoding, callback) {
+      const { requestId } = JSON.parse(String(chunk));
+      this.push(`${JSON.stringify({ requestId, ok: false, reason: "no-model" })}\n`);
+      callback();
+    },
+  });
+  attachBackendCleanupChannel(pipe);
+  await expect(beginVoiceSummary("turn", "job", new AbortController().signal)).resolves.toBe(
+    "no-model",
+  );
+  pipe.destroy();
 });

@@ -11,6 +11,7 @@ import { isDesktopMenuAction } from "./window/menuAction.validation";
 import { desktopIpcChannels } from "./main.channels";
 import { isCommandLineToolOffered } from "./commandLine/commandLineTool.gate";
 import { isRemoteBackendWindowOffered } from "./window/remoteBackendWindow.gate";
+import { createMarkdownFormattingBridge } from "./window/markdownFormatting.preload";
 import { createWindowZoomObserver } from "./window/windowZoom.preload";
 import { windowMaterialBridge } from "./window/windowMaterial.preload";
 import { transferIpcChannels } from "./transfer/transferChannels";
@@ -298,6 +299,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         installCommandLineTool: () => ipcRenderer.invoke(desktopIpcChannels.installCommandLineTool),
       }
     : {}),
+  ...(process.platform === "darwin"
+    ? {
+        getSystemPermissions: () => ipcRenderer.invoke(desktopIpcChannels.getSystemPermissions),
+        openSystemPermission: (permission: unknown) =>
+          ipcRenderer.invoke(desktopIpcChannels.openSystemPermission, permission),
+      }
+    : {}),
   runComputerUseDoctor: () => ipcRenderer.invoke(RUN_COMPUTER_USE_DOCTOR_CHANNEL),
   getTailscaleRemoteAccessStatus: () =>
     ipcRenderer.invoke(GET_TAILSCALE_REMOTE_ACCESS_STATUS_CHANNEL),
@@ -330,6 +338,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   setTheme: (theme) => ipcRenderer.invoke(SET_THEME_CHANNEL, theme),
   setWindowMaterial: (windowMaterial, requestId) =>
     ipcRenderer.invoke(SET_WINDOW_MATERIAL_CHANNEL, windowMaterial, requestId),
+  markdownFormatting: createMarkdownFormattingBridge(),
   showContextMenu: (items, position) => ipcRenderer.invoke(CONTEXT_MENU_CHANNEL, items, position),
   openExternal: (url: string) => ipcRenderer.invoke(OPEN_EXTERNAL_CHANNEL, url),
   openPath: (path: string) => ipcRenderer.invoke(desktopIpcChannels.openPath, path),

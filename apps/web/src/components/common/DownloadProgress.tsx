@@ -31,8 +31,8 @@ export function DownloadProgress({
       className="group/download gap-1.5 px-2 py-1"
     >
       <div className="flex items-center gap-2">
-        <DownloadIcon className="size-3 animate-breathe text-info" />
-        <ProgressLabel className="text-muted-foreground transition-colors group-hover/download:text-foreground group-focus-within/download:text-foreground">
+        <DownloadIcon className="size-3 shrink-0 animate-breathe text-info motion-reduce:animate-none" />
+        <ProgressLabel className="min-w-0 text-muted-foreground transition-colors group-hover/download:text-foreground group-focus-within/download:text-foreground">
           {label}
         </ProgressLabel>
         <ProgressValue className="ml-auto transition-colors group-hover/download:text-foreground group-focus-within/download:text-foreground">

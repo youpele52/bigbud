@@ -8,7 +8,9 @@ import {
   recordWsConnectionOpened,
   resetWsConnectionStateForTests,
 } from "../../rpc/wsConnectionState";
-import { SUBSCRIPTION_REFRESH_INTERVAL_MS as interval } from "./UsageSubscriptionLimits.polling";
+
+import { USAGE_REFRESH_MS as interval } from "./UsageSummary.polling";
+import { useSubscriptionLimitsRefresh } from "./UsageSubscriptionLimits.refresh";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 
 const api = vi.hoisted(() => ({ refreshUsageLimits: vi.fn() }));
@@ -17,6 +19,7 @@ vi.mock("../../rpc/nativeApi", () => ({ ensureNativeApi: () => ({ server: api })
 let mounted: Awaited<ReturnType<typeof render>> | undefined;
 afterEach(async () => {
   await mounted?.unmount();
+  api.refreshUsageLimits.mockReset();
   resetWsConnectionStateForTests();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -68,4 +71,33 @@ it("pauses subscription reads in a hidden tab or during a disconnect and catches
   expect(api.refreshUsageLimits).toHaveBeenCalledTimes(2);
   await advance(1);
   expect(api.refreshUsageLimits).toHaveBeenCalledTimes(3);
+});
+
+function MiniLimits() {
+  return useSubscriptionLimitsRefresh(true, "once").button;
+}
+
+const miniView = (open: boolean) => (
+  <AppAtomRegistryProvider>{open ? <MiniLimits /> : null}</AppAtomRegistryProvider>
+);
+
+it("reads once per mini opening, without polling or repeating on reconnect", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  api.refreshUsageLimits.mockResolvedValue({ providers: [], outcomes: [] });
+  recordWsConnectionOpened();
+  mounted = await render(miniView(true));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.refreshUsageLimits).toHaveBeenCalledOnce();
+  await mounted.rerender(miniView(false));
+  await mounted.rerender(miniView(true));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.refreshUsageLimits).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    recordWsConnectionClosed();
+  });
+  await act(async () => {
+    recordWsConnectionOpened();
+  });
+  await vi.advanceTimersByTimeAsync(3 * interval);
+  expect(api.refreshUsageLimits).toHaveBeenCalledTimes(2);
 });

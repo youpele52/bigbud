@@ -5,43 +5,83 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 ## What's new?
 
 - **[Meet bigbud voice](#introducing-bigbud-voice):** Talk through your work with your agent. Ask for what you need, hear what it did, and keep going. It's free and runs locally, with no API key needed, and you can use it in other apps too.
-- **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
-- **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Answer agents right in the chat](#answer-agents-right-in-the-chat):** Approve requests and answer questions without a pop-up, and know when another chat needs you.
+- **[Bring a whole project into the chat](#bring-a-whole-project-into-the-chat):** Drag in a project from your computer or a remote machine. The agent knows where it lives and can start work there.
+- **[Let bigbud handle the small writing](#writing-help-that-just-works):** Chat titles, commit messages, and handoffs now work more reliably, usually with no model to set up first. If the model you picked fails, bigbud can use one that worked recently and lets you know.
+- **[Finish terminal commands faster](#terminals-that-keep-up-with-you):** Start typing in a bigbud terminal to see the rest of a command you've run before, then press **→** or **Tab** to insert it.
 - **[Choose from more agents](#more-agents-to-choose-from):** Chat with Antigravity and oh-my-pi, or move from Cursor to Grok Build.
+
+## v0.5.2 (26 December, 2026)
+
+### Write Beautifully in bigbud
+
+- **Write with the right tools built in:** Notes, Kanban tasks, and Markdown files now have formatting tools baked right into bigbud. In the desktop app, right-click as you edit to add headings, bold text, links, checklists, quotes, code, or a starter table. Press **Enter** in a list, and the next item is ready for you.
+- **See your messages beautifully formatted:** Headings, lists, bold text, tables, links, and code in the messages you send now look as polished as the replies, on desktop, web, and mobile. Your older messages get the same treatment, and your agent still receives exactly what you typed.
+- **Enjoy it in the composer too:** Press **Shift+Enter** to continue a bulleted list, numbered list, or checklist, and press it again on an empty item to finish. In the desktop app, right-click for bold, italic, code, lists, and headings. You'll see the Markdown symbols as you type, and the finished look once you send.
+
+### Writing Help That Just Works
+
+- **Skip the setup:** Chat titles, summaries, commit messages, pull requests, handoffs, and suggested prompts usually work without choosing a model first. **Automatic** uses the Codex, Claude, or oh-my-pi model that last finished a reply on your computer. With other agents, you may still need to choose one in **Settings → AI**.
+- **Keep going when a model fails:** If the model you chose fails, bigbud can use one that worked recently instead. A notice tells you, with a button to update your choice. Your setting stays as it was.
+
+### Clearer Modes and Permissions
+
+- **Plan without losing your permissions:** Claude's **Plan** now has its own **Mode** list, next to **Permissions**. You can see what Claude may do once planning ends, and change it without leaving Plan.
+- **Use Claude's default model without an error:** Choosing the 1M context option with Claude's default model no longer stops your message. Claude decides how much context that model gets.
+- **Spot the new names:** **Access** is now called **Permissions** for every agent, and OpenCode's **Agent** list is now **Mode**.
+
+### Reading Aloud, Your Way
+
+- **Hear summaries with the AI you already use:** Spoken summaries of longer replies now work with Codex, Claude, Grok Build, OpenCode, and oh-my-pi, with no separate API key. bigbud sends the reply to your text generation model, which may be from a different provider than your chat, and it counts toward your usage. Local Ollama summaries are no longer available.
+- **Hear the whole reply by default:** Reading aloud now starts with **Full response**, so nothing is sent to a model for a summary unless you ask. If you were using **Summary**, choose it again in **Settings → Voice**.
+- **Stop it from the keyboard:** In a chat, press **Esc** twice or hold it to stop reading aloud.
+
+### Mac Permissions in One Place
+
+- **See what bigbud can access:** **Settings → AI → macOS permissions** shows whether Accessibility, Screen Recording, and Microphone are allowed, and what each one is for. **Open settings** takes you to the right page on your Mac, including the one for Full Disk Access.
+- **Know why dictation won't paste:** If bigbud can only copy your words because Accessibility is off, it now says so and links to the fix.
+
+### Voice Models Made Simple
+
+- **Free up space whenever you like:** A red **Delete** button removes any voice model you downloaded in bigbud, even the one you're using. bigbud asks first, and tells you what will change if the model is in use.
+- **Switch models with one click:** Downloaded voice models now have a clear **Select** or **Deselect** button in **Settings → Voice**.
+- **Follow your downloads:** Voice model downloads now show a clear progress bar with the percentage and size, matching the rest of the app.
+
+### Settings That Are Easier to Get Around
+
+- **Go back and forward:** New arrow buttons step through the settings pages you've visited, just like in a browser.
+- **Find things where you'd expect them:** Search settings now live in **Settings → General**, and your text generation settings are near the top of **Settings → AI**.
+
+### Know How Much You Have Left
+
+- **Check your limits without leaving chat:** Open **Help → Subscription limits** at the bottom of the sidebar to see how much you have left with each supported provider and when your limits reset. It checks when you open it. Use the refresh icon to check again, or choose **View full usage** for the details.
+- **See up-to-date usage:** The Usage page and side panel refresh when you open them, then every five minutes while you can see them.
 
 ## v0.5.1 (25 December, 2026)
 
 ### Little Moments on the New Chat
 
 - **Get a warm hello now and then:** A new chat can greet you with a short message and a light touch, such as gentle snow or a hat on the bigbud logo. Each moment ends on its own, and the effect fades while you type.
-- **Celebrate the holidays:** From 20 to 30 December, a new chat wishes you happy holidays with falling snow and a Santa hat. A New Year greeting follows from 31 December to 2 January.
-- **Unwrap a holiday icon:** Until 2 January, bigbud uses the Gift wrapped icon if you haven't picked one yourself, then returns to Classic. If you've chosen an icon, it stays. To keep Gift wrapped afterwards, click it in **Settings → Appearance**.
-- **Choose how lively it gets:** Pick **On**, **Still only**, or **Off** in **Settings → Appearance → Moments**. Moments stay still if your computer is set to reduce motion, and the mobile companion follows the setting of the computer it's connected to.
-- **See new moments between updates:** bigbud can show moments published after your version came out. With Moments off, it doesn't check for them.
+- **Celebrate the holidays:** Enjoy falling snow and a Santa hat from 20 to 30 December, then a New Year greeting until 2 January. bigbud also wears its Gift wrapped icon until then, unless you've picked your own. To keep it afterwards, click it in **Settings → Appearance**.
+- **Choose how lively it gets:** Pick **On**, **Still only**, or **Off** in **Settings → Appearance → Moments**. Moments stay still if your computer is set to reduce motion. New ones can arrive between updates, but bigbud doesn't check for them when Moments is off.
 
 ### More Voices to Hear Replies In
 
-- **Hear replies in more natural voices:** The installed app now offers free English voice models for reading replies aloud, not just the voices that came with your computer. Open **Settings → Voice** and download Kokoro or the smaller Kitten to start. They run on your own computer, with no API key, on Mac, and on Windows and Linux computers with an x64 processor.
-- **Meet Alba and Peter:** Pocket TTS, a free model from Kyutai, adds two more English voices. It reads at its own speed, so the speaking rate doesn't apply to it.
-- **Find the right model faster:** **Settings → Voice** now uses clearer names, **Speech to text models** and **Text to speech models**. Each of its two tabs has its own icon, and both lists show a recommended model first.
-- **Download a voice model once:** If you use more than one version of bigbud, such as the regular app and a beta, each one finds the speech and voice models you've already downloaded in the others. Removing a model from one never deletes another's copy.
-- **Get Kokoro in full quality:** You can also download the uncompressed version of Kokoro, with the same 54 speakers. It takes more space and memory, so the smaller Kokoro is still the recommended one.
+- **Hear replies in more natural voices:** The installed app now offers free English voices that run on your own computer, with no API key. Choose Kokoro, in a smaller or full-quality version, the lighter Kitten, or Pocket TTS with Alba and Peter. They work on Mac, and on Windows and Linux computers with an x64 processor.
+- **Find the right model faster:** **Settings → Voice** now uses clearer names, **Speech to text models** and **Text to speech models**, and both lists show a recommended model first.
+- **Download a voice model once:** If you use more than one version of bigbud, such as the regular app and a beta, each one finds the models you've already downloaded in the others. Removing a model from one never deletes another's copy.
 
 ### A Steadier Message Box
 
-- **Keep your place:** Messages move together with the message box as it changes size. If you've scrolled up to read, you stay where you are.
+- **Keep your place:** Opening a chat now lands right at the latest message. If you've scrolled up to read, you stay where you are when the message box changes size.
 - **Lose the empty gap:** When the message box shrinks during a chat, the blank strip above it is gone, so you see more of the conversation.
 - **Click without a miss:** The message box stays open while you press a button in it, so controls no longer move from under your pointer.
-- **Start at the latest message:** Opening a chat now lands right at the bottom, instead of stopping slightly short.
 
 ### Faster Search and Clearer Warnings
 
 - **Find chats in a project faster:** Searching a project's chats could take a couple of seconds and hold up the rest of the app. Results now appear almost at once, and a search stops when you type something new.
-- **See warnings only when something is slow:** bigbud no longer says requests are slow when everything is fine. When something really is taking a while, the message tells you what it is, such as checking Git status.
-- **Fix access problems where you see them:** If bigbud can't check which projects a chat can use, it tries again by itself first. If that doesn't work, a notification offers **Check again**, and a change that didn't go through is always reported.
-- **Keep working when a Git server is out of reach:** On Mac and Linux, background Git checks now give up after a few seconds. Before, they could hang for more than a minute.
-- **Stop remote sessions reliably:** The part of bigbud that runs your terminals on a remote computer could sometimes ignore a request to stop. That is fixed.
+- **See warnings only when they matter:** bigbud no longer says requests are slow when everything is fine, and tells you what is taking a while when something is. If it can't check which projects a chat can use, it tries again by itself, then offers **Check again**.
+- **Rely on remote connections more:** On Mac and Linux, background Git checks give up after a few seconds when a server is out of reach, instead of hanging for more than a minute. Terminal sessions on a remote computer also stop reliably when asked.
 
 ## v0.5.0 (24 December, 2026)
 

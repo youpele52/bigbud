@@ -14,6 +14,7 @@ import {
 
 import { Button } from "../ui/button";
 import { FloatingPanelSurface } from "../ui/FloatingPanelSurface";
+import { Progress, ProgressIndicator, ProgressTrack } from "../ui/progress";
 import { toastManager } from "../ui/toast";
 import { clearTransferHistory, useTransferSnapshots, controlTransfer } from "./transferStore";
 import { CompletedTransfers } from "./TransferPanel.completed";
@@ -74,16 +75,11 @@ function TransferRow({ snapshot, issue = false }: { snapshot: TransferSnapshot; 
         {!issue ? (
           <>
             {meta ? <p className="text-xs text-muted-foreground">{meta}</p> : null}
-            <div
-              className="h-1 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-label={`Progress for ${title}`}
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="h-full bg-info" style={{ width: `${progress ?? 0}%` }} />
-            </div>
+            <Progress aria-label={`Progress for ${title}`} value={progress ?? null}>
+              <ProgressTrack>
+                <ProgressIndicator className="bg-info" />
+              </ProgressTrack>
+            </Progress>
           </>
         ) : null}
         <TransferWarnings warnings={snapshot.warnings} />

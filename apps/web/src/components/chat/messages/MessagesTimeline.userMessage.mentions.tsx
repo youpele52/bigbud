@@ -2,7 +2,10 @@ import type {
   ServerDiscoveredAgent,
   ServerDiscoveredSkill,
 } from "@bigbud/contracts/server/server.providers.ts";
-import { splitPromptIntoComposerSegments } from "../../../logic/composer";
+import {
+  splitPromptIntoComposerSegments,
+  type ComposerPromptSegment,
+} from "../../../logic/composer";
 import { resolveMarkdownFileLinkTarget } from "../../../utils/markdown";
 import { resolvePathLinkTarget } from "../../../utils/terminal/links.utils";
 import { UserMessageMentionChip } from "./MessagesTimeline.userMessage.mentionChip";
@@ -12,14 +15,48 @@ import {
   buildReferencedSourcePathLookup,
 } from "./MessagesTimeline.userMessage.sources";
 
-export function UserMessageMentionText(props: {
-  text: string;
+export interface UserMessageMentionContext {
   cwd: string | undefined;
   references: ReturnType<typeof buildReferencedSourcePathLookup>;
   discoveredAgents: ReadonlyArray<ServerDiscoveredAgent>;
   discoveredSkills: ReadonlyArray<ServerDiscoveredSkill>;
   preferredProvider: string | undefined;
-}) {
+}
+
+export function UserMessageMention(
+  props: UserMessageMentionContext & {
+    segment: Extract<ComposerPromptSegment, { type: "mention" }>;
+  },
+) {
+  const { segment } = props;
+  const name = normalizeMentionName(segment.mentionKind, segment.rawValue, segment.displayLabel);
+  const targetPath =
+    segment.mentionKind === "path"
+      ? props.cwd
+        ? resolvePathLinkTarget(segment.rawValue, props.cwd)
+        : resolveMarkdownFileLinkTarget(segment.rawValue)
+      : segment.mentionKind === "plugin"
+        ? null
+        : resolveMentionSourcePath({
+            kind: segment.mentionKind,
+            name,
+            references: props.references,
+            agents: props.discoveredAgents,
+            skills: props.discoveredSkills,
+            preferredProvider: props.preferredProvider,
+          });
+  return (
+    <UserMessageMentionChip
+      label={segment.displayLabel}
+      rawValue={segment.rawValue}
+      mentionKind={segment.mentionKind}
+      targetPath={targetPath}
+      workspaceRoot={props.cwd}
+    />
+  );
+}
+
+export function UserMessageMentionText(props: UserMessageMentionContext & { text: string }) {
   const segments = splitPromptIntoComposerSegments(props.text, [], {
     allowTrailingAgentAndSkillMentions: true,
     allowTrailingPathMentions: true,
@@ -33,30 +70,11 @@ export function UserMessageMentionText(props: {
     }
     if (segment.type !== "mention") return null;
     mentionKeyIndex += 1;
-    const name = normalizeMentionName(segment.mentionKind, segment.rawValue, segment.displayLabel);
-    const targetPath =
-      segment.mentionKind === "path"
-        ? props.cwd
-          ? resolvePathLinkTarget(segment.rawValue, props.cwd)
-          : resolveMarkdownFileLinkTarget(segment.rawValue)
-        : segment.mentionKind === "plugin"
-          ? null
-          : resolveMentionSourcePath({
-              kind: segment.mentionKind,
-              name,
-              references: props.references,
-              agents: props.discoveredAgents,
-              skills: props.discoveredSkills,
-              preferredProvider: props.preferredProvider,
-            });
     return (
-      <UserMessageMentionChip
+      <UserMessageMention
         key={`user-message-mention:${mentionKeyIndex}:${segment.rawValue}`}
-        label={segment.displayLabel}
-        rawValue={segment.rawValue}
-        mentionKind={segment.mentionKind}
-        targetPath={targetPath}
-        workspaceRoot={props.cwd}
+        {...props}
+        segment={segment}
       />
     );
   });

@@ -154,7 +154,7 @@ describe("Usage panel", () => {
       callback: () => void,
       milliseconds: number,
     ) => {
-      if (milliseconds === 60_000) tick = callback;
+      if (milliseconds === 5 * 60_000) tick = callback;
       return originalInterval(callback, milliseconds);
     }) as typeof setInterval);
     const content = (visible: boolean) => (

@@ -47,7 +47,10 @@ function service(
   };
 }
 
-function fixture(selection: ModelSelection | null = preference) {
+function fixture(
+  selection: ModelSelection | null = preference,
+  extra: Partial<Parameters<typeof makeInternalTextGenerationRouter>[0]> = {},
+) {
   const failed = vi.fn(
     (_input: {
       modelSelection: ModelSelection;
@@ -69,6 +72,7 @@ function fixture(selection: ModelSelection | null = preference) {
         textGenerationModelSelection: selection,
       }),
     } as unknown as typeof ServerSettingsService.Service,
+    ...extra,
   });
   const input = {
     cwd: "/fixture",
@@ -196,5 +200,56 @@ describe("central internal-generation routing policy", () => {
       test.router.generatePromptSuggestion({ ...test.input, modelSelection: preference }),
     );
     expect(generated.actualModelSelection).toEqual(successful);
+  });
+  it("uses the recent success in any thread as the automatic model without re-recording it", async () => {
+    const recent: ModelSelection = { provider: "cursor", model: "recent-any-thread" };
+    const recorded: ModelSelection[] = [];
+    const recentModel = {
+      get: Effect.succeed(recent),
+      record: (selection: ModelSelection) => Effect.sync(() => void recorded.push(selection)),
+    };
+    const automatic = fixture(null, { recentModel });
+    const generated = await Effect.runPromise(
+      automatic.router.generatePromptSuggestion({
+        ...automatic.input,
+        successfulModelSelection: null,
+      } as never),
+    );
+    expect(generated.actualModelSelection).toEqual(recent);
+    // Only chat turns define the recent model; internal operations never overwrite it.
+    expect(recorded).toEqual([]);
+    expect(automatic.failed).not.toHaveBeenCalled();
+  });
+  it("falls back from a failing set model to the recent model and reports it once", async () => {
+    const recent: ModelSelection = { provider: "cursor", model: "recent-any-thread" };
+    const reports: unknown[] = [];
+    const test = fixture(preference, {
+      recentModel: { get: Effect.succeed(recent), record: () => Effect.void },
+      onPreferenceFallback: (report) => Effect.sync(() => void reports.push(report)),
+    });
+    const generated = await Effect.runPromise(
+      test.router.generatePromptSuggestion(test.input as never),
+    );
+    expect(generated.actualModelSelection).toEqual(recent);
+    expect(test.passed).toHaveBeenCalledTimes(1);
+    expect(reports).toEqual([
+      { operation: "generatePromptSuggestion", failed: preference, used: recent },
+    ]);
+  });
+  it("does not tell the user to update a set model that was never tried", async () => {
+    const recent: ModelSelection = { provider: "claudeAgent", model: "recent-any-thread" };
+    const reports: unknown[] = [];
+    const test = fixture(
+      { provider: "copilot", model: "no-internal-route" },
+      {
+        recentModel: { get: Effect.succeed(recent), record: () => Effect.void },
+        onPreferenceFallback: (report) => Effect.sync(() => void reports.push(report)),
+      },
+    );
+    const generated = await Effect.runPromise(
+      test.router.generatePromptSuggestion(test.input as never),
+    );
+    expect(generated.actualModelSelection).toEqual(recent);
+    expect(reports).toEqual([]);
   });
 });

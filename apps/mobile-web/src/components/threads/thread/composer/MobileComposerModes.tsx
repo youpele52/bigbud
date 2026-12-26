@@ -4,6 +4,8 @@ import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orch
 import {
   applyModeOptionChange,
   displayedModeSelection,
+  displayModeGroups,
+  displayModeSelection,
 } from "~/components/chat/common/ComposerModeGroups.logic";
 import type { MobileDraftThread } from "../../../../lib/mobileDraftThread";
 import { mobileDraftModes } from "../../../../screens/MobileThread.modes";
@@ -44,6 +46,7 @@ export function MobileComposerModes({
       modes?.runtimeMode ?? "approval-required",
       modes?.interactionMode ?? "default",
     );
+  const shown = displayModeSelection(groups, selection);
   return (
     <>
       {thread?.pendingSelection && (
@@ -57,7 +60,7 @@ export function MobileComposerModes({
         </p>
       )}
       <div className="flex shrink-0 gap-2 px-2">
-        {groups.map((group) => (
+        {displayModeGroups(groups).map((group) => (
           <label
             key={group.id}
             className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground"
@@ -67,7 +70,7 @@ export function MobileComposerModes({
               aria-label={group.label}
               className="min-h-11 min-w-0 flex-1 truncate rounded-md bg-background px-1 text-sm text-foreground"
               disabled={disabled || !!thread?.pendingSelection}
-              value={modes ? (selection[group.id]?.option ?? "") : ""}
+              value={modes ? (shown[group.id]?.option ?? "") : ""}
               onChange={(event) =>
                 onChange(
                   applyModeOptionChange(groups, selection, group.id, event.currentTarget.value),

@@ -47,6 +47,7 @@ import {
 import { registerIpcHandlers } from "./window/ipcHandlers";
 import { registerCommandLineToolIpc } from "./commandLine/commandLineTool.ipc";
 import { registerShellPathIpc } from "./window/shellPathHandlers";
+import { registerSystemPermissionsIpc } from "./window/systemPermissions";
 import { initializeBrowserSession } from "./window/browserSession";
 import type { DesktopWindowRegistry } from "./window/DesktopWindowRegistry";
 import type { DesktopPreferencesStore } from "./window/desktopPreferences";
@@ -305,6 +306,7 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
     resourcesPath,
   });
   registerShellPathIpc();
+  registerSystemPermissionsIpc(channels);
   registerComputerUseSafetySurface({
     registry: windowRegistry,
     desktopDir: computerUseGuard.desktopDir,

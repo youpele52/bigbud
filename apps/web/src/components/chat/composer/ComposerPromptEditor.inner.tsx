@@ -38,6 +38,7 @@ import {
   ComposerInlineTokenSelectionNormalizePlugin,
   ComposerInlineTokenBackspacePlugin,
 } from "./ComposerPromptEditor.plugins";
+import { ComposerMarkdownPlugin } from "./ComposerPromptEditor.markdown";
 import { ComposerSurroundSelectionPlugin } from "./ComposerPromptEditor.surroundSelection";
 import {
   ComposerPromptSuggestionGhost,
@@ -365,6 +366,11 @@ export function ComposerPromptEditorInner({
           discoveredSkills={discoveredSkills}
         />
         <ComposerCommandKeyPlugin {...(onCommandKeyDown ? { onCommandKeyDown } : {})} />
+        <ComposerMarkdownPlugin
+          disabled={disabled}
+          terminalContexts={terminalContexts}
+          discoveredSkills={discoveredSkills}
+        />
         <ComposerSurroundSelectionPlugin terminalContexts={terminalContexts} />
         <ComposerInlineTokenArrowPlugin />
         <ComposerInlineTokenSelectionNormalizePlugin />

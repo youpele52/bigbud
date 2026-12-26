@@ -1,3 +1,4 @@
+import { MenuItem } from "../ui/menu";
 import {
   Progress,
   ProgressIndicator,
@@ -7,6 +8,7 @@ import {
 } from "../ui/progress";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
+  formatAllowancePercent,
   formatAllowanceUsage,
   formatRemainingAllowance,
   remainingAllowanceColor,
@@ -19,15 +21,59 @@ export function UsageSubscriptionLimitProgress({
   utilization,
   resetLabel,
   description,
+  inline = false,
 }: {
   readonly label: string;
   readonly utilization: number;
   readonly resetLabel?: string | undefined;
+  readonly inline?: boolean;
   readonly description?: string | undefined;
 }) {
   const remaining = remainingAllowancePercent(utilization);
   const valueText = formatRemainingAllowance(remaining);
   const usageDetails = formatAllowanceUsage(utilization);
+  const track = (
+    <ProgressTrack>
+      <ProgressIndicator style={{ backgroundColor: remainingAllowanceColor(remaining) }} />
+    </ProgressTrack>
+  );
+  if (inline) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <MenuItem
+              closeOnClick={false}
+              aria-label={`${label} · ${valueText}`}
+              aria-description={resetLabel ? `Resets ${resetLabel}` : undefined}
+              className="min-h-0 p-0 sm:min-h-0"
+            />
+          }
+        >
+          <Progress
+            className="w-full grid-cols-[minmax(0,5.5rem)_minmax(2rem,1fr)_3rem] items-center"
+            aria-label={label}
+            aria-valuetext={remaining === 0 ? "Exhausted · 0% remaining" : valueText}
+            value={remaining}
+          >
+            <ProgressLabel className="truncate font-normal">{label}</ProgressLabel>
+            {track}
+            <ProgressValue
+              className={
+                remaining === 0 ? "text-right text-destructive" : "text-right text-foreground"
+              }
+            >
+              {() => formatAllowancePercent(remaining)}
+            </ProgressValue>
+          </Progress>
+        </TooltipTrigger>
+        <TooltipPopup>
+          {label} · {remaining === 0 ? "Exhausted" : usageDetails}
+          {resetLabel ? ` · Resets ${resetLabel}` : null}
+        </TooltipPopup>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger
@@ -46,9 +92,7 @@ export function UsageSubscriptionLimitProgress({
           <ProgressLabel>{label}</ProgressLabel>
           <ProgressValue className="ml-auto text-foreground">{() => valueText}</ProgressValue>
         </div>
-        <ProgressTrack>
-          <ProgressIndicator style={{ backgroundColor: remainingAllowanceColor(remaining) }} />
-        </ProgressTrack>
+        {track}
         {resetLabel ? (
           <div className="text-xs text-muted-foreground">Resets {resetLabel}</div>
         ) : null}

@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
-import { backendCleanupGeneration, requestBackendCleanupChannel } from "./backendCleanupChannel";
+import {
+  backendCleanupGeneration,
+  cleanupFailureReason,
+  requestBackendCleanupChannel,
+} from "./backendCleanupChannel";
 
 const MAX_INPUT_BYTES = 32 * 1024;
 const MAX_OUTPUT_SCALARS = 600;
@@ -15,7 +19,8 @@ export function localSummaryOwner(owner: WebContents) {
   }
 }
 
-// Pin the turn, fallback permission and settings epoch before any reply text arrives.
+// Pin the turn and settings epoch before any reply text arrives. The turn only lets the server
+// use that thread's own model as the last fallback.
 // A renderer never names the destination model or supplies provider credentials.
 export async function beginVoiceSummary(
   turn: string,
@@ -25,28 +30,32 @@ export async function beginVoiceSummary(
     threadId: string;
     turnId: string;
     sessionEpoch: number;
-    useChatModelFallback: boolean;
   },
-): Promise<SummaryLease | null> {
+): Promise<SummaryLease | "no-model" | null> {
   const binding = createHash("sha256")
     .update(JSON.stringify([turn, job, randomUUID()]))
     .digest("hex");
   const generation = backendCleanupGeneration();
-  const fallback = turnContext?.useChatModelFallback
+  const fallback = turnContext
     ? {
         threadId: turnContext.threadId,
         turnId: turnContext.turnId,
         sessionEpoch: turnContext.sessionEpoch,
       }
     : undefined;
+  let reason: "no-model" | undefined;
   const ticket = await requestBackendCleanupChannel(
     "summary-begin",
     { binding, fallback },
     signal,
-  ).catch(() => null);
-  return !signal.aborted && typeof ticket === "string" && ticket.length === 36
+  ).catch((error: unknown) => {
+    reason = cleanupFailureReason(error);
+    return null;
+  });
+  if (signal.aborted) return null;
+  return typeof ticket === "string" && ticket.length === 36
     ? { binding, ticket, generation }
-    : null;
+    : (reason ?? null);
 }
 
 /** Request a summary from the privately inherited, locally verified voice backend. */

@@ -26,7 +26,7 @@ export type MuseModeResolution =
 export const MUSE_SUPPORTED_RUNTIME_MODES: ReadonlyArray<RuntimeMode> = ["auto-accept-edits"];
 
 export const MUSE_UNSUPPORTED_MODE_REASON =
-  "Muse Code is qualified only for auto-accept-edits (workspace edits inside the native sandbox; shell and restricted actions need native approval). Approval-required and full-access have no proven native equivalent and stay disabled. Switch this thread's Access mode to Auto-accept edits (composer ··· menu → Access), then send again.";
+  "Muse Code is qualified only for auto-accept-edits (workspace edits inside the native sandbox; shell and restricted actions need native approval). Approval-required and full-access have no proven native equivalent and stay disabled. Switch this thread's Permissions to Ask me (composer ··· menu → Permissions), then send again.";
 
 export function resolveMusePermissionSelection(runtimeMode: RuntimeMode): MuseModeResolution {
   if (runtimeMode === "auto-accept-edits") {

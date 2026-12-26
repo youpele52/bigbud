@@ -133,7 +133,10 @@ export function resolveApiModelId(modelSelection: ModelSelection): string {
     case "claudeAgent": {
       switch (modelSelection.options?.contextWindow) {
         case "1m":
-          return `${modelSelection.model}[1m]`;
+          // `default` is an account-dependent alias; Claude rejects `default[1m]`.
+          return modelSelection.model === "default"
+            ? modelSelection.model
+            : `${modelSelection.model}[1m]`;
         default:
           return modelSelection.model;
       }

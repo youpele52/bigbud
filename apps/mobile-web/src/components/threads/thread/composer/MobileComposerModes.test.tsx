@@ -66,3 +66,28 @@ it("keeps the picker locked but allows a pending mode to recover on send", () =>
   expect(html).toContain("Pending mode change");
   expect(html).toMatch(/<select[^>]*disabled/);
 });
+
+it("shows a separate plan as its own Mode picker beside the permission it keeps", () => {
+  const options = [
+    ...group.options,
+    {
+      id: "plan",
+      label: "Plan",
+      interaction: "plan",
+      grantsAccess: "approval-required",
+      requiresAccess: "approval-required",
+    },
+  ];
+  const claude = { ...group, label: "Permissions", separatePlan: true, options };
+  const config = {
+    providers: [{ provider: "claudeAgent", modeGroups: [claude] }],
+  } as never;
+  const planning = saveMobileMode(draft, props.provider, {
+    mode: { option: "plan", base: "auto" },
+  });
+  const html = renderToStaticMarkup(
+    <MobileComposerModes {...props} config={config} draft={planning} disabled={false} />,
+  );
+  expect(html).toMatch(/aria-label="Mode".*selected=""[^>]*>Plan.*aria-label="Permissions"/);
+  expect(html).toMatch(/aria-label="Permissions".*selected=""[^>]*>Auto/);
+});

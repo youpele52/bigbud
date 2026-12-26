@@ -7,6 +7,7 @@ import { Button } from "../../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { useComposerEscapeStop } from "./ComposerEscapeStop.hooks";
 import { ComposerEscapeStopHint } from "./ComposerEscapeStopHint";
+import { useReadAloudOwnsEscape } from "./ComposerReadAloudStop";
 import { useConfirmedThreadStop } from "./ComposerStopConfirmation";
 
 interface PendingActionState {
@@ -72,10 +73,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     backgroundSubagentCount,
     onInterrupt,
   });
-  // Double-Escape mirrors the visible Stop button, so it is enabled exactly when one renders.
+  // Double-Escape mirrors the visible Stop button, but read aloud goes first while it is active.
+  const readAloudOwnsEscape = useReadAloudOwnsEscape();
   const stopAnchorRef = useRef<HTMLSpanElement>(null);
   const { hintVisible } = useComposerEscapeStop({
-    enabled: pendingAction ? hasBackgroundWork : isRunning || hasBackgroundWork,
+    enabled: !readAloudOwnsEscape && (hasBackgroundWork || (!pendingAction && isRunning)),
     anchorRef: stopAnchorRef,
     onStop: requestStop,
   });

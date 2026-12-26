@@ -3,12 +3,12 @@ import { ArrowLeftIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { BaseMarkdown } from "~/components/common/BaseMarkdown";
+import { MarkdownTextarea } from "../common/MarkdownTextarea";
 import { BigbudLoader } from "~/components/layout/BigbudLoader";
 import {
   AnnotationComposerPanel,
   formatAnnotationTargetLabel,
 } from "~/components/annotations/AnnotationComposerPanel";
-import { Textarea } from "~/components/ui/textarea";
 import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
@@ -107,8 +107,9 @@ export const NotesPanelContent = memo(function NotesPanelContent({
                 className="note-markdown"
               />
             ) : (
-              <Textarea
-                ref={state.editorRef}
+              <MarkdownTextarea
+                textareaRef={state.editorRef}
+                onAnnotate={activeThreadId ? state.annotateRange : undefined}
                 value={state.selectedContent}
                 onChange={(event) => state.setSelectedContent(event.target.value)}
                 className="h-full min-h-full !bg-[var(--app-shell-pane-fill)]"

@@ -3,6 +3,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { VoiceModelCatalog } from "../voice/VoiceModelCatalog";
 import { VoiceCleanupSettings } from "../voice/VoiceCleanupSettings";
@@ -10,6 +11,8 @@ import { VoiceMicrophoneControl } from "../voice/VoiceMicrophoneControl";
 import { runVoiceCommand } from "../voice/voiceCommands";
 import { VoiceLanguagePreference } from "../voice/VoiceLanguagePreference";
 import { VoiceShortcutControl } from "../voice/VoiceShortcutControl";
+import { MacPermissionsSummary } from "./MacPermissionsSettingsSection";
+import { VoicePasteAccessNotice } from "./VoicePasteAccessNotice";
 import { VoiceTranscriptionSettings } from "./VoiceTranscriptionSettings";
 export function VoiceDictationSettings({ state }: { state: VoiceState | null }) {
   return (
@@ -72,12 +75,7 @@ export function VoiceDictationSettings({ state }: { state: VoiceState | null }) 
             control={<VoiceLanguagePreference state={state} />}
           />
         ) : null}
-        {state?.externalDelivery === "copy" ? (
-          <p className="mx-4 mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground sm:mx-5">
-            This system cannot currently confirm safe text insertion into other apps. External
-            dictation is copy-only; no text is pasted automatically.
-          </p>
-        ) : null}
+        {state?.externalDelivery === "copy" ? <VoicePasteAccessNotice /> : null}
       </SettingsSection>
       <SettingsSection title="Microphone & shortcut">
         <SettingsRow
@@ -136,17 +134,26 @@ export function VoiceDictationSettings({ state }: { state: VoiceState | null }) 
           {state ? <VoiceShortcutControl state={state} /> : null}
           {state?.preferences.global ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
-              <p className="text-xs text-muted-foreground">
-                System-wide mode may need OS shortcut permission.
-              </p>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={state.settingsReadOnly === true}
-                onClick={() => void runVoiceCommand({ type: "accessibility" })}
-              >
-                Check system access
-              </Button>
+              {isMacDesktopApp() ? (
+                <p className="text-xs text-muted-foreground">
+                  Pasting into other apps needs Accessibility.{" "}
+                  <MacPermissionsSummary permissions={["accessibility"]} />
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    System-wide mode may need OS shortcut permission.
+                  </p>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={state.settingsReadOnly === true}
+                    onClick={() => void runVoiceCommand({ type: "accessibility" })}
+                  >
+                    Check system access
+                  </Button>
+                </>
+              )}
             </div>
           ) : null}
         </SettingsRow>
@@ -171,7 +178,7 @@ export function VoiceDictationSettings({ state }: { state: VoiceState | null }) 
         <SettingsRow
           title="Installed and available models"
           searchTerms={["speech models", ...(state?.models.map((model) => model.name) ?? [])]}
-          description="Choose a compatible model on this computer or download one. Apple Speech is managed by macOS. Speech detection is shared across models."
+          description={`Choose a compatible model on this computer or download one.${isMacDesktopApp() ? " Apple Speech is managed by macOS." : ""} Speech detection is shared across models.`}
           status={
             state
               ? `${state.models.filter((model) => model.id !== "speech-detector" && model.installed).length} installed`

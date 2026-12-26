@@ -1,4 +1,5 @@
 import type { VoiceState } from "@bigbud/contracts/voice";
+import { isMacDesktopApp } from "../../lib/macDesktopApp";
 import { Button } from "../ui/button";
 import { runVoiceCommand } from "./voiceCommands";
 
@@ -15,8 +16,10 @@ export function VoiceStorage({ state }: { state: VoiceState }) {
         {size(s.managedBytes)} used by bigbud · {size(s.freeBytes)} free
       </summary>
       <p className="my-2">
-        External files and macOS speech assets are not included. Forgetting a folder never deletes
-        its files.
+        {isMacDesktopApp()
+          ? "External files and macOS speech assets are not included."
+          : "External files are not included."}{" "}
+        Forgetting a folder never deletes its files.
       </p>
       {s.folders.map((folder) => (
         <div className="flex items-center justify-between gap-2" key={folder.id}>

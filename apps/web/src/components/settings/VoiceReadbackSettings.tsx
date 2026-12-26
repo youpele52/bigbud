@@ -101,7 +101,7 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
         />
         <SettingsRow
           title="Reading mode"
-          description="Summary is the default. It reads replies of 50 words or fewer directly and summarizes longer replies after they finish. Full reads the reply’s prose as it arrives."
+          description="Full is the default and reads the reply’s prose as it arrives. Summary reads replies of 50 words or fewer directly and summarizes longer replies after they finish, using your text generation model. Only the finished reply is sent."
           control={
             <Select
               value={readback?.mode ?? DEFAULT_READBACK_MODE}
@@ -119,21 +119,8 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
               </SelectPopup>
             </Select>
           }
-        />
-        {readback && (readback.mode ?? DEFAULT_READBACK_MODE) === "summary" ? (
-          <SettingsRow
-            title="Use chat model as fallback"
-            description="If local summarization is unavailable, bigbud can send just the completed reply to the original chat provider. This may count toward usage limits or incur charges. Supports verified CLIProxy, local Ollama and direct Codex or Claude API-key connections, not subscription-only sessions."
-            control={
-              <Switch
-                tone="success"
-                checked={readback.useChatModelFallback ?? true}
-                disabled={state?.settingsReadOnly}
-                onCheckedChange={(checked) => configure({ useChatModelFallback: Boolean(checked) })}
-                aria-label="Use chat model as fallback"
-              />
-            }
-          >
+        >
+          {readback && (readback.mode ?? DEFAULT_READBACK_MODE) === "summary" ? (
             <Link
               to="/settings/ai"
               hash="text-generation-model"
@@ -141,8 +128,8 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
             >
               Text generation settings
             </Link>
-          </SettingsRow>
-        ) : null}
+          ) : null}
+        </SettingsRow>
       </SettingsSection>
       <VoicePackSettings state={state} />
       <SettingsSection title="Voice &amp; playback">

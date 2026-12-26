@@ -37,3 +37,16 @@ it("routes warning claims and acknowledgments through the existing authenticated
     expect(Duration.toMillis(Duration.fromInputUnsafe(Option.getOrThrow(timeout!)))).toBe(10_000);
   }
 });
+
+it("reads the automatic text generation model with no input", async () => {
+  const selection = { provider: "codex", model: "gpt-5.4" } as const;
+  const recentModel = vi.fn(() => Effect.succeed(selection));
+  const transport = {
+    request: vi.fn((call: (client: unknown) => Effect.Effect<unknown>) =>
+      Effect.runPromise(call({ [methods.recentModel]: recentModel })),
+    ),
+  } as unknown as WsTransport;
+  const api = createMetadataWarningRpcMethods(transport);
+  await expect(api.getRecentSuccessfulModel()).resolves.toEqual(selection);
+  expect(recentModel).toHaveBeenCalledExactlyOnceWith(undefined);
+});
